@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+     <link rel="stylesheet" href="AVS_BLCK.css">
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Biryani:wght@200;300;400;600;700;800;900&family=Oswald:wght@200..700&family=Outfit:wght@100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Quicksand:wght@300..700&family=Rethink+Sans:ital,wght@0,400..800;1,400..800&family=Sora:wght@100..800&family=Sulphur+Point:wght@300;400;700&display=swap" rel="stylesheet">
+   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+     <script src="index.js"></script>
+    <title>IATX Edge Subscription Plans</title>
+    <style>
+        .wrapper__iatx_subscription_890 {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 100%);
+            color: #ffffff;
+            padding: 60px 20px;
+            min-height: 100vh;
+        }
+
+        .container__iatx_main_891 {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header__iatx_title_892 {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .title__iatx_heading_893 {
+            font-size: 3rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            background: linear-gradient(45deg, #00d4ff, #7b68ee);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle__iatx_desc_894 {
+            font-size: 1.2rem;
+            color: #b0b0b0;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+.billing__iatx_toggle_895 {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .toggle__iatx_btn_896 {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .toggle__iatx_active_897 {
+            background: linear-gradient(45deg, #0088ff, #00aaff);
+            color: white;
+        }
+
+        .toggle__iatx_inactive_898 {
+            background: rgba(255, 255, 255, 0.1);
+            color: #b0b0b0;
+        }
+
+        .plans__iatx_grid_899 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 15px;
+            margin-top: 10px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .plan__iatx_card_900 {
+            background: rgba(0, 0, 0, 0.33);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px 15px;
+            position: relative;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+            height: fit-content;
+        }
+
+        .plan__iatx_card_900:hover {
+            transform: translateY(-5px);
+            border-color: rgba(0, 212, 255, 0.3);
+            box-shadow: 0 15px 30px rgba(0, 212, 255, 0.1);
+        }
+
+        .plan__iatx_popular_901 {
+            border: 2px solid #00d4ff;
+            transform: scale(1.02);
+        }
+
+        .plan__iatx_popular_901::before {
+            content: 'Most Popular';
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(45deg, #00d4ff, #7b68ee);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .plan__iatx_header_902 {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .plan__iatx_name_903 {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .plan__iatx_audience_904 {
+            color: #b0b0b0;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+        }
+
+        .plan__iatx_price_905 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #00b97e;
+            margin-bottom: 3px;
+        }
+
+        .plan__iatx_duration_906 {
+            color: #b0b0b0;
+            font-size: 0.9rem;
+        }
+
+        .plan__iatx_features_907 {
+            margin: 20px 0;
+        }
+
+        .feature__iatx_item_908 {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding: 4px 0;
+        }
+
+        .feature__iatx_icon_909 {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #00d4ff, #7b68ee);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: bold;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .feature__iatx_text_910 {
+            flex: 1;
+            line-height: 1.3;
+            font-size: 0.9rem;
+        }
+
+        .feature__iatx_disabled_911 {
+            opacity: 0.4;
+        }
+
+        .feature__iatx_disabled_911 .feature__iatx_icon_909 {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .plan__iatx_button_912 {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 20px;
+        }
+
+        .button__iatx_primary_913 {
+            background: linear-gradient(45deg, #00d4ff, #7b68ee);
+            color: white;
+        }
+
+        .button__iatx_primary_913:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(0, 212, 255, 0.3);
+        }
+
+        .button__iatx_secondary_914 {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .button__iatx_secondary_914:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .savings__iatx_badge_915 {
+            background: linear-gradient(45deg, #f00, #1f1606);
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .faq__iatx_section_916 {
+            margin-top: 60px;
+            text-align: center;
+        }
+
+        .faq__iatx_title_917 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 30px;
+            color: #00d4ff;
+        }
+
+        .faq__iatx_item_918 {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+
+        .faq__iatx_question_919 {
+            padding: 15px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .faq__iatx_question_919:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .faq__iatx_answer_920 {
+            padding: 0 15px 15px;
+            color: #b0b0b0;
+            line-height: 1.5;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .plans__iatx_grid_899 {
+                grid-template-columns: 1fr;
+                gap: 12px;
+            }
+            
+            .plan__iatx_popular_901 {
+                transform: none;
+            }
+            
+            .plan__iatx_card_900 {
+                padding: 15px 12px;
+            }
+            
+            .plan__iatx_price_905 {
+                font-size: 1.8rem;
+            }
+            
+            .plan__iatx_name_903 {
+                font-size: 1.1rem;
+            }
+            
+            .feature__iatx_text_910 {
+                font-size: 0.85rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .billing__iatx_toggle_895 {
+                margin: 15px 0;
+            }
+            
+            .plan__iatx_header_902 {
+                margin-bottom: 15px;
+            }
+            
+            .plan__iatx_features_907 {
+                margin: 15px 0;
+            }
+            
+            .feature__iatx_item_908 {
+                margin-bottom: 10px;
+            }
+        }
+    </style>
+</head>
+<body class="zoom-in-effect-38472">
+    
+
+ <div id="unique-blur-effect-76591" class="unique-blur-effect-76591">
+       
+        <!-- <h3 class="xuniversity-name" style="top:50%;left:50%;">AVSP3</h3> -->
+        <img src="public/AVsU.png" alt="AVSU Logo" class="xuniversity-logo">
+    </div>
+
+
+ <div class="university-header">
+        <!-- Left side: Logo and University name -->
+        <div class="logo-container">
+            <div class="icon-container">
+                <img src="public/xx.png" alt="AVSU Logo" class="university-logo">
+                <img src="public/AVsU.png" alt="AVSU Logo" class="university-logo">
+                <img src="public/AVSv.png" alt="AVSU Logo" class="university-logo">
+                 <img src="public/a.png" alt="AVSU Logo" class="university-logo">
+            </div>
+            <div class="university-name">
+                <h2> <span>IATX Edge-AVS<sup style="font-size: 0.6em;color:rgba(255, 255, 255, 0.863);">™</sup></span>
+ &nbsp<span class="material-icons" style="font-size: 20px;">check_circle</span></h2>
+                <h1>By Anand IISERwallah</h1>
+            </div>
+        </div>
+
+        <!-- Center: Navigation -->
+        <div class="nav-container">
+            <nav class="secondary-nav">
+                <a href="index.html" >Home</a>
+                 <a href="TEAM.html" >TEAM</a>
+                <!-- <div class="dropdown">
+                    
+                    <div class="dropdown-menu">
+                        <a href="#">University Profile</a>
+                        <a href="#">History & Heritage</a>
+
+                        class="dropdown-toggle"
+                    </div>
+                </div> -->
+<!--                 
+                <div class="dropdown">
+                    <a href="#" class="dropdown-toggle">Academics</a>
+                    <div class="dropdown-menu">
+                        <a href="#">Faculties & Departments</a>
+                        <a href="#">Programs Offered</a>
+                    </div>
+                </div> -->
+                
+                <a href="AVSU__BLACK_CounsellingHelp.html">Counselling Help</a>
+                <a href="AVS_Institutes.html" >Institutes</a>
+                <a href="Subscription.html" class="active">Subscription</a>
+                 <button class="FREE_button_xx78946" onclick="scrollToNextSection()">
+        <div class="check-icon">
+            <svg viewBox="0 0 24 24">
+                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>
+            </svg>
+        </div>
+        <span class="button-text">FREE Demo</span>
+    </button>
+            </nav>
+        </div>
+    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+        <div class="container__iatx_main_891">
+            <!-- <header class="header__iatx_title_892">
+                <h1 class="title__iatx_heading_893">IATX Edge</h1>
+                <p class="subtitle__iatx_desc_894">
+                    Comprehensive admission counseling plans designed to guide you through your post-exam journey. 
+                    From preference filling to final admission - we've got you covered.
+                </p>
+            </header> -->
+
+            <!-- <div class="billing__iatx_toggle_895">
+                <button class="toggle__iatx_btn_896 toggle__iatx_active_897">Until Admission</button>
+                <button class="toggle__iatx_btn_896 toggle__iatx_inactive_898">Monthly</button>
+            </div> -->
+
+            <div class="plans__iatx_grid_899">
+                <!-- Free Plan -->
+                <div class="plan__iatx_card_900">
+                    <div class="plan__iatx_header_902">
+                        <h3 class="plan__iatx_name_903">IATX Edge Basic</h3>
+                        <p class="plan__iatx_audience_904">Perfect for self-learners</p>
+                        <div class="plan__iatx_price_905">₹0</div>
+                        <div class="plan__iatx_duration_906">Until admission</div>
+                    </div>
+                    
+                    <div class="plan__iatx_features_907">
+                        
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">College info & checklists</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Basic doubt support</div>
+                        </div>
+                        <div class="feature__iatx_item_908 feature__iatx_disabled_911">
+                            <div class="feature__iatx_icon_909">✗</div>
+                            <div class="feature__iatx_text_910">1-on-1 guidance calls</div>
+                        </div>
+                        <div class="feature__iatx_item_908 feature__iatx_disabled_911">
+                            <div class="feature__iatx_icon_909">✗</div>
+                            <div class="feature__iatx_text_910">Priority doubt resolution</div>
+                        </div>
+                        <div class="feature__iatx_item_908 feature__iatx_disabled_911">
+                            <div class="feature__iatx_icon_909">✗</div>
+                            <div class="feature__iatx_text_910">Group WhatsApp support</div>
+                        </div><div class="feature__iatx_item_908 feature__iatx_disabled_911">
+                            <div class="feature__iatx_icon_909">✗</div>
+                            <div class="feature__iatx_text_910">Email DOubt Clearing </div>
+                        </div>
+                    </div>
+                    
+                    <button class="plan__iatx_button_912 button__iatx_secondary_914" onclick="redirectToRazorpay('basic')">
+                        Get Started Free
+                    </button>
+                </div>
+
+                <!-- Pro Plan -->
+                <div class="plan__iatx_card_900 plan__iatx_popular_901">
+                    <div class="plan__iatx_header_902">
+                        <h3 class="plan__iatx_name_903">IATX Edge Pro</h3>
+                        <p class="plan__iatx_audience_904">For guided learning experience</p>
+                        <div class="plan__iatx_price_905">₹99<span class="savings__iatx_badge_915">Save ₹40</span></div>
+                        <div class="plan__iatx_duration_906">Until admission</div>
+                    </div>
+                    
+                    <div class="plan__iatx_features_907">
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Everything in Basic plan</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">1-on-1 guidance via email & call (2x weekly)</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Personalized Preference Order</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Priority Reply on Email and Youtube</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Form Filling Guidance</div>
+                        </div>
+                        <div class="feature__iatx_item_908 feature__iatx_disabled_911">
+                            <div class="feature__iatx_icon_909">✗</div>
+                            <div class="feature__iatx_text_910">Group WhatsApp support</div>
+                        </div>
+                    </div>
+                    
+                    <button class="plan__iatx_button_912 button__iatx_primary_913" onclick="redirectToRazorpay('pro')">
+                        Choose Pro Plan
+                    </button>
+                </div>
+
+                <!-- Elite Plan -->
+                <div class="plan__iatx_card_900">
+                    <div class="plan__iatx_header_902">
+                        <h3 class="plan__iatx_name_903">IATX Edge Elite</h3>
+                        <p class="plan__iatx_audience_904">Complete handholding experience</p>
+                        <div class="plan__iatx_price_905">₹139<span class="savings__iatx_badge_915">Save ₹60</span></div>
+                        <div class="plan__iatx_duration_906">Until admission</div>
+                    </div>
+                    
+                    <div class="plan__iatx_features_907">
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Everything in Pro plan</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Personal expert call sessions (2x weekly)</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Early access to counseling strategy PDFs</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Group WhatsApp/Telegram doubt resolution</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Preference list review & optimization</div>
+                        </div>
+                        <div class="feature__iatx_item_908">
+                            <div class="feature__iatx_icon_909">✓</div>
+                            <div class="feature__iatx_text_910">Unlimited doubt clarification on email</div>
+                        </div>
+                    </div>
+                    
+                    <button class="plan__iatx_button_912 button__iatx_primary_913" onclick="redirectToRazorpay('elite')">
+                        Choose Elite Plan
+                    </button>
+                </div>
+            </div>
+
+            <div class="faq__iatx_section_916">
+                <h2 class="faq__iatx_title_917">Frequently Asked Questions</h2>
+                
+                <div class="faq__iatx_item_918">
+                    <div class="faq__iatx_question_919">What types of counseling do you provide?</div>
+                    <div class="faq__iatx_answer_920">
+                        We provide comprehensive post-exam counseling including preference form filling guidance, 
+                        institute shortlisting based on your rank and preferences, form correction support, 
+                        and strategic planning for admission rounds.
+                    </div>
+                </div>
+
+                <div class="faq__iatx_item_918">
+                    <div class="faq__iatx_question_919">How long does the counseling support last?</div>
+                    <div class="faq__iatx_answer_920">
+                        All our plans provide support until your admission process is complete. This typically 
+                        covers multiple counseling rounds, spot admissions, and final seat allotment.
+                    </div>
+                </div>
+
+                <div class="faq__iatx_item_918">
+                    <div class="faq__iatx_question_919">What if I need to upgrade my plan later?</div>
+                    <div class="faq__iatx_answer_920">
+                        You can upgrade your plan at any time during the admission process. We'll adjust the 
+                        pricing accordingly and provide all the additional features from your new plan.
+                    </div>
+                </div>
+            </div>
+        </div>
+    
+
+    <script>
+        function redirectToRazorpay(plan) {
+            // Different Razorpay payment links for each plan
+            const razorpayLinks = {
+                'basic': 'https://razorpay.me/@iatxedgebasic',
+                'pro': 'https://razorpay.me/@iatxedgepro99',
+                'elite': 'https://razorpay.me/@iatxedgeelite139'
+            };
+            
+            const selectedLink = razorpayLinks[plan];
+            if (selectedLink) {
+                window.open(selectedLink, '_blank');
+            }
+        }
+
+        // FAQ toggle functionality
+        document.querySelectorAll('.faq__iatx_question_919').forEach(question => {
+            question.addEventListener('click', () => {
+                const answer = question.nextElementSibling;
+                const isOpen = answer.style.display === 'block';
+                
+                // Close all other answers
+                document.querySelectorAll('.faq__iatx_answer_920').forEach(ans => {
+                    ans.style.display = 'none';
+                });
+                
+                // Toggle current answer
+                answer.style.display = isOpen ? 'none' : 'block';
+            });
+        });
+
+        // Billing toggle functionality
+        document.querySelectorAll('.toggle__iatx_btn_896').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.toggle__iatx_btn_896').forEach(b => {
+                    b.classList.remove('toggle__iatx_active_897');
+                    b.classList.add('toggle__iatx_inactive_898');
+                });
+                btn.classList.add('toggle__iatx_active_897');
+                btn.classList.remove('toggle__iatx_inactive_898');
+            });
+        });
+
+        // Smooth scroll animation for cards
+        const observerOptions = {
+            threshold: 0.1,
+            rootMargin: '0px 0px -50px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.style.opacity = '1';
+                    entry.target.style.transform = 'translateY(0)';
+                }
+            });
+        }, observerOptions);
+
+        document.querySelectorAll('.plan__iatx_card_900').forEach(card => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(30px)';
+            card.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+            observer.observe(card);
+        });
+    </script>
+</body>
+</html>

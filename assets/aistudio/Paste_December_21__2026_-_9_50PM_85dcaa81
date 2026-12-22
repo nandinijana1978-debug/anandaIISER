@@ -1,0 +1,433 @@
+College Space by IATX Edge — Build Specification (copy-paste prompt for an AI coder)
+
+This document is written so you can hand it directly to an AI coding tool (Claude Code, Cursor, etc.) with almost no extra explanation needed. Part A is the actual prompt to paste. Part B is the full research data (real links, verified December 2026) that the AI should use as content — so it does not need to go research anything itself. Design, colors, fonts and visual theme are deliberately left blank — you'll specify those yourself separately.
+
+PART A — THE PROMPT TO GIVE THE AI
+Build a section of my existing website called "College Space" (by IATX Edge).
+
+PURPOSE
+College Space is a curation hub. I am not hosting or creating any of the
+underlying tools/courses/calculators myself — I am aggregating links to
+existing third-party resources (practice websites, roadmaps, tools, job
+boards) that students already use, organized by degree program, so a
+student never has to Google "best DSA site" or "best biotech tools" again.
+Every external resource is presented as a card with: name, one-line
+description of what it delivers, a category tag, and a button that opens
+the resource in a new tab.
+
+TECH CONSTRAINT
+Frontend-only. No backend, no database, no server, no login/auth, no API
+calls that require a server. All content is static data (a JS/JSON object
+per degree) rendered into the UI. Any "save for later / favorites" feature
+must use localStorage only. Any calculators (CGPA/SGPA etc.) must be pure
+client-side JavaScript — no network request needed to compute them.
+
+DO NOT touch or propose: color palette, typography, theme, dark/light
+mode, spacing scale, icon style, imagery. I will add all of that myself.
+Just build structure, data, components and behavior.
+
+INFORMATION ARCHITECTURE
+1. A "College Space" landing area with a grid of Degree/Program cards:
+   BTech CSE, BTech Civil, IISER/IIT Data Science & AI-ML, BTech
+   Biotechnology, Optometry (B.Optom), IISER Physics, IISER Chemistry,
+   IISER Biology, Earth Science. (Structure it so adding a 10th, 11th
+   degree later is just adding one more data object — do not hardcode
+   the count anywhere.)
+2. Clicking a Degree card opens that degree's page, which always has the
+   SAME set of sub-sections (use this fixed template for every program,
+   only the data inside differs):
+      a. Core Practice/Skill Resources — the "go-to websites" for that
+         field, each as a card: Name, What it delivers (1-2 lines),
+         category (Free/Freemium/Paid), and an "Open" button linking out.
+      b. Roadmap / Learning Path — an ordered step list or stage-based
+         path (Beginner -> Intermediate -> Advanced) made of the same
+         card component, each stage linking to the relevant resource.
+      c. Tools of the Trade — software/tools/platforms used in that
+         field (not necessarily practice sites — e.g. AutoCAD for Civil,
+         Benchling for Biotech), same card format.
+      d. College/Academic Utilities — CGPA/SGPA calculator (build this
+         as a native in-site calculator component, not an outbound
+         link — formula should be user-configurable since every
+         university's formula differs slightly), plus links to generic
+         GPA/CGPA tools.
+      e. Careers & Jobs — general job-hunting sites (shared across all
+         degrees) PLUS a "Skills recruiters look for in this field"
+         checklist specific to that degree.
+   A "Common to All Branches" section (reachable from the College Space
+   landing page, not nested in a single degree) holds cross-cutting
+   college tools every student needs regardless of major (reference
+   managers, plagiarism checkers, note apps, MOOC platforms, resume
+   tools, internship portals).
+
+CARD COMPONENT — STRUCTURAL RULES (not visual styling)
+- Cards must NOT be small/compact chips — treat each resource as a
+  full card with room for a name, a 1-2 line description, a tag/badge,
+  and a clearly separate, large, tappable button (not a tiny icon or
+  text link) that opens the external URL in a new tab
+  (target="_blank" rel="noopener noreferrer").
+- Keep border-radius modest/minimal on cards and buttons — do not use
+  heavily rounded ("pill"/bubbly) corners. (This is the one structural
+  styling rule to follow now; full theming comes later from me.)
+- Each card's button should visually read as a primary action (big,
+  clickable target), not a secondary/ghost link.
+- Support an optional color-tag per category (e.g. "Practice", "Tool",
+  "Course", "Job Board") as a data field (e.g. tagColor: "blue") so I
+  can decide the actual colors later — build the component to accept a
+  tag/category prop, don't hardcode specific colors into the logic.
+- Leave all literal color values, fonts and spacing as placeholders /
+  easily swappable theme tokens (e.g. CSS variables) rather than
+  hardcoded values, since I'll set the real theme after.
+
+FUNCTIONAL FEATURES TO BUILD
+- Search/filter bar within each degree page (filters the resource
+  cards by name/category as the user types — client side only).
+  Also give the overall College Space landing page a global search
+  that matches resource names across ALL degrees at once (useful for
+  "find me anything about Python" type queries).
+- Category filter chips (Free / Freemium / Paid, and resource type:
+  Practice Site / Course / Tool / Calculator / Job Board) — multi-select,
+  client-side.
+- "Save to My List" per card (heart/bookmark icon) stored in
+  localStorage, with a "My Saved Resources" view collecting bookmarks
+  from across every degree in one place.
+- Each card shows "what this site delivers" as a short, honest,
+  specific description (not generic marketing text) — use the
+  descriptions provided in Part B as-is or lightly adapt them.
+- The CGPA/SGPA calculator: accept number of subjects, credits per
+  subject, grade points per subject -> compute SGPA; accept SGPA per
+  semester -> compute CGPA; also include a simple CGPA-to-percentage
+  estimate (commonly `% = (CGPA - 0.5) * 10` for the 10-point scale used
+  by many Indian universities, shown with a disclaimer that the exact
+  formula varies by university and the student should confirm with
+  their own institution).
+- Empty-state and "report a broken link" affordance (just a mailto: or
+  a form stub is fine — no backend) on every resource card section, since
+  external links can go stale over time.
+
+CONTENT
+Use the full dataset in Part B below verbatim as the seed data (one data
+object/array per degree, matching the sub-section template above). Keep
+the data in a clearly separated data file (e.g. collegeSpaceData.js /
+.json) decoupled from the UI components, so links/descriptions can be
+updated later without touching component code.
+
+Now build this.
+PART B — RESEARCHED CONTENT DATA (real, verified links)
+
+Use this as the literal seed data. Every site below is a genuinely well-known, currently active resource in its field (verified via web search, December 2026). A few notes:
+
+"Delivers" = the one-line description to put on the card.
+Where I say "India-specific," these are especially relevant since your program list (BTech, IISER/IIT, B.Optom) is clearly an Indian higher-ed audience.
+CGPA calculators are intentionally mostly built in-house (see Part A) since Indian university formulas vary; only generic reference tools are linked out.
+0. Common to All Branches (cross-cutting college utilities)
+Name	Link	Delivers
+NPTEL	https://nptel.ac.in	Free government-backed (IIT/IISc faculty) video courses across every engineering & science branch, with certification exams.
+SWAYAM	https://swayam.gov.in	India's national MOOC platform; free courses across all degrees, UGC-recognized credit transfer for many.
+Coursera	https://www.coursera.org	University- and industry-made courses & certificates (Google, IBM, Meta, Stanford, etc.) across every field.
+edX	https://www.edx.org	University-level courses (MIT, Harvard) including many free-to-audit options.
+Google Scholar	https://scholar.google.com	Search engine for academic papers, citations and research across every discipline.
+Zotero	https://www.zotero.org	Free reference manager — collects, organizes and auto-formats citations/bibliographies.
+Mendeley	https://www.mendeley.com	Reference manager + academic social network, PDF annotation and citation generation.
+Grammarly	https://www.grammarly.com	Grammar, clarity and tone checking for reports, assignments, resumes and emails.
+Quillbot	https://quillbot.com	Paraphrasing, grammar check and summarizer for assignments and notes.
+Canva	https://www.canva.com	Drag-and-drop design tool for posters, presentations, resumes and project reports.
+Notion	https://www.notion.com	All-in-one notes, task tracker and planner — popular for semester planning and group project docs.
+Overleaf	https://www.overleaf.com	Online LaTeX editor — the standard tool for writing research papers, theses and lab reports in STEM.
+Internshala	https://internshala.com	India's largest internship + fresher-job portal, with free skill certification courses.
+Unstop (formerly Dare2Compete)	https://unstop.com	India-wide hub for hackathons, case competitions, quizzes and off-campus placement drives.
+AICTE	https://www.aicte-india.org	Official regulatory body info — useful for scholarships (AICTE Pragati/Saksham) and approved-course verification.
+WolframAlpha	https://www.wolframalpha.com	Computational engine for solving/checking math, physics and engineering calculations step-by-step.
+Anki	https://apps.ankiweb.net	Free spaced-repetition flashcard app — widely used for memorization-heavy subjects (bio, chem, anatomy).
+1. BTech CSE (Computer Science & Engineering)
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+LeetCode	https://leetcode.com	The industry-standard DSA/interview-prep problem bank with company-tagged questions and timed contests.
+GeeksforGeeks	https://www.geeksforgeeks.org	DSA tutorials paired with practice problems and a syllabus mapped closely to Indian campus placements and GATE.
+Codeforces	https://codeforces.com	Competitive programming contests with a rating system — best for students aiming at high-difficulty problem solving.
+HackerRank	https://www.hackerrank.com	Topic-wise practice tracks and skill certificates; also the platform many companies use for actual assessment rounds.
+CodeChef	https://www.codechef.com	Indian competitive programming platform with monthly/weekly contests and a large beginner-friendly problem set.
+InterviewBit	https://www.interviewbit.com	Structured, interview-focused DSA practice with a guided path rather than an unordered problem list.
+NeetCode	https://neetcode.io	A curated roadmap (150–250 problems) grouped by pattern with free video explanations — ideal before grinding LeetCode.
+AtCoder	https://atcoder.jp	Japanese competitive programming platform, strong for algorithmic contest practice (beginner contests are very approachable).
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Fundamentals	roadmap.sh	https://roadmap.sh	Visual, up-to-date roadmaps for every CS track (DSA, Frontend, Backend, DevOps, AI Engineer, etc.).
+2. Core CS subjects	GeeksforGeeks GATE/Core subjects	https://www.geeksforgeeks.org/gate-cs-notes-gq	OS, DBMS, Computer Networks and OOP notes mapped to placement & GATE syllabi.
+3. Practice	NeetCode 150 roadmap	https://neetcode.io/roadmap	Ordered DSA pattern roadmap from beginner to advanced.
+4. Projects/Portfolio	GitHub	https://github.com	Host code, build a public portfolio, and contribute to open source.
+5. System Design (final year)	roadmap.sh System Design	https://roadmap.sh/system-design	Step-by-step system design concepts for interview prep.
+
+Tools of the Trade
+
+Name	Link	Delivers
+Visual Studio Code	https://code.visualstudio.com	Free, extensible code editor — the default IDE for most student developers.
+Git & GitHub Docs	https://docs.github.com	Version control fundamentals every CS student needs for projects and jobs.
+Postman	https://www.postman.com	API testing and documentation tool for backend/web projects.
+Figma	https://www.figma.com	UI/UX design tool for students building full-stack or app projects.
+Docker	https://www.docker.com	Containerization basics — increasingly expected even at fresher level.
+
+Careers & Jobs (CSE-specific skills checklist) Recruiters commonly look for: strong DSA/problem-solving, one proficient language (Python/Java/C++), Git/GitHub workflow, SQL basics, OOP + OS + DBMS + Computer Networks fundamentals, at least one full project/portfolio piece, and growing demand for basic cloud (AWS/GCP/Azure free-tier) exposure.
+
+2. BTech Civil Engineering
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+NPTEL Civil Engineering	https://nptel.ac.in/course.html	Free IIT faculty-led courses across structural, geotechnical, transportation and environmental engineering.
+The Constructor	https://theconstructor.org	Practical articles, calculators and tutorials on construction practices, materials and site engineering.
+Civil Engineering Portal (CivilBlog/CivilDigital)	https://civildigital.com	Notes, formulas and reference material for core civil subjects and site execution.
+Autodesk Learning	https://www.autodesk.com/certification	Official tutorials/certification path for AutoCAD, Revit and Civil 3D.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Core theory	NPTEL Civil courses	https://nptel.ac.in	Structural analysis, surveying, fluid mechanics, soil mechanics fundamentals.
+2. Design software	AutoCAD tutorials (Autodesk)	https://www.autodesk.com/certification	Learn 2D drafting — the baseline tool expected in every civil role.
+3. Structural design software	STAAD Pro / ETABS (Bentley Learn)	https://learn.bentley.com	Structural analysis and design software used widely in Indian consultancy firms.
+4. BIM	Autodesk Revit learning path	https://www.autodesk.com/certification	Building Information Modeling — increasingly required for infra/building design jobs.
+5. Project/site skills	Primavera / MS Project tutorials	https://www.oracle.com/in/construction-engineering/primavera-p6	Project scheduling and planning tools used on real construction sites.
+
+Tools of the Trade
+
+Name	Link	Delivers
+AutoCAD	https://www.autodesk.com/products/autocad	Industry-standard 2D drafting software for civil drawings.
+STAAD.Pro	https://www.bentley.com/software/staad	Structural analysis and design software widely used in India.
+Revit	https://www.autodesk.com/products/revit	BIM software for building design and documentation.
+Primavera P6	https://www.oracle.com/in/construction-engineering/primavera-p6	Construction project planning and scheduling tool.
+QGIS	https://qgis.org	Free, open-source GIS software for site/land surveying and mapping work.
+
+Careers & Jobs (Civil-specific skills checklist) Recruiters commonly look for: AutoCAD proficiency, STAAD Pro/ETABS for structural roles, Revit/BIM exposure, surveying and estimation & costing knowledge, site execution/internship experience, and basic Excel/Python for quantity-takeoff or data work.
+
+3. IISER / IIT Data Science & AI-ML
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+Kaggle	https://www.kaggle.com	Real datasets, ML competitions, and free micro-courses ("Kaggle Learn") with hands-on notebooks.
+Google Machine Learning Crash Course	https://developers.google.com/machine-learning/crash-course	Free, practical intro to ML concepts and TensorFlow basics from Google.
+fast.ai	https://www.fast.ai	Free, top-down practical deep learning course that gets students building models quickly.
+DeepLearning.AI (Coursera)	https://www.deeplearning.ai	Andrew Ng's ML/DL Specializations — the most widely referenced structured ML courses.
+Papers with Code	https://paperswithcode.com	Latest ML research papers linked directly to their code implementations.
+Hugging Face	https://huggingface.co	Pretrained models, datasets and a hub for NLP/LLM experimentation.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Math foundations	3Blue1Brown (Linear Algebra/Calculus)	https://www.3blue1brown.com	Visual intuition for the linear algebra, calculus and probability behind ML.
+2. Programming	Kaggle Learn (Python/Pandas)	https://www.kaggle.com/learn	Hands-on Python, Pandas and data cleaning micro-courses.
+3. Core ML	roadmap.sh AI & Data Scientist	https://roadmap.sh/ai-data-scientist	Structured, visual roadmap from statistics through ML to deployment.
+4. Deep Learning	DeepLearning.AI Specializations	https://www.deeplearning.ai	Neural networks, CNNs, RNNs, transformers in a structured course path.
+5. Applied/Competitive	Kaggle Competitions	https://www.kaggle.com/competitions	Apply skills on real-world datasets and benchmark against a global leaderboard.
+
+Tools of the Trade
+
+Name	Link	Delivers
+Jupyter Notebook / Google Colab	https://colab.research.google.com	Free, GPU-enabled notebook environment for ML experiments — no local setup needed.
+scikit-learn	https://scikit-learn.org	The standard Python library for classical machine learning.
+TensorFlow	https://www.tensorflow.org	Google's deep learning framework.
+PyTorch	https://pytorch.org	Meta's deep learning framework — most common in current ML research.
+Tableau Public	https://public.tableau.com	Free data visualization/dashboarding tool.
+
+Careers & Jobs (Data Science/AI-ML skills checklist) Recruiters commonly look for: strong Python + SQL, statistics & probability fundamentals, scikit-learn/TensorFlow/PyTorch experience, a visible Kaggle or GitHub portfolio, data visualization (Power BI/Tableau), and increasingly, basic LLM/prompt-engineering familiarity.
+
+4. BTech Biotechnology
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+NCBI	https://www.ncbi.nlm.nih.gov	The core US government database for genetic/protein sequences, literature (PubMed) and research tools.
+NCBI BLAST	https://blast.ncbi.nlm.nih.gov/Blast.cgi	Compares a DNA/protein sequence against public databases to find matches/homology — a core bioinformatics skill.
+Addgene	https://www.addgene.org	Plasmid repository plus free guides/protocols on cloning, CRISPR and molecular biology techniques.
+Benchling	https://www.benchling.com	Free-for-academics electronic lab notebook + molecular biology design tools (plasmid maps, cloning design).
+Expasy	https://www.expasy.org	Swiss bioinformatics portal bundling dozens of protein/sequence analysis tools in one place.
+PubMed	https://pubmed.ncbi.nlm.nih.gov	The primary search engine for biomedical and life-science research literature.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Foundations	NPTEL Biotechnology courses	https://nptel.ac.in	Core biotech subject courses from IIT faculty.
+2. Lab/bioinformatics basics	Addgene protocols & guides	https://www.addgene.org/protocols	Step-by-step guides on cloning, CRISPR, PCR and common wet-lab techniques.
+3. Sequence analysis	NCBI BLAST + Expasy tutorials	https://www.expasy.org	Learn to run and interpret sequence alignment/homology searches.
+4. Data/computational biology	Coursera Bioinformatics Specialization (UCSD)	https://www.coursera.org/specializations/bioinformatics	Structured path from algorithms to genomics data analysis.
+5. Industry skills	Coursera/edX GMP & Regulatory Affairs courses	https://www.coursera.org	Regulatory/quality knowledge needed for pharma & biotech industry roles.
+
+Tools of the Trade
+
+Name	Link	Delivers
+Benchling	https://www.benchling.com	Lab notebook, plasmid design and cloning tools (free academic tier).
+SnapGene (viewer free)	https://www.snapgene.com	Visualize and plan plasmid/DNA cloning work.
+ImageJ / Fiji	https://imagej.net	Free image analysis software used for microscopy and gel image quantification.
+GraphPad (Prism)	https://www.graphpad.com	Statistical analysis and graphing software standard in life-science papers.
+R / RStudio	https://posit.co/products/open-source/rstudio	Statistical computing environment widely used for biological data analysis.
+
+Careers & Jobs (Biotechnology skills checklist) Recruiters commonly look for: core wet-lab technique proficiency (PCR, ELISA, cell culture), basic bioinformatics (BLAST/sequence analysis), familiarity with GLP/GMP/regulatory concepts, R or Python for data analysis, and internship/research-project experience.
+
+5. Optometry (B.Optom)
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+EyeWiki (American Academy of Ophthalmology)	https://eyewiki.org	A free, peer-reviewed encyclopedia of eye diseases, conditions and clinical management.
+Review of Optometry	https://www.reviewofoptometry.com	Up-to-date clinical articles covering ocular disease, contact lenses, pediatric vision and continuing education.
+American Optometric Association (AOA)	https://www.aoa.org	Clinical resources, practice guidelines and professional development material.
+American Academy of Optometry	https://www.aaopt.org	Research-driven clinical resources and CE content for optometry students and professionals.
+College of Optometrists (UK) Student Resources	https://www.college-optometrists.org/qualifying/optometry-students/student-resources	Core clinical topic guides, an Optometrists' Formulary and exam-prep material.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Foundations	EyeWiki core topics	https://eyewiki.org	Build foundational knowledge of ocular anatomy, refraction and common conditions.
+2. Clinical skills	College of Optometrists student resources	https://www.college-optometrists.org/qualifying/optometry-students/student-resources	Structured topic guides matching clinical training milestones.
+3. Specialization	Review of Myopia Management	https://www.reviewofmyopiamanagement.com	Deep-dive resource on the fast-growing myopia-control specialty.
+4. Staying current	Review of Optometry	https://www.reviewofoptometry.com	Ongoing clinical articles and CE credit as students move into internships.
+5. Career prep	AOA career resources	https://www.aoa.org	Licensing, practice options and career-path guidance.
+
+Tools of the Trade
+
+Name	Link	Delivers
+EyeWiki	https://eyewiki.org	Quick clinical reference during case studies and exams.
+American Optometric Association resources	https://www.aoa.org	Clinical guidelines and patient-education materials.
+Optometry Students (community site)	https://optometrystudents.com	Peer-written study guides and school-life advice for current optometry students.
+Student Doctor Network — Optometry forum	https://www.studentdoctor.net	Forum/community for exam prep, school choice and clinical-year advice.
+
+Careers & Jobs (Optometry skills checklist) Recruiters/clinics commonly look for: strong refraction and case-history skills, contact lens fitting competence, comfort interpreting OCT/visual field/fundus imaging, patient communication, and (for those going into private practice) basic practice-management knowledge.
+
+6. IISER Physics
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+HyperPhysics	http://hyperphysics.phy-astr.gsu.edu/hbase/index.html	A concept-map style reference covering nearly every undergraduate physics topic with linked explanations.
+The Physics Classroom	https://www.physicsclassroom.com	Clear, tutorial-style explanations of core mechanics, waves and E&M concepts.
+MIT OpenCourseWare — Physics	https://ocw.mit.edu/courses/physics	Full free MIT physics courses, lecture notes and problem sets.
+arXiv (physics)	https://arxiv.org/archive/physics	Preprint repository for the latest physics research papers, including condensed matter, astrophysics etc.
+PhET Interactive Simulations	https://phet.colorado.edu	Free interactive simulations for visualizing physics concepts (great for building intuition).
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Core mechanics/E&M	The Physics Classroom	https://www.physicsclassroom.com	Builds foundational conceptual understanding.
+2. Mathematical methods	MIT OCW Mathematical Methods	https://ocw.mit.edu/courses/physics	Covers the math (PDEs, linear algebra, complex analysis) physics majors need.
+3. Core UG subjects	NPTEL Physics courses	https://nptel.ac.in	Quantum mechanics, statistical mechanics, electrodynamics from IIT faculty.
+4. Computational physics	Python for physicists (Coursera/edX)	https://www.coursera.org	Programming skills (Python/MATLAB) needed for simulations and data analysis.
+5. Research prep	arXiv + Google Scholar	https://arxiv.org	Reading current research ahead of a BS-MS thesis or grad-school applications.
+
+Tools of the Trade
+
+Name	Link	Delivers
+MATLAB (Student license)	https://www.mathworks.com/products/matlab.html	Numerical computing used heavily in physics coursework and research.
+Python (NumPy/SciPy/Matplotlib)	https://scipy.org	Open-source scientific computing stack for simulations and data analysis.
+Overleaf	https://www.overleaf.com	LaTeX editor for writing physics lab reports/papers with equations.
+Wolfram Mathematica	https://www.wolfram.com/mathematica	Symbolic computation for solving complex physics equations.
+
+Careers & Jobs (Physics research/grad-school skills checklist) Recruiters/PhD programs commonly look for: strong mathematical methods, programming (Python/MATLAB/C++), research/lab project exposure, scientific writing & presentation skills, and (for grad school) performance in exams like JAM/GRE Physics/NET.
+
+7. IISER Chemistry
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+PubChem	https://pubchem.ncbi.nlm.nih.gov	Free database of chemical molecules, their properties, structures and bioactivity.
+ChemSpider	https://www.chemspider.com	Free chemical structure database for looking up compounds, properties and spectra.
+Reaxys (library access varies)	https://www.reaxys.com	Comprehensive reaction/property database widely used in organic & medicinal chemistry research (usually via institutional access).
+Khan Academy — Organic Chemistry	https://www.khanacademy.org/science/organic-chemistry	Free structured video lessons covering core organic chemistry mechanisms.
+NPTEL Chemistry	https://nptel.ac.in	IIT faculty courses across physical, organic, inorganic and analytical chemistry.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Core foundations	Khan Academy Organic Chemistry	https://www.khanacademy.org/science/organic-chemistry	Mechanisms and reaction basics explained visually.
+2. Core UG subjects	NPTEL Chemistry courses	https://nptel.ac.in	Physical, inorganic, organic and analytical chemistry from IIT faculty.
+3. Structure lookup/practice	PubChem + ChemSpider	https://pubchem.ncbi.nlm.nih.gov	Practice interpreting real compound data and structures.
+4. Lab/instrumentation	NPTEL Instrumental Methods of Analysis	https://nptel.ac.in	Core analytical instrumentation (NMR, IR, Mass Spec) theory.
+5. Research prep	arXiv (chem-ph) & Google Scholar	https://scholar.google.com	Reading current literature ahead of thesis/grad applications.
+
+Tools of the Trade
+
+Name	Link	Delivers
+ChemDraw / BIOVIA Draw (free tier)	https://www.perkinelmer.com/category/chemdraw	Draw chemical structures and reaction schemes for lab reports and papers.
+Avogadro	https://avogadro.cc	Free, open-source molecule editor and visualizer.
+Gaussian (institutional access)	https://gaussian.com	Computational chemistry software for quantum chemical calculations.
+PubChem Sketcher	https://pubchem.ncbi.nlm.nih.gov/edit3/index.html	Free in-browser structure drawing tool, no install needed.
+
+Careers & Jobs (Chemistry research/grad-school skills checklist) Recruiters/PhD programs commonly look for: strong lab technique and instrumentation familiarity (NMR/IR/HPLC/GC-MS), research project exposure, scientific writing, and (for grad school) performance in JAM/GATE/GRE Chemistry/NET.
+
+8. IISER Biology
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+NCBI	https://www.ncbi.nlm.nih.gov	Core database for genomics, literature (PubMed) and sequence tools.
+UniProt	https://www.uniprot.org	Comprehensive, freely accessible protein sequence and functional information database.
+iBiology	https://www.ibiology.org	Free video talks and courses from leading biologists on cutting-edge research and techniques.
+Khan Academy — Biology	https://www.khanacademy.org/science/biology	Free structured lessons covering cell biology, genetics, evolution and ecology.
+NPTEL Biology/Life Sciences	https://nptel.ac.in	IIT/IISc faculty courses across molecular biology, genetics, ecology and more.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Core concepts	Khan Academy Biology	https://www.khanacademy.org/science/biology	Builds foundational understanding of cell/molecular biology and genetics.
+2. Core UG subjects	NPTEL Life Sciences	https://nptel.ac.in	Molecular biology, genetics, ecology and evolution courses.
+3. Bioinformatics basics	NCBI BLAST + UniProt	https://www.uniprot.org	Hands-on sequence/protein database and search-tool practice.
+4. Research exposure	iBiology seminars	https://www.ibiology.org	Watch real research talks to understand current directions in the field.
+5. Research prep	PubMed + Google Scholar	https://pubmed.ncbi.nlm.nih.gov	Literature review skills ahead of thesis/grad-school applications.
+
+Tools of the Trade
+
+Name	Link	Delivers
+ImageJ / Fiji	https://imagej.net	Free image analysis software for microscopy data.
+R / RStudio	https://posit.co/products/open-source/rstudio	Statistical analysis of biological/ecological data.
+BLAST	https://blast.ncbi.nlm.nih.gov/Blast.cgi	Sequence comparison/homology search tool.
+MEGA (Molecular Evolutionary Genetics Analysis)	https://www.megasoftware.net	Free software for building phylogenetic trees and evolutionary analysis.
+
+Careers & Jobs (Biology research/grad-school skills checklist) Recruiters/PhD programs commonly look for: lab technique proficiency, basic bioinformatics/statistics (R or Python), research project exposure, scientific writing, and (for grad school) performance in JAM/GATE Life Sciences/NET/CSIR exams.
+
+9. Earth Science
+
+Core Practice / Skill Resources
+
+Name	Link	Delivers
+USGS (United States Geological Survey)	https://www.usgs.gov	Authoritative data on earthquakes, geology, water resources and natural hazards, plus free tools.
+NASA Earth Observatory	https://earthobservatory.nasa.gov	Satellite imagery, data stories and visualizations of Earth system processes.
+NASA Earthdata	https://www.earthdata.nasa.gov	Free access to NASA's full catalog of Earth-observation satellite datasets.
+IRIS (Earthquake Science)	https://www.iris.edu	Seismology data, tools and educational resources.
+NPTEL Earth Sciences/Geology	https://nptel.ac.in	IIT faculty courses in geology, geophysics, oceanography and atmospheric science.
+
+Roadmap / Learning Path
+
+Stage	Name	Link	Delivers
+1. Core foundations	NPTEL Earth Sciences courses	https://nptel.ac.in	Core geology/geophysics/atmospheric science theory from IIT faculty.
+2. Data literacy	NASA Earthdata	https://www.earthdata.nasa.gov	Learn to find and use real satellite/climate datasets.
+3. GIS skills	QGIS tutorials	https://qgis.org	Free GIS software skills — a near-universal requirement in earth science careers.
+4. Remote sensing	NASA ARSET training	https://appliedsciences.nasa.gov/what-we-do/capacity-building/arset	Free NASA-run remote sensing training webinars and certificates.
+5. Research prep	Google Scholar + USGS Publications	https://pubs.usgs.gov	Literature review ahead of thesis/fieldwork/grad applications.
+
+Tools of the Trade
+
+Name	Link	Delivers
+QGIS	https://qgis.org	Free, open-source GIS mapping and spatial analysis software.
+Google Earth Engine	https://earthengine.google.com	Cloud platform for large-scale geospatial/satellite data analysis (free for research/education).
+Python (Rasterio/GeoPandas)	https://geopandas.org	Open-source geospatial data analysis stack in Python.
+USGS Earthquake Hazards tools	https://earthquake.usgs.gov	Real-time seismic data and hazard-mapping tools.
+
+Careers & Jobs (Earth Science skills checklist) Recruiters commonly look for: GIS proficiency (ArcGIS/QGIS), remote sensing experience, fieldwork/sampling exposure, Python or R for geospatial data, and familiarity with major public data portals (USGS, NASA Earthdata).
+
+10. Careers & Jobs — General (shown on every degree's "Careers & Jobs" section, alongside the degree-specific skills checklist)
+Name	Link	Delivers
+LinkedIn Jobs	https://www.linkedin.com/jobs	The largest professional network and job board; also used for networking and recruiter outreach.
+Naukri.com	https://www.naukri.com	India's largest job portal across every industry and experience level.
+Internshala	https://internshala.com	India's leading internship and fresher-job platform.
+Indeed	https://www.indeed.com	Global job aggregator pulling listings from thousands of company sites.
+Unstop	https://unstop.com	Competitions, hackathons and off-campus placement drives for Indian students.
+AmbitionBox	https://www.ambitionbox.com	Company reviews, salary data and interview experiences specific to the Indian job market.
+Glassdoor	https://www.glassdoor.com	Company reviews, salary ranges and interview question banks.
+Wellfound (AngelList Talent)	https://wellfound.com	Job board focused specifically on startups.
+Notes for you (not for the AI)
+Some niche fields (Optometry, Earth Science) have fewer large, famous "practice platforms" than CSE does — that's expected; I've focused those sections on the strongest clinical/reference resources instead of forcing in weak ones.
+CGPA formulas genuinely vary by university in India, which is why the spec asks the AI to build an in-house configurable calculator rather than linking to one specific external tool.
+External links do go stale over time — the "report a broken link" affordance in the prompt is there so you (or visitors) can flag dead links without needing a backend.
+When you're ready to add more degrees (Mechanical, Electrical, ECE, Pharmacy, etc.), just tell me the degree name and I'll research and hand you the same table format to drop straight into the data file.

@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Top Indian Research Institutions</title>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Biryani:wght@200;300;400;600;700;800;900&family=Oswald:wght@200..700&family=Outfit:wght@100..900&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Poppins:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Quicksand:wght@300..700&family=Rethink+Sans:ital,wght@0,400..800;1,400..800&family=Sora:wght@100..800&family=Sulphur+Point:wght@300;400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+   
+    <link rel="stylesheet" href="AVS_BLCK.css">
+  <script src="index.js"></script>
+    <style>
+       
+ .header___123bc45ef7g8 {
+            background-color: #1f1f1f;
+            padding: 10px 20px;
+            position: sticky;
+            top:0px;
+            z-index: 1000;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+
+        .navbar___234ab78cd9e1 {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .nav-list___897ed56df6g7 {
+            list-style-type: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .nav-item___456cd89ef0a2 {
+            margin: 5px 10px;
+        }
+
+        .nav-item___456cd89ef0a2 a {
+            color: #e0e0e0;
+            text-decoration: none;
+            font-size: 1rem;
+            transition: color 0.3s, transform 0.2s;
+            white-space: nowrap;
+        }
+
+        .nav-item___456cd89ef0a2 a:hover {
+            color: #4dabf7;
+            transform: scale(1.05);
+        }
+
+        .hamburger___789fe12ab3c4 {
+            display: none;
+            flex-direction: column;
+            cursor: pointer;
+            gap: 5px;
+        }
+
+        .hamburger___789fe12ab3c4 span {
+            width: 25px;
+            height: 3px;
+            background-color: #e0e0e0;
+            transition: all 0.3s ease;
+        }
+
+        .hamburger___789fe12ab3c4.active___901bc23de5f6 span:nth-child(1) {
+            transform: rotate(45deg) translate(5px, 5px);
+        }
+
+        .hamburger___789fe12ab3c4.active___901bc23de5f6 span:nth-child(2) {
+            opacity: 0;
+        }
+
+        .hamburger___789fe12ab3c4.active___901bc23de5f6 span:nth-child(3) {
+            transform: rotate(-45deg) translate(7px, -7px);
+        }
+
+        .main-content___567ef90bc1d2 {
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .title___678ab12cd3e4 {
+            text-align: center;
+            color: #ffffff;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+        }
+
+        .section___789cd34ef5g6 {
+            margin-bottom: 40px;
+            padding: 60px 25px 25px 25px;
+            background-color: #2020204b;
+            border-radius: 8px;
+            backdrop-filter: blur(40px) ;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .section-title___890fe56ab7c8 {
+            color: #ffffff;
+            margin-bottom: 15px;
+            font-size: 1.8rem;
+        }
+
+        .section-text___901ab78cd9e0 {
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .nav-list___897ed56df6g7 {
+                display: none;
+                flex-direction: column;
+                position: absolute;
+                top: 60px;
+                left: 0;
+                right: 0;
+                background-color: #1f1f1f;
+                padding: 20px;
+                box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+                transform: translateY(-20px);
+                opacity: 0;
+                transition: all 0.3s ease;
+            }
+
+            .nav-list___897ed56df6g7.active___901bc23de5f6 {
+                display: flex;
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+            .nav-item___456cd89ef0a2 {
+                margin: 10px 0;
+            }
+
+            .hamburger___789fe12ab3c4 {
+                display: flex;
+            }
+
+            .main-content___567ef90bc1d2 {
+                padding: 15px;
+            }
+
+            .title___678ab12cd3e4 {
+                font-size: 2rem;
+            }
+
+            .section-title___890fe56ab7c8 {
+                font-size: 1.5rem;
+            }
+
+            .section-text___901ab78cd9e0 {
+                font-size: 0.9rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .title___678ab12cd3e4 {
+                font-size: 1.8rem;
+            }
+
+            .section___789cd34ef5g6 {
+                padding: 37px;
+            }
+
+            .section-title___890fe56ab7c8 {
+                font-size: 1.3rem;
+            }
+
+            .section-text___901ab78cd9e0 {
+                font-size: 0.85rem;
+            }
+        }
+
+        @media (max-width: 360px) {
+            .title___678ab12cd3e4 {
+                font-size: 1.5rem;
+            }
+
+            .section___789cd34ef5g6 {
+                padding: 10px;
+            }
+
+            .section-title___890fe56ab7c8 {
+                font-size: 1.2rem;
+            }
+
+            .section-text___901ab78cd9e0 {
+                font-size: 0.8rem;
+            }
+        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        .section-image {
+            width: 100%;
+            max-width: 600px;
+            height: auto;
+            display: block;
+            margin: 0 auto 20px;
+            border-radius: 8px;
+            object-fit: cover;
+        }
+        @media (max-width: 768px) {
+            .section-image {
+                max-width: 100%;
+                padding: 0 10px;
+            }
+        }
+    </style>
+</head>
+<body  class="zoom-in-effect-38472">
+    
+ <div id="unique-blur-effect-76591" class="unique-blur-effect-76591">
+       
+        <!-- <h3 class="xuniversity-name" style="top:50%;left:50%;">AVSP3</h3> -->
+        <img src="public/AVsU.png" alt="AVSU Logo" class="xuniversity-logo">
+    </div>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+ <div class="university-header">
+        <!-- Left side: Logo and University name -->
+        <div class="logo-container">
+            <div class="icon-container">
+               
+                <img src="public/xx.png" alt="AVSU Logo" class="university-logo">
+                <img src="public/AVsU.png" alt="AVSU Logo" class="university-logo">
+                <img src="public/AVSv.png" alt="AVSU Logo" class="university-logo">
+                 <img src="public/a.png" alt="AVSU Logo" class="university-logo">
+            </div>
+            <div class="university-name">
+                <h2>IATX Edge-AVS &nbsp<span class="material-icons" style="font-size: 20px;">check_circle</span></h2>
+                <h1>By Anand IISERwallah</h1>
+            </div>
+        </div>
+
+      
+
+ <div class="nav-container">
+            <nav class="secondary-nav">
+                <a href="index.html" >Home</a>
+                <a href="TEAM.html" >TEAM</a>
+                <!-- <div class="dropdown">
+                    
+                    <div class="dropdown-menu">
+                        <a href="#">University Profile</a>
+                        <a href="#">History & Heritage</a>
+
+                        class="dropdown-toggle"
+                    </div>
+                </div> -->
+<!--                 
+                <div class="dropdown">
+                    <a href="#" class="dropdown-toggle">Academics</a>
+                    <div class="dropdown-menu">
+                        <a href="#">Faculties & Departments</a>
+                        <a href="#">Programs Offered</a>
+                    </div>
+                </div> -->
+                
+                <a href="AVSU__BLACK_CounsellingHelp.html" >Counselling Help</a>
+                <a href="AVS_Institutes.html" class="active">Institutes</a>
+                <a href="#">IAT 2026</a>
+            </nav>
+        </div>
+</div>
+
+
+
+
+       
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<header class="header___123bc45ef7g8">
+        <nav class="navbar___234ab78cd9e1">
+            <div class="hamburger___789fe12ab3c4" onclick="toggleMenu()">
+                <span></span>
+                <span></span>
+                <span></span>
+            </div>
+            <ul class="nav-list___897ed56df6g7">
+                <li class="nav-item___456cd89ef0a2"><a href="#iisc">IISc Bangalore</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-pune">IISER Pune</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-bhopal">IISER Bhopal</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-mohali">IISER Mohali</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-kolkata">IISER Kolkata</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-thiruvananthapuram">IISER TVM</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-tirupati">IISER Tirupati</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iiser-berhampur">IISER Berhampur</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#cmi">CMI</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iacs">IACS Kolkata</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iit-madras">IIT Madras</a></li>
+                <li class="nav-item___456cd89ef0a2"><a href="#iit-guwahati">IIT Guwahati</a></li>
+            </ul>
+        </nav>
+    </header>
+
+
+
+
+
+
+
+
+
+ <div class="container_56yhj7894hfufu4894rfhf">
+        <div class="text-wheel_56yhj7894hfufu4894rfhf" id="textWheel_56yhj7894hfufu4894rfhf">
+            <div class="text-item_56yhj7894hfufu4894rfhf">IISER Thiruvananthapuram</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Berhampur</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Mohali</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Pune</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Kolkata</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Bhopal</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISER Tirupati</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IISc Bangalore</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">Chennai Mathematical Institute</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">NISER Bhubaneswar</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IACS Kolkata</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Guwahati</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Madras</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Bombay</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Delhi</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Kharagpur</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Kanpur</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IIT Roorkee</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">IAT Exam</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">NEST Exam</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">UPSC Exam</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">JEE Advanced</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">JEE Main</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">GATE Exam</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">CSIR NET</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">TIFR Entrance</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">NEET Exam</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">KVPY Fellowship</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">INSPIRE Scholarship</div>
+<div class="text-item_56yhj7894hfufu4894rfhf">NTSE Exam</div>
+        </div>
+    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <main class="main-content___567ef90bc1d2">
+        <h1 class="title___678ab12cd3e4">Indian Research Institutions</h1>
+        <section id="iisc" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISc Bangalore</h2>
+            <img src="public/institutes/IISC.jpg" alt="IISc Bangalore" class="section-image">
+            <p class="section-text___9
+System: 01ab78cd9e0"><strong>Introduction</strong>: The Indian Institute of Science (IISc), established in 1909 in Bengaluru, Karnataka, is a premier public research university renowned for its excellence in science and engineering education and research. It is one of India’s oldest and most prestigious institutions, fostering cutting-edge research and innovation.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Four-year Bachelor of Science (Research) program</li>
+                <li>B.Tech in Mathematics & Computing</li>
+                <li>M.Tech, M.Sc, Ph.D., and integrated Ph.D. programs in various disciplines</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: For the 2025 academic year, applications for the B.Sc. (Research) program were open from May 1 to June 6, 2025, with selection based on JEE Main, JEE Advanced, IAT, or NEET scores. B.Tech admissions rely on JEE Advanced scores. Counselling sessions for selected candidates occurred in June-July 2025. For more details, visit <a href="https://admissions.iisc.ac.in">admissions.iisc.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Consistently ranked as India’s top university by NIRF and other ranking agencies.</li>
+                <li>Strong research focus with numerous patents and publications.</li>
+                <li>Faculty includes leading scientists and engineers, with collaborations worldwide.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-pune" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Pune</h2>
+            <img src="public/institutes/IISERP.png" alt="IISER Pune" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Established in 2006 in Pune, Maharashtra, the Indian Institute of Science Education and Research (IISER) Pune is dedicated to advancing science education and research. It fosters an interdisciplinary approach, nurturing curiosity and creativity.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in Biology, Chemistry, Physics, and Mathematics</li>
+                <li>PhD programs in multiple disciplines</li>
+                <li>Integrated Ph.D. (iPhD) program</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through the IISER Aptitude Test (IAT) 2025, with applications closed on June 6, 2025. PhD admissions for August 2025 involve interviews scheduled for June 17-19, 2025. Visit <a href="https://www.iiserpune.ac.in">iiserpune.ac.in</a> for updates.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Ranked 42 overall and 29 in research by NIRF 2024.</li>
+                <li>Collaborations with national and international organizations, such as the Balani Group.</li>
+                <li>Offers postdoctoral positions in Data Science and Mathematics.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-bhopal" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Bhopal</h2>
+            <img src="public/institutes/IISERB.jpg" alt="IISER Bhopal" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Founded in 2008 in Bhopal, Madhya Pradesh, IISER Bhopal is a leading institute for science education and research, emphasizing interdisciplinary learning and innovation.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in various sciences</li>
+                <li>New 4-year BS in Economic Sciences (starting 2025-2026)</li>
+                <li>Four-year B.Tech in Chemical Engineering, Data Science & Engineering, and Electrical Engineering & Computer Science</li>
+                <li>M.Sc in Biotechnology, Chemistry, and Mathematics</li>
+                <li>PhD and Integrated Ph.D. programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS and B.Tech admissions are through IAT 2025, with applications closed on June 6, 2025. M.Sc admissions are via Centralized Counselling for Admissions (CCMN). PhD applications opened on May 13, 2025, with deadlines in June. Visit <a href="https://www.iiserb.ac.in">iiserb.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Faculty received INSA Associate Fellows and Young Associate awards in 2025.</li>
+                <li>Research highlights include studies on tactile sensing and environmental pollutants.</li>
+                <li>Median package of INR 9 LPA for BS and INR 14.5 LPA for BS-MS (NIRF 2025).</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-mohali" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Mohali</h2>
+            <img src="public/institutes/IISERM.jpg" alt="IISER Mohali" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Established in 2007 in Mohali, Punjab, IISER Mohali is known for its rigorous academic programs and strong research focus in basic sciences.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in various sciences</li>
+                <li>PhD programs in Biological, Chemical, Physical, Earth, and Environmental Sciences</li>
+                <li>Integrated Ph.D. program</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through IAT 2025, with the exam held on May 25, 2025. PhD admissions for January 2025 are open, requiring fellowships like CSIR-UGC-JRF. A Summer Research Program is available for 2025. Visit <a href="https://www.iisermohali.ac.in">iisermohali.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Faculty accolades include publications in Nature Communications and Dalton Transactions (2025).</li>
+                <li>Strong interdisciplinary research environment.</li>
+                <li>Summer Research Program for BSc and MSc students from May 15 to July 22, 2025.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-kolkata" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Kolkata</h2>
+            <img src="public/institutes/IISERK.jpg" alt="IISER Kolkata" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Founded in 2006 in Mohanpur, West Bengal, IISER Kolkata is a leading institute for science education and research, known for its interdisciplinary approach.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in various sciences</li>
+                <li>New 5-year BS-MS in Computational and Data Sciences (starting 2025-2026)</li>
+                <li>PhD and Integrated Ph.D. programs</li>
+                <li>M.Sc programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through IAT 2025, with applications closed on June 6, 2025. PhD and M.Sc admissions have specific application portals. Visit <a href="https://www.iiserkol.ac.in">iiserkol.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Ranked 40 in research and 43 overall by NIRF 2023.</li>
+                <li>Unique programs like BS-MS in Computational and Data Sciences.</li>
+                <li>Four research centers, including the Centre of Excellence in Space Sciences India.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-thiruvananthapuram" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Thiruvananthapuram</h2>
+            <img src="public/institutes/IISERTVM.jpg" alt="IISER Thiruvananthapuram" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Established in 2008 in Vithura, Kerala, IISER Thiruvananthapuram (IISER TVM) is dedicated to scientific research and education, with a focus on interdisciplinary learning.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in Biology, Chemistry, Physics, and Mathematics</li>
+                <li>M.Sc programs in Biology, Chemistry, Mathematics, and Physics</li>
+                <li>PhD and Integrated Ph.D. programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through IAT 2025, with the first admission list expected in July 2025. PhD admissions for January 2025 involve interviews. Visit <a href="https://www.iisertvm.ac.in">iisertvm.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Offers scholarships like the PM-Vidyalaxmi Scheme for education loans.</li>
+                <li>Faculty received the CRSI Bronze Medal in 2025.</li>
+                <li>State-of-the-art facilities, including a well-stocked library and modern labs.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-tirupati" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Tirupati</h2>
+            <img src="public/institutes/IISERTPT.jpg" alt="IISER Tirupati" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Founded in 2015 in Tirupati, Andhra Pradesh, IISER Tirupati is a growing institute focused on integrating teaching with state-of-the-art research.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in various sciences</li>
+                <li>New 4-year BS in Economic and Statistical Sciences (starting 2025-2026)</li>
+                <li>PhD and Integrated Ph.D. programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through IAT 2025, held on May 25, 2025. PhD admissions for August 2025 are open, with specific eligibility criteria. Visit <a href="https://www.iisertirupati.ac.in">iisertirupati.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>New BS in Economic and Statistical Sciences is unique among IISERs.</li>
+                <li>Modern research laboratories and computational facilities.</li>
+                <li>National fellowships available for ST students pursuing Ph.D. courses.</li>
+            </ul></p>
+        </section>
+
+        <section id="iiser-berhampur" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IISER Berhampur</h2>
+            <img src="public/institutes/IISERBPR.jpg" alt="IISER Berhampur" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Established in 2016 in Berhampur, Odisha, IISER Berhampur is a young institute gaining recognition for its research and educational excellence in basic sciences.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Five-year BS-MS dual degree program in various sciences</li>
+                <li>PhD and Integrated Ph.D. programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: BS-MS admissions are through IAT 2025, with applications available in April 2025 and the exam in June 2025. PhD admissions for August 2025 are open. Visit <a href="https://www.iiserbpr.ac.in">iiserbpr.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>State-of-the-art laboratories and a vibrant academic community.</li>
+                <li>Focus on fundamental sciences with hands-on research opportunities.</li>
+                <li>Engagement opportunities like Project Scientist and JRF positions in 2025.</li>
+            </ul></p>
+        </section>
+
+        <section id="cmi" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">Chennai Mathematical Institute (CMI)</h2>
+            <img src="public/institutes/CMI.jpg" alt="CMI" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Founded in 1989 in Chennai, Tamil Nadu, Chennai Mathematical Institute (CMI) is a center of excellence for teaching and research in mathematical sciences, recognized as a deemed university since 2006.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>B.Sc. (Hons) in Mathematics and Computer Science</li>
+                <li>B.Sc. (Hons) in Mathematics and Physics</li>
+                <li>M.Sc. in Mathematics, Computer Science, and Data Science</li>
+                <li>Ph.D. programs in Mathematics and Computer Science</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: Applications for August 2025 closed on April 15, 2025. Admission is through a written entrance exam conducted by CMI. The 2025-2026 Information Brochure is available at <a href="https://www.cmi.ac.in">cmi.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Renowned for research in algebraic geometry and moduli of bundles.</li>
+                <li>Rigorous curriculum bridging teaching and research.</li>
+                <li>Partnerships with institutions like BIRS and the Dr. F.C. Kohli Centre of Excellence.</li>
+            </ul></p>
+        </section>
+
+        <section id="iacs" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IACS Kolkata</h2>
+            <img src="public/institutes/IACS.jpg" alt="IACS Kolkata" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: The Indian Association for the Cultivation of Science (IACS), established in 1876 in Kolkata, West Bengal, is Asia’s oldest scientific research institute, famous for the Raman Effect discovery by C.V. Raman.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>Integrated Bachelor's-Master's Program in Science</li>
+                <li>Master's/Integrated Master's-Ph.D. Program in Science</li>
+                <li>PhD programs in Chemical, Biological, and Physical Sciences</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: Applications for 2025 closed on May 30, 2025, with entrance tests (MPST and UPST) on June 8, 2025. Shortlisted candidates are called for interviews. Visit <a href="https://www.iacs.res.in">iacs.res.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Produced Nobel Prize winner C.V. Raman for the Raman Effect.</li>
+                <li>Focus on fundamental research in basic sciences.</li>
+                <li>Hosts events like the Introductory School on Conformal Field Theories in August 2025.</li>
+            </ul></p>
+        </section>
+
+        <section id="iit-madras" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IIT Madras</h2>
+            <img src="public/institutes/IITM.png" alt="IIT Madras" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Indian Institute of Technology Madras (IIT Madras), established in 1959 in Chennai, Tamil Nadu, is a leading public technical and research university known for its excellence in engineering and science.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>B.Tech programs in various engineering disciplines</li>
+                <li>B.Sc. in Data Science and Applications, and Electronic Systems</li>
+                <li>Integrated M.Tech, M.Sc, and PhD programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: B.Tech admissions are through JEE Advanced. BS program applications for September 2025 are open. PhD and M.S. (by Research) applications for July 2025 opened on November 11, 2024. Visit <a href="https://www.iitm.ac.in">iitm.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Ranked #1 in Engineering by NIRF 2024.</li>
+                <li>Strong research focus with numerous patents and publications.</li>
+                <li>Offers scholarships and international collaborations for student exchanges.</li>
+            </ul></p>
+        </section>
+
+        <section id="iit-guwahati" class="section___789cd34ef5g6">
+            <h2 class="section-title___890fe56ab7c8">IIT Guwahati</h2>
+            <img src="public/institutes/IITGWT.jpg" alt="IIT Guwahati" class="section-image">
+            <p class="section-text___901ab78cd9e0"><strong>Introduction</strong>: Indian Institute of Technology Guwahati (IIT Guwahati), established in 1994 in Guwahati, Assam, is a premier institute known for its contributions to engineering, technology, and science education.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Programs Offered</strong>:
+            <ul>
+                <li>B.Tech programs in various engineering disciplines</li>
+                <li>New 4-year BS in Biomedical Science and Engineering (starting July 2025)</li>
+                <li>M.Tech, M.Des, MS(R), MA, and PhD programs</li>
+            </ul></p>
+            <p class="section-text___901ab78cd9e0"><strong>Admission Details (2025)</strong>: B.Tech admissions are through JEE Advanced. BS program admissions for July 2025 require IAT 2025 scores. PhD and other program applications are open for July 2025. Visit <a href="https://www.iitg.ac.in">iitg.ac.in</a>.</p>
+            <p class="section-text___901ab78cd9e0"><strong>Notable Features</strong>:
+            <ul>
+                <li>Ranked 7 in Engineering and 9 overall by NIRF 2024.</li>
+                <li>Offers fellowships like Priyakrishna and Monisha Bhattacharya for MTech students.</li>
+                <li>Home to the first research park in Northeast India.</li>
+            </ul></p>
+        </section>
+    </main>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <script>
+        function toggleMenu() {
+            const navList = document.querySelector('.nav-list___897ed56df6g7');
+            const hamburger = document.querySelector('.hamburger___789fe12ab3c4');
+            navList.classList.toggle('active___901bc23de5f6');
+            hamburger.classList.toggle('active___901bc23de5f6');
+        }
+    </script>
+
+
+
+
+
+
+
+
+
+
+
+
+    <script>
+       // Navigation scroll functionality
+document.querySelector('#iisc-link').addEventListener('click', () => {
+   document.querySelector('#iisc').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.querySelector('#iiser-link').addEventListener('click', () => {
+   document.querySelector('#iiser').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.querySelector('#cmi-link').addEventListener('click', () => {
+   document.querySelector('#cmi').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.querySelector('#iacs-link').addEventListener('click', () => {
+   document.querySelector('#iacs').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.querySelector('#iit-madras-link').addEventListener('click', () => {
+   document.querySelector('#iit-madras').scrollIntoView({ behavior: 'smooth' });
+});
+
+document.querySelector('#iit-guwahati-link').addEventListener('click', () => {
+   document.querySelector('#iit-guwahati').scrollIntoView({ behavior: 'smooth' });
+});
+
+// Mobile hamburger menu functionality
+const hamburger = document.querySelector('.hamburger_zxc123vbn456');
+const navMenu = document.querySelector('.nav_menu_78wqer456tyu');
+
+hamburger.addEventListener('click', () => {
+   navMenu.classList.toggle('active');
+});
+
+// Close mobile menu when clicking on nav items
+document.querySelectorAll('.nav_item_12dfgh789mnb').forEach(item => {
+   item.addEventListener('click', () => {
+       navMenu.classList.remove('active');
+   });
+});
+
+// Close mobile menu when clicking outside
+document.addEventListener('click', (e) => {
+   if (!hamburger.contains(e.target) && !navMenu.contains(e.target)) {
+       navMenu.classList.remove('active');
+   }
+});
+
+// Smooth scroll offset for fixed navbar
+window.addEventListener('scroll', () => {
+   const navbar = document.querySelector('.navbar_237449o0ght678494');
+   if (window.scrollY > 50) {
+       navbar.style.backgroundColor = 'rgba(30, 30, 30, 0.95)';
+   } else {
+       navbar.style.backgroundColor = '#1E1E1E';
+   }
+});
+    </script>
+
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+    const header = document.querySelector('.header___123bc45ef7g8');
+    
+    // Store the original position style
+    const originalPosition = header.style.position || 'relative';
+    
+    // Function to handle scroll behavior
+    const handleScroll = () => {
+        if (window.scrollY > 0) {
+            header.style.position = 'fixed';
+            header.style.top = '0';
+            header.style.width = '100%';
+            header.style.boxShadow = '0 2px 5px rgba(0, 0, 0, 0.2)';
+        } else {
+            header.style.position = originalPosition;
+            header.style.top = '0px';
+            header.style.width = '';
+            header.style.boxShadow = '0 2px 5px rgba(0, 0, 0, 0.2)';
+        }
+    };
+
+    // Add scroll event listener
+    window.addEventListener('scroll', handleScroll);
+
+    // Handle initial state
+    handleScroll();
+});
+</script>
+</body>
+</html>
