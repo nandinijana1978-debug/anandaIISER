@@ -1,0 +1,669 @@
+import { useState } from 'react';
+import { AnimatedCounter } from './AnimatedCounter';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Award,
+  Check,
+  ChevronDown,
+  Compass,
+  Eye,
+  GraduationCap,
+  ListVideo,
+  Mail,
+  Users,
+} from 'lucide-react';
+import {
+  CHANNEL,
+  CHANNEL_STATS,
+  HERO_HIGHLIGHTS,
+  OTHER_VIDEOS,
+} from '../data/channelData';
+import { BRAND_INFO } from '../data/iatxPortalData';
+import { THEME_CLASSES } from '../theme/cardTheme';
+import {
+  GreenUpArrowCircle,
+  YouTubeLogo,
+  YouTubeMonoIcon,
+  YouTubeShortsMark,
+} from './YouTubeIcons';
+
+interface HeroSectionProps {
+  onOpenCounselling: () => void;
+  onOpenCollegeSpace: () => void;
+  onExploreVideos: () => void;
+  onOpenOtherVideos: () => void;
+  onSelectPillar: (pillar: 'admissions' | 'campus' | 'datascience') => void;
+}
+
+function CspAuroraBackdrop({
+  idPrefix,
+  watermarkText = 'CSP',
+  watermarkClass = 'text-[44px] right-3 bottom-1 opacity-30',
+}: {
+  idPrefix: string;
+  watermarkText?: string;
+  watermarkClass?: string;
+}) {
+  const waveId = `${idPrefix}Wave`;
+  const blueId = `${idPrefix}Blue`;
+  const pinkId = `${idPrefix}Pink`;
+  const orangeId = `${idPrefix}Orange`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit] bg-[#0b0b0d]"
+    >
+      {watermarkText && (
+        <span
+          className={`absolute font-display font-black tracking-[-0.06em] text-[#fafafa] leading-none select-none ${watermarkClass}`}
+        >
+          {watermarkText}
+        </span>
+      )}
+      <svg
+        viewBox="0 0 400 250"
+        preserveAspectRatio="none"
+        className="absolute inset-0 w-full h-full"
+      >
+        <defs>
+          <radialGradient id={blueId} cx="28%" cy="76%" r="54%">
+            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.92" />
+            <stop offset="55%" stopColor="#6366f1" stopOpacity="0.52" />
+            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={pinkId} cx="62%" cy="84%" r="54%">
+            <stop offset="0%" stopColor="#ec4899" stopOpacity="0.94" />
+            <stop offset="55%" stopColor="#f43f5e" stopOpacity="0.58" />
+            <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={orangeId} cx="88%" cy="96%" r="45%">
+            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.96" />
+            <stop offset="60%" stopColor="#f97316" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={waveId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.88" />
+            <stop offset="38%" stopColor="#7c3aed" stopOpacity="0.88" />
+            <stop offset="72%" stopColor="#ec4899" stopOpacity="0.94" />
+            <stop offset="100%" stopColor="#fb923c" stopOpacity="0.96" />
+          </linearGradient>
+        </defs>
+        <path
+          d="M-20 154 C 48 112, 100 118, 154 150 C 206 178, 262 122, 326 140 C 366 150, 392 132, 420 118 L420 265 L-20 265 Z"
+          fill={`url(#${waveId})`}
+          opacity="0.72"
+          style={{ filter: 'blur(18px)' }}
+        />
+        <rect
+          x="0"
+          y="85"
+          width="400"
+          height="165"
+          fill={`url(#${blueId})`}
+          style={{ mixBlendMode: 'screen' }}
+        />
+        <rect x="0" y="102" width="400" height="148" fill={`url(#${pinkId})`} />
+        <rect x="0" y="126" width="400" height="124" fill={`url(#${orangeId})`} />
+        <path
+          d="M-10 202 C 54 158, 112 220, 178 186 C 242 154, 294 208, 356 168 C 378 152, 396 158, 412 150 L412 260 L-10 260 Z"
+          fill={`url(#${waveId})`}
+          opacity="0.9"
+          style={{ filter: 'blur(6px)' }}
+        />
+      </svg>
+    </div>
+  );
+}
+
+function HighlightIcon({ id }: { id: string }) {
+  const boxClass =
+    'w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl bg-white/[0.04] border border-white/[0.1] flex items-center justify-center shrink-0 text-zinc-200';
+  const iconClass = 'w-4 h-4 sm:w-5 sm:h-5';
+
+  switch (id) {
+    case 'views':
+      return (
+        <span className={boxClass}>
+          <Eye className={iconClass} aria-hidden="true" />
+        </span>
+      );
+    case 'subs':
+      return (
+        <span className={boxClass}>
+          <Users className={iconClass} aria-hidden="true" />
+        </span>
+      );
+    case 'nsicgp-mentored':
+      return (
+        <span className={boxClass}>
+          <GraduationCap className={`${iconClass} text-emerald-400`} aria-hidden="true" />
+        </span>
+      );
+    case 'nsicgp-admitted':
+      return (
+        <span className={boxClass}>
+          <Award className={`${iconClass} text-emerald-400`} aria-hidden="true" />
+        </span>
+      );
+    default:
+      return (
+        <span className={boxClass}>
+          <Users className={iconClass} aria-hidden="true" />
+        </span>
+      );
+  }
+}
+
+export function HeroSection({
+  onOpenCounselling,
+  onOpenCollegeSpace,
+  onExploreVideos,
+  onOpenOtherVideos,
+  onSelectPillar,
+}: HeroSectionProps) {
+  const [imgError, setImgError] = useState(false);
+  const [bannerError, setBannerError] = useState(false);
+  const [shortsExpanded, setShortsExpanded] = useState(false);
+
+  const { lifetime, formats } = CHANNEL_STATS;
+
+  return (
+    <section
+      id="top"
+      className={`${THEME_CLASSES.heroSectionBg} border-b border-white/[0.06]`}
+    >
+      <div className={`${THEME_CLASSES.container} pt-6 pb-10 sm:pt-10 sm:pb-14 lg:pt-0 lg:pb-0`}>
+        {/* Desktop viewport-fitted opening frame */}
+        <div className="lg:min-h-[calc(100svh-74px)] lg:flex lg:items-center lg:py-6 xl:py-8">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-10 xl:gap-12 items-stretch lg:items-center">
+            {/* Mobile-Only Glassmorphic Channel Snapshot Card */}
+            <div className="order-2 lg:hidden mobile-glass-card p-4 space-y-3.5">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative w-[124px] sm:w-[144px] aspect-[16/9] rounded-[10px] overflow-hidden border border-white/15 bg-zinc-900 shrink-0">
+                  {!bannerError ? (
+                    <img
+                      src={CHANNEL.snapshotBannerUrl}
+                      alt="Anand IISERwallah channel branding banner"
+                      referrerPolicy="no-referrer"
+                      onError={() => setBannerError(true)}
+                      className="w-full h-full object-cover object-center"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-zinc-900">
+                      <YouTubeLogo className="w-10 h-7" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <YouTubeLogo className="w-5 h-3.5 shrink-0" />
+                    <h2 className="font-display text-base sm:text-lg font-bold tracking-tight text-white truncate">
+                      {CHANNEL.name}
+                    </h2>
+                  </div>
+                  <p className="text-[12.5px] font-medium text-zinc-400 truncate">
+                    by {CHANNEL.creatorName}
+                  </p>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="font-display text-[32px] font-bold text-white tabular-nums leading-none">
+                      <AnimatedCounter valueStr={lifetime.netSubscribers} />
+                    </span>
+                    <GreenUpArrowCircle className="w-6 h-6 shrink-0" />
+                    <span className="text-[11px] font-mono text-zinc-400 leading-tight">
+                      subscribers
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 items-start">
+                <button
+                  type="button"
+                  onClick={() => onSelectPillar('admissions')}
+                  className="mobile-glass-tile flex flex-col gap-1.5 p-3 text-left cursor-pointer"
+                >
+                  <div className="flex items-center justify-between">
+                    <YouTubeShortsMark className="w-4 h-4 shrink-0" />
+                    <span className="font-mono text-[10px] text-zinc-400">152 Shorts</span>
+                  </div>
+                  <span className="font-display text-xl font-bold text-white tabular-nums leading-tight">
+                    {formats.shorts.views}
+                  </span>
+                  <span className="text-[11px] text-zinc-300 leading-tight">
+                    views · <strong className="text-white font-semibold">{formats.shorts.shareLabel}</strong> reach
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenCollegeSpace}
+                  className="group relative overflow-hidden rounded-[14px] flex flex-col gap-1.5 p-3 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all"
+                >
+                  <CspAuroraBackdrop
+                    idPrefix="heroMobileTileCsp"
+                    watermarkClass="text-[42px] right-2.5 bottom-1.5 opacity-25"
+                  />
+                  <div className="relative z-10 flex items-center justify-between">
+                    <Compass className="w-4 h-4 text-blue-200 shrink-0" aria-hidden="true" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-white/80 shrink-0" aria-hidden="true" />
+                  </div>
+                  <span className="relative z-10 font-display text-[17px] font-bold text-white leading-tight drop-shadow-sm">
+                    College Space
+                  </span>
+                  <span className="relative z-10 text-[11px] font-mono font-semibold text-white/85 leading-tight drop-shadow-sm">
+                    CSP · Free Hub
+                  </span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenOtherVideos}
+                className="btn-quick-green-pill w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px]"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-6 h-6 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0">
+                    <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
+                  </span>
+                  <span className="text-xs font-semibold text-white truncate">
+                    Other Videos Archive ({OTHER_VIDEOS.length})
+                  </span>
+                </div>
+                <ArrowUpRight className="w-4 h-4 text-zinc-300 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* Left Column: Hero Headline, Enlarged White Proof Stats & Primary Actions */}
+            <div className="order-1 lg:order-none lg:col-span-7 flex flex-col justify-center gap-4 sm:gap-5 lg:gap-6">
+              <div className="space-y-3 sm:space-y-4 lg:space-y-4">
+                {/* Quiet unboxed eyebrow line */}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-medium text-zinc-400">
+                  <span className="w-6 h-6 rounded-full overflow-hidden border border-white/20 bg-zinc-900 flex items-center justify-center shrink-0">
+                    {!imgError ? (
+                      <img
+                        src={CHANNEL.portraitUrl}
+                        alt={`${CHANNEL.creatorName} portrait`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setImgError(true)}
+                        className="w-full h-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="font-display text-[9px] font-bold text-white">
+                        AJ
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-zinc-100 font-semibold">
+                    {BRAND_INFO.platformName}
+                    {BRAND_INFO.trademark}
+                  </span>
+                  <span aria-hidden="true" className="text-zinc-600">·</span>
+                  <span>{BRAND_INFO.byline}</span>
+                  <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">·</span>
+                  <span className="hidden sm:inline">{CHANNEL.institution}</span>
+                </div>
+
+                {/* Mobile Compact Headline */}
+                <h1 className="lg:hidden font-display font-bold tracking-[-0.035em] text-[clamp(2.1rem,8.2vw,2.9rem)] leading-[1.04] [text-wrap:balance]">
+                  <span className="text-white block">Student Support &amp; IISER</span>
+                  <span className="text-zinc-500 block">Guidance for Aspirants &amp; Undergrads.</span>
+                </h1>
+
+                {/* Desktop Full Two-Tone Display Headline */}
+                <h1 className="hidden lg:block font-display font-bold tracking-[-0.03em] lg:text-[clamp(2.3rem,3.5vw,3.55rem)] lg:leading-[1.05] [text-wrap:balance]">
+                  <span className="text-white block">Student support &amp; IISER guidance</span>
+                  <span className="text-zinc-500 block">built for aspirants &amp; undergrads.</span>
+                </h1>
+
+                {/* Headline Proof Copy keeping YouTube + NSICGP numbers intact while highlighting student platform */}
+                <p className="text-[15px] sm:text-[16px] xl:text-[17px] leading-[1.7] text-zinc-400 max-w-[60ch]">
+                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                    <AnimatedCounter valueStr={lifetime.totalViewsShort} />
+                  </span>{' '}
+                  cumulative YouTube audience reach,{' '}
+                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                    <AnimatedCounter valueStr="35+" />
+                  </span>{' '}
+                  students mentored in NSICGP, and{' '}
+                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                    <AnimatedCounter valueStr="20+" />
+                  </span>{' '}
+                  admitted into the 7 IISERs — supporting IAT/NEST aspirants, parents, and undergraduate degree explorers across India.
+                </p>
+
+                {/* Brand & Platform Offering Positioning Line */}
+                <p className="hidden lg:block text-[13.5px] text-zinc-400 leading-snug max-w-[64ch]">
+                  <span className="font-mono text-xs text-zinc-500 mr-2">On IATX Edge™</span>
+                  <span className="text-zinc-200">
+                    <strong className="text-emerald-400 font-semibold">Free:</strong> 9 College Space degrees, CGPA calc, 12-campus directory &amp; videos · <strong className="text-white font-semibold">Paid Guide:</strong> NSICGP (seasonal)
+                  </span>
+                </p>
+              </div>
+
+              {/* Unified Equal-Size Hero CTA Dock + Quiet Contact Strip */}
+              <div className="pt-1 lg:pt-0 space-y-3">
+                <div className="w-full max-w-[590px] p-1.5 rounded-[24px] sm:rounded-full bg-white/[0.03] border border-white/[0.09] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onOpenCounselling}
+                    className={`group ${THEME_CLASSES.heroSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
+                  >
+                    <Check
+                      className="relative z-10 w-3.5 h-3.5 text-emerald-700 shrink-0"
+                      strokeWidth={2.8}
+                      aria-hidden="true"
+                    />
+                    <span className="relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold text-[#09090B] tracking-tight whitespace-nowrap truncate">
+                      Counselling Help
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenCollegeSpace}
+                    className={`group ${THEME_CLASSES.studioHalftoneSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300`}
+                  >
+                    <span
+                      className={`relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                    >
+                      College Space
+                    </span>
+                    <ArrowRight
+                      className="relative z-10 w-3.5 h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onExploreVideos}
+                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
+                  >
+                    <YouTubeLogo className="relative z-10 w-4 h-3 shrink-0" />
+                    <span
+                      className={`relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                    >
+                      Video Guides
+                    </span>
+                  </button>
+                </div>
+
+                {/* Minimal Icon & Generic Enquiry Row */}
+                <div className="flex items-center justify-start gap-2 pl-1">
+                  <a
+                    href={CHANNEL.channelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open Anand IISERwallah on YouTube"
+                    title="Watch on YouTube"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] lg:bg-transparent lg:border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 lg:text-zinc-400 hover:text-red-500 transition-colors"
+                  >
+                    <YouTubeMonoIcon className="w-4 h-3" />
+                  </a>
+                  <a
+                    href={`mailto:${CHANNEL.email}?subject=IATX%20Edge%20Student%20Enquiry`}
+                    aria-label="Email general enquiries"
+                    title="General enquiries"
+                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] lg:bg-transparent lg:border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 lg:text-zinc-400 hover:text-white transition-colors"
+                  >
+                    <Mail className="w-4 h-4" aria-hidden="true" />
+                  </a>
+                  <span className="text-[11px] xl:text-xs font-mono text-zinc-500 pl-0.5 truncate">
+                    {CHANNEL.email}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Right Column: Smoked Glassmorphic Platform & YouTube Card */}
+            <div className="hidden lg:flex lg:col-span-5">
+              <div className="glass-profile-card w-full p-5 flex flex-col justify-between gap-3.5">
+                {/* Top Meta Strip (338 published is neutral white/zinc, NOT green) */}
+                <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-white/[0.07]">
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-300">
+                    <YouTubeLogo className="w-5 h-3.5 shrink-0" />
+                    <span>Platform &amp; Channel Snapshot</span>
+                  </span>
+                  <span className="font-mono text-xs font-semibold text-zinc-200 tabular-nums">
+                    <AnimatedCounter valueStr={String(lifetime.publishedTotal)} /> published
+                  </span>
+                </div>
+
+                {/* Rectangular Channel Branding Box (10px radius), Channel Name, BIG White Subscriber Count */}
+                <div className="flex flex-col items-center text-center py-0.5">
+                  <div className="w-full max-w-[248px] aspect-[16/9] rounded-[10px] overflow-hidden border border-white/15 bg-zinc-900 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.85)]">
+                    {!bannerError ? (
+                      <img
+                        src={CHANNEL.snapshotBannerUrl}
+                        alt="Anand IISERwallah channel branding banner"
+                        referrerPolicy="no-referrer"
+                        onError={() => setBannerError(true)}
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-zinc-900">
+                        <YouTubeLogo className="w-10 h-7" />
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Channel Name (smaller than subscriber count!) */}
+                  <h2 className="mt-2.5 font-display text-lg xl:text-[19px] font-bold tracking-tight text-white leading-tight">
+                    {CHANNEL.name}
+                  </h2>
+                  <p className="text-[12px] font-medium text-zinc-400 mt-0.5">
+                    {CHANNEL.creatorName}
+                  </p>
+
+                  {/* HERO SUBSCRIBER COUNT: Bigger than channel name, WHITE, with green circular transparent-up-arrow icon on the right */}
+                  <div className="mt-3 flex items-center justify-center gap-2.5">
+                    <span className="font-display text-[40px] xl:text-[46px] font-extrabold text-white tracking-[-0.03em] tabular-nums leading-none">
+                      <AnimatedCounter valueStr={lifetime.netSubscribers} />
+                    </span>
+                    <GreenUpArrowCircle className="w-8 h-8 xl:w-9 xl:h-9 shrink-0" />
+                  </div>
+                  <p className="mt-1.5 text-[11.5px] font-mono text-zinc-400">
+                    net subscribers
+                    <span aria-hidden="true" className="mx-1.5 text-zinc-600">·</span>
+                    <span className="text-white font-semibold tabular-nums">
+                      {lifetime.totalViews}
+                    </span>{' '}
+                    total views
+                  </p>
+                </div>
+
+                {/* Format Breakdown Tiles (White counts, neutral % labels) */}
+                <div className="pt-3 border-t border-white/[0.07] space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span>Format Breakdown</span>
+                    <span className="font-mono">Lifetime</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 items-start">
+                    {/* Shorts Tile */}
+                    <div className="glass-tile p-3 flex flex-col justify-between gap-2 transition-colors hover:border-white/25">
+                      <button
+                        type="button"
+                        onClick={() => onSelectPillar('admissions')}
+                        className="group space-y-1.5 text-left cursor-pointer w-full"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-zinc-200">
+                            <YouTubeShortsMark className="w-3.5 h-3.5 shrink-0" />
+                            <span>Shorts</span>
+                          </span>
+                          <ArrowUpRight
+                            className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <span className="font-display text-2xl font-bold text-white tabular-nums block leading-tight">
+                          {formats.shorts.views}
+                        </span>
+                        <span className="text-[11px] text-zinc-400 block leading-tight">
+                          views · <strong className="text-zinc-200 font-semibold">{formats.shorts.shareLabel}</strong> of reach
+                        </span>
+                      </button>
+
+                      <div className="pt-2 border-t border-white/[0.08]">
+                        <button
+                          type="button"
+                          aria-expanded={shortsExpanded}
+                          onClick={() => setShortsExpanded((prev) => !prev)}
+                          className="w-full flex items-center justify-between gap-1 text-[10px] font-mono text-zinc-300 hover:text-white cursor-pointer py-0.5"
+                        >
+                          <span>152 uploads</span>
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
+                              shortsExpanded ? 'rotate-180' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                            shortsExpanded
+                              ? 'grid-rows-[1fr] opacity-100 mt-1.5'
+                              : 'grid-rows-[0fr] opacity-0'
+                          }`}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="text-[10.5px] leading-[1.45] text-zinc-300">
+                              Peak Short: <span className="text-white font-semibold tabular-nums">28,581</span> views · Best stayed: <span className="text-white font-semibold tabular-nums">92.2%</span>.
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* College Space Access Tile with Aurora Border & Background Highlight */}
+                    <button
+                      type="button"
+                      onClick={onOpenCollegeSpace}
+                      className="group relative overflow-hidden rounded-[14px] p-3 flex flex-col justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5"
+                    >
+                      <CspAuroraBackdrop
+                        idPrefix="heroCardTileCsp"
+                        watermarkClass="text-[48px] right-2.5 bottom-7 opacity-25"
+                      />
+
+                      <div className="relative z-10 space-y-1.5 w-full">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-white/90">
+                            <Compass className="w-3.5 h-3.5 text-blue-200 shrink-0" aria-hidden="true" />
+                            <span>Free Hub</span>
+                          </span>
+                          <ArrowUpRight
+                            className="w-3.5 h-3.5 text-white/80 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <span className="font-display text-[19px] font-bold text-white block leading-tight tracking-tight drop-shadow-sm">
+                          College Space
+                        </span>
+                        <span className="text-[11px] font-mono font-semibold text-white/85 block leading-tight drop-shadow-sm">
+                          CSP · Workspace
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 pt-2 mt-0.5 border-t border-white/[0.18] w-full flex items-center justify-between gap-1 text-[10.5px] font-mono text-white font-semibold drop-shadow-sm">
+                        <span>Open Resource Hub</span>
+                        <ArrowRight
+                          className="w-3 h-3 text-white transition-transform duration-150 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Glassmorphic Quick Archive Trigger */}
+                <button
+                  type="button"
+                  onClick={onOpenOtherVideos}
+                  className="group btn-quick-green-pill w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px]"
+                >
+                  <div className="flex items-center gap-3 min-w-0 text-left">
+                    <span className="w-7 h-7 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(255,255,255,0.18)]">
+                      <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-[13.5px] font-semibold text-white block leading-tight">
+                        Other Videos Archive ({OTHER_VIDEOS.length})
+                      </span>
+                      <span className="text-[10.5px] text-zinc-300/85 block truncate mt-0.5">
+                        Titles, topics &amp; direct YouTube links
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowUpRight
+                    className="w-4 h-4 text-zinc-300 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                    aria-hidden="true"
+                  />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Lifetime KPI Strip — Compact scrollable strip on mobile, 4-col grid on desktop */}
+        <div className="mt-7 sm:mt-14 lg:mt-0 pt-5 sm:pt-8 lg:py-10 border-t border-white/[0.06]">
+          <div className="flex items-center justify-between mb-2.5 sm:hidden text-[11px] text-zinc-500">
+            <span className="font-medium text-zinc-300">Mentorship &amp; Reach</span>
+            <span className="font-mono">Swipe →</span>
+          </div>
+
+          <div className="flex overflow-x-auto no-scrollbar smooth-horizontal-scroll snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1.5 -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid-cols-4">
+            {HERO_HIGHLIGHTS.map((item) => (
+              <div
+                key={item.id}
+                className="obsidian-card obsidian-card-interactive w-[68vw] max-w-[232px] shrink-0 snap-start sm:w-auto sm:max-w-none p-3.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3"
+              >
+                <div className="space-y-2 sm:space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <HighlightIcon id={item.id} />
+                    <span className="text-[10px] sm:text-[11px] font-mono text-zinc-500 text-right leading-tight">
+                      {item.unit}
+                    </span>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5 sm:gap-2">
+                      <span
+                        className={`font-display text-2xl sm:text-[34px] font-bold tabular-nums tracking-tight leading-none ${
+                          item.id === 'nsicgp-mentored' || item.id === 'nsicgp-admitted'
+                            ? 'text-emerald-400'
+                            : 'text-white'
+                        }`}
+                      >
+                        {item.metric}
+                      </span>
+                      {item.id === 'subs' && (
+                        <GreenUpArrowCircle className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+                      )}
+                    </div>
+                    <h3 className="mt-1.5 sm:mt-2 font-display text-[13px] sm:text-[14.5px] font-semibold text-zinc-200 leading-snug">
+                      {item.label}
+                    </h3>
+                  </div>
+                </div>
+                <p className="text-[11.5px] sm:text-[12.5px] text-zinc-400 leading-snug sm:leading-relaxed">
+                  {item.sublabel}
+                </p>
+              </div>
+            ))}
+            <div aria-hidden="true" className="w-1 shrink-0 sm:hidden" />
+          </div>
+
+          <p className="mt-2.5 sm:mt-4 text-[10.5px] sm:text-[11.5px] font-mono text-zinc-500 leading-relaxed">
+            {CHANNEL.dataNote}
+            <span aria-hidden="true" className="mx-2 text-zinc-700">·</span>
+            Content mix: {lifetime.publishedBreakdown.map((b) => `${b.count} ${b.label}`).join(' · ')}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}

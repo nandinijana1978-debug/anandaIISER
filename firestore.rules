@@ -1,0 +1,639 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // ADMINISTRATOR ACCESS (SPARK-ONLY SECURITY)
+    // ---------------------------------------------------------
+    // Strictly requires a verified Firebase Auth email claim
+    // matching the designated administrator email inside rules.
+    // After your first login, you can optionally lock this even
+    // tighter to your exact Firebase Auth UID.
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'ajana2006@gmail.com';
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 192 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts == request.time;
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string && url.size() <= 512 && (url == '' || url.matches('^https://.*'));
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 512 && url.matches('^https://.*');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 254 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidStringList(items, maxItems) {
+      return items is list
+        && items.size() <= maxItems
+        && (items.size() == 0 || (items[0] is string && items[0].size() >= 1 && items[0].size() <= 128));
+    }
+
+    function isValidSubjectList(items) {
+      return items is list
+        && items.size() <= 30
+        && (
+          items.size() == 0
+          || (
+            items[0] is map
+            && items[0].keys().hasAll(['id', 'name', 'credits', 'gradePoint'])
+            && items[0].keys().hasOnly(['id', 'name', 'credits', 'gradePoint'])
+            && items[0].id is int
+            && items[0].name is string && items[0].name.size() <= 80
+            && items[0].credits is string && items[0].credits.size() <= 16
+            && items[0].gradePoint is string && items[0].gradePoint.size() <= 16
+          )
+        );
+    }
+
+    function isValidSemesterList(items) {
+      return items is list
+        && items.size() <= 16
+        && (
+          items.size() == 0
+          || (
+            items[0] is map
+            && items[0].keys().hasAll(['id', 'label', 'sgpa', 'credits'])
+            && items[0].keys().hasOnly(['id', 'label', 'sgpa', 'credits'])
+            && items[0].id is int
+            && items[0].label is string && items[0].label.size() <= 80
+            && items[0].sgpa is string && items[0].sgpa.size() <= 16
+            && items[0].credits is string && items[0].credits.size() <= 16
+          )
+        );
+    }
+
+    function parentUserExistsAndOwned(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function hasActiveNsicgpSubscription() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2'))
+        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active';
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && (!('uid' in data) || (data.uid is string && data.uid == userId))
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && isValidOptionalUrl(data.photoURL)
+        && (!('emailVerified' in data) || data.emailVerified is bool)
+        && (!('accountStatus' in data) || (data.accountStatus is string && data.accountStatus in ['pending_verification', 'active', 'suspended']))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isOwnerStatusValid(data) {
+      return (!('emailVerified' in data) || data.emailVerified == (request.auth.token.email_verified == true))
+        && (!('accountStatus' in data) || (
+          (request.auth.token.email_verified == true && data.accountStatus == 'active')
+          || (request.auth.token.email_verified != true && data.accountStatus == 'pending_verification')
+        ));
+    }
+
+    function isValidWorkspacePreferences(data, userId) {
+      return data.keys().hasAll(['ownerId', 'savedResourceIds', 'checkedSkillIds', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'savedResourceIds', 'checkedSkillIds', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isValidStringList(data.savedResourceIds, 200)
+        && isValidStringList(data.checkedSkillIds, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCgpaSheet(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'scaleMax', 'cgpaInput', 'offset', 'multiplier', 'subjects', 'semesters', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'scaleMax', 'cgpaInput', 'offset', 'multiplier', 'subjects', 'semesters', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.scaleMax is string && data.scaleMax.size() <= 4 && data.scaleMax in ['10', '4', '5']
+        && data.cgpaInput is string && data.cgpaInput.size() <= 16
+        && data.offset is string && data.offset.size() <= 16
+        && data.multiplier is string && data.multiplier.size() <= 16
+        && isValidSubjectList(data.subjects)
+        && isValidSemesterList(data.semesters)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEnquiry(data) {
+      return data.keys().hasAll(['name', 'email', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'message', 'status', 'createdAt'])
+        && data.name is string && data.name.size() <= 100
+        && isValidEmail(data.email)
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.status is string && data.status in ['new', 'reviewed', 'resolved']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFeedback(data) {
+      return data.keys().hasAll(['userId', 'category', 'message', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'category', 'message', 'createdAt'])
+        && data.userId is string && data.userId.size() <= 128
+        && ((isSignedIn() && data.userId == request.auth.uid) || (!isSignedIn() && data.userId == ''))
+        && data.category is string && data.category in ['bug', 'feature', 'content', 'counselling', 'other']
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentClaimCreate(data) {
+      return data.keys().hasAll([
+          'userId', 'userEmail', 'productId', 'amount', 'currency', 'method',
+          'referenceId', 'note', 'status', 'adminNote', 'reviewedBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'productId', 'amount', 'currency', 'method',
+          'referenceId', 'note', 'status', 'adminNote', 'reviewedBy', 'createdAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid
+        && isValidEmail(data.userEmail) && data.userEmail == request.auth.token.email
+        && data.productId is string && data.productId == 'nsicgp_season_2'
+        && data.amount is number && data.amount >= 0 && data.amount <= 99999
+        && data.currency is string && data.currency == 'INR'
+        && data.method is string && data.method in ['google_form', 'razorpay_link', 'upi_qr', 'razorpay_checkout']
+        && data.referenceId is string && data.referenceId.size() >= 4 && data.referenceId.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.status is string && data.status == 'pending'
+        && data.adminNote is string && data.adminNote == ''
+        && data.reviewedBy is string && data.reviewedBy == ''
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPaymentClaimReview(data) {
+      return data.keys().hasAll([
+          'userId', 'userEmail', 'productId', 'amount', 'currency', 'method',
+          'referenceId', 'note', 'status', 'adminNote', 'reviewedBy', 'createdAt', 'reviewedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'productId', 'amount', 'currency', 'method',
+          'referenceId', 'note', 'status', 'adminNote', 'reviewedBy', 'createdAt', 'reviewedAt'
+        ])
+        && data.userId is string && data.userId.size() <= 128
+        && isValidEmail(data.userEmail)
+        && data.productId is string && data.productId == 'nsicgp_season_2'
+        && data.amount is number && data.amount >= 0 && data.amount <= 99999
+        && data.currency is string && data.currency == 'INR'
+        && data.method is string && data.method in ['google_form', 'razorpay_link', 'upi_qr', 'razorpay_checkout']
+        && data.referenceId is string && data.referenceId.size() >= 4 && data.referenceId.size() <= 120
+        && data.note is string && data.note.size() <= 300
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.reviewedBy is string && data.reviewedBy == request.auth.uid
+        && data.createdAt is timestamp
+        && data.reviewedAt is timestamp;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.keys().hasAll([
+          'paymentId', 'userId', 'productId', 'amount', 'currency', 'provider',
+          'providerOrderId', 'verificationMode', 'verifiedBy', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'paymentId', 'userId', 'productId', 'amount', 'currency', 'provider',
+          'providerOrderId', 'verificationMode', 'verifiedBy', 'status', 'createdAt', 'verifiedAt'
+        ])
+        && data.paymentId is string && data.paymentId.size() >= 1 && data.paymentId.size() <= 128
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 64
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000
+        && data.currency is string && data.currency == 'INR'
+        && data.provider is string && data.provider in ['razorpay', 'upi_manual']
+        && data.providerOrderId is string && data.providerOrderId.size() >= 1 && data.providerOrderId.size() <= 128
+        && data.verificationMode is string && data.verificationMode == 'manual_admin'
+        && data.verifiedBy is string && data.verifiedBy == request.auth.uid
+        && data.status is string && data.status in ['pending', 'verified', 'failed', 'rejected', 'refunded']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscriptionRecord(data) {
+      return data.keys().hasAll([
+          'subscriptionId', 'userId', 'productId', 'paymentId', 'status',
+          'startDate', 'expiryDate', 'updatedBy', 'adminNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subscriptionId', 'userId', 'productId', 'paymentId', 'status',
+          'startDate', 'expiryDate', 'updatedBy', 'adminNote', 'updatedAt'
+        ])
+        && data.subscriptionId is string && data.subscriptionId.size() >= 1 && data.subscriptionId.size() <= 192
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.productId is string && data.productId.size() >= 1 && data.productId.size() <= 64
+        && data.paymentId is string && data.paymentId.size() <= 128
+        && data.status is string && data.status in ['pending', 'active', 'expired', 'rejected', 'suspended']
+        && data.startDate is timestamp
+        && data.expiryDate is string && data.expiryDate.size() <= 40
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.adminNote is string && data.adminNote.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'category', 'productId', 'externalUrl',
+          'accessLevel', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'category', 'productId', 'externalUrl',
+          'accessLevel', 'published', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 600
+        && data.category is string && data.category in ['counselling_guide', 'official_link', 'video', 'checklist', 'announcement', 'template']
+        && data.productId is string && data.productId in ['free', 'nsicgp_season_2']
+        && isValidHttpsUrl(data.externalUrl)
+        && data.accessLevel is string && data.accessLevel in ['public', 'subscriber']
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'body', 'audience', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'audience', 'published', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 5 && data.body.size() <= 1500
+        && data.audience is string && data.audience in ['all', 'subscribers']
+        && data.published is bool
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'link', 'theme', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'link', 'theme', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt', 'likesCount', 'dislikesCount'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 3000
+        && isValidOptionalUrl(data.link)
+        && data.theme is string && data.theme in ['purple', 'silver', 'orange']
+        && data.expiresAt is timestamp
+        && (!('likesCount' in data) || (data.likesCount is int && data.likesCount >= 0))
+        && (!('dislikesCount' in data) || (data.dislikesCount is int && data.dislikesCount >= 0))
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoticeReactionField(field) {
+      return !(field in incoming().diff(existing()).affectedKeys())
+        || (
+          field in incoming()
+          && incoming()[field] is int
+          && incoming()[field] >= 0
+          && incoming()[field] <= existing().get(field, 0) + 1
+          && incoming()[field] >= existing().get(field, 0) - 1
+        );
+    }
+
+    function isValidAdminLog(data) {
+      return data.keys().hasAll(['adminUid', 'action', 'targetType', 'targetId', 'note', 'createdAt'])
+        && data.keys().hasOnly(['adminUid', 'action', 'targetType', 'targetId', 'note', 'createdAt'])
+        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 40
+        && data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 192
+        && data.note is string && data.note.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNsicgpSiteConfig(data) {
+      return data.keys().hasAll([
+          'priceInr', 'buttonMode', 'showDiscountBadge', 'discountPercent', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'priceInr', 'buttonMode', 'showDiscountBadge', 'discountPercent', 'updatedBy', 'updatedAt'
+        ])
+        && data.priceInr is int && data.priceInr >= 1 && data.priceInr <= 99999
+        && data.buttonMode is string && data.buttonMode in ['advance_booking', 'book_now']
+        && data.showDiscountBadge is bool
+        && data.discountPercent is int && data.discountPercent >= 0 && data.discountPercent <= 99
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Users (Private PII Profile)
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && (resource == null || existing().ownerId == userId);
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && isOwnerStatusValid(incoming())
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && existing().ownerId == userId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().updatedAt)
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])
+          )
+          || (
+            isOwner(userId)
+            && isOwnerStatusValid(incoming())
+            && (!('accountStatus' in existing()) || existing().accountStatus != 'suspended')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'updatedAt'])
+          )
+        );
+
+      allow delete: if (isVerifiedUser() && isOwner(userId)) || isAdmin();
+
+      match /preferences/{prefId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && prefId == 'workspace' && (resource == null || existing().ownerId == userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && prefId == 'workspace'
+          && isValidWorkspacePreferences(incoming(), userId)
+          && isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt)
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && prefId == 'workspace'
+          && isValidWorkspacePreferences(incoming(), userId)
+          && existing().ownerId == request.auth.uid && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['savedResourceIds', 'checkedSkillIds', 'updatedAt'])
+          && parentUserExistsAndOwned(userId);
+
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && prefId == 'workspace'
+          && existing().ownerId == request.auth.uid && parentUserExistsAndOwned(userId);
+      }
+
+      match /cgpa/{sheetId} {
+        allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId) && sheetId == 'default' && (resource == null || existing().ownerId == userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && sheetId == 'default'
+          && isValidCgpaSheet(incoming(), userId)
+          && isValidTimestamp(incoming().createdAt) && isValidTimestamp(incoming().updatedAt)
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && sheetId == 'default'
+          && isValidCgpaSheet(incoming(), userId)
+          && existing().ownerId == request.auth.uid && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['scaleMax', 'cgpaInput', 'offset', 'multiplier', 'subjects', 'semesters', 'updatedAt'])
+          && parentUserExistsAndOwned(userId);
+
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && sheetId == 'default'
+          && existing().ownerId == request.auth.uid && parentUserExistsAndOwned(userId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Enquiries & Feedback
+    // ---------------------------------------------------------
+    match /enquiries/{enquiryId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().status == 'new'
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if isAdmin()
+        && isValidId(enquiryId)
+        && isValidEnquiry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+    }
+
+    match /feedback/{feedbackId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(feedbackId)
+        && isValidFeedback(incoming())
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Manual Payment Claims (Spark-only workflow)
+    // ---------------------------------------------------------
+    match /paymentClaims/{claimId} {
+      allow get: if isValidId(claimId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(claimId)
+        && isValidPaymentClaimCreate(incoming())
+        && isValidTimestamp(incoming().createdAt);
+
+      allow update: if isAdmin()
+        && isValidId(claimId)
+        && isValidPaymentClaimReview(incoming())
+        && incoming().userId == existing().userId
+        && incoming().referenceId == existing().referenceId
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().reviewedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNote', 'reviewedBy', 'reviewedAt']);
+
+      allow delete: if isAdmin() && isValidId(claimId);
+    }
+
+    // ---------------------------------------------------------
+    // Verified Payment Records (Admin writes only)
+    // ---------------------------------------------------------
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(paymentId) && isValidPaymentRecord(incoming()) && isValidTimestamp(incoming().createdAt);
+      allow update: if isAdmin() && isValidId(paymentId) && isValidPaymentRecord(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Subscriptions (Keyed as {userId}_{productId}; Admin writes only)
+    // ---------------------------------------------------------
+    match /subscriptions/{subscriptionId} {
+      allow get: if isValidId(subscriptionId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin() && isValidId(subscriptionId)
+        && isValidSubscriptionRecord(incoming())
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isAdmin() && isValidId(subscriptionId)
+        && isValidSubscriptionRecord(incoming())
+        && incoming().userId == existing().userId
+        && incoming().productId == existing().productId
+        && isValidTimestamp(incoming().updatedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['paymentId', 'status', 'startDate', 'expiryDate', 'updatedBy', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(subscriptionId);
+    }
+
+    // ---------------------------------------------------------
+    // Resource Metadata (External links only — NO Storage PDFs)
+    // ---------------------------------------------------------
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && (
+        isAdmin()
+        || (existing().published == true && existing().accessLevel == 'public')
+        || (existing().published == true && existing().accessLevel == 'subscriber' && existing().productId == 'nsicgp_season_2' && hasActiveNsicgpSubscription())
+      );
+      allow list: if isAdmin()
+        || (resource.data.published == true && resource.data.accessLevel == 'public')
+        || (resource.data.published == true && resource.data.accessLevel == 'subscriber' && resource.data.productId == 'nsicgp_season_2' && hasActiveNsicgpSubscription());
+
+      allow create: if isAdmin() && isValidId(resourceId)
+        && isValidResource(incoming())
+        && incoming().createdBy == request.auth.uid
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isAdmin() && isValidId(resourceId)
+        && isValidResource(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().updatedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'productId', 'externalUrl', 'accessLevel', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(resourceId);
+    }
+
+    // ---------------------------------------------------------
+    // Announcements
+    // ---------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (
+        isAdmin()
+        || (existing().published == true && existing().audience == 'all')
+        || (existing().published == true && existing().audience == 'subscribers' && hasActiveNsicgpSubscription())
+      );
+      allow list: if isAdmin()
+        || (resource.data.published == true && resource.data.audience == 'all')
+        || (resource.data.published == true && resource.data.audience == 'subscribers' && hasActiveNsicgpSubscription());
+
+      allow create: if isAdmin() && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isAdmin() && isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().updatedAt)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'audience', 'published', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // ---------------------------------------------------------
+    // Public Notice Board (Auto-expiring; Admin edits content, anyone can react ±1)
+    // ---------------------------------------------------------
+    match /notices/{noticeId} {
+      allow get: if isValidId(noticeId) && (isAdmin() || existing().expiresAt > request.time);
+      allow list: if isAdmin() || resource.data.expiresAt > request.time;
+
+      allow create: if isAdmin() && isValidId(noticeId)
+        && isValidNotice(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().expiresAt > request.time
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isValidId(noticeId) && (
+        (
+          isAdmin()
+          && isValidNotice(incoming())
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'link', 'theme', 'expiresAt', 'updatedAt'])
+        )
+        || (
+          existing().expiresAt > request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'dislikesCount'])
+          && incoming().diff(existing()).affectedKeys().size() >= 1
+          && isValidNoticeReactionField('likesCount')
+          && isValidNoticeReactionField('dislikesCount')
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    // ---------------------------------------------------------
+    // Public Site Config (Single doc: nsicgp; Admin writes only)
+    // ---------------------------------------------------------
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'nsicgp';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'nsicgp'
+        && isValidNsicgpSiteConfig(incoming())
+        && isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Admin Audit Logs (Immutable, Admin-only)
+    // ---------------------------------------------------------
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && isValidTimestamp(incoming().createdAt);
+      allow update, delete: if false;
+    }
+  }
+}

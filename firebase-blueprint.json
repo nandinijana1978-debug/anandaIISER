@@ -1,0 +1,229 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private student account profile created on Google or Email/Password sign-up.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "photoURL": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "emailVerified": { "type": "boolean" },
+        "accountStatus": { "type": "string", "enum": ["pending_verification", "active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "WorkspacePreferences": {
+      "title": "Workspace Preferences",
+      "description": "Synced College Space bookmarked resource IDs and checked roadmap skill IDs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "savedResourceIds": { "type": "array" },
+        "checkedSkillIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "savedResourceIds", "checkedSkillIds", "createdAt", "updatedAt"]
+    },
+    "CgpaSheet": {
+      "title": "CGPA Calculator Sheet",
+      "description": "Synced SGPA/CGPA/Percentage calculator entries for an authenticated student.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "scaleMax": { "type": "string", "enum": ["10", "4", "5"] },
+        "cgpaInput": { "type": "string", "maxLength": 16 },
+        "offset": { "type": "string", "maxLength": 16 },
+        "multiplier": { "type": "string", "maxLength": 16 },
+        "subjects": { "type": "array" },
+        "semesters": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scaleMax", "cgpaInput", "offset", "multiplier", "subjects", "semesters", "createdAt", "updatedAt"]
+    },
+    "Enquiry": {
+      "title": "Student Enquiry",
+      "description": "Voluntarily submitted contact or counselling enquiry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "status", "createdAt"]
+    },
+    "Feedback": {
+      "title": "User Feedback",
+      "description": "Product or content feedback submitted by visitors or authenticated students.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "enum": ["bug", "feature", "content", "counselling", "other"] },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "message", "createdAt"]
+    },
+    "PaymentClaim": {
+      "title": "Manual Payment Claim",
+      "description": "Student-submitted payment reference awaiting manual administrator verification on Spark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "productId": { "type": "string", "enum": ["nsicgp_season_2"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "method": { "type": "string", "enum": ["google_form", "razorpay_link", "upi_qr", "razorpay_checkout"] },
+        "referenceId": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "note": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "productId", "amount", "currency", "method", "referenceId", "note", "status", "adminNote", "reviewedBy", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "Payment Record",
+      "description": "Manually verified payment record logged by the administrator.",
+      "type": "object",
+      "properties": {
+        "paymentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "provider": { "type": "string", "enum": ["razorpay", "upi_manual"] },
+        "providerOrderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verificationMode": { "type": "string", "enum": ["manual_admin"] },
+        "verifiedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "verified", "failed", "rejected", "refunded"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "verifiedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["paymentId", "userId", "productId", "amount", "currency", "provider", "providerOrderId", "verificationMode", "verifiedBy", "status", "createdAt"]
+    },
+    "SubscriptionRecord": {
+      "title": "Subscription Record",
+      "description": "Admin-managed subscription entitlement keyed as {userId}_{productId}.",
+      "type": "object",
+      "properties": {
+        "subscriptionId": { "type": "string", "minLength": 1, "maxLength": 192 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paymentId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "active", "expired", "rejected", "suspended"] },
+        "startDate": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "adminNote": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subscriptionId", "userId", "productId", "paymentId", "status", "startDate", "expiryDate", "updatedBy", "adminNote", "updatedAt"]
+    },
+    "ResourceMetadata": {
+      "title": "Resource Metadata",
+      "description": "Spark-compatible external resource entry (no PDFs stored in Firebase Storage).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "category": { "type": "string", "enum": ["counselling_guide", "official_link", "video", "checklist", "announcement", "template"] },
+        "productId": { "type": "string", "enum": ["free", "nsicgp_season_2"] },
+        "externalUrl": { "type": "string", "maxLength": 512 },
+        "accessLevel": { "type": "string", "enum": ["public", "subscriber"] },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "productId", "externalUrl", "accessLevel", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Administrator notice displayed inside Student Dashboard.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 5, "maxLength": 1500 },
+        "audience": { "type": "string", "enum": ["all", "subscribers"] },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "audience", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "Notice Board Item",
+      "description": "Public text-only IISER notice uploaded by administrator with halftone theme and automatic expiry timestamp.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "link": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "theme": { "type": "string", "enum": ["purple", "silver", "orange"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "likesCount": { "type": "number" },
+        "dislikesCount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "link", "theme", "expiresAt", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "Admin Audit Log",
+      "description": "Immutable record of administrator actions (create-only by admin UID).",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 192 },
+        "note": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "targetType", "targetId", "note", "createdAt"]
+    },
+    "NsicgpSiteConfig": {
+      "title": "NSICGP Site Configuration",
+      "description": "Single public-read, admin-only-write configuration document controlling NSICGP price, button label mode, and optional discount badge.",
+      "type": "object",
+      "properties": {
+        "priceInr": { "type": "integer", "minimum": 1, "maximum": 99999 },
+        "buttonMode": { "type": "string", "enum": ["advance_booking", "book_now"] },
+        "showDiscountBadge": { "type": "boolean" },
+        "discountPercent": { "type": "integer", "minimum": 0, "maximum": 99 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["priceInr", "buttonMode", "showDiscountBadge", "discountPercent", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
+    "/users/{userId}/preferences/{prefId}": { "schema": { "$ref": "#/entities/WorkspacePreferences" }, "description": "College Space sync." },
+    "/users/{userId}/cgpa/{sheetId}": { "schema": { "$ref": "#/entities/CgpaSheet" }, "description": "CGPA sync." },
+    "/enquiries/{enquiryId}": { "schema": { "$ref": "#/entities/Enquiry" }, "description": "Student enquiries." },
+    "/feedback/{feedbackId}": { "schema": { "$ref": "#/entities/Feedback" }, "description": "User feedback." },
+    "/paymentClaims/{claimId}": { "schema": { "$ref": "#/entities/PaymentClaim" }, "description": "Manual payment claims awaiting admin review." },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Manually verified payment records." },
+    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/SubscriptionRecord" }, "description": "Admin-managed subscriptions." },
+    "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMetadata" }, "description": "Access-controlled external resource metadata." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
+    "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read NSICGP display config (doc ID: nsicgp)." },
+    "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }
+  }
+}

@@ -1,0 +1,728 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  AlertTriangle,
+  ArrowRight,
+  Bell,
+  BookOpen,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  ExternalLink,
+  Lock,
+  Mail,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { PAYMENT_CONFIG } from '../config/paymentConfig';
+import { PageId } from '../data/iatxPortalData';
+import {
+  formatFirestoreDate,
+  loadMyPaymentClaims,
+  loadStudentAnnouncements,
+  loadStudentResources,
+  submitPaymentClaim,
+  type AnnouncementEntry,
+  type PaymentClaimRecord,
+  type PaymentMethod,
+  type ResourceEntry,
+} from '../services/sparkAdmin';
+import { submitEnquiry, submitFeedback, type FeedbackCategory } from '../services/support';
+import { THEME_CLASSES } from '../theme/cardTheme';
+import { useFirebase } from './FirebaseProvider';
+import { useNsicgpConfig } from './NsicgpConfigProvider';
+
+interface StudentDashboardPageProps {
+  onNavigatePage: (page: PageId) => void;
+}
+
+const STATUS_BADGE_MAP: Record<string, string> = {
+  active: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300',
+  approved: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300',
+  pending: 'bg-amber-500/15 border-amber-400/30 text-amber-200',
+  expired: 'bg-zinc-500/20 border-zinc-400/30 text-zinc-300',
+  rejected: 'bg-red-500/15 border-red-400/30 text-red-200',
+  suspended: 'bg-red-500/15 border-red-400/30 text-red-200',
+};
+
+export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPageProps) {
+  const {
+    user,
+    authReady,
+    isAdmin,
+    subscriptions,
+    hasActiveSubscription,
+    openAuthModal,
+    resendVerificationEmail,
+    refreshUserVerification,
+    refreshSubscriptions,
+    authBusy,
+  } = useFirebase();
+  const { config, priceLabel, buttonLabel } = useNsicgpConfig();
+
+  const [claims, setClaims] = useState<PaymentClaimRecord[]>([]);
+  const [resources, setResources] = useState<ResourceEntry[]>([]);
+  const [announcements, setAnnouncements] = useState<AnnouncementEntry[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [copiedUid, setCopiedUid] = useState(false);
+
+  // Payment claim form
+  const [claimMethod, setClaimMethod] = useState<PaymentMethod>('google_form');
+  const [claimRef, setClaimRef] = useState('');
+  const [claimNote, setClaimNote] = useState('');
+  const [claimStatus, setClaimStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [claimSubmitting, setClaimSubmitting] = useState(false);
+
+  // Support / Feedback form
+  const [supportType, setSupportType] = useState<'enquiry' | 'feedback'>('enquiry');
+  const [fbCategory, setFbCategory] = useState<FeedbackCategory>('counselling');
+  const [supportMsg, setSupportMsg] = useState('');
+  const [supportStatus, setSupportStatus] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [supportBusy, setSupportBusy] = useState(false);
+
+  const isSubscribed = hasActiveSubscription(PAYMENT_CONFIG.product.id);
+  const activeSub = subscriptions.find((s) => s.productId === PAYMENT_CONFIG.product.id);
+
+  const loadData = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      await refreshSubscriptions();
+      const [claimRows, resRows, annRows] = await Promise.all([
+        loadMyPaymentClaims(user.uid).catch(() => []),
+        loadStudentResources(isSubscribed).catch(() => []),
+        loadStudentAnnouncements(isSubscribed).catch(() => []),
+      ]);
+      setClaims(claimRows);
+      setResources(resRows);
+      setAnnouncements(annRows);
+    } finally {
+      setLoading(false);
+    }
+  }, [user, isSubscribed, refreshSubscriptions]);
+
+  useEffect(() => {
+    if (authReady && user) {
+      void loadData();
+    }
+  }, [authReady, user, isSubscribed, loadData]);
+
+  const handleCopyUid = async () => {
+    if (!user) return;
+    try {
+      await navigator.clipboard.writeText(user.uid);
+      setCopiedUid(true);
+      window.setTimeout(() => setCopiedUid(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleClaimSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user || !user.email) return;
+    setClaimStatus(null);
+    setClaimSubmitting(true);
+    try {
+      await submitPaymentClaim({
+        userId: user.uid,
+        userEmail: user.email,
+        method: claimMethod,
+        referenceId: claimRef,
+        note: claimNote,
+      });
+      setClaimRef('');
+      setClaimNote('');
+      setClaimStatus({
+        type: 'ok',
+        text: 'Reference submitted as PENDING. Access is NOT activated automatically — the administrator will verify your Google Form submission manually and upgrade your account.',
+      });
+      const updated = await loadMyPaymentClaims(user.uid);
+      setClaims(updated);
+    } catch (err) {
+      setClaimStatus({
+        type: 'err',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Could not submit claim. Make sure your email is verified.',
+      });
+    } finally {
+      setClaimSubmitting(false);
+    }
+  };
+
+  const handleSupportSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSupportStatus(null);
+    setSupportBusy(true);
+    try {
+      if (supportType === 'enquiry') {
+        await submitEnquiry({
+          name: user.displayName || '',
+          email: user.email || '',
+          message: supportMsg,
+        });
+        setSupportStatus({ type: 'ok', text: 'Enquiry submitted securely.' });
+      } else {
+        await submitFeedback({
+          userId: user.uid,
+          category: fbCategory,
+          message: supportMsg,
+        });
+        setSupportStatus({ type: 'ok', text: 'Feedback received — thank you!' });
+      }
+      setSupportMsg('');
+    } catch (err) {
+      setSupportStatus({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Unable to send right now.',
+      });
+    } finally {
+      setSupportBusy(false);
+    }
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-[60vh] bg-obsidian-grid flex items-center justify-center p-6 text-sm text-zinc-400">
+        Checking account session…
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-[70vh] bg-obsidian-grid flex items-center justify-center px-5 py-16">
+        <div className="max-w-md w-full rounded-2xl bg-[#111114] border border-white/[0.12] p-6 sm:p-8 text-center space-y-4">
+          <span className="w-11 h-11 rounded-xl bg-white/[0.06] border border-white/[0.12] flex items-center justify-center mx-auto text-zinc-200">
+            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <div className="space-y-1.5">
+            <h1 className="font-display text-2xl font-bold text-white">Student Dashboard</h1>
+            <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              Sign in to view your subscription status, payment claims, announcements, and assigned resources. All 9+ degree inventories and calculators remain free without login.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => openAuthModal('login', 'Sign in to access your Student Dashboard.')}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-white text-zinc-950 text-sm font-semibold hover:bg-zinc-200 transition-colors cursor-pointer"
+            >
+              Sign In / Sign Up
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigatePage('college-space')}
+              className="py-2.5 px-4 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 text-sm font-medium hover:bg-white/[0.12] cursor-pointer"
+            >
+              Free Tools
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-obsidian-grid py-9 sm:py-12">
+      <div className={`${THEME_CLASSES.container} space-y-6`}>
+        {/* Top Profile Header */}
+        <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-400">
+              Student Dashboard · /my-account
+            </p>
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">
+              {user.displayName || 'IATX Edge Student'}
+            </h1>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+              <span>{user.email}</span>
+              <span
+                className={`px-2 py-0.5 rounded-full border text-[10.5px] font-semibold ${
+                  user.emailVerified
+                    ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+                    : 'bg-amber-500/15 border-amber-400/30 text-amber-200'
+                }`}
+              >
+                {user.emailVerified ? 'Email Verified' : 'Email Unverified'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+              <span className="truncate max-w-[260px]">UID: {user.uid}</span>
+              <button
+                type="button"
+                onClick={() => void handleCopyUid()}
+                className="inline-flex items-center gap-1 text-zinc-300 hover:text-white cursor-pointer"
+              >
+                {copiedUid ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedUid ? 'Copied' : 'Copy UID'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('admin')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Open Admin Panel</span>
+              </button>
+            )}
+            {!user.emailVerified && (
+              <>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void resendVerificationEmail()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs font-semibold hover:bg-amber-500/25 cursor-pointer"
+                >
+                  <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Resend Verification</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void refreshUserVerification()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 text-xs font-medium hover:bg-white/[0.12] cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Check Status</span>
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 text-xs font-medium hover:bg-white/[0.12] cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Aurora Subscriber Pass — Displayed when upgraded by Admin */}
+        {isSubscribed && (
+          <div className="aurora-subscriber-pass p-6 sm:p-7">
+            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-[11px] font-mono font-semibold uppercase tracking-wider">
+                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Aurora Subscriber Pass</span>
+                  </span>
+                  <span className="font-mono text-[11px] text-cyan-200/90 uppercase tracking-wider">
+                    Verified Active
+                  </span>
+                </div>
+
+                <div>
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-[-0.025em]">
+                    {user.displayName || 'IATX Edge Subscriber'}
+                  </h2>
+                  <p className="text-sm text-zinc-200/90 mt-0.5">{user.email}</p>
+                </div>
+
+                <p className="text-xs text-emerald-100/85 max-w-xl leading-relaxed">
+                  Your account has been upgraded to full subscriber status for{' '}
+                  <strong className="text-white">{PAYMENT_CONFIG.product.name}</strong>. Subscriber-only resources and announcements below are now unlocked.
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-black/35 backdrop-blur-sm border border-white/15 p-4 space-y-2 text-xs min-w-[230px] shrink-0">
+                <div className="flex justify-between gap-4">
+                  <span className="text-zinc-300/80">Plan</span>
+                  <span className="text-white font-semibold">{PAYMENT_CONFIG.product.shortName}</span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-zinc-300/80">Valid Until</span>
+                  <span className="text-emerald-200 font-semibold font-mono">
+                    {activeSub?.expiryDate ? String(activeSub.expiryDate) : 'Active'}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <span className="text-zinc-300/80">Grant Type</span>
+                  <span className="text-purple-200 font-medium">
+                    {activeSub?.paymentId === 'admin_complimentary_grant'
+                      ? 'Admin Upgrade'
+                      : 'Verified Manual'}
+                  </span>
+                </div>
+                <div className="pt-2 border-t border-white/10 font-mono text-[10px] text-zinc-400 truncate">
+                  Pass ID: {activeSub?.id || `${user.uid}_${PAYMENT_CONFIG.product.id}`}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Subscription Summary & Purchased Products */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+                <span>Subscription Status</span>
+              </h2>
+              <span
+                className={`px-2.5 py-0.5 rounded-full border text-[11px] font-semibold capitalize ${
+                  STATUS_BADGE_MAP[activeSub?.status || 'none'] ||
+                  'bg-white/[0.06] border-white/[0.12] text-zinc-300'
+                }`}
+              >
+                {activeSub?.status || 'Free Tier'}
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">Product</span>
+                <span className="text-white font-semibold">{PAYMENT_CONFIG.product.shortName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">Access Level</span>
+                <span className={isSubscribed ? 'text-emerald-400 font-semibold' : 'text-zinc-200'}>
+                  {isSubscribed ? 'Verified Subscriber' : 'Free Tools Only'}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-zinc-400">Expiry Date</span>
+                <span className="text-zinc-200">
+                  {activeSub?.expiryDate ? String(activeSub.expiryDate) : '—'}
+                </span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              Paid access is activated manually after reviewing your Google Form submission — unlocking your Aurora Subscriber Pass right here.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => onNavigatePage('subscription')}
+              className="w-full py-2.5 px-4 rounded-xl bg-white/[0.08] border border-white/[0.14] text-zinc-100 text-xs font-semibold hover:bg-white/[0.14] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>Compare Free vs. Paid Plan</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* NSICGP 2027 Advance Booking (Single Google Form Link + Offerings) */}
+          <div className="lg:col-span-7 home-halftone-card home-halftone-purple notice-halftone-border-purple border p-5 sm:p-6 space-y-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <span className="text-purple-200 font-semibold uppercase tracking-wider">
+                  {config.buttonMode === 'book_now'
+                    ? 'Booking Open Now'
+                    : '2027 Advance Booking Available'}
+                </span>
+                <span className="text-purple-300/60" aria-hidden="true">·</span>
+                <span className="text-white font-semibold">{priceLabel} one-time</span>
+                {config.showDiscountBadge && config.discountPercent > 0 && (
+                  <span className="nsicgp-discount-pill px-2 py-0.5 text-[10.5px] font-bold">
+                    {config.discountPercent}% OFF
+                  </span>
+                )}
+              </div>
+              <h2 className="font-display text-lg sm:text-xl font-bold text-white leading-snug">
+                {PAYMENT_CONFIG.product.name}
+              </h2>
+              <p className="text-xs text-purple-100/90 inline-flex items-center gap-1.5">
+                <CalendarClock className="w-3.5 h-3.5 shrink-0 text-purple-200" aria-hidden="true" />
+                <span>{PAYMENT_CONFIG.product.timingNotice}</span>
+              </p>
+            </div>
+
+            <div className="home-halftone-divider pt-3.5 space-y-2">
+              <p className="font-mono text-[10.5px] uppercase tracking-wider text-purple-200/85">
+                What You Get in Counselling Support
+              </p>
+              <ul className="space-y-1.5 text-xs text-zinc-100/90">
+                {PAYMENT_CONFIG.product.offerings.map((item) => (
+                  <li key={item} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-300" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-3">
+              <a
+                href={PAYMENT_CONFIG.googleFormUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-nsicgp-black-glass inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold whitespace-nowrap"
+              >
+                <span>{buttonLabel} via Google Form</span>
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+              <p className="text-[11px] text-purple-100/80 leading-relaxed">
+                Complete your form &amp; payment — the admin verifies manually and upgrades your account to the Aurora Subscriber Pass.
+              </p>
+            </div>
+
+            {/* Other payment methods intentionally blocked behind config flag for future reactivation */}
+            {PAYMENT_CONFIG.enableReferenceClaimForm ? (
+              <div className="home-halftone-divider pt-4 space-y-3">
+                <p className="text-xs text-zinc-300">
+                  Optional: log your payment reference below for faster verification.
+                </p>
+                {!user.emailVerified ? (
+                  <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-3.5 text-xs text-amber-200 flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>Verify your email address first before submitting a payment claim.</span>
+                  </div>
+                ) : (
+                  <form onSubmit={(e) => void handleClaimSubmit(e)} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <select
+                        value={claimMethod}
+                        onChange={(e) => setClaimMethod(e.target.value as PaymentMethod)}
+                        className="px-3.5 py-2.5 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white focus:outline-none focus:border-white/35"
+                      >
+                        <option value="google_form">Google Form Submission</option>
+                        <option value="razorpay_link">Razorpay Payment Link</option>
+                        <option value="upi_qr">UPI QR / Manual UPI</option>
+                        <option value="razorpay_checkout">Razorpay Checkout</option>
+                      </select>
+                      <input
+                        type="text"
+                        required
+                        minLength={4}
+                        maxLength={120}
+                        value={claimRef}
+                        onChange={(e) => setClaimRef(e.target.value)}
+                        placeholder="Payment ID / UTR reference"
+                        className="px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={claimNote}
+                      onChange={(e) => setClaimNote(e.target.value)}
+                      placeholder="Optional note (e.g. date paid or payer name)"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
+                    />
+                    {claimStatus && (
+                      <p
+                        className={`text-xs ${
+                          claimStatus.type === 'ok' ? 'text-emerald-400' : 'text-red-300'
+                        }`}
+                      >
+                        {claimStatus.text}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={claimSubmitting}
+                      className="px-5 py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {claimSubmitting ? 'Submitting…' : 'Submit Payment Claim for Review'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
+              <div className="home-halftone-divider pt-3 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/30 border border-white/10 text-[11px] font-medium text-zinc-400 opacity-70 cursor-not-allowed"
+                >
+                  <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>Other Payment Methods (Locked)</span>
+                </button>
+              </div>
+            )}
+
+            {claims.length > 0 && (
+              <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-400">
+                  Submitted Payment Claims ({claims.length})
+                </p>
+                <div className="space-y-2">
+                  {claims.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-xl bg-black/30 border border-white/[0.1] p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="font-mono text-white truncate">{c.referenceId}</p>
+                        <p className="text-[11px] text-zinc-400">
+                          ₹{c.amount} {c.currency} · {c.method} · {formatFirestoreDate(c.createdAt)}
+                        </p>
+                        {c.adminNote && (
+                          <p className="text-[11px] text-zinc-300">Admin note: {c.adminNote}</p>
+                        )}
+                      </div>
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold capitalize ${
+                          STATUS_BADGE_MAP[c.status] || ''
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Assigned Resources & Announcements */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-3">
+            <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+              <span>Assigned Resources ({resources.length})</span>
+            </h2>
+            <p className="text-[11px] text-zinc-400">
+              External resource links filtered strictly by your subscription status. PDFs are never stored in public hosting or paid Firebase Cloud Storage.
+            </p>
+            {resources.length === 0 ? (
+              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-5 text-xs text-zinc-400">
+                No published resources assigned to your current tier yet. Meanwhile, all free degree guides and tools stay available in College Space.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {resources.map((res) => (
+                  <div
+                    key={res.id}
+                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-display text-sm font-bold text-white">{res.title}</span>
+                        <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full bg-white/[0.06] text-zinc-300">
+                          {res.category.replace('_', ' ')}
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 leading-relaxed">{res.description}</p>
+                    </div>
+                    <a
+                      href={res.externalUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 shrink-0"
+                    >
+                      <span>Open</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 space-y-5">
+            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-3">
+              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
+                <Bell className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+                <span>Announcements</span>
+              </h2>
+              {announcements.length === 0 ? (
+                <p className="text-xs text-zinc-400">No new announcements right now.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {announcements.map((a) => (
+                    <div
+                      key={a.id}
+                      className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 space-y-1"
+                    >
+                      <p className="font-display text-sm font-bold text-white">{a.title}</p>
+                      <p className="text-xs text-zinc-400 leading-relaxed">{a.body}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-3">
+              <h2 className="font-display text-base font-bold text-white flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+                <span>Enquiry or Feedback</span>
+              </h2>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-white/[0.05]">
+                <button
+                  type="button"
+                  onClick={() => setSupportType('enquiry')}
+                  className={`py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                    supportType === 'enquiry' ? 'bg-white text-zinc-950' : 'text-zinc-400'
+                  }`}
+                >
+                  Enquiry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSupportType('feedback')}
+                  className={`py-1.5 rounded-md text-xs font-semibold cursor-pointer ${
+                    supportType === 'feedback' ? 'bg-white text-zinc-950' : 'text-zinc-400'
+                  }`}
+                >
+                  Feedback
+                </button>
+              </div>
+              <form onSubmit={(e) => void handleSupportSubmit(e)} className="space-y-2.5">
+                {supportType === 'feedback' && (
+                  <select
+                    value={fbCategory}
+                    onChange={(e) => setFbCategory(e.target.value as FeedbackCategory)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
+                  >
+                    <option value="counselling">Counselling</option>
+                    <option value="content">Content</option>
+                    <option value="feature">Feature</option>
+                    <option value="bug">Bug</option>
+                    <option value="other">Other</option>
+                  </select>
+                )}
+                <textarea
+                  required
+                  minLength={5}
+                  maxLength={2000}
+                  rows={3}
+                  value={supportMsg}
+                  onChange={(e) => setSupportMsg(e.target.value)}
+                  placeholder="Write your message…"
+                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
+                />
+                {supportStatus && (
+                  <p
+                    className={`text-xs ${
+                      supportStatus.type === 'ok' ? 'text-emerald-400' : 'text-red-300'
+                    }`}
+                  >
+                    {supportStatus.text}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={supportBusy}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{supportBusy ? 'Sending…' : 'Send'}</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,524 @@
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+} from 'firebase/firestore';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+  OperationType,
+} from '../firebase';
+import { syncAnalyticsIdentity, trackEvent } from '../services/analytics';
+import { loadUserSubscriptions, type UserSubscriptionRecord } from '../services/support';
+
+const MAX_DISPLAY_NAME_LEN = 120;
+const MAX_EMAIL_LEN = 254;
+const MAX_PHOTO_URL_LEN = 512;
+
+export type AuthModalMode = 'login' | 'signup' | 'reset';
+
+interface FirebaseContextValue {
+  user: User | null;
+  authReady: boolean;
+  profileReady: boolean;
+  isAdmin: boolean;
+  authBusy: boolean;
+  authError: string | null;
+  authSuccessMessage: string | null;
+  subscriptions: UserSubscriptionRecord[];
+  hasActiveSubscription: (productId: string) => boolean;
+  authModalOpen: boolean;
+  authModalMode: AuthModalMode;
+  authModalReason: string | null;
+  openAuthModal: (mode?: AuthModalMode, reason?: string, onSuccess?: () => void) => void;
+  closeAuthModal: () => void;
+  setAuthModalMode: (mode: AuthModalMode) => void;
+  signInWithGoogle: () => Promise<boolean>;
+  signInWithEmail: (email: string, password: string) => Promise<boolean>;
+  registerWithEmail: (email: string, password: string, displayName: string) => Promise<boolean>;
+  sendPasswordReset: (email: string) => Promise<boolean>;
+  resendVerificationEmail: () => Promise<boolean>;
+  refreshUserVerification: () => Promise<boolean>;
+  refreshSubscriptions: () => Promise<void>;
+  signOutUser: () => Promise<void>;
+  clearAuthError: () => void;
+  clearAuthSuccess: () => void;
+}
+
+const FirebaseContext = createContext<FirebaseContextValue | null>(null);
+
+function sanitizePhotoUrl(url: string | null): string {
+  if (!url || !url.startsWith('https://')) return '';
+  return url.slice(0, MAX_PHOTO_URL_LEN);
+}
+
+function mapFirebaseAuthError(err: unknown): string {
+  const code =
+    err && typeof err === 'object' && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+  switch (code) {
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Please sign in instead.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters long.';
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password. Please check your details and try again.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/operation-not-allowed':
+      return 'Email/Password sign-in is not enabled yet in Firebase Console. You can use Google Sign-In meanwhile.';
+    case 'auth/network-request-failed':
+      return 'Network error. Please check your internet connection and retry.';
+    case 'auth/popup-blocked':
+      return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
+    default:
+      return 'Authentication could not be completed. Please try again.';
+  }
+}
+
+async function ensureUserProfile(user: User): Promise<void> {
+  if (!user.email) {
+    return;
+  }
+
+  const profilePath = `users/${user.uid}`;
+  const profileRef = doc(db, 'users', user.uid);
+  const displayName = (user.displayName ?? '').trim().slice(0, MAX_DISPLAY_NAME_LEN);
+  const email = user.email.trim().slice(0, MAX_EMAIL_LEN);
+  const photoURL = sanitizePhotoUrl(user.photoURL);
+  const emailVerified = Boolean(user.emailVerified);
+  const accountStatus = emailVerified ? 'active' : 'pending_verification';
+
+  let exists = false;
+  try {
+    const snap = await getDoc(profileRef);
+    exists = snap.exists();
+    if (exists) {
+      const data = snap.data();
+      if (
+        data &&
+        data.displayName === displayName &&
+        data.email === email &&
+        data.photoURL === photoURL &&
+        data.emailVerified === emailVerified &&
+        data.accountStatus === accountStatus
+      ) {
+        return;
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, profilePath);
+  }
+
+  try {
+    if (!exists) {
+      await setDoc(profileRef, {
+        ownerId: user.uid,
+        uid: user.uid,
+        displayName,
+        email,
+        photoURL,
+        emailVerified,
+        accountStatus,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(profileRef, {
+        uid: user.uid,
+        displayName,
+        email,
+        photoURL,
+        emailVerified,
+        accountStatus,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      exists ? OperationType.UPDATE : OperationType.CREATE,
+      profilePath
+    );
+  }
+}
+
+export function FirebaseProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [profileReady, setProfileReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
+  const [subscriptions, setSubscriptions] = useState<UserSubscriptionRecord[]>([]);
+
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>('login');
+  const [authModalReason, setAuthModalReason] = useState<string | null>(null);
+  const onSuccessCallbackRef = useRef<(() => void) | null>(null);
+
+  const loadSubsForUser = useCallback(async (uid: string | null) => {
+    if (!uid) {
+      setSubscriptions([]);
+      return [];
+    }
+    try {
+      const list = await loadUserSubscriptions(uid);
+      setSubscriptions(list);
+      return list;
+    } catch {
+      setSubscriptions([]);
+      return [];
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      if (!active) return;
+      setUser(nextUser);
+      setAuthReady(true);
+      setProfileReady(false);
+
+      if (nextUser) {
+        try {
+          await ensureUserProfile(nextUser);
+          if (active) setProfileReady(true);
+          const subs = await loadSubsForUser(nextUser.uid);
+          const hasSub = subs.some((s) => s.status === 'active');
+          void syncAnalyticsIdentity(
+            nextUser.uid,
+            hasSub
+              ? 'subscriber'
+              : nextUser.emailVerified
+                ? 'authenticated'
+                : 'registered_unverified'
+          );
+          if (nextUser.emailVerified) {
+            try {
+              await getDocs(query(collection(db, 'adminLogs'), limit(1)));
+              if (active) setIsAdmin(true);
+            } catch {
+              if (active) setIsAdmin(false);
+            }
+          } else {
+            if (active) setIsAdmin(false);
+          }
+        } catch (err) {
+          console.error('Failed to sync user profile:', err);
+          if (active) {
+            setProfileReady(false);
+            setIsAdmin(false);
+          }
+        }
+      } else {
+        setSubscriptions([]);
+        setIsAdmin(false);
+        void syncAnalyticsIdentity(null, 'anonymous');
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [loadSubsForUser]);
+
+  const finishAuthSuccess = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthModalReason(null);
+    const cb = onSuccessCallbackRef.current;
+    onSuccessCallbackRef.current = null;
+    if (cb) {
+      window.setTimeout(cb, 80);
+    }
+  }, []);
+
+  const openAuthModal = useCallback(
+    (mode: AuthModalMode = 'login', reason?: string, onSuccess?: () => void) => {
+      setAuthError(null);
+      setAuthSuccessMessage(null);
+      setAuthModalMode(mode);
+      setAuthModalReason(reason ?? null);
+      onSuccessCallbackRef.current = onSuccess ?? null;
+      setAuthModalOpen(true);
+    },
+    []
+  );
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    onSuccessCallbackRef.current = null;
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<boolean> => {
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      void trackEvent('login', { method: 'google' });
+      finishAuthSuccess();
+      return true;
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return false;
+      }
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [finishAuthSuccess]);
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthSuccessMessage(null);
+      setAuthBusy(true);
+      try {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+        void trackEvent('login', { method: 'email' });
+        finishAuthSuccess();
+        return true;
+      } catch (err) {
+        setAuthError(mapFirebaseAuthError(err));
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    [finishAuthSuccess]
+  );
+
+  const registerWithEmail = useCallback(
+    async (email: string, password: string, displayName: string): Promise<boolean> => {
+      setAuthError(null);
+      setAuthSuccessMessage(null);
+      setAuthBusy(true);
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const trimmedName = displayName.trim().slice(0, MAX_DISPLAY_NAME_LEN);
+        if (trimmedName) {
+          await updateProfile(cred.user, { displayName: trimmedName });
+        }
+        try {
+          await sendEmailVerification(cred.user);
+          setAuthSuccessMessage(
+            'Account created! A verification email has been sent. Please verify your inbox before purchasing a paid guide.'
+          );
+        } catch {
+          setAuthSuccessMessage(
+            'Account created! Use "Resend verification email" below if you do not receive a link.'
+          );
+        }
+        await ensureUserProfile(cred.user);
+        void trackEvent('sign_up', { method: 'email' });
+        return true;
+      } catch (err) {
+        setAuthError(mapFirebaseAuthError(err));
+        return false;
+      } finally {
+        setAuthBusy(false);
+      }
+    },
+    []
+  );
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<boolean> => {
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    setAuthBusy(true);
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setAuthSuccessMessage(
+        'If an account exists for that email, a password reset link has been sent.'
+      );
+      return true;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const resendVerificationEmail = useCallback(async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    setAuthBusy(true);
+    try {
+      await sendEmailVerification(auth.currentUser);
+      setAuthSuccessMessage('Verification email sent. Please check your inbox and spam folder.');
+      return true;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const refreshUserVerification = useCallback(async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    setAuthBusy(true);
+    setAuthError(null);
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      const refreshed = auth.currentUser;
+      setUser({ ...refreshed } as User);
+      await ensureUserProfile(refreshed);
+      if (refreshed.emailVerified) {
+        setAuthSuccessMessage('Email verified! Your account is ready.');
+        finishAuthSuccess();
+        return true;
+      }
+      setAuthError('Email is still not verified. Please click the link sent to your inbox first.');
+      return false;
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, [finishAuthSuccess]);
+
+  const refreshSubscriptions = useCallback(async () => {
+    await loadSubsForUser(auth.currentUser?.uid ?? null);
+  }, [loadSubsForUser]);
+
+  const hasActiveSubscription = useCallback(
+    (productId: string) =>
+      subscriptions.some((sub) => sub.productId === productId && sub.status === 'active'),
+    [subscriptions]
+  );
+
+  const signOutUser = useCallback(async () => {
+    setAuthError(null);
+    setAuthSuccessMessage(null);
+    setAuthBusy(true);
+    try {
+      await signOut(auth);
+      setProfileReady(false);
+      setIsAdmin(false);
+      setSubscriptions([]);
+      void trackEvent('logout');
+    } catch {
+      setAuthError('Could not sign out right now. Please try again.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const clearAuthError = useCallback(() => setAuthError(null), []);
+  const clearAuthSuccess = useCallback(() => setAuthSuccessMessage(null), []);
+
+  const value = useMemo<FirebaseContextValue>(
+    () => ({
+      user,
+      authReady,
+      profileReady,
+      isAdmin,
+      authBusy,
+      authError,
+      authSuccessMessage,
+      subscriptions,
+      hasActiveSubscription,
+      authModalOpen,
+      authModalMode,
+      authModalReason,
+      openAuthModal,
+      closeAuthModal,
+      setAuthModalMode,
+      signInWithGoogle,
+      signInWithEmail,
+      registerWithEmail,
+      sendPasswordReset,
+      resendVerificationEmail,
+      refreshUserVerification,
+      refreshSubscriptions,
+      signOutUser,
+      clearAuthError,
+      clearAuthSuccess,
+    }),
+    [
+      user,
+      authReady,
+      profileReady,
+      isAdmin,
+      authBusy,
+      authError,
+      authSuccessMessage,
+      subscriptions,
+      hasActiveSubscription,
+      authModalOpen,
+      authModalMode,
+      authModalReason,
+      openAuthModal,
+      closeAuthModal,
+      signInWithGoogle,
+      signInWithEmail,
+      registerWithEmail,
+      sendPasswordReset,
+      resendVerificationEmail,
+      refreshUserVerification,
+      refreshSubscriptions,
+      signOutUser,
+      clearAuthError,
+      clearAuthSuccess,
+    ]
+  );
+
+  return <FirebaseContext.Provider value={value}>{children}</FirebaseContext.Provider>;
+}
+
+export function useFirebase(): FirebaseContextValue {
+  const ctx = useContext(FirebaseContext);
+  if (!ctx) {
+    throw new Error('useFirebase must be used inside FirebaseProvider');
+  }
+  return ctx;
+}

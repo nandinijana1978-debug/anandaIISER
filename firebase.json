@@ -1,0 +1,16 @@
+{
+  "firestore": {
+    "database": "ai-studio-anandiiser-bf5b9992-7139-48a7-9300-621490033d16",
+    "rules": "firestore.rules"
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
