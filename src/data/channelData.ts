@@ -75,7 +75,7 @@ export const CHANNEL = {
   degree: 'BS-MS Dual Degree in I2 Data Science',
   channelUrl: 'https://www.youtube.com/results?search_query=Anand+IISERwallah',
   channelHandlePlaceholder: 'Anand IISERwallah',
-  email: 'enquiry@iatxedge.in',
+  email: 'anux73569@gmail.com',
   linkedin: 'https://www.linkedin.com/in/ananda-jana-2a5a43356',
   github: 'https://github.com/anandaASURE',
   portraitUrl: publicAsset('assets/aistudio/001___THUMBNAIL__DesignREELcoverDAY3_8f977efa.png'),

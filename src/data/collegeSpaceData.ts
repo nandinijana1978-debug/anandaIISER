@@ -50,7 +50,7 @@ export interface DegreeProgram {
   topHirers: TopHirer[];
 }
 
-export const COLLEGE_SPACE_CONTACT_EMAIL = 'enquiry@iatxedge.in';
+export const COLLEGE_SPACE_CONTACT_EMAIL = 'anux73569@gmail.com';
 
 export const COLLEGE_SPACE_FILTERS = {
   pricing: ['Free', 'Freemium', 'Paid'] as ResourcePricing[],
