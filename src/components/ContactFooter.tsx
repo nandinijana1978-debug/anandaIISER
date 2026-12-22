@@ -67,9 +67,6 @@ export function ContactFooter({ onNavigatePage }: ContactFooterProps) {
                   <strong className="text-emerald-400 font-bold tabular-nums">356K+</strong>{' '}
                   views across students and families across India.
                 </p>
-                <p className="font-mono text-xs sm:text-[13px] text-zinc-500 break-all">
-                  General enquiries: {CHANNEL.email}
-                </p>
               </div>
 
               <div className="flex flex-col gap-2.5 sm:gap-3 shrink-0 w-full lg:w-auto min-w-0">

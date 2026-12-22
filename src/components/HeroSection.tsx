@@ -4,13 +4,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  Bell,
   Check,
   ChevronDown,
   Compass,
   Eye,
   GraduationCap,
   ListVideo,
-  Mail,
   Users,
 } from 'lucide-react';
 import {
@@ -32,6 +32,7 @@ interface HeroSectionProps {
   onOpenCounselling: () => void;
   onOpenCollegeSpace: () => void;
   onExploreVideos: () => void;
+  onOpenNoticeBoard: () => void;
   onOpenOtherVideos: () => void;
   onSelectPillar: (pillar: 'admissions' | 'campus' | 'datascience') => void;
 }
@@ -160,6 +161,7 @@ export function HeroSection({
   onOpenCounselling,
   onOpenCollegeSpace,
   onExploreVideos,
+  onOpenNoticeBoard,
   onOpenOtherVideos,
   onSelectPillar,
 }: HeroSectionProps) {
@@ -207,11 +209,13 @@ export function HeroSection({
                   <p className="text-[12.5px] font-medium text-zinc-400 truncate">
                     by {CHANNEL.creatorName}
                   </p>
-                  <div className="flex items-center gap-2 pt-1">
-                    <span className="font-display text-[32px] font-bold text-white tabular-nums leading-none">
-                      <AnimatedCounter valueStr={lifetime.netSubscribers} />
-                    </span>
-                    <GreenUpArrowCircle className="w-6 h-6 shrink-0" />
+                  <div className="flex flex-col items-start gap-0.5 pt-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-display text-[30px] sm:text-[32px] font-bold text-white tabular-nums leading-none">
+                        <AnimatedCounter valueStr={lifetime.netSubscribers} />
+                      </span>
+                      <GreenUpArrowCircle className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
+                    </div>
                     <span className="text-[11px] font-mono text-zinc-400 leading-tight">
                       subscribers
                     </span>
@@ -343,20 +347,20 @@ export function HeroSection({
                 </p>
               </div>
 
-              {/* Unified Equal-Size Hero CTA Dock + Quiet Contact Strip */}
+              {/* Unified 2x2 Hero CTA Dock + YouTube Link */}
               <div className="pt-1 lg:pt-0 space-y-3">
-                <div className="w-full max-w-[590px] p-1.5 rounded-[24px] sm:rounded-full bg-white/[0.03] border border-white/[0.09] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <div className="w-full max-w-[348px] sm:max-w-[520px] p-1.5 sm:p-2 rounded-[20px] sm:rounded-[28px] bg-white/[0.03] border border-white/[0.09] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] grid grid-cols-2 gap-1.5 sm:gap-2">
                   <button
                     type="button"
                     onClick={onOpenCounselling}
-                    className={`group ${THEME_CLASSES.heroSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
+                    className={`group ${THEME_CLASSES.heroSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
                   >
                     <Check
-                      className="relative z-10 w-3.5 h-3.5 text-emerald-700 shrink-0"
+                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-700 shrink-0"
                       strokeWidth={2.8}
                       aria-hidden="true"
                     />
-                    <span className="relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold text-[#09090B] tracking-tight whitespace-nowrap truncate">
+                    <span className="relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold text-[#09090B] tracking-tight whitespace-nowrap truncate">
                       Counselling Help
                     </span>
                   </button>
@@ -364,15 +368,15 @@ export function HeroSection({
                   <button
                     type="button"
                     onClick={onOpenCollegeSpace}
-                    className={`group ${THEME_CLASSES.studioHalftoneSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300`}
+                    className={`group ${THEME_CLASSES.studioHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300`}
                   >
                     <span
-                      className={`relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
                     >
                       College Space
                     </span>
                     <ArrowRight
-                      className="relative z-10 w-3.5 h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
                       aria-hidden="true"
                     />
                   </button>
@@ -380,18 +384,38 @@ export function HeroSection({
                   <button
                     type="button"
                     onClick={onExploreVideos}
-                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[48px] sm:h-[50px] px-4 inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
+                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
                   >
-                    <YouTubeLogo className="relative z-10 w-4 h-3 shrink-0" />
+                    <YouTubeLogo className="relative z-10 w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
                     <span
-                      className={`relative z-10 font-display text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
                     >
                       Video Guides
                     </span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenNoticeBoard}
+                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
+                  >
+                    <Bell
+                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                    >
+                      Notice Board
+                    </span>
+                    <ArrowUpRight
+                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      aria-hidden="true"
+                    />
+                  </button>
                 </div>
 
-                {/* Minimal Icon & Generic Enquiry Row */}
+                {/* Minimal YouTube Icon Link */}
                 <div className="flex items-center justify-start gap-2 pl-1">
                   <a
                     href={CHANNEL.channelUrl}
@@ -403,17 +427,6 @@ export function HeroSection({
                   >
                     <YouTubeMonoIcon className="w-4 h-3" />
                   </a>
-                  <a
-                    href={`mailto:${CHANNEL.email}?subject=IATX%20Edge%20Student%20Enquiry`}
-                    aria-label="Email general enquiries"
-                    title="General enquiries"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] lg:bg-transparent lg:border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 lg:text-zinc-400 hover:text-white transition-colors"
-                  >
-                    <Mail className="w-4 h-4" aria-hidden="true" />
-                  </a>
-                  <span className="text-[11px] xl:text-xs font-mono text-zinc-500 pl-0.5 truncate">
-                    {CHANNEL.email}
-                  </span>
                 </div>
               </div>
             </div>

@@ -177,6 +177,7 @@ export default function App() {
               onOpenCounselling={() => handleNavigatePage('counselling')}
               onOpenCollegeSpace={() => handleNavigatePage('college-space')}
               onExploreVideos={() => handleJumpToSection('videos')}
+              onOpenNoticeBoard={() => handleNavigatePage('notice-board')}
               onOpenOtherVideos={() => setArchiveOpen(true)}
               onSelectPillar={handleSelectPillar}
             />

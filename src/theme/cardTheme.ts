@@ -19,6 +19,7 @@ export const THEME_CLASSES = {
   heroSilverButton: 'btn-hero-silver',
   studioHalftoneSilverButton: 'btn-studio-halftone-silver',
   obsidianHalftoneSilverButton: 'btn-obsidian-halftone-silver',
+  noticeHalftoneSilverButton: 'btn-notice-halftone-silver',
   studioHalftoneSilverLabel: 'btn-studio-halftone-silver-label',
   instituteSubtleCard: 'inst-card-obsidian-subtle',
   instituteMutedSilverButton: 'inst-btn-silver-muted',
