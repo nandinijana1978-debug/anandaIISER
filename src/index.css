@@ -1756,3 +1756,37 @@
   transform: translateY(-1px);
 }
 
+@keyframes noticeRibbonScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.notice-ribbon-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: noticeRibbonScroll 38s linear infinite;
+}
+
+.notice-ribbon-track--medium {
+  animation-duration: 56s;
+}
+
+.notice-ribbon-track--long {
+  animation-duration: 80s;
+}
+
+.notice-ribbon-marquee:hover .notice-ribbon-track,
+.notice-ribbon-marquee:focus-within .notice-ribbon-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-ribbon-track {
+    animation-duration: 120s;
+  }
+}
