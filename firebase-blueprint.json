@@ -262,6 +262,20 @@
         "location", "applicationUrl", "applicationOpenDate", "applicationDeadline",
         "expiryDate", "closingSoonDays", "listingDate", "lastUpdated", "status", "createdBy"
       ]
+    },
+    "PopupAdConfig": {
+      "title": "Popup Advertisement Config",
+      "description": "Single public-read popup advertisement configuration controlled strictly by admin (doc ID: popupAd).",
+      "type": "object",
+      "properties": {
+        "activeAdType": { "type": "string", "enum": ["none", "youtube", "counselling", "feature-launch"] },
+        "youtube": { "type": "object" },
+        "counselling": { "type": "object" },
+        "featureLaunch": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activeAdType", "youtube", "counselling", "featureLaunch", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -276,7 +290,7 @@
     "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMetadata" }, "description": "Access-controlled external resource metadata." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read NSICGP display config (doc ID: nsicgp)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd)." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }

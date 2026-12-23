@@ -14,6 +14,7 @@ import {
   Inbox,
   LayoutGrid,
   Lock,
+  Megaphone,
   RefreshCw,
   Save,
   Search,
@@ -59,7 +60,13 @@ import {
   type InternshipRecord,
   type OrganizationLogoRecord,
 } from '../services/internships';
+import {
+  DEFAULT_POPUP_AD_CONFIG,
+  loadPopupAdConfig,
+  type PopupAdConfig,
+} from '../services/popupAd';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
@@ -70,6 +77,7 @@ type AdminTab =
   | 'notices'
   | 'internships'
   | 'logos'
+  | 'ads'
   | 'claims'
   | 'subscriptions'
   | 'resources'
@@ -100,6 +108,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [logs, setLogs] = useState<AdminLogRow[]>([]);
   const [internships, setInternships] = useState<InternshipRecord[]>([]);
   const [orgLogos, setOrgLogos] = useState<OrganizationLogoRecord[]>([]);
+  const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
 
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
@@ -199,10 +208,11 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     if (!user) return;
     setLoading(true);
     try {
-      const [data, internshipRows, orgLogoRows] = await Promise.all([
+      const [data, internshipRows, orgLogoRows, adConfig] = await Promise.all([
         loadAdminOverviewData(),
         loadAdminInternships(),
         loadAllOrganizationLogos(),
+        loadPopupAdConfig().catch(() => DEFAULT_POPUP_AD_CONFIG),
       ]);
       setUsers(data.users);
       setClaims(data.claims);
@@ -215,6 +225,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setLogs(data.logs);
       setInternships(internshipRows);
       setOrgLogos(orgLogoRows);
+      setPopupAdConfig(adConfig);
       const nextDrafts: Record<string, { subscribed: boolean; expiryDate: string }> = {};
       for (const u of data.users) {
         const sub = data.subscriptions.find(
@@ -527,6 +538,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
                 { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
                 { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
+                { id: 'ads', label: 'Ads', icon: Megaphone },
                 { id: 'claims', label: `Claims`, count: metrics.pendingClaims, icon: CreditCard },
                 { id: 'subscriptions', label: `Subs`, count: subs.length, icon: Sparkles },
                 { id: 'resources', label: `Resources`, count: resources.length, icon: BookOpen },
@@ -572,6 +584,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               { id: 'notices', label: `Notice Board (${notices.length})` },
               { id: 'internships', label: `Internship Hunt (${internships.length})` },
               { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
+              { id: 'ads', label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})` },
               { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
               { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
               { id: 'resources', label: `Resources & Ann. (${resources.length})` },
@@ -1554,6 +1567,16 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             onNotify={notify}
             standaloneLogosOnly
             onOpenInternships={() => setTab('internships')}
+          />
+        )}
+        {/* POPUP ADVERTISEMENT CONTROL */}
+        {tab === 'ads' && (
+          <AdminAdvertisementSection
+            adminUid={user.uid}
+            initialConfig={popupAdConfig}
+            onConfigSaved={(saved) => setPopupAdConfig(saved)}
+            onNotify={notify}
+            onNavigatePage={onNavigatePage}
           />
         )}
       </div>

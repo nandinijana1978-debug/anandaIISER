@@ -1,0 +1,425 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CalendarClock,
+  Play,
+  X,
+} from 'lucide-react';
+import { PageId } from '../data/iatxPortalData';
+import {
+  extractYouTubeVideoId,
+  getYouTubeThumbnailUrl,
+  type PopupAdConfig,
+  type PopupAdType,
+} from '../services/popupAd';
+import { IatxLogo } from './Logo';
+
+interface PopupAdModalProps {
+  open: boolean;
+  config: PopupAdConfig;
+  /** Optional override when admin previews a specific card before activating it */
+  adTypeOverride?: Exclude<PopupAdType, 'none'>;
+  onClose: () => void;
+  onNavigatePage: (page: PageId) => void;
+  isPreview?: boolean;
+}
+
+const INACTIVITY_CLOSE_MS = 15_000;
+
+export function PopupAdModal({
+  open,
+  config,
+  adTypeOverride,
+  onClose,
+  onNavigatePage,
+  isPreview = false,
+}: PopupAdModalProps) {
+  const effectiveType = adTypeOverride ?? config.activeAdType;
+  const [thumbFallback, setThumbFallback] = useState(false);
+  const [progress, setProgress] = useState(100);
+  const lastActivityRef = useRef<number>(Date.now());
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const ytVideoId = extractYouTubeVideoId(config.youtube.videoUrl);
+
+  useEffect(() => {
+    setThumbFallback(false);
+  }, [config.youtube.videoUrl, open]);
+
+  const resetInactivityTimer = useCallback(() => {
+    lastActivityRef.current = Date.now();
+    setProgress(100);
+  }, []);
+
+  useEffect(() => {
+    if (!open || effectiveType === 'none') return;
+
+    lastActivityRef.current = Date.now();
+    setProgress(100);
+
+    const intervalId = window.setInterval(() => {
+      const elapsed = Date.now() - lastActivityRef.current;
+      const pct = Math.max(0, 100 - (elapsed / INACTIVITY_CLOSE_MS) * 100);
+      setProgress(pct);
+      if (elapsed >= INACTIVITY_CLOSE_MS) {
+        window.clearInterval(intervalId);
+        onCloseRef.current();
+      }
+    }, 100);
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onCloseRef.current();
+      } else {
+        resetInactivityTimer();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, effectiveType, resetInactivityTimer]);
+
+  if (!open || effectiveType === 'none') {
+    return null;
+  }
+
+  const handleInternalOrExternalLink = (rawTarget: string, fallbackPage: PageId) => {
+    if (isPreview) {
+      onClose();
+      return;
+    }
+
+    const trimmed = rawTarget.trim();
+    if (trimmed.startsWith('https://')) {
+      window.open(trimmed, '_blank', 'noopener,noreferrer');
+      onClose();
+      return;
+    }
+
+    const normalized = trimmed.replace(/^[/#]+/, '').toLowerCase();
+    const validPages: PageId[] = [
+      'home',
+      'counselling',
+      'institutes',
+      'internship-hunt',
+      'notice-board',
+      'college-space',
+      'subscription',
+      'my-account',
+    ];
+    const targetPage = validPages.includes(normalized as PageId)
+      ? (normalized as PageId)
+      : fallbackPage;
+    onNavigatePage(targetPage);
+    onClose();
+  };
+
+  const handleFeatureLaunchClick = () => {
+    if (isPreview) {
+      onClose();
+      return;
+    }
+    if (config.featureLaunch.targetPage === 'custom' && config.featureLaunch.customUrl.startsWith('https://')) {
+      window.open(config.featureLaunch.customUrl, '_blank', 'noopener,noreferrer');
+      onClose();
+      return;
+    }
+    const target: PageId =
+      config.featureLaunch.targetPage === 'custom'
+        ? 'internship-hunt'
+        : config.featureLaunch.targetPage;
+    onNavigatePage(target);
+    onClose();
+  };
+
+  const handleYouTubeClick = () => {
+    if (isPreview) {
+      onClose();
+      return;
+    }
+    if (config.youtube.videoUrl.startsWith('https://')) {
+      window.open(config.youtube.videoUrl, '_blank', 'noopener,noreferrer');
+    }
+    onClose();
+  };
+
+  const thumbUrl = ytVideoId
+    ? getYouTubeThumbnailUrl(ytVideoId, thumbFallback ? 'hq' : 'maxres')
+    : '';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isPreview ? 'Advertisement preview' : 'Featured announcement'}
+      onClick={onClose}
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/75 backdrop-blur-md animate-[fadeIn_180ms_ease-out]"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        onMouseMove={resetInactivityTimer}
+        onPointerDown={resetInactivityTimer}
+        onTouchStart={resetInactivityTimer}
+        onFocus={resetInactivityTimer}
+        className="relative w-full max-w-[560px] max-h-[90svh] overflow-y-auto rounded-[10px] shadow-[0_32px_90px_-16px_rgba(0,0,0,0.95)]"
+      >
+        {/* Prominent, high-contrast close button (always accessible & properly sized) */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close advertisement"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-[8px] bg-black/80 hover:bg-white text-white hover:text-zinc-950 border border-white/35 shadow-[0_8px_24px_rgba(0,0,0,0.65)] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <X className="w-5 h-5" strokeWidth={2.5} aria-hidden="true" />
+        </button>
+
+        {/* Preview-only indicator */}
+        {isPreview && (
+          <div className="absolute top-3 left-3 sm:top-4 sm:left-4 z-30 px-2.5 py-1 rounded-[4px] bg-black/85 border border-white/25 text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-200 pointer-events-none">
+            Admin Preview
+          </div>
+        )}
+
+        {/* VARIANT 1: YouTube Video Advertisement */}
+        {effectiveType === 'youtube' && (
+          <div className="relative overflow-hidden rounded-[10px] bg-[#0b0b0e] border border-white/[0.16]">
+            {/* Auto-fetched 16:9 YouTube thumbnail */}
+            <div className="relative w-full aspect-[16/9] bg-zinc-950 overflow-hidden border-b border-white/[0.1]">
+              {thumbUrl ? (
+                <img
+                  src={thumbUrl}
+                  alt={config.youtube.headline || 'YouTube video thumbnail'}
+                  referrerPolicy="no-referrer"
+                  onError={() => {
+                    if (!thumbFallback) setThumbFallback(true);
+                  }}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-zinc-500 bg-zinc-950">
+                  <Play className="w-10 h-10" aria-hidden="true" />
+                  <span className="text-xs font-mono">Add a valid YouTube URL to preview thumbnail</span>
+                </div>
+              )}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0e] via-black/10 to-black/35"
+              />
+              {ytVideoId && (
+                <button
+                  type="button"
+                  onClick={handleYouTubeClick}
+                  aria-label="Play video on YouTube"
+                  className="group absolute inset-0 flex items-center justify-center cursor-pointer"
+                >
+                  <span className="w-16 h-11 rounded-[8px] bg-red-600/95 group-hover:bg-red-500 group-hover:scale-105 text-white flex items-center justify-center shadow-[0_12px_32px_rgba(220,38,38,0.55)] transition-all">
+                    <Play className="w-6 h-6 fill-white ml-0.5" aria-hidden="true" />
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 sm:p-7 space-y-4">
+              {config.youtube.badgeLabel && (
+                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-red-400 font-semibold">
+                  {config.youtube.badgeLabel}
+                </p>
+              )}
+              <div className="space-y-2.5">
+                <h2 className="font-display text-[26px] sm:text-[34px] font-black tracking-[-0.03em] leading-[1.06] text-white [text-wrap:balance]">
+                  {config.youtube.headline || 'Watch Our Latest Guide'}
+                </h2>
+                {config.youtube.description && (
+                  <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed max-w-[46ch]">
+                    {config.youtube.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleYouTubeClick}
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-[8px] bg-white hover:bg-zinc-200 text-zinc-950 font-display text-sm sm:text-[15px] font-bold tracking-tight transition-colors cursor-pointer"
+                >
+                  <Play className="w-4 h-4 fill-zinc-950 shrink-0" aria-hidden="true" />
+                  <span>{config.youtube.ctaLabel || 'Watch on YouTube'}</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Subtle 15s inactivity hairline bar */}
+            <div aria-hidden="true" className="h-[3px] w-full bg-white/[0.08]">
+              <div
+                className="h-full bg-red-500 transition-[width] duration-100 ease-linear"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* VARIANT 2: IISER Counselling Advertisement */}
+        {effectiveType === 'counselling' && (
+          <div
+            className="relative overflow-hidden rounded-[10px] bg-[#0a0a0d] border border-emerald-400/25"
+            style={{
+              backgroundImage:
+                'radial-gradient(85% 65% at 15% 0%, rgba(16,185,129,0.22) 0%, transparent 58%), radial-gradient(75% 60% at 92% 100%, rgba(245,158,11,0.16) 0%, transparent 58%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.14]"
+              style={{
+                backgroundImage: 'radial-gradient(rgba(255,255,255,0.65) 1px, transparent 1px)',
+                backgroundSize: '18px 18px',
+              }}
+            />
+
+            <div className="relative z-10 p-6 sm:p-8 pt-14 sm:pt-12 space-y-5">
+              {config.counselling.badgeLabel && (
+                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-300 font-semibold">
+                  {config.counselling.badgeLabel}
+                </p>
+              )}
+
+              <div className="space-y-2.5">
+                <h2 className="font-display text-[30px] sm:text-[40px] font-black tracking-[-0.03em] leading-[1.03] text-white [text-wrap:balance]">
+                  {config.counselling.headline || 'IISER Counselling Is Open Now'}
+                </h2>
+                {config.counselling.description && (
+                  <p className="text-sm sm:text-[15.5px] text-zinc-300 leading-relaxed max-w-[46ch]">
+                    {config.counselling.description}
+                  </p>
+                )}
+              </div>
+
+              {config.counselling.dateText && (
+                <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono text-zinc-200 border-t border-b border-white/[0.12] py-2.5">
+                  <CalendarClock className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <span>{config.counselling.dateText}</span>
+                </div>
+              )}
+
+              {/* Big bold price showcase */}
+              <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-2 pt-1">
+                {config.counselling.priceText && (
+                  <span className="font-display text-[48px] sm:text-[60px] font-black tracking-[-0.04em] leading-none text-white tabular-nums">
+                    {config.counselling.priceText}
+                  </span>
+                )}
+                {config.counselling.originalPriceText && (
+                  <span className="font-display text-xl sm:text-2xl font-semibold text-zinc-500 line-through tabular-nums">
+                    {config.counselling.originalPriceText}
+                  </span>
+                )}
+                {config.counselling.discountText && (
+                  <span className="px-2.5 py-1 rounded-[4px] bg-emerald-400 text-zinc-950 font-mono text-xs font-extrabold uppercase tracking-wider">
+                    {config.counselling.discountText}
+                  </span>
+                )}
+              </div>
+
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleInternalOrExternalLink(config.counselling.ctaUrl, 'counselling')
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-[8px] bg-white hover:bg-emerald-50 text-zinc-950 font-display text-sm sm:text-[15.5px] font-bold tracking-tight transition-colors cursor-pointer"
+                >
+                  <span>{config.counselling.ctaLabel || 'Reserve Your Slot'}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Subtle 15s inactivity hairline bar */}
+            <div aria-hidden="true" className="h-[3px] w-full bg-white/[0.08]">
+              <div
+                className="h-full bg-emerald-400 transition-[width] duration-100 ease-linear"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* VARIANT 3: Feature Launch Advertisement (Architectural dark glassmorphic IN-HUNT style) */}
+        {effectiveType === 'feature-launch' && (
+          <div
+            className="relative overflow-hidden rounded-[10px] bg-[#06070c] border border-blue-400/30"
+            style={{
+              backgroundImage:
+                'radial-gradient(80% 70% at 96% 6%, rgba(37,99,235,0.44) 0%, rgba(29,78,216,0.16) 44%, transparent 74%), radial-gradient(78% 72% at 4% 96%, rgba(59,130,246,0.34) 0%, rgba(79,70,229,0.14) 46%, transparent 74%)',
+            }}
+          >
+            {/* Subtle architectural grid lines */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.14]"
+              style={{
+                backgroundImage:
+                  'linear-gradient(rgba(255,255,255,0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.22) 1px, transparent 1px)',
+                backgroundSize: '36px 36px',
+              }}
+            />
+
+            <div className="relative z-10 p-6 sm:p-8 pt-14 sm:pt-10 space-y-5">
+              <div className="flex items-center gap-3">
+                <IatxLogo size={42} glow title="" />
+                {config.featureLaunch.badgeLabel && (
+                  <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-blue-300 font-semibold">
+                    {config.featureLaunch.badgeLabel}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <h2 className="font-display text-[36px] sm:text-[48px] font-black tracking-[-0.04em] leading-[0.98] text-white [text-wrap:balance]">
+                  {config.featureLaunch.headline || 'IN-HUNT Is Live'}
+                </h2>
+                {config.featureLaunch.description && (
+                  <p className="text-sm sm:text-[15.5px] text-zinc-200/90 leading-relaxed max-w-[46ch]">
+                    {config.featureLaunch.description}
+                  </p>
+                )}
+              </div>
+
+              {config.featureLaunch.highlightText && (
+                <p className="border-l-2 border-blue-400 pl-3.5 text-xs sm:text-[13px] font-mono text-blue-100/90 leading-relaxed">
+                  {config.featureLaunch.highlightText}
+                </p>
+              )}
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={handleFeatureLaunchClick}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-[8px] bg-white hover:bg-blue-50 text-zinc-950 font-display text-sm sm:text-[15.5px] font-bold tracking-tight transition-colors cursor-pointer"
+                >
+                  <span>{config.featureLaunch.ctaLabel || 'Explore Now'}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {/* Subtle 15s inactivity hairline bar */}
+            <div aria-hidden="true" className="h-[3px] w-full bg-white/[0.08]">
+              <div
+                className="h-full bg-blue-400 transition-[width] duration-100 ease-linear"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -25,9 +25,15 @@ import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
 import { AuthModal } from './components/AuthModal';
 import { NoticeBoardPage } from './components/NoticeBoardPage';
+import { PopupAdModal } from './components/PopupAdModal';
 import { StudentDashboardPage } from './components/StudentDashboardPage';
 import { trackEvent } from './services/analytics';
 import { loadPublicInternships } from './services/internships';
+import {
+  DEFAULT_POPUP_AD_CONFIG,
+  loadPopupAdConfig,
+  type PopupAdConfig,
+} from './services/popupAd';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
@@ -67,7 +73,11 @@ export default function App() {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [noticeCount, setNoticeCount] = useState(0);
   const [internshipCount, setInternshipCount] = useState(0);
+  const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
+  const [popupAdLoaded, setPopupAdLoaded] = useState(false);
+  const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
+  const appOpenedAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     let cancelled = false;
@@ -86,6 +96,17 @@ export default function App() {
       })
       .catch(() => {
         // Keep current count silently if read fails
+      });
+
+    void loadPopupAdConfig()
+      .then((cfg) => {
+        if (!cancelled) {
+          setPopupAdConfig(cfg);
+          setPopupAdLoaded(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPopupAdLoaded(true);
       });
 
     return () => {
@@ -112,10 +133,82 @@ export default function App() {
       })
       .catch(() => {});
 
+    void loadPopupAdConfig()
+      .then((cfg) => {
+        if (!cancelled) setPopupAdConfig(cfg);
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
   }, [activePage]);
+
+  // Trigger popup ad cleanly for all visitors (including guests) after 2s / scroll, never on /admin
+  useEffect(() => {
+    if (!popupAdLoaded || popupAdConfig.activeAdType === 'none' || activePage === 'admin') {
+      return;
+    }
+
+    const updatedMs =
+      popupAdConfig.updatedAt &&
+      typeof (popupAdConfig.updatedAt as { toMillis?: () => number }).toMillis === 'function'
+        ? (popupAdConfig.updatedAt as { toMillis: () => number }).toMillis()
+        : 0;
+    const sessionKey = 'iatx_popup_ad_seen_v1';
+    const adFingerprint = `${popupAdConfig.activeAdType}:${updatedMs}`;
+
+    try {
+      if (window.sessionStorage.getItem(sessionKey) === adFingerprint) {
+        return;
+      }
+    } catch {
+      // ignore sessionStorage restrictions
+    }
+
+    let triggered = false;
+    let delayTimer: number | null = null;
+    let fallbackTimer: number | null = null;
+
+    const showNow = () => {
+      if (triggered) return;
+      triggered = true;
+      try {
+        window.sessionStorage.setItem(sessionKey, adFingerprint);
+      } catch {
+        // ignore
+      }
+      setPopupAdOpen(true);
+      cleanup();
+    };
+
+    const onScroll = () => {
+      if (triggered || delayTimer !== null) return;
+      if (window.scrollY > 30) {
+        const elapsedSinceOpen = Date.now() - appOpenedAtRef.current;
+        const waitMs = Math.max(1500, 2000 - elapsedSinceOpen);
+        delayTimer = window.setTimeout(showNow, waitMs);
+        if (fallbackTimer !== null) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener('scroll', onScroll);
+      if (delayTimer !== null) window.clearTimeout(delayTimer);
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    // Fallback if visitor stays at top without scrolling (still >= 2s after opening)
+    const elapsedSinceOpen = Date.now() - appOpenedAtRef.current;
+    const fallbackWaitMs = Math.max(2500, 4500 - elapsedSinceOpen);
+    fallbackTimer = window.setTimeout(showNow, fallbackWaitMs);
+
+    return cleanup;
+  }, [popupAdLoaded, popupAdConfig.activeAdType, popupAdConfig.updatedAt, activePage]);
 
   useEffect(() => {
     const onRouteChange = () => {
@@ -303,6 +396,13 @@ export default function App() {
       <OtherVideosModal
         isOpen={archiveOpen}
         onClose={() => setArchiveOpen(false)}
+      />
+
+      <PopupAdModal
+        open={popupAdOpen && activePage !== 'admin'}
+        config={popupAdConfig}
+        onClose={() => setPopupAdOpen(false)}
+        onNavigatePage={handleNavigatePage}
       />
 
       <AuthModal />

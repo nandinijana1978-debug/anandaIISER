@@ -27,6 +27,7 @@ import {
   adminSeedAllIits,
   adminSeedCompanyInternshipPortals,
   adminSeedVerifiedInstitutes,
+  adminSeedVerifiedOngoingInternships,
   adminToggleOrganizationActive,
   adminUpdateInternshipDates,
   adminUpdateInternshipStatus,
@@ -184,6 +185,7 @@ export function AdminInternshipSection({
   const [seedBusy, setSeedBusy] = useState(false);
   const [seedIitBusy, setSeedIitBusy] = useState(false);
   const [seedCompanyBusy, setSeedCompanyBusy] = useState(false);
+  const [seedVerifiedBusy, setSeedVerifiedBusy] = useState(false);
   const [bulkExpiryDate, setBulkExpiryDate] = useState('2027-06-30');
   const [bulkExpiryBusy, setBulkExpiryBusy] = useState(false);
   const [dateEditorId, setDateEditorId] = useState<string | null>(null);
@@ -495,6 +497,33 @@ export function AdminInternshipSection({
       );
     } finally {
       setSeedCompanyBusy(false);
+    }
+  };
+
+  const handleSeedVerifiedInternships = async () => {
+    setSeedVerifiedBusy(true);
+    try {
+      const res = await adminSeedVerifiedOngoingInternships(
+        adminUid,
+        organizations,
+        internships
+      );
+      if (res.addedInternships === 0 && res.addedLogos === 0) {
+        onNotify('All 6 verified ongoing internships are already listed.');
+      } else {
+        onNotify(
+          `Published ${res.addedInternships} verified ongoing internship(s)${
+            res.addedLogos > 0 ? ` and added ${res.addedLogos} missing logo(s)` : ''
+          }${res.skippedInternships > 0 ? `; ${res.skippedInternships} already existed` : ''}. Website expiry dates set 10 days after each deadline (Wayground defaulted to 2027-06-30).`
+        );
+      }
+      await onRefresh();
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Could not import the 6 verified ongoing internships.'
+      );
+    } finally {
+      setSeedVerifiedBusy(false);
     }
   };
 
@@ -1425,6 +1454,15 @@ export function AdminInternshipSection({
                   </span>
                 </button>
               </div>
+              <button
+                type="button"
+                disabled={seedVerifiedBusy}
+                onClick={() => void handleSeedVerifiedInternships()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-500/15 border border-blue-400/35 text-[11px] font-semibold text-blue-200 hover:bg-blue-500/25 cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{seedVerifiedBusy ? 'Importing…' : 'Import 6 Verified Internships'}</span>
+              </button>
               <button
                 type="button"
                 disabled={seedCompanyBusy}

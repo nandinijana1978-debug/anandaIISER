@@ -1056,6 +1056,372 @@ export async function adminSeedCompanyInternshipPortals(
   }
 }
 
+interface VerifiedOngoingInternshipSeed {
+  internshipId: string;
+  orgId: string;
+  organizationName: string;
+  shortName: string;
+  aliases: string[];
+  organizationType: OrganizationType;
+  logoUrl: string;
+  officialWebsite: string;
+  title: string;
+  internshipCategory: InternshipCategory;
+  role: string;
+  mentorName: string;
+  description: string;
+  subjects: string[];
+  eligibility: string;
+  duration: string;
+  stipendType: StipendType;
+  stipendAmount: string;
+  mode: InternshipMode;
+  location: string;
+  applicationUrl: string;
+  applicationDeadline: string | null; // YYYY-MM-DD
+  expiryDate: string; // YYYY-MM-DD (10 days after deadline; 2027-06-30 when no deadline)
+}
+
+export const VERIFIED_ONGOING_INTERNSHIP_SEEDS: VerifiedOngoingInternshipSeed[] = [
+  {
+    internshipId: 'planet-8458657',
+    orgId: 'planet',
+    organizationName: 'Planet',
+    shortName: 'Planet',
+    aliases: ['Planet Labs', 'Planetlabs'],
+    organizationType: 'Company',
+    logoUrl:
+      'https://recruiting.cdn.greenhouse.io/external_greenhouse_job_boards/logos/000/001/526/original/Planet_logo_RGB.jpg?1605629176',
+    officialWebsite: 'https://www.planet.com',
+    title: 'Intern, Machine Learning & AI',
+    internshipCategory: 'Company',
+    role: 'AI Research Intern — Machine Learning & AI',
+    mentorName: 'Planet AI Research Team',
+    description:
+      'Build and evaluate ML models that fuse Synthetic Aperture Radar (SAR) and optical satellite imagery.\n\n' +
+      'Department: AI Research\n' +
+      'Category: AI/ML\n' +
+      'Required skills: SAR payload hands-on experience; SAR signal processing; Optical satellite imagery; Python; PyTorch or TensorFlow; GDAL/GeoPandas/Rasterio/SNAP.\n' +
+      'Additional benefits: Commuter benefits; Paid company holidays; Internet reimbursement; LinkedIn Learning.\n' +
+      'Work details: In office 5 days a week. Rolling review, may close early. Export-control (EAR/ITAR) access requirement; travel and lodging are the intern\'s responsibility.\n' +
+      'Careers page: https://job-boards.greenhouse.io/planetlabs',
+    subjects: [
+      'Artificial Intelligence / Machine Learning',
+      'Computer Science',
+      'Remote Sensing',
+      'Electrical Engineering',
+      'Aerospace Engineering',
+      'Physics',
+    ],
+    eligibility:
+      'Currently pursuing PhD in Electrical Engineering, Aerospace Engineering, Remote Sensing, Computer Science, Physics, or related quantitative field. Export-control (EAR/ITAR) requirement applies.',
+    duration: '10 weeks (7 Jun–13 Aug 2027 or 21 Jun–27 Aug 2027)',
+    stipendType: 'Paid',
+    stipendAmount: 'USD 63/hour',
+    mode: 'Offline',
+    location: 'San Francisco, California, United States',
+    applicationUrl: 'https://job-boards.greenhouse.io/planetlabs/jobs/8458657',
+    applicationDeadline: '2027-02-01',
+    expiryDate: '2027-02-11',
+  },
+  {
+    internshipId: 'cern-SUMM-2027',
+    orgId: 'cern',
+    organizationName: 'CERN',
+    shortName: 'CERN',
+    aliases: ['European Organization for Nuclear Research'],
+    organizationType: 'Research Institute',
+    logoUrl: 'https://careers.cern/wp-content/uploads/2025/01/logo-menu.svg',
+    officialWebsite: 'https://home.cern/',
+    title: 'CERN Summer Student Programme 2027 (Member and Non-Member State)',
+    internshipCategory: 'Research',
+    role: 'Summer Student — Physics / Engineering / CS',
+    mentorName: 'CERN Research & Technical Teams',
+    description:
+      'Contribute to a scientific or technical project at CERN and attend lectures.\n\n' +
+      'Category: Physics / Engineering\n' +
+      'Start date: 2027-06-14\n' +
+      'Stipend & benefits: Up to CHF 94 per day.\n' +
+      'Eligible countries: All nationalities (nationals of Canada, Japan and USA must also apply via separate sites). International applicants allowed.\n' +
+      'Required skills: Good knowledge of English; Teamwork and communication.\n' +
+      'Other conditions: Full-time student during the stay; no previous CERN summer studentship.\n' +
+      'Careers page: https://careers.cern/jobs/',
+    subjects: ['Physics', 'Engineering', 'Computer Science'],
+    eligibility:
+      'Bachelor\'s or Master\'s students (not PhD) in Physics, Engineering, Computer Science, or related fields with at least 6 semesters completed by summer. Full-time student; no prior CERN summer studentship.',
+    duration: 'About 2 months (starts 14 Jun 2027)',
+    stipendType: 'Paid',
+    stipendAmount: 'Up to CHF 94/day',
+    mode: 'Offline',
+    location: 'Geneva, Switzerland',
+    applicationUrl:
+      'https://careers.cern/jobs/cern-summer-student-programme-2026-member-and-non-member-state/',
+    applicationDeadline: '2027-01-21',
+    expiryDate: '2027-01-31',
+  },
+  {
+    internshipId: 'cern-SUM-OPENLAB-2027',
+    orgId: 'cern',
+    organizationName: 'CERN',
+    shortName: 'CERN',
+    aliases: ['European Organization for Nuclear Research'],
+    organizationType: 'Research Institute',
+    logoUrl: 'https://careers.cern/wp-content/uploads/2025/01/logo-menu.svg',
+    officialWebsite: 'https://home.cern/',
+    title: 'CERN OPENLAB Summer Student Programme 2027',
+    internshipCategory: 'Research',
+    role: 'OPENLAB Summer Student — IT / Scientific Computing',
+    mentorName: 'CERN IT Department',
+    description:
+      'Work on a computing project with a CERN team and attend science and IT lectures.\n\n' +
+      'Department: IT Department\n' +
+      'Category: Software / Scientific Computing\n' +
+      'Start date: 2027-06-21\n' +
+      'Additional benefits: 94 CHF per calendar day net; Health insurance; Travel expenses (depending on circumstances); Accommodation assistance.\n' +
+      'Required skills: Good knowledge of English; Fundamentals of the field.\n' +
+      'Other conditions: Full-time student; not previously a CERN summer student; no more than 3 months at CERN before.\n' +
+      'Official page: https://careers.cern/jobs/cern-openlab-summer-student-programme-2027/',
+    subjects: ['Computer Science', 'Information Technology', 'Scientific Computing'],
+    eligibility:
+      'Bachelor\'s or Master\'s students (not PhD) in IT, Computer Science, or related fields with at least 6 semesters completed by summer. Full-time student; no prior CERN summer studentship; <=3 months at CERN before.',
+    duration: '2 months / 9 weeks (starts 21 Jun 2027)',
+    stipendType: 'Paid',
+    stipendAmount: 'CHF 94/calendar day (net)',
+    mode: 'Offline',
+    location: 'Geneva, Switzerland',
+    applicationUrl:
+      'https://jobs.smartrecruiters.com/oneclick-ui/company/CERN/publication/d0306d4e-d29b-43ef-944d-1572ea294ad3?dcr_ci=CERN',
+    applicationDeadline: '2027-01-21',
+    expiryDate: '2027-01-31',
+  },
+  {
+    internshipId: 'jncasr-srfp-2027',
+    orgId: 'jncasr',
+    organizationName: 'Jawaharlal Nehru Centre for Advanced Scientific Research (JNCASR)',
+    shortName: 'JNCASR',
+    aliases: ['JNCASR Bengaluru', 'JNCASR Bangalore'],
+    organizationType: 'Research Institute',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.jncasr.ac.in&sz=256',
+    officialWebsite: 'https://www.jncasr.ac.in',
+    title: 'Summer Research Fellowship Programme (SRFP) - 2027',
+    internshipCategory: 'Research',
+    role: 'Summer Research Fellow',
+    mentorName: 'JNCASR Faculty & Scientists',
+    description:
+      'Two-month research training with JNCASR scientists in science and engineering areas.\n\n' +
+      'Department: Fellowships & Extension Programmes\n' +
+      'Category: Science Research (Physics/Chemistry/Biology/Materials)\n' +
+      'Additional benefits: 3AC train fare (secondary sources).\n' +
+      'Notes: Marks and year-of-study rules apply — check official guidelines. Sources disagree on an application fee (Rs 500 or none). Stipend figure is from secondary sources.\n' +
+      'Official page: https://www.jncasr.ac.in/fandeprogrammes',
+    subjects: ['Physics', 'Chemistry', 'Biology', 'Materials Science', 'Engineering'],
+    eligibility:
+      'Undergraduate and Master\'s students in Science, Engineering, Technology, Medicine, or Veterinary Sciences (India). Marks and year-of-study rules apply — check official guidelines.',
+    duration: '2 months (April–July 2027)',
+    stipendType: 'Paid',
+    stipendAmount: 'INR 12,500/month (secondary sources)',
+    mode: 'Offline',
+    location: 'Bengaluru, Karnataka, India',
+    applicationUrl: 'https://srfp.aitchnu.tech/',
+    applicationDeadline: '2027-01-15',
+    expiryDate: '2027-01-25',
+  },
+  {
+    internshipId: 'jncasr-nesrf-2027',
+    orgId: 'jncasr',
+    organizationName: 'Jawaharlal Nehru Centre for Advanced Scientific Research (JNCASR)',
+    shortName: 'JNCASR',
+    aliases: ['JNCASR Bengaluru', 'JNCASR Bangalore'],
+    organizationType: 'Research Institute',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.jncasr.ac.in&sz=256',
+    officialWebsite: 'https://www.jncasr.ac.in',
+    title: 'North - East Summer Research Fellowship (NE - SRF) - 2027',
+    internshipCategory: 'Research',
+    role: 'North-East Summer Research Fellow',
+    mentorName: 'JNCASR Faculty & Scientists',
+    description:
+      'Summer research fellowship at JNCASR for students from India\'s North-East.\n\n' +
+      'Department: Fellowships & Extension Programmes\n' +
+      'Category: Science Research (region-restricted)\n' +
+      'Other conditions: Only for students domiciled in the seven sister states of North-East India.\n' +
+      'Official page: https://www.jncasr.ac.in/fandeprogrammes',
+    subjects: ['Science Research', 'Physics', 'Chemistry', 'Biology', 'Engineering'],
+    eligibility:
+      'Only for students domiciled in the seven sister states of North-East India. Check official JNCASR guidelines for degree, year & marks rules.',
+    duration: 'Not specified',
+    stipendType: 'Not specified',
+    stipendAmount: 'Not specified',
+    mode: 'Offline',
+    location: 'Bengaluru, Karnataka, India',
+    applicationUrl: 'https://nesrf.aitchnu.tech/',
+    applicationDeadline: '2027-01-15',
+    expiryDate: '2027-01-25',
+  },
+  {
+    internshipId: 'wayground-bceb284f',
+    orgId: 'wayground',
+    organizationName: 'Wayground (formerly Quizizz)',
+    shortName: 'Wayground',
+    aliases: ['Quizizz', 'Wayground India'],
+    organizationType: 'Company',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.wayground.com&sz=256',
+    officialWebsite: 'https://www.wayground.com',
+    title: 'Software Engineer, Intern',
+    internshipCategory: 'Company',
+    role: 'Software Engineer Intern — Applied AI / Product Engineering',
+    mentorName: 'Wayground Technology - Engineering',
+    description:
+      'Build product features end to end, including LLM and AI-agent workflows.\n\n' +
+      'Department: Technology - Engineering\n' +
+      'Category: SWE / Applied AI\n' +
+      'Required skills: Data structures and algorithms; AI coding tools; LLM APIs and agents.\n' +
+      'Work details: Bangalore office, 5 days a week.\n' +
+      'Verification note: Listed as posted 2026-12-01 per job sites; medium confidence (page not opened directly). No application deadline specified — website expiry defaulted to 2027-06-30.\n' +
+      'Careers page: https://jobs.lever.co/Wayground',
+    subjects: ['Computer Science', 'Software Engineering', 'Artificial Intelligence / Machine Learning'],
+    eligibility: 'Check live Lever posting for degree, year, and graduation eligibility.',
+    duration: '6 months, full-time',
+    stipendType: 'Not specified',
+    stipendAmount: 'Not specified',
+    mode: 'Offline',
+    location: 'Bengaluru, Karnataka, India',
+    applicationUrl: 'https://jobs.lever.co/Wayground/bceb284f-56bd-48a1-9c46-dec05d28dc18',
+    applicationDeadline: null,
+    expiryDate: '2027-06-30',
+  },
+];
+
+export async function adminSeedVerifiedOngoingInternships(
+  adminUid: string,
+  existingOrgs: OrganizationLogoRecord[],
+  existingInternships: InternshipRecord[]
+): Promise<{ addedInternships: number; addedLogos: number; skippedInternships: number }> {
+  const existingOrgById = new Map(existingOrgs.map((o) => [o.id.toLowerCase(), o]));
+  const existingOrgByName = new Map<string, OrganizationLogoRecord>();
+  for (const o of existingOrgs) {
+    existingOrgByName.set(o.organizationName.trim().toLowerCase(), o);
+    existingOrgByName.set(o.shortName.trim().toLowerCase(), o);
+    for (const alias of o.aliases) {
+      const a = alias.trim().toLowerCase();
+      if (a) existingOrgByName.set(a, o);
+    }
+  }
+
+  const existingInternshipIds = new Set(existingInternships.map((i) => i.id));
+  const existingAppUrls = new Set(
+    existingInternships.map((i) => i.applicationUrl.trim().toLowerCase())
+  );
+
+  const logoBatch = writeBatch(db);
+  const internshipBatch = writeBatch(db);
+  const queuedLogoIds = new Set<string>();
+  let addedInternships = 0;
+  let addedLogos = 0;
+  let skippedInternships = 0;
+
+  for (const entry of VERIFIED_ONGOING_INTERNSHIP_SEEDS) {
+    const matchedOrg =
+      existingOrgById.get(entry.orgId.toLowerCase()) ||
+      existingOrgByName.get(entry.organizationName.trim().toLowerCase()) ||
+      existingOrgByName.get(entry.shortName.trim().toLowerCase()) ||
+      entry.aliases
+        .map((a) => existingOrgByName.get(a.trim().toLowerCase()))
+        .find(Boolean);
+
+    const resolvedOrgId = matchedOrg ? matchedOrg.id : entry.orgId;
+
+    if (!matchedOrg && !queuedLogoIds.has(resolvedOrgId)) {
+      logoBatch.set(doc(db, 'organizationLogos', resolvedOrgId), {
+        organizationName: entry.organizationName.slice(0, 160),
+        shortName: entry.shortName.slice(0, 60),
+        aliases: normalizeStringList(entry.aliases, 15),
+        organizationType: entry.organizationType,
+        logoUrl: entry.logoUrl.slice(0, 512),
+        officialWebsite: entry.officialWebsite.slice(0, 512),
+        isActive: true,
+        createdBy: adminUid,
+        createdAt: serverTimestamp(),
+        lastUpdated: serverTimestamp(),
+      });
+      queuedLogoIds.add(resolvedOrgId);
+      addedLogos += 1;
+    }
+
+    if (
+      existingInternshipIds.has(entry.internshipId) ||
+      existingAppUrls.has(entry.applicationUrl.trim().toLowerCase())
+    ) {
+      skippedInternships += 1;
+      continue;
+    }
+
+    const deadlineTs = entry.applicationDeadline
+      ? dateInputToEndTimestamp(entry.applicationDeadline)
+      : null;
+    const expiryTs = dateInputToEndTimestamp(entry.expiryDate)!;
+
+    internshipBatch.set(doc(db, 'internships', entry.internshipId), {
+      title: entry.title.slice(0, 180),
+      organizationId: resolvedOrgId,
+      internshipCategory: entry.internshipCategory,
+      role: entry.role.slice(0, 140),
+      mentorName: entry.mentorName.slice(0, 160),
+      description: entry.description.slice(0, 4000),
+      subjects: normalizeStringList(entry.subjects, 12),
+      eligibility: entry.eligibility.slice(0, 600),
+      duration: entry.duration.slice(0, 100),
+      stipendType: entry.stipendType,
+      stipendAmount: entry.stipendAmount.slice(0, 100),
+      mode: entry.mode,
+      location: entry.location.slice(0, 160),
+      applicationUrl: entry.applicationUrl.slice(0, 512),
+      applicationOpenDate: null,
+      applicationDeadline: deadlineTs,
+      expiryDate: expiryTs,
+      closingSoonDays: 7,
+      listingDate: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+      status: 'published',
+      createdBy: adminUid,
+    });
+    addedInternships += 1;
+  }
+
+  if (addedInternships === 0 && addedLogos === 0) {
+    return { addedInternships: 0, addedLogos: 0, skippedInternships };
+  }
+
+  // Commit logos FIRST so Firestore exists() checks on /organizationLogos/{orgId} succeed
+  if (addedLogos > 0) {
+    try {
+      await logoBatch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'organizationLogos');
+    }
+  }
+
+  if (addedInternships > 0) {
+    try {
+      await internshipBatch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'internships');
+    }
+  }
+
+  try {
+    await writeAdminLog(
+      adminUid,
+      'seed_verified_ongoing_internships',
+      'internships',
+      'batch_6_verified_internships',
+      `Imported ${addedInternships} verified internships & ${addedLogos} logos (${skippedInternships} skipped); expiry set +10d after deadline`
+    );
+    return { addedInternships, addedLogos, skippedInternships };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'adminLogs');
+  }
+}
+
 export async function adminUpdateInternshipDates(
   adminUid: string,
   item: InternshipRecord,

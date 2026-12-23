@@ -365,6 +365,67 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPopupAdLink(url) {
+      return url is string && url.size() <= 512 && (
+        url == ''
+        || url.matches('^https://.*')
+        || url.matches('^/[a-zA-Z0-9_\\-/]*$')
+        || url.matches('^#[a-zA-Z0-9_\\-/]*$')
+      );
+    }
+
+    function isValidPopupAdConfig(data) {
+      return data.keys().hasAll([
+          'activeAdType', 'youtube', 'counselling', 'featureLaunch', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'activeAdType', 'youtube', 'counselling', 'featureLaunch', 'updatedBy', 'updatedAt'
+        ])
+        && data.activeAdType is string && data.activeAdType in ['none', 'youtube', 'counselling', 'feature-launch']
+        && data.youtube is map
+        && data.youtube.keys().hasAll(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel'])
+        && data.youtube.keys().hasOnly(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel'])
+        && isValidOptionalUrl(data.youtube.videoUrl)
+        && data.youtube.badgeLabel is string && data.youtube.badgeLabel.size() <= 60
+        && data.youtube.headline is string && data.youtube.headline.size() <= 140
+        && data.youtube.description is string && data.youtube.description.size() <= 360
+        && data.youtube.ctaLabel is string && data.youtube.ctaLabel.size() <= 60
+        && data.counselling is map
+        && data.counselling.keys().hasAll([
+          'badgeLabel', 'headline', 'description', 'dateText', 'priceText', 'originalPriceText', 'discountText', 'ctaLabel', 'ctaUrl'
+        ])
+        && data.counselling.keys().hasOnly([
+          'badgeLabel', 'headline', 'description', 'dateText', 'priceText', 'originalPriceText', 'discountText', 'ctaLabel', 'ctaUrl'
+        ])
+        && data.counselling.badgeLabel is string && data.counselling.badgeLabel.size() <= 60
+        && data.counselling.headline is string && data.counselling.headline.size() <= 140
+        && data.counselling.description is string && data.counselling.description.size() <= 360
+        && data.counselling.dateText is string && data.counselling.dateText.size() <= 100
+        && data.counselling.priceText is string && data.counselling.priceText.size() <= 32
+        && data.counselling.originalPriceText is string && data.counselling.originalPriceText.size() <= 32
+        && data.counselling.discountText is string && data.counselling.discountText.size() <= 40
+        && data.counselling.ctaLabel is string && data.counselling.ctaLabel.size() <= 60
+        && isValidPopupAdLink(data.counselling.ctaUrl)
+        && data.featureLaunch is map
+        && data.featureLaunch.keys().hasAll([
+          'badgeLabel', 'headline', 'description', 'highlightText', 'ctaLabel', 'targetPage', 'customUrl'
+        ])
+        && data.featureLaunch.keys().hasOnly([
+          'badgeLabel', 'headline', 'description', 'highlightText', 'ctaLabel', 'targetPage', 'customUrl'
+        ])
+        && data.featureLaunch.badgeLabel is string && data.featureLaunch.badgeLabel.size() <= 60
+        && data.featureLaunch.headline is string && data.featureLaunch.headline.size() <= 140
+        && data.featureLaunch.description is string && data.featureLaunch.description.size() <= 360
+        && data.featureLaunch.highlightText is string && data.featureLaunch.highlightText.size() <= 120
+        && data.featureLaunch.ctaLabel is string && data.featureLaunch.ctaLabel.size() <= 60
+        && data.featureLaunch.targetPage is string && data.featureLaunch.targetPage in [
+          'internship-hunt', 'college-space', 'notice-board', 'counselling', 'institutes', 'subscription', 'custom'
+        ]
+        && isValidOptionalUrl(data.featureLaunch.customUrl)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOrganizationLogo(data) {
       return data.keys().hasAll([
           'organizationName', 'shortName', 'aliases', 'organizationType',
@@ -679,16 +740,18 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
-    // Public Site Config (Single doc: nsicgp; Admin writes only)
+    // Public Site Config (Single docs: nsicgp, popupAd; Admin writes only)
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId) && configId == 'nsicgp';
+      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd'];
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
-        && configId == 'nsicgp'
-        && isValidNsicgpSiteConfig(incoming())
-        && isValidTimestamp(incoming().updatedAt);
+        && isValidTimestamp(incoming().updatedAt)
+        && (
+          (configId == 'nsicgp' && isValidNsicgpSiteConfig(incoming()))
+          || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
+        );
       allow delete: if false;
     }
 
