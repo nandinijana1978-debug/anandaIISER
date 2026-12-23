@@ -9,10 +9,13 @@ import {
   type NoticeRecord,
   type NoticeTheme,
 } from '../services/sparkAdmin';
+import { type PopupAdConfig } from '../services/popupAd';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { NoticeBoardAdCard } from './PopupAdModal';
 
 interface NoticeBoardPageProps {
   onNavigatePage: (page: PageId) => void;
+  popupAdConfig?: PopupAdConfig;
 }
 
 const REACTIONS_STORAGE_KEY = 'iatx_notice_reactions_v1';
@@ -71,7 +74,16 @@ function formatExpiryCountdown(expiresAt: NoticeRecord['expiresAt']): string {
   })} (${diffDays}d)`;
 }
 
-export function NoticeBoardPage({ onNavigatePage }: NoticeBoardPageProps) {
+export function NoticeBoardPage({
+  onNavigatePage,
+  popupAdConfig,
+}: NoticeBoardPageProps) {
+  const activeAdType =
+    popupAdConfig &&
+    popupAdConfig.activeAdType !== 'none' &&
+    popupAdConfig.showOnNoticeBoard !== false
+      ? popupAdConfig.activeAdType
+      : null;
   const [notices, setNotices] = useState<NoticeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -225,7 +237,7 @@ export function NoticeBoardPage({ onNavigatePage }: NoticeBoardPageProps) {
               Try Again
             </button>
           </div>
-        ) : notices.length === 0 ? (
+        ) : notices.length === 0 && !activeAdType ? (
           <div className="home-halftone-card home-halftone-silver notice-halftone-border-silver border p-8 sm:p-10 text-center max-w-xl mx-auto space-y-3">
             <span className="w-11 h-11 rounded-xl bg-white/[0.07] border border-white/[0.12] flex items-center justify-center mx-auto text-zinc-200">
               <Bell className="w-5 h-5" aria-hidden="true" />
@@ -340,6 +352,13 @@ export function NoticeBoardPage({ onNavigatePage }: NoticeBoardPageProps) {
                 </article>
               );
             })}
+            {activeAdType && popupAdConfig && (
+              <NoticeBoardAdCard
+                config={popupAdConfig}
+                effectiveType={activeAdType}
+                onNavigatePage={onNavigatePage}
+              />
+            )}
           </div>
         )}
       </section>

@@ -269,6 +269,7 @@
       "type": "object",
       "properties": {
         "activeAdType": { "type": "string", "enum": ["none", "youtube", "counselling", "feature-launch"] },
+        "showOnNoticeBoard": { "type": "boolean" },
         "youtube": { "type": "object" },
         "counselling": { "type": "object" },
         "featureLaunch": { "type": "object" },
@@ -276,6 +277,28 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["activeAdType", "youtube", "counselling", "featureLaunch", "updatedBy", "updatedAt"]
+    },
+    "SnapshotThemeConfig": {
+      "title": "Snapshot Card Seasonal Theme Config",
+      "description": "Single public-read seasonal overlay config for the homepage Platform & Channel Snapshot card (doc ID: snapshotTheme).",
+      "type": "object",
+      "properties": {
+        "themeId": { "type": "string", "enum": ["default", "christmas"] },
+        "expiresAt": { "type": "string", "format": "date-time" },
+        "backgroundPreset": { "type": "string", "enum": ["default", "pine-green", "crimson-night", "midnight-snow", "custom"] },
+        "customGradientFrom": { "type": "string", "maxLength": 7 },
+        "customGradientTo": { "type": "string", "maxLength": 7 },
+        "showSantaHat": { "type": "boolean" },
+        "showSnowCap": { "type": "boolean" },
+        "showGiftBoxes": { "type": "boolean" },
+        "showOrnaments": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "themeId", "expiresAt", "backgroundPreset", "customGradientFrom", "customGradientTo",
+        "showSantaHat", "showSnowCap", "showGiftBoxes", "showOrnaments", "updatedBy", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -290,7 +313,7 @@
     "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMetadata" }, "description": "Access-controlled external resource metadata." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme)." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }

@@ -379,9 +379,10 @@ service cloud.firestore {
           'activeAdType', 'youtube', 'counselling', 'featureLaunch', 'updatedBy', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'activeAdType', 'youtube', 'counselling', 'featureLaunch', 'updatedBy', 'updatedAt'
+          'activeAdType', 'showOnNoticeBoard', 'youtube', 'counselling', 'featureLaunch', 'updatedBy', 'updatedAt'
         ])
         && data.activeAdType is string && data.activeAdType in ['none', 'youtube', 'counselling', 'feature-launch']
+        && (!('showOnNoticeBoard' in data) || data.showOnNoticeBoard is bool)
         && data.youtube is map
         && data.youtube.keys().hasAll(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel'])
         && data.youtube.keys().hasOnly(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel', 'showCreatorFace'])
@@ -426,6 +427,32 @@ service cloud.firestore {
           'internship-hunt', 'college-space', 'notice-board', 'counselling', 'institutes', 'subscription', 'custom'
         ]
         && isValidOptionalUrl(data.featureLaunch.customUrl)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHexColorOrEmpty(val) {
+      return val is string && (val == '' || val.matches('^#[0-9a-fA-F]{6}$'));
+    }
+
+    function isValidSnapshotThemeConfig(data) {
+      return data.keys().hasAll([
+          'themeId', 'expiresAt', 'backgroundPreset', 'customGradientFrom', 'customGradientTo',
+          'showSantaHat', 'showSnowCap', 'showGiftBoxes', 'showOrnaments', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'themeId', 'expiresAt', 'backgroundPreset', 'customGradientFrom', 'customGradientTo',
+          'showSantaHat', 'showSnowCap', 'showGiftBoxes', 'showOrnaments', 'updatedBy', 'updatedAt'
+        ])
+        && data.themeId is string && data.themeId in ['default', 'christmas']
+        && (data.expiresAt == null || data.expiresAt is timestamp)
+        && data.backgroundPreset is string && data.backgroundPreset in ['default', 'pine-green', 'crimson-night', 'midnight-snow', 'custom']
+        && isValidHexColorOrEmpty(data.customGradientFrom)
+        && isValidHexColorOrEmpty(data.customGradientTo)
+        && data.showSantaHat is bool
+        && data.showSnowCap is bool
+        && data.showGiftBoxes is bool
+        && data.showOrnaments is bool
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
@@ -713,7 +740,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /notices/{noticeId} {
       allow get: if isValidId(noticeId) && (isAdmin() || existing().expiresAt > request.time);
-      allow list: if isAdmin() || resource.data.expiresAt > request.time;
+      allow list: if isAdmin() || (request.query.limit != null && request.query.limit <= 100);
 
       allow create: if isAdmin() && isValidId(noticeId)
         && isValidNotice(incoming())
@@ -744,10 +771,10 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
-    // Public Site Config (Single docs: nsicgp, popupAd; Admin writes only)
+    // Public Site Config (Single docs: nsicgp, popupAd, snapshotTheme; Admin writes only)
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd'];
+      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme'];
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
@@ -755,6 +782,7 @@ service cloud.firestore {
         && (
           (configId == 'nsicgp' && isValidNsicgpSiteConfig(incoming()))
           || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
+          || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
         );
       allow delete: if false;
     }

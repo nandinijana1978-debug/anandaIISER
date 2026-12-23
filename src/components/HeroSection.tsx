@@ -22,6 +22,12 @@ import {
 import { BRAND_INFO } from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import {
+  isSnapshotThemeActive,
+  resolveSnapshotBackgroundStyle,
+  type SnapshotThemeConfig,
+} from '../services/snapshotTheme';
+import { SnapshotThemeOverlay } from './SnapshotThemeOverlay';
+import {
   GreenUpArrowCircle,
   YouTubeLogo,
   YouTubeMonoIcon,
@@ -30,6 +36,7 @@ import {
 interface HeroSectionProps {
   noticeCount: number;
   internshipCount: number;
+  snapshotTheme?: SnapshotThemeConfig;
   onOpenCounselling: () => void;
   onOpenCollegeSpace: () => void;
   onOpenInternshipHunt: () => void;
@@ -161,6 +168,7 @@ function HighlightIcon({ id }: { id: string }) {
 export function HeroSection({
   noticeCount,
   internshipCount,
+  snapshotTheme,
   onOpenCounselling,
   onOpenCollegeSpace,
   onOpenInternshipHunt,
@@ -172,6 +180,9 @@ export function HeroSection({
   const [bannerError, setBannerError] = useState(false);
 
   const { lifetime } = CHANNEL_STATS;
+  const festiveActive = snapshotTheme ? isSnapshotThemeActive(snapshotTheme) : false;
+  const festiveStyle =
+    festiveActive && snapshotTheme ? resolveSnapshotBackgroundStyle(snapshotTheme) : undefined;
 
   return (
     <section
@@ -183,8 +194,18 @@ export function HeroSection({
         <div className="lg:min-h-[calc(100svh-74px)] lg:flex lg:items-center lg:py-6 xl:py-8">
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-10 xl:gap-12 items-stretch lg:items-center">
             {/* Mobile-Only Glassmorphic Channel Snapshot Card */}
-            <div className="order-2 lg:hidden mobile-glass-card p-4 space-y-3.5">
-              <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className="order-2 lg:hidden relative mobile-glass-card p-4 space-y-3.5"
+              style={festiveStyle}
+            >
+              {festiveActive && snapshotTheme && (
+                <SnapshotThemeOverlay
+                  config={snapshotTheme}
+                  compact
+                  idPrefix="heroMobileXmas"
+                />
+              )}
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
                 <div className="relative w-[124px] sm:w-[144px] aspect-[16/9] rounded-[10px] overflow-hidden border border-white/15 bg-zinc-900 shrink-0">
                   {!bannerError ? (
                     <img
@@ -225,7 +246,7 @@ export function HeroSection({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 items-stretch">
+              <div className="relative z-10 grid grid-cols-2 gap-2.5 items-stretch">
                 <button
                   type="button"
                   onClick={onOpenInternshipHunt}
@@ -279,7 +300,7 @@ export function HeroSection({
               <button
                 type="button"
                 onClick={onOpenOtherVideos}
-                className="btn-quick-green-pill w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px]"
+                className="relative z-10 btn-quick-green-pill w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px]"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-6 h-6 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0">
@@ -459,9 +480,18 @@ export function HeroSection({
 
             {/* Desktop Right Column: Smoked Glassmorphic Platform & YouTube Card */}
             <div className="hidden lg:flex lg:col-span-5">
-              <div className="glass-profile-card w-full p-5 flex flex-col justify-between gap-3.5">
+              <div
+                className="relative glass-profile-card w-full p-5 flex flex-col justify-between gap-3.5"
+                style={festiveStyle}
+              >
+                {festiveActive && snapshotTheme && (
+                  <SnapshotThemeOverlay
+                    config={snapshotTheme}
+                    idPrefix="heroDesktopXmas"
+                  />
+                )}
                 {/* Top Meta Strip (338 published is neutral white/zinc, NOT green) */}
-                <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-white/[0.07]">
+                <div className="relative z-10 flex items-center justify-between gap-3 pb-2.5 border-b border-white/[0.07]">
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-zinc-300">
                     <YouTubeLogo className="w-5 h-3.5 shrink-0" />
                     <span>Platform &amp; Channel Snapshot</span>
@@ -472,7 +502,7 @@ export function HeroSection({
                 </div>
 
                 {/* Rectangular Channel Branding Box (10px radius), Channel Name, BIG White Subscriber Count */}
-                <div className="flex flex-col items-center text-center py-0.5">
+                <div className="relative z-10 flex flex-col items-center text-center py-0.5">
                   <div className="w-full max-w-[248px] aspect-[16/9] rounded-[10px] overflow-hidden border border-white/15 bg-zinc-900 shadow-[0_14px_28px_-14px_rgba(0,0,0,0.85)]">
                     {!bannerError ? (
                       <img
@@ -515,7 +545,7 @@ export function HeroSection({
                 </div>
 
                 {/* Quick Access Tiles */}
-                <div className="pt-3 border-t border-white/[0.07] space-y-2">
+                <div className="relative z-10 pt-3 border-t border-white/[0.07] space-y-2">
                   <div className="flex items-center justify-between text-[11px] text-zinc-500">
                     <span>Quick Access</span>
                     <span className="font-mono">Live</span>
@@ -613,7 +643,7 @@ export function HeroSection({
                 <button
                   type="button"
                   onClick={onOpenOtherVideos}
-                  className="group btn-quick-green-pill w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px]"
+                  className="group relative z-10 btn-quick-green-pill w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px]"
                 >
                   <div className="flex items-center gap-3 min-w-0 text-left">
                     <span className="w-7 h-7 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(255,255,255,0.18)]">

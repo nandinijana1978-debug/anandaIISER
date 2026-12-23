@@ -34,6 +34,11 @@ import {
   loadPopupAdConfig,
   type PopupAdConfig,
 } from './services/popupAd';
+import {
+  DEFAULT_SNAPSHOT_THEME,
+  loadSnapshotThemeConfig,
+  type SnapshotThemeConfig,
+} from './services/snapshotTheme';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
@@ -74,10 +79,15 @@ export default function App() {
   const [noticeCount, setNoticeCount] = useState(0);
   const [internshipCount, setInternshipCount] = useState(0);
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
+  const [snapshotTheme, setSnapshotTheme] =
+    useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
   const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
   const appOpenedAtRef = useRef<number>(Date.now());
+  // In-memory only: resets on every page reload/refresh/URL revisit,
+  // but persists across in-app navigation bar switches.
+  const popupShownFingerprintRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,6 +117,14 @@ export default function App() {
       })
       .catch(() => {
         if (!cancelled) setPopupAdLoaded(true);
+      });
+
+    void loadSnapshotThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setSnapshotTheme(cfg);
+      })
+      .catch(() => {
+        // Keep default snapshot card design silently if unavailable
       });
 
     return () => {
@@ -139,6 +157,12 @@ export default function App() {
       })
       .catch(() => {});
 
+    void loadSnapshotThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setSnapshotTheme(cfg);
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
@@ -155,15 +179,10 @@ export default function App() {
       typeof (popupAdConfig.updatedAt as { toMillis?: () => number }).toMillis === 'function'
         ? (popupAdConfig.updatedAt as { toMillis: () => number }).toMillis()
         : 0;
-    const sessionKey = 'iatx_popup_ad_seen_v1';
     const adFingerprint = `${popupAdConfig.activeAdType}:${updatedMs}`;
 
-    try {
-      if (window.sessionStorage.getItem(sessionKey) === adFingerprint) {
-        return;
-      }
-    } catch {
-      // ignore sessionStorage restrictions
+    if (popupShownFingerprintRef.current === adFingerprint) {
+      return;
     }
 
     let triggered = false;
@@ -173,11 +192,7 @@ export default function App() {
     const showNow = () => {
       if (triggered) return;
       triggered = true;
-      try {
-        window.sessionStorage.setItem(sessionKey, adFingerprint);
-      } catch {
-        // ignore
-      }
+      popupShownFingerprintRef.current = adFingerprint;
       setPopupAdOpen(true);
       cleanup();
     };
@@ -338,6 +353,7 @@ export default function App() {
             <HeroSection
               noticeCount={noticeCount}
               internshipCount={internshipCount}
+              snapshotTheme={snapshotTheme}
               onOpenCounselling={() => handleNavigatePage('counselling')}
               onOpenCollegeSpace={() => handleNavigatePage('college-space')}
               onOpenInternshipHunt={() => handleNavigatePage('internship-hunt')}
@@ -371,7 +387,10 @@ export default function App() {
         )}
 
         {activePage === 'notice-board' && (
-          <NoticeBoardPage onNavigatePage={handleNavigatePage} />
+          <NoticeBoardPage
+            onNavigatePage={handleNavigatePage}
+            popupAdConfig={popupAdConfig}
+          />
         )}
 
         {activePage === 'subscription' && (

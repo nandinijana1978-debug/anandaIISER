@@ -90,6 +90,30 @@ export function AdminAdvertisementSection({
     }
   };
 
+  const handleToggleNoticeBoard = async (nextShow: boolean) => {
+    setDraft((prev) => ({ ...prev, showOnNoticeBoard: nextShow }));
+    setSaving(true);
+    try {
+      const payload: PopupAdConfig = {
+        ...initialConfig,
+        showOnNoticeBoard: nextShow,
+      };
+      const saved = await adminSavePopupAdConfig(adminUid, payload);
+      setDraft((prev) => ({ ...prev, showOnNoticeBoard: saved.showOnNoticeBoard }));
+      onConfigSaved(saved);
+      onNotify(
+        saved.showOnNoticeBoard
+          ? 'Active advertisement will now appear as a card on Notice Board.'
+          : 'Active advertisement is now hidden from Notice Board (popup unchanged).'
+      );
+    } catch (err) {
+      setDraft((prev) => ({ ...prev, showOnNoticeBoard: initialConfig.showOnNoticeBoard }));
+      onNotify(err instanceof Error ? err.message : 'Unable to update Notice Board ad visibility.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const inputClass =
     'w-full rounded-[8px] bg-black/50 border border-white/[0.14] focus:border-white/40 px-3 py-2.5 text-sm text-white placeholder:text-zinc-500 outline-none transition-colors';
   const labelClass = 'block text-[11px] font-mono uppercase tracking-wider text-zinc-400 mb-1.5';
@@ -121,24 +145,37 @@ export function AdminAdvertisementSection({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {liveActiveType !== 'none' && (
+        <div className="flex flex-col items-start sm:items-end gap-2.5 shrink-0">
+          <label className="inline-flex items-center gap-2.5 px-3 py-2 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.12] cursor-pointer text-xs text-zinc-200">
+            <input
+              type="checkbox"
+              checked={draft.showOnNoticeBoard}
+              disabled={saving}
+              onChange={(e) => void handleToggleNoticeBoard(e.target.checked)}
+              className="w-4 h-4 accent-emerald-400 cursor-pointer shrink-0"
+            />
+            <span className="font-medium">Show Active Ad on Notice Board</span>
+          </label>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {liveActiveType !== 'none' && (
+              <button
+                type="button"
+                onClick={() => setPreviewType(liveActiveType)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-semibold text-white cursor-pointer min-h-[40px]"
+              >
+                <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Preview Live Ad</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setPreviewType(liveActiveType)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-semibold text-white cursor-pointer min-h-[40px]"
+              onClick={() => setDraft({ ...DEFAULT_POPUP_AD_CONFIG, activeAdType: liveActiveType })}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-zinc-300 cursor-pointer min-h-[40px]"
             >
-              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Preview Live Ad</span>
+              Reset Drafts
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setDraft({ ...DEFAULT_POPUP_AD_CONFIG, activeAdType: liveActiveType })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.1] text-xs font-medium text-zinc-300 cursor-pointer min-h-[40px]"
-          >
-            Reset Drafts
-          </button>
+          </div>
         </div>
       </div>
 

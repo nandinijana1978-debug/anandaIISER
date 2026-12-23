@@ -5,6 +5,7 @@ import {
   getDocs,
   increment,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -325,8 +326,14 @@ export async function loadStudentAnnouncements(
 export async function loadActiveNotices(): Promise<NoticeRecord[]> {
   const path = 'notices';
   try {
-    const now = Timestamp.now();
-    const q = query(collection(db, path), where('expiresAt', '>', now), limit(50));
+    // Query against epoch timestamp + descending order so Firestore rules pass
+    // regardless of client/server clock skew; active filtering happens below.
+    const q = query(
+      collection(db, path),
+      where('expiresAt', '>', Timestamp.fromMillis(0)),
+      orderBy('expiresAt', 'desc'),
+      limit(50)
+    );
     const snap = await getDocs(q);
     const nowMs = Date.now();
     const rows: NoticeRecord[] = snap.docs

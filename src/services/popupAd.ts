@@ -53,6 +53,7 @@ export interface FeatureLaunchAdContent {
 
 export interface PopupAdConfig {
   activeAdType: PopupAdType;
+  showOnNoticeBoard: boolean;
   youtube: YouTubeAdContent;
   counselling: CounsellingAdContent;
   featureLaunch: FeatureLaunchAdContent;
@@ -72,6 +73,7 @@ export const POPUP_TARGET_PAGE_OPTIONS: { value: PopupTargetPage; label: string;
 
 export const DEFAULT_POPUP_AD_CONFIG: PopupAdConfig = {
   activeAdType: 'none',
+  showOnNoticeBoard: true,
   youtube: {
     videoUrl: '',
     badgeLabel: 'Featured Video',
@@ -215,6 +217,8 @@ export async function loadPopupAdConfig(): Promise<PopupAdConfig> {
 
     return {
       activeAdType: mapAdType(data.activeAdType),
+      showOnNoticeBoard:
+        typeof data.showOnNoticeBoard === 'boolean' ? data.showOnNoticeBoard : true,
       youtube: {
         videoUrl: cleanText(yt.videoUrl, 512, DEFAULT_POPUP_AD_CONFIG.youtube.videoUrl),
         badgeLabel: cleanText(yt.badgeLabel, 60, DEFAULT_POPUP_AD_CONFIG.youtube.badgeLabel),
@@ -270,6 +274,8 @@ export async function adminSavePopupAdConfig(
 
   const sanitized: PopupAdConfig = {
     activeAdType,
+    showOnNoticeBoard:
+      typeof config.showOnNoticeBoard === 'boolean' ? config.showOnNoticeBoard : true,
     youtube: {
       videoUrl: ytVideoUrl,
       badgeLabel: cleanText(config.youtube.badgeLabel, 60, 'Featured Video'),
