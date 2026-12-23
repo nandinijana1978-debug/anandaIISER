@@ -384,18 +384,20 @@ service cloud.firestore {
         && data.activeAdType is string && data.activeAdType in ['none', 'youtube', 'counselling', 'feature-launch']
         && data.youtube is map
         && data.youtube.keys().hasAll(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel'])
-        && data.youtube.keys().hasOnly(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel'])
+        && data.youtube.keys().hasOnly(['videoUrl', 'badgeLabel', 'headline', 'description', 'ctaLabel', 'showCreatorFace'])
         && isValidOptionalUrl(data.youtube.videoUrl)
         && data.youtube.badgeLabel is string && data.youtube.badgeLabel.size() <= 60
         && data.youtube.headline is string && data.youtube.headline.size() <= 140
         && data.youtube.description is string && data.youtube.description.size() <= 360
         && data.youtube.ctaLabel is string && data.youtube.ctaLabel.size() <= 60
+        && (!('showCreatorFace' in data.youtube) || data.youtube.showCreatorFace is bool)
         && data.counselling is map
         && data.counselling.keys().hasAll([
           'badgeLabel', 'headline', 'description', 'dateText', 'priceText', 'originalPriceText', 'discountText', 'ctaLabel', 'ctaUrl'
         ])
         && data.counselling.keys().hasOnly([
-          'badgeLabel', 'headline', 'description', 'dateText', 'priceText', 'originalPriceText', 'discountText', 'ctaLabel', 'ctaUrl'
+          'badgeLabel', 'headline', 'description', 'dateText', 'priceText', 'originalPriceText', 'discountText', 'ctaLabel', 'ctaUrl',
+          'showIiserLogos', 'showCreatorFace'
         ])
         && data.counselling.badgeLabel is string && data.counselling.badgeLabel.size() <= 60
         && data.counselling.headline is string && data.counselling.headline.size() <= 140
@@ -406,6 +408,8 @@ service cloud.firestore {
         && data.counselling.discountText is string && data.counselling.discountText.size() <= 40
         && data.counselling.ctaLabel is string && data.counselling.ctaLabel.size() <= 60
         && isValidPopupAdLink(data.counselling.ctaUrl)
+        && (!('showIiserLogos' in data.counselling) || data.counselling.showIiserLogos is bool)
+        && (!('showCreatorFace' in data.counselling) || data.counselling.showCreatorFace is bool)
         && data.featureLaunch is map
         && data.featureLaunch.keys().hasAll([
           'badgeLabel', 'headline', 'description', 'highlightText', 'ctaLabel', 'targetPage', 'customUrl'

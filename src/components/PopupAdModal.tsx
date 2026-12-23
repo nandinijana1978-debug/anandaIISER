@@ -6,7 +6,8 @@ import {
   Play,
   X,
 } from 'lucide-react';
-import { PageId } from '../data/iatxPortalData';
+import { CHANNEL } from '../data/channelData';
+import { INSTITUTES, type InstituteRecord, type PageId } from '../data/iatxPortalData';
 import {
   extractYouTubeVideoId,
   getYouTubeThumbnailUrl,
@@ -14,6 +15,72 @@ import {
   type PopupAdType,
 } from '../services/popupAd';
 import { IatxLogo } from './Logo';
+
+const POPUP_IISER_INSTITUTES: InstituteRecord[] = INSTITUTES.filter(
+  (inst) => inst.category === 'iiser'
+);
+
+function getPopupHostname(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+function PopupIiserAvatar({ institute, zIndex }: { institute: InstituteRecord; zIndex: number }) {
+  const [srcIdx, setSrcIdx] = useState(0);
+  const domain = getPopupHostname(institute.officialUrl);
+  const candidates = [
+    institute.logoUrl,
+    domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128` : '',
+  ].filter(Boolean);
+
+  return (
+    <span
+      style={{ zIndex }}
+      title={institute.name}
+      className="relative inline-flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white ring-2 ring-[#0a0a0d] overflow-hidden shrink-0 p-1 sm:p-1.5 shadow-[0_6px_18px_rgba(0,0,0,0.5)]"
+    >
+      {srcIdx < candidates.length ? (
+        <img
+          src={candidates[srcIdx]}
+          alt={institute.name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setSrcIdx((prev) => prev + 1)}
+          className="w-full h-full object-contain"
+        />
+      ) : (
+        <span className="text-[9px] sm:text-[10px] font-bold text-[#09090b] tracking-tight select-none">
+          {institute.monogram}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function PopupCreatorFace({ ringClass = 'ring-white/25' }: { ringClass?: string }) {
+  const [imgErr, setImgErr] = useState(false);
+
+  return (
+    <span
+      className={`relative inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden bg-zinc-900 ring-2 ${ringClass} shrink-0 shadow-[0_8px_22px_rgba(0,0,0,0.65)]`}
+    >
+      {!imgErr ? (
+        <img
+          src={CHANNEL.portraitUrl}
+          alt={CHANNEL.creatorName}
+          referrerPolicy="no-referrer"
+          onError={() => setImgErr(true)}
+          className="w-full h-full object-cover object-top"
+        />
+      ) : (
+        <span className="font-display text-sm font-bold text-white">AJ</span>
+      )}
+    </span>
+  );
+}
 
 interface PopupAdModalProps {
   open: boolean;
@@ -186,11 +253,46 @@ export function PopupAdModal({
           </div>
         )}
 
-        {/* VARIANT 1: YouTube Video Advertisement */}
+        {/* VARIANT 1: YouTube Video Advertisement (Black / Red / Silver Halftone Gradient) */}
         {effectiveType === 'youtube' && (
-          <div className="relative overflow-hidden rounded-[10px] bg-[#0b0b0e] border border-white/[0.16]">
+          <div
+            className="relative overflow-hidden rounded-[10px] border border-zinc-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_28px_70px_-18px_rgba(220,38,38,0.42)]"
+            style={{
+              backgroundColor: '#050507',
+              backgroundImage:
+                'radial-gradient(85% 65% at 12% 100%, rgba(220,38,38,0.42) 0%, rgba(127,29,29,0.18) 38%, transparent 72%), radial-gradient(78% 60% at 96% 2%, rgba(228,228,231,0.24) 0%, rgba(161,161,170,0.08) 42%, transparent 72%), linear-gradient(155deg, #1b1b20 0%, #0b0b0e 48%, #040406 100%)',
+            }}
+          >
+            {/* Halftone dot matrix overlay */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-45"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle, rgba(244,244,245,0.48) 1px, transparent 1.2px)',
+                backgroundSize: '7px 7px',
+                WebkitMaskImage:
+                  'radial-gradient(90% 85% at 92% 96%, #000 12%, rgba(0,0,0,0.45) 48%, transparent 82%)',
+                maskImage:
+                  'radial-gradient(90% 85% at 92% 96%, #000 12%, rgba(0,0,0,0.45) 48%, transparent 82%)',
+              }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-35"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle, rgba(239,68,68,0.75) 1.05px, transparent 1.25px)',
+                backgroundSize: '8px 8px',
+                WebkitMaskImage:
+                  'radial-gradient(75% 65% at 8% 100%, #000 10%, rgba(0,0,0,0.35) 45%, transparent 78%)',
+                maskImage:
+                  'radial-gradient(75% 65% at 8% 100%, #000 10%, rgba(0,0,0,0.35) 45%, transparent 78%)',
+              }}
+            />
+
             {/* Auto-fetched 16:9 YouTube thumbnail */}
-            <div className="relative w-full aspect-[16/9] bg-zinc-950 overflow-hidden border-b border-white/[0.1]">
+            <div className="relative z-10 w-full aspect-[16/9] bg-zinc-950 overflow-hidden border-b border-zinc-200/15">
               {thumbUrl ? (
                 <img
                   src={thumbUrl}
@@ -209,7 +311,7 @@ export function PopupAdModal({
               )}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0b0e] via-black/10 to-black/35"
+                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-black/15 to-black/35"
               />
               {ytVideoId && (
                 <button
@@ -218,21 +320,36 @@ export function PopupAdModal({
                   aria-label="Play video on YouTube"
                   className="group absolute inset-0 flex items-center justify-center cursor-pointer"
                 >
-                  <span className="w-16 h-11 rounded-[8px] bg-red-600/95 group-hover:bg-red-500 group-hover:scale-105 text-white flex items-center justify-center shadow-[0_12px_32px_rgba(220,38,38,0.55)] transition-all">
+                  <span className="w-16 h-11 rounded-[8px] bg-red-600/95 group-hover:bg-red-500 group-hover:scale-105 text-white border border-white/25 flex items-center justify-center shadow-[0_12px_32px_rgba(220,38,38,0.62)] transition-all">
                     <Play className="w-6 h-6 fill-white ml-0.5" aria-hidden="true" />
                   </span>
                 </button>
               )}
             </div>
 
-            <div className="p-5 sm:p-7 space-y-4">
-              {config.youtube.badgeLabel && (
-                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-red-400 font-semibold">
-                  {config.youtube.badgeLabel}
-                </p>
+            <div className="relative z-10 p-5 sm:p-7 space-y-4">
+              {(config.youtube.showCreatorFace || config.youtube.badgeLabel) && (
+                <div className="flex items-center gap-3">
+                  {config.youtube.showCreatorFace && (
+                    <PopupCreatorFace ringClass="ring-red-400/50" />
+                  )}
+                  <div className="min-w-0">
+                    {config.youtube.badgeLabel && (
+                      <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-red-400 font-semibold">
+                        {config.youtube.badgeLabel}
+                      </p>
+                    )}
+                    {config.youtube.showCreatorFace && (
+                      <p className="text-xs font-medium text-zinc-300 truncate">
+                        {CHANNEL.creatorName} · {CHANNEL.name}
+                      </p>
+                    )}
+                  </div>
+                </div>
               )}
+
               <div className="space-y-2.5">
-                <h2 className="font-display text-[26px] sm:text-[34px] font-black tracking-[-0.03em] leading-[1.06] text-white [text-wrap:balance]">
+                <h2 className="font-display text-[26px] sm:text-[34px] font-black tracking-[-0.03em] leading-[1.06] text-white [text-wrap:balance] drop-shadow-sm">
                   {config.youtube.headline || 'Watch Our Latest Guide'}
                 </h2>
                 {config.youtube.description && (
@@ -246,9 +363,9 @@ export function PopupAdModal({
                 <button
                   type="button"
                   onClick={handleYouTubeClick}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-[8px] bg-white hover:bg-zinc-200 text-zinc-950 font-display text-sm sm:text-[15px] font-bold tracking-tight transition-colors cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[48px] rounded-[8px] bg-gradient-to-b from-white to-zinc-200 hover:from-zinc-100 hover:to-zinc-300 text-zinc-950 font-display text-sm sm:text-[15px] font-bold tracking-tight border border-white/60 shadow-[0_8px_24px_-8px_rgba(220,38,38,0.5)] transition-all cursor-pointer"
                 >
-                  <Play className="w-4 h-4 fill-zinc-950 shrink-0" aria-hidden="true" />
+                  <Play className="w-4 h-4 fill-red-600 text-red-600 shrink-0" aria-hidden="true" />
                   <span>{config.youtube.ctaLabel || 'Watch on YouTube'}</span>
                   <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </button>
@@ -256,9 +373,9 @@ export function PopupAdModal({
             </div>
 
             {/* Subtle 15s inactivity hairline bar */}
-            <div aria-hidden="true" className="h-[3px] w-full bg-white/[0.08]">
+            <div aria-hidden="true" className="relative z-10 h-[3px] w-full bg-white/[0.08]">
               <div
-                className="h-full bg-red-500 transition-[width] duration-100 ease-linear"
+                className="h-full bg-gradient-to-r from-red-500 via-red-400 to-zinc-200 transition-[width] duration-100 ease-linear"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -284,10 +401,44 @@ export function PopupAdModal({
             />
 
             <div className="relative z-10 p-6 sm:p-8 pt-14 sm:pt-12 space-y-5">
-              {config.counselling.badgeLabel && (
-                <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-300 font-semibold">
-                  {config.counselling.badgeLabel}
-                </p>
+              {(config.counselling.showCreatorFace || config.counselling.badgeLabel) && (
+                <div className="flex items-center gap-3">
+                  {config.counselling.showCreatorFace && (
+                    <PopupCreatorFace ringClass="ring-emerald-400/45" />
+                  )}
+                  <div className="min-w-0">
+                    {config.counselling.badgeLabel && (
+                      <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-emerald-300 font-semibold">
+                        {config.counselling.badgeLabel}
+                      </p>
+                    )}
+                    {config.counselling.showCreatorFace && (
+                      <p className="text-xs font-medium text-zinc-300 truncate">
+                        Guided by {CHANNEL.creatorName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {config.counselling.showIiserLogos && (
+                <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                  <div
+                    className="flex items-center -space-x-2.5 py-1"
+                    aria-label="All 7 IISER institutes"
+                  >
+                    {POPUP_IISER_INSTITUTES.map((inst, idx) => (
+                      <PopupIiserAvatar
+                        key={inst.id}
+                        institute={inst}
+                        zIndex={POPUP_IISER_INSTITUTES.length - idx}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-[10.5px] font-mono text-zinc-300">
+                    All {POPUP_IISER_INSTITUTES.length} IISERs
+                  </span>
+                </div>
               )}
 
               <div className="space-y-2.5">

@@ -24,6 +24,7 @@ export interface YouTubeAdContent {
   headline: string;
   description: string;
   ctaLabel: string;
+  showCreatorFace: boolean;
 }
 
 export interface CounsellingAdContent {
@@ -36,6 +37,8 @@ export interface CounsellingAdContent {
   discountText: string;
   ctaLabel: string;
   ctaUrl: string;
+  showIiserLogos: boolean;
+  showCreatorFace: boolean;
 }
 
 export interface FeatureLaunchAdContent {
@@ -75,6 +78,7 @@ export const DEFAULT_POPUP_AD_CONFIG: PopupAdConfig = {
     headline: 'Watch Our Latest Strategy Guide',
     description: 'Essential IISER preparation, choice-filling logic, and real campus guidance straight from the channel.',
     ctaLabel: 'Watch on YouTube',
+    showCreatorFace: false,
   },
   counselling: {
     badgeLabel: 'NSICGP · Counselling Open Now',
@@ -86,6 +90,8 @@ export const DEFAULT_POPUP_AD_CONFIG: PopupAdConfig = {
     discountText: '50% OFF',
     ctaLabel: 'Reserve Your Slot',
     ctaUrl: '/counselling',
+    showIiserLogos: true,
+    showCreatorFace: false,
   },
   featureLaunch: {
     badgeLabel: 'New Feature Launch',
@@ -215,6 +221,7 @@ export async function loadPopupAdConfig(): Promise<PopupAdConfig> {
         headline: cleanText(yt.headline, 140, DEFAULT_POPUP_AD_CONFIG.youtube.headline),
         description: cleanText(yt.description, 360, DEFAULT_POPUP_AD_CONFIG.youtube.description),
         ctaLabel: cleanText(yt.ctaLabel, 60, DEFAULT_POPUP_AD_CONFIG.youtube.ctaLabel),
+        showCreatorFace: Boolean(yt.showCreatorFace),
       },
       counselling: {
         badgeLabel: cleanText(cs.badgeLabel, 60, DEFAULT_POPUP_AD_CONFIG.counselling.badgeLabel),
@@ -226,6 +233,8 @@ export async function loadPopupAdConfig(): Promise<PopupAdConfig> {
         discountText: cleanText(cs.discountText, 40, ''),
         ctaLabel: cleanText(cs.ctaLabel, 60, DEFAULT_POPUP_AD_CONFIG.counselling.ctaLabel),
         ctaUrl: cleanText(cs.ctaUrl, 512, DEFAULT_POPUP_AD_CONFIG.counselling.ctaUrl),
+        showIiserLogos: typeof cs.showIiserLogos === 'boolean' ? cs.showIiserLogos : true,
+        showCreatorFace: Boolean(cs.showCreatorFace),
       },
       featureLaunch: {
         badgeLabel: cleanText(fl.badgeLabel, 60, DEFAULT_POPUP_AD_CONFIG.featureLaunch.badgeLabel),
@@ -267,6 +276,7 @@ export async function adminSavePopupAdConfig(
       headline: cleanText(config.youtube.headline, 140, 'Watch Our Latest Strategy Guide'),
       description: cleanText(config.youtube.description, 360, ''),
       ctaLabel: cleanText(config.youtube.ctaLabel, 60, 'Watch on YouTube'),
+      showCreatorFace: Boolean(config.youtube.showCreatorFace),
     },
     counselling: {
       badgeLabel: cleanText(config.counselling.badgeLabel, 60, 'Counselling Open'),
@@ -278,6 +288,8 @@ export async function adminSavePopupAdConfig(
       discountText: cleanText(config.counselling.discountText, 40, ''),
       ctaLabel: cleanText(config.counselling.ctaLabel, 60, 'Reserve Your Slot'),
       ctaUrl: counsellingUrl || '/counselling',
+      showIiserLogos: Boolean(config.counselling.showIiserLogos),
+      showCreatorFace: Boolean(config.counselling.showCreatorFace),
     },
     featureLaunch: {
       badgeLabel: cleanText(config.featureLaunch.badgeLabel, 60, 'New Feature Launch'),

@@ -9,7 +9,8 @@ import {
   Save,
   Sparkles,
 } from 'lucide-react';
-import { PageId } from '../data/iatxPortalData';
+import { CHANNEL } from '../data/channelData';
+import { INSTITUTES, type PageId } from '../data/iatxPortalData';
 import {
   adminSavePopupAdConfig,
   DEFAULT_POPUP_AD_CONFIG,
@@ -22,6 +23,8 @@ import {
 } from '../services/popupAd';
 import { IatxLogo } from './Logo';
 import { PopupAdModal } from './PopupAdModal';
+
+const ADMIN_IISER_LOGOS = INSTITUTES.filter((inst) => inst.category === 'iiser');
 
 interface AdminAdvertisementSectionProps {
   adminUid: string;
@@ -141,17 +144,22 @@ export function AdminAdvertisementSection({
 
       {/* 4 Selectable Exact Advertisement Cards (max 10px border radius) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-        {/* Card 1: YouTube Video Advertisement */}
+        {/* Card 1: YouTube Video Advertisement (Black / Red / Silver Halftone) */}
         <button
           type="button"
           onClick={() => setSelectedCard('youtube')}
-          className={`group text-left rounded-[10px] overflow-hidden border transition-all cursor-pointer flex flex-col bg-[#0c0c10] ${
+          className={`group text-left rounded-[10px] overflow-hidden border transition-all cursor-pointer flex flex-col ${
             selectedCard === 'youtube'
               ? 'border-white ring-1 ring-white/40'
-              : 'border-white/[0.12] hover:border-white/30'
+              : 'border-zinc-300/20 hover:border-red-400/50'
           }`}
+          style={{
+            backgroundColor: '#050507',
+            backgroundImage:
+              'radial-gradient(85% 65% at 12% 100%, rgba(220,38,38,0.34) 0%, transparent 70%), radial-gradient(78% 60% at 96% 4%, rgba(228,228,231,0.18) 0%, transparent 70%), linear-gradient(155deg, #1b1b20 0%, #09090c 52%, #040406 100%)',
+          }}
         >
-          <div className="relative aspect-[16/9] w-full bg-zinc-950 border-b border-white/[0.08] overflow-hidden">
+          <div className="relative aspect-[16/9] w-full bg-zinc-950 border-b border-white/[0.1] overflow-hidden">
             {ytThumbUrl ? (
               <img
                 src={ytThumbUrl}
@@ -173,17 +181,38 @@ export function AdminAdvertisementSection({
                 Active Live
               </span>
             )}
+            {draft.youtube.showCreatorFace && (
+              <img
+                src={CHANNEL.portraitUrl}
+                alt={CHANNEL.creatorName}
+                referrerPolicy="no-referrer"
+                className="absolute bottom-2 right-2 w-7 h-7 rounded-full object-cover object-top ring-2 ring-red-400/70"
+              />
+            )}
           </div>
-          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
-            <div>
+          <div className="relative p-3.5 flex-1 flex flex-col justify-between gap-2 overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-35"
+              style={{
+                backgroundImage:
+                  'radial-gradient(circle, rgba(244,244,245,0.45) 0.9px, transparent 1.1px)',
+                backgroundSize: '6px 6px',
+                WebkitMaskImage:
+                  'radial-gradient(85% 85% at 95% 95%, #000 10%, transparent 78%)',
+                maskImage:
+                  'radial-gradient(85% 85% at 95% 95%, #000 10%, transparent 78%)',
+              }}
+            />
+            <div className="relative z-10">
               <p className="text-[10px] font-mono uppercase tracking-wider text-red-400">
-                YouTube Video Ad
+                YouTube Video Ad · Halftone
               </p>
               <h3 className="font-display text-base font-bold text-white leading-snug mt-0.5 line-clamp-2">
                 {draft.youtube.headline || 'Watch Our Latest Guide'}
               </h3>
             </div>
-            <span className="text-[11px] font-mono text-zinc-400">
+            <span className="relative z-10 text-[11px] font-mono text-zinc-400">
               {selectedCard === 'youtube' ? 'Selected for edit' : 'Click to customize'}
             </span>
           </div>
@@ -207,22 +236,51 @@ export function AdminAdvertisementSection({
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <GraduationCap className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+              {draft.counselling.showCreatorFace ? (
+                <img
+                  src={CHANNEL.portraitUrl}
+                  alt={CHANNEL.creatorName}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full object-cover object-top ring-2 ring-emerald-400/60"
+                />
+              ) : (
+                <GraduationCap className="w-4 h-4 text-emerald-300" aria-hidden="true" />
+              )}
               {liveActiveType === 'counselling' && (
                 <span className="px-2 py-0.5 rounded-[4px] bg-emerald-400 text-zinc-950 font-mono text-[9.5px] font-extrabold uppercase">
                   Active Live
                 </span>
               )}
             </div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-black text-white tabular-nums leading-none">
-                {draft.counselling.priceText || '₹499'}
-              </span>
-              {draft.counselling.discountText && (
-                <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-400 text-zinc-950 font-mono text-[9px] font-extrabold uppercase">
-                  {draft.counselling.discountText}
-                </span>
+            <div className="space-y-1.5">
+              {draft.counselling.showIiserLogos && (
+                <div className="flex items-center -space-x-1.5">
+                  {ADMIN_IISER_LOGOS.slice(0, 5).map((inst) => (
+                    <span
+                      key={inst.id}
+                      className="w-5 h-5 rounded-full bg-white ring-1 ring-[#0a0a0d] overflow-hidden p-0.5 inline-flex items-center justify-center"
+                    >
+                      <img
+                        src={inst.logoUrl}
+                        alt={inst.shortName}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain"
+                      />
+                    </span>
+                  ))}
+                  <span className="pl-2 font-mono text-[9px] text-zinc-300">+2</span>
+                </div>
               )}
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-3xl font-black text-white tabular-nums leading-none">
+                  {draft.counselling.priceText || '₹499'}
+                </span>
+                {draft.counselling.discountText && (
+                  <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-400 text-zinc-950 font-mono text-[9px] font-extrabold uppercase">
+                    {draft.counselling.discountText}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <div className="p-3.5 flex-1 flex flex-col justify-between gap-2">
@@ -479,6 +537,36 @@ export function AdminAdvertisementSection({
                   className={inputClass}
                 />
               </div>
+
+              <label className="flex items-center justify-between gap-3 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.12] px-3.5 py-3 cursor-pointer transition-colors">
+                <span className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={CHANNEL.portraitUrl}
+                    alt={CHANNEL.creatorName}
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-full object-cover object-top ring-2 ring-red-400/50 shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-white">
+                      Show Creator Face Logo
+                    </span>
+                    <span className="block text-[11px] text-zinc-400">
+                      Attach your portrait avatar beside the YouTube ad label.
+                    </span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.youtube.showCreatorFace}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      youtube: { ...prev.youtube, showCreatorFace: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-red-500 shrink-0 cursor-pointer"
+                />
+              </label>
             </div>
 
             <div className="lg:col-span-5 space-y-2">
@@ -684,6 +772,77 @@ export function AdminAdvertisementSection({
                 }
                 className={inputClass}
               />
+            </div>
+
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+              <label className="flex items-center justify-between gap-3 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.12] px-3.5 py-3 cursor-pointer transition-colors">
+                <span className="flex flex-col gap-1.5 min-w-0">
+                  <span className="flex items-center -space-x-1.5">
+                    {ADMIN_IISER_LOGOS.slice(0, 7).map((inst) => (
+                      <span
+                        key={inst.id}
+                        className="w-6 h-6 rounded-full bg-white ring-1 ring-[#0a0a0d] overflow-hidden p-0.5 inline-flex items-center justify-center shrink-0"
+                      >
+                        <img
+                          src={inst.logoUrl}
+                          alt={inst.shortName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </span>
+                    ))}
+                  </span>
+                  <span>
+                    <span className="block text-xs font-semibold text-white">
+                      Show Stacked IISER Logos
+                    </span>
+                    <span className="block text-[11px] text-zinc-400">
+                      Include overlapping circular logos of all 7 IISERs on this popup.
+                    </span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.counselling.showIiserLogos}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      counselling: { ...prev.counselling, showIiserLogos: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-400 shrink-0 cursor-pointer"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 rounded-[8px] bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.12] px-3.5 py-3 cursor-pointer transition-colors">
+                <span className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={CHANNEL.portraitUrl}
+                    alt={CHANNEL.creatorName}
+                    referrerPolicy="no-referrer"
+                    className="w-9 h-9 rounded-full object-cover object-top ring-2 ring-emerald-400/50 shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-white">
+                      Show Creator Face Logo
+                    </span>
+                    <span className="block text-[11px] text-zinc-400">
+                      Attach your portrait avatar beside the counselling label.
+                    </span>
+                  </span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={draft.counselling.showCreatorFace}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      counselling: { ...prev.counselling, showCreatorFace: e.target.checked },
+                    }))
+                  }
+                  className="w-4 h-4 accent-emerald-400 shrink-0 cursor-pointer"
+                />
+              </label>
             </div>
           </div>
         )}
