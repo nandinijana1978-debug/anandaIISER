@@ -1434,7 +1434,7 @@ export const DEGREE_PROGRAMS: DegreeProgram[] = [
   },
   {
     id: 'earth-science',
-    code: '05',
+    code: '06',
     name: 'Earth Science',
     shortName: 'Earth Science',
     tagline: 'Satellite imagery, GIS mapping, seismology data portals, and geospatial Python.',
@@ -1642,7 +1642,7 @@ export const DEGREE_PROGRAMS: DegreeProgram[] = [
   },
   {
     id: 'btech-cse',
-    code: '06',
+    code: '07',
     name: 'BTech CSE (Computer Science & Engineering)',
     shortName: 'BTech CSE',
     tagline: 'DSA, competitive programming, core CS subjects, dev tools, and placement prep.',
@@ -1902,7 +1902,7 @@ export const DEGREE_PROGRAMS: DegreeProgram[] = [
   },
   {
     id: 'btech-civil',
-    code: '07',
+    code: '08',
     name: 'BTech Civil Engineering',
     shortName: 'BTech Civil',
     tagline: 'Structural analysis, drafting, BIM software, site execution, and GIS mapping.',
@@ -2114,7 +2114,7 @@ export const DEGREE_PROGRAMS: DegreeProgram[] = [
   },
   {
     id: 'btech-biotech',
-    code: '08',
+    code: '09',
     name: 'BTech Biotechnology',
     shortName: 'BTech Biotech',
     tagline: 'Sequence databases, cloning & CRISPR protocols, bioinformatics, and lab tools.',
@@ -2346,7 +2346,7 @@ export const DEGREE_PROGRAMS: DegreeProgram[] = [
   },
   {
     id: 'optometry',
-    code: '09',
+    code: '10',
     name: 'Optometry (B.Optom)',
     shortName: 'Optometry',
     tagline: 'Clinical eye-disease encyclopedias, CE guides, myopia control, and student forums.',

@@ -49,7 +49,7 @@ const SHORT_LABEL_MAP: Record<SubscriptionPlan['id'], string> = {
 };
 
 const FORMAT_MAP: Record<SubscriptionPlan['id'], string> = {
-  free: '9 Degrees, Directory & Checklists',
+  free: '10 Degrees, Directory & Checklists',
   nsicgp: 'Telegram, Discord, PDFs & ML Group',
 };
 
@@ -218,7 +218,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                       </span>
                       <span className="text-purple-300/40" aria-hidden="true">·</span>
                       <span className="font-mono text-[10.5px] sm:text-[11px] text-purple-100/75">
-                        Starts 7 June 2027 (after exam)
+                        Counselling begins 7 June 2027
                       </span>
                     </div>
                     <h2 className="font-display text-lg sm:text-2xl font-bold text-white leading-snug">
@@ -226,7 +226,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     </h2>
                     {/* Always visible on desktop; revealed inside Read details on mobile */}
                     <p className="hidden md:block mt-1.5 text-[13.5px] text-purple-100/75 leading-relaxed">
-                      Season 2 booking is open via Google Form. The program begins only after the examination ends (7 June 2027). One-time {priceLabel} counselling support includes:
+                      Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. One-time support via Google Form includes:
                     </p>
                   </div>
 
@@ -347,7 +347,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     <div className="overflow-hidden">
                       <div className="pt-3 mt-1 border-t nsicgp-halftone-divider space-y-3">
                         <p className="text-[13px] text-purple-100/80 leading-relaxed">
-                          Season 2 booking is open via Google Form. The program begins only after the examination ends (7 June 2027). One-time {priceLabel} counselling support includes:
+                          Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. One-time support via Google Form includes:
                         </p>
 
                         <ul className="space-y-1.5 text-[12.5px] text-zinc-100/90">
@@ -598,7 +598,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
             <div className="rounded-xl bg-[#111114] border border-white/[0.08] p-4 flex items-center justify-between gap-3">
               <div className="space-y-0.5">
                 <p className="font-display text-xs font-bold text-white">
-                  9 Degrees &amp; Checklists Are Free
+                  10 Degrees &amp; Checklists Are Free
                 </p>
                 <p className="text-[11.5px] text-zinc-400 leading-snug">
                   Start with free counselling guides &amp; Season 1 proof.
@@ -625,7 +625,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                   Free Forever Core Tools
                 </h2>
                 <p className="mt-1.5 text-[13px] text-zinc-400 leading-relaxed max-w-xs">
-                  All <strong className="text-zinc-200">9 College Space degrees</strong>, the{' '}
+                  All <strong className="text-zinc-200">10 College Space degrees</strong>, the{' '}
                   <strong className="text-zinc-200">12-campus directory</strong>, and IAT/NEST checklists require zero payment.
                 </p>
                 <button
@@ -688,7 +688,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                             {DISPLAY_NAME_MAP[plan.id]}
                           </span>
                           <span className="text-[11px] font-mono text-zinc-400 shrink-0">
-                            {plan.isPaid ? 'Closed · June 2027' : 'Open Now'}
+                            {plan.isPaid ? 'Advance Booking Open' : 'Open Now'}
                           </span>
                         </span>
                         <span
@@ -781,7 +781,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     {selectedPlan.price}
                   </span>
                   <span className="text-xs text-zinc-400">
-                    / {selectedPlan.isPaid ? 'one-time · opens 7 June 2027' : 'no signup or payment'}
+                    / {selectedPlan.isPaid ? 'one-time · begins 7 June 2027' : 'no signup or payment'}
                   </span>
                 </div>
 
@@ -809,7 +809,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                 )}
 
                 <p className="mt-2.5 text-[11px] leading-relaxed text-zinc-500">
-                  * No recurring subscriptions. Free tools work immediately; online payment for NSICGP is inactive until Season 2 opens.
+                  * No recurring subscriptions. Season 2 advance booking is open at {priceLabel} via Google Form; counselling begins 7 June 2027.
                 </p>
               </div>
 
@@ -893,7 +893,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
 
                 <p className="mt-2 text-center text-[11px] text-zinc-500">
                   {selectedPlan.isPaid
-                    ? 'Season 1 closed · No active checkout right now.'
+                    ? `Season 2 advance booking is open at ${priceLabel}. Counselling begins 7 June 2027.`
                     : 'All 10 degrees & institute tools are unlocked immediately.'}
                 </p>
               </div>
@@ -927,7 +927,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="font-display text-sm font-bold text-white">
-                  College Space (9 Degrees)
+                  College Space (10 Degrees)
                 </h3>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
                   Curriculum, CGPA calc &amp; jobs
@@ -978,7 +978,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                   NSICGP Paid Guide
                 </h3>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Season 1 closed · Opens 7 June 2027
+                  Advance booking open · Begins 7 June 2027
                 </p>
               </div>
               <span className="font-display text-lg font-bold text-white tabular-nums shrink-0">

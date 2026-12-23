@@ -6,6 +6,7 @@ export type PageId =
   | 'notice-board'
   | 'subscription'
   | 'college-space'
+  | 'rank-predictor'
   | 'my-account'
   | 'admin';
 
@@ -476,8 +477,8 @@ export const COUNSELLING_RESOURCES: CounsellingResource[] = [
   {
     id: 'paid-support',
     title: 'NSICGP Paid Counselling Guide',
-    subtitle: 'Choice filling PDF, Telegram/Discord & IISER guidance (opens 7 June 2027)',
-    status: 'Paid Guide · Closed',
+    subtitle: 'Season 2 advance booking is open at ₹139. Counselling begins 7 June 2027.',
+    status: 'Advance Booking Open · ₹139',
     icon: 'support',
     actionType: 'subscription',
     highlighted: true,
@@ -696,8 +697,8 @@ export const EXAM_UPDATE_TABS: ExamUpdateTab[] = [
         category: 'FREE vs PAID GUIDE',
         title: 'Free Resources vs. NSICGP Paid Guide',
         description:
-          'All 9 College Space degree inventories, the 12-campus directory, and IAT/NEST checklists are free. The separate NSICGP Paid Guide (₹139) is closed for Season 1 and opens 7 June 2027.',
-        dateInfo: 'Season 2 opens 7 June 2027',
+          'All 10 College Space degree inventories, the 12-campus directory, and IAT/NEST checklists are free. For NSICGP, Season 2 advance booking is open at ₹139. Counselling begins 7 June 2027.',
+        dateInfo: 'Counselling begins 7 June 2027',
       },
     ],
   },
@@ -714,7 +715,7 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     isPaid: false,
     ctaLabel: 'Open College Space',
     features: [
-      { label: 'All 9 College Space degree inventories & roadmaps', included: true },
+      { label: 'All 10 College Space degree inventories & roadmaps', included: true },
       { label: 'Interactive CGPA calculator & skill checklists', included: true },
       { label: '12-campus IISER, IISc, IACS, IIT & CMI directory', included: true },
       { label: 'Free IAT & NEST counselling checklists & document formats', included: true },
@@ -728,10 +729,10 @@ export const SUBSCRIPTION_PLANS: SubscriptionPlan[] = [
     audience: 'Seasonal starter package (Season 2 · 2027)',
     price: '₹139',
     duration: 'One-time · Season 2',
-    availability: 'Closed · Opens 7 June 2027',
+    availability: 'Season 2 advance booking open · Begins 7 June 2027',
     isPaid: true,
     popular: true,
-    ctaLabel: 'Email for Season 2 Alert',
+    ctaLabel: 'Advance Book (₹139)',
     features: [
       { label: 'Everything in IATX Edge Free Access', included: true },
       { label: 'Telegram & Discord separate group access', included: true },
@@ -748,18 +749,18 @@ export const SUBSCRIPTION_FAQS: FaqItem[] = [
     id: 'free-access',
     question: 'Do I need to pay to use College Space or the Institute Directory?',
     answer:
-      'No. All nine College Space degree inventories, curriculum roadmaps, the CGPA calculator, the 12-campus institute directory, and the IAT/NEST checklists on the Counselling Help page are completely free with no subscription or login required.',
+      'No. All ten College Space degree inventories, curriculum roadmaps, the CGPA calculator, the 12-campus institute directory, and the IAT/NEST checklists on the Counselling Help page are completely free with no subscription or login required.',
   },
   {
     id: 'nsicgp-contents',
     question: 'What is included in the paid NSICGP Counselling Guide (₹139)?',
     answer:
-      'When active, the seasonal NSICGP Starter Package (₹139 one-time) provides Telegram and Discord separate group access, counselling resources, a structured choice filling PDF, IISER guidance materials, and post-IISER career resources along with free ML group access.',
+      'Season 2 advance booking is open at ₹139. Counselling begins 7 June 2027. The seasonal NSICGP Starter Package (₹139 one-time) provides Telegram and Discord separate group access, counselling resources, a structured choice filling PDF, IISER guidance materials, and post-IISER career resources along with free ML group access.',
   },
   {
     id: 'availability',
-    question: 'Is online payment or Season 2 enrolment open right now?',
+    question: 'Is Season 2 advance booking open right now?',
     answer:
-      'No. Season 1 (2026) has closed, and online checkout is currently inactive. Season 2 is scheduled to open on 7 June 2027. You can review Season 1 sample materials on the Counselling Help page or email enquiry@iatxedge.in to request opening updates.',
+      'Yes. Season 2 advance booking is open at ₹139. Counselling begins 7 June 2027. You can book via the Google Form on the Subscription or Student Dashboard page, review Season 1 sample materials on the Counselling Help page, or email anux73569@gmail.com if you have questions.',
   },
 ];

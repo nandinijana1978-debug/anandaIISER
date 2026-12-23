@@ -6,6 +6,7 @@ import {
   Award,
   Bell,
   Briefcase,
+  Calculator,
   Check,
   Compass,
   Eye,
@@ -21,6 +22,7 @@ import {
 } from '../data/channelData';
 import { BRAND_INFO } from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { type HeroButtonsThemeId } from '../services/heroButtonsTheme';
 import {
   isSnapshotThemeActive,
   resolveSnapshotBackgroundStyle,
@@ -37,12 +39,14 @@ interface HeroSectionProps {
   noticeCount: number;
   internshipCount: number;
   snapshotTheme?: SnapshotThemeConfig;
+  heroButtonsTheme?: HeroButtonsThemeId;
   onOpenCounselling: () => void;
   onOpenCollegeSpace: () => void;
   onOpenInternshipHunt: () => void;
   onExploreVideos: () => void;
   onOpenNoticeBoard: () => void;
   onOpenOtherVideos: () => void;
+  onOpenRankPredictor?: () => void;
 }
 
 function CspAuroraBackdrop({
@@ -169,12 +173,14 @@ export function HeroSection({
   noticeCount,
   internshipCount,
   snapshotTheme,
+  heroButtonsTheme = 'status-badges',
   onOpenCounselling,
   onOpenCollegeSpace,
   onOpenInternshipHunt,
   onExploreVideos,
   onOpenNoticeBoard,
   onOpenOtherVideos,
+  onOpenRankPredictor,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
   const [bannerError, setBannerError] = useState(false);
@@ -345,120 +351,216 @@ export function HeroSection({
                 </div>
 
                 {/* Mobile Compact Headline */}
-                <h1 className="lg:hidden font-display font-bold tracking-[-0.035em] text-[clamp(2.1rem,8.2vw,2.9rem)] leading-[1.04] [text-wrap:balance]">
-                  <span className="text-white block">Student Support &amp; IISER</span>
-                  <span className="text-zinc-500 block">Guidance for Aspirants &amp; Undergrads.</span>
+                <h1 className="lg:hidden font-display font-bold tracking-[-0.035em] text-[clamp(1.9rem,7.4vw,2.7rem)] leading-[1.06] [text-wrap:balance]">
+                  <span className="text-white block">From IAT/NEST to college life,</span>
+                  <span className="text-zinc-500 block">one student hub.</span>
                 </h1>
 
                 {/* Desktop Full Two-Tone Display Headline */}
                 <h1 className="hidden lg:block font-display font-bold tracking-[-0.03em] lg:text-[clamp(2.3rem,3.5vw,3.55rem)] lg:leading-[1.05] [text-wrap:balance]">
-                  <span className="text-white block">Student support &amp; IISER guidance</span>
-                  <span className="text-zinc-500 block">built for aspirants &amp; undergrads.</span>
+                  <span className="text-white block">From IAT/NEST to college life,</span>
+                  <span className="text-zinc-500 block">one student hub.</span>
                 </h1>
 
-                {/* Headline Proof Copy keeping YouTube + NSICGP numbers intact while highlighting student platform */}
-                <p className="text-[15px] sm:text-[16px] xl:text-[17px] leading-[1.7] text-zinc-400 max-w-[60ch]">
-                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                {/* Supporting Line */}
+                <p className="text-[15px] sm:text-[16px] xl:text-[17px] leading-[1.6] text-zinc-300 max-w-[58ch]">
+                  Counselling help, institute guides, college resources, internships and notices for science and engineering students.
+                </p>
+
+                {/* Headline Proof Copy keeping YouTube + NSICGP numbers intact */}
+                <p className="text-[13.5px] sm:text-[14.5px] leading-[1.6] text-zinc-400 max-w-[60ch]">
+                  <span className="font-display text-xl sm:text-[22px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
                     <AnimatedCounter valueStr={lifetime.totalViewsShort} />
                   </span>{' '}
-                  cumulative YouTube audience reach,{' '}
-                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                  views on YouTube,{' '}
+                  <span className="font-display text-xl sm:text-[22px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
                     <AnimatedCounter valueStr="35+" />
                   </span>{' '}
                   students mentored in NSICGP, and{' '}
-                  <span className="font-display text-2xl sm:text-[28px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                  <span className="font-display text-xl sm:text-[22px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
                     <AnimatedCounter valueStr="20+" />
                   </span>{' '}
-                  admitted into the 7 IISERs — supporting IAT/NEST aspirants, parents, and undergraduate degree explorers across India.
+                  admitted into the 7 IISERs.
                 </p>
 
                 {/* Brand & Platform Offering Positioning Line */}
-                <p className="hidden lg:block text-[13.5px] text-zinc-400 leading-snug max-w-[64ch]">
+                <p className="hidden lg:block text-[13px] text-zinc-400 leading-snug max-w-[64ch]">
                   <span className="font-mono text-xs text-zinc-500 mr-2">On IATX Edge™</span>
                   <span className="text-zinc-200">
-                    <strong className="text-emerald-400 font-semibold">Free:</strong> 9 College Space degrees, CGPA calc, 12-campus directory &amp; videos · <strong className="text-white font-semibold">Paid Guide:</strong> NSICGP (seasonal)
+                    <strong className="text-emerald-400 font-semibold">Free:</strong> 10 College Space degrees, CGPA calc, 12-campus directory &amp; videos · <strong className="text-white font-semibold">Paid Guide:</strong> NSICGP (seasonal)
                   </span>
                 </p>
               </div>
 
-              {/* Unified 2x2 Hero CTA Dock + YouTube Link */}
+              {/* Stacked 5-Button Hero CTA Dock (2 rows matching attached image layout) */}
               <div className="pt-1 lg:pt-0 space-y-3">
-                <div className="w-full max-w-[348px] sm:max-w-[520px] p-1.5 sm:p-2 rounded-[20px] sm:rounded-[28px] bg-white/[0.03] border border-white/[0.09] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] grid grid-cols-2 gap-1.5 sm:gap-2">
-                  <button
-                    type="button"
-                    onClick={onOpenCounselling}
-                    className={`group ${THEME_CLASSES.heroSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
-                  >
-                    <Check
-                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-700 shrink-0"
-                      strokeWidth={2.8}
-                      aria-hidden="true"
-                    />
-                    <span className="relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold text-[#09090B] tracking-tight whitespace-nowrap truncate">
-                      Counselling Help
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onOpenCollegeSpace}
-                    className={`group ${THEME_CLASSES.studioHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300`}
-                  >
-                    <span
-                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
-                    >
-                      College Space
-                    </span>
-                    <ArrowRight
-                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={onExploreVideos}
-                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
-                  >
-                    <YouTubeLogo className="relative z-10 w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
-                    <span
-                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
-                    >
-                      Video Guides
-                    </span>
-                  </button>
-
-                  <div className="relative">
+                <div className="p-1.5 sm:p-2 rounded-[22px] sm:rounded-[26px] bg-white/[0.02] border border-white/[0.08] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] max-w-fit flex flex-col gap-2 sm:gap-2.5">
+                  {/* Row 1: 2 buttons (Counselling Help + Rank Predictor) */}
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    {/* 1. Counselling Help (Always White button) */}
                     <button
                       type="button"
-                      onClick={onOpenNoticeBoard}
-                      className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
+                      onClick={onOpenCounselling}
+                      className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+                        heroButtonsTheme === 'status-badges'
+                          ? 'bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
+                          : `${THEME_CLASSES.heroSilverButton} h-[38px] sm:h-[42px]`
+                      }`}
                     >
-                      <Bell
-                        className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
+                      <Check
+                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
+                        strokeWidth={2.8}
                         aria-hidden="true"
                       />
-                      <span
-                        className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
-                      >
-                        Notice Board
+                      <span className="font-display text-[12.5px] sm:text-[13.5px] font-bold text-[#09090B] tracking-tight">
+                        Counselling Help
                       </span>
-                      <ArrowUpRight
-                        className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                        aria-hidden="true"
-                      />
-                      {noticeCount > 0 && (
-                        <span className="sr-only"> ({noticeCount} active notices)</span>
-                      )}
                     </button>
-                    {noticeCount > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+
+                    {/* 2. Rank Predictor */}
+                    {onOpenRankPredictor && (
+                      <button
+                        type="button"
+                        onClick={onOpenRankPredictor}
+                        className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'bg-[#122416]/90 text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                            : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
+                        }`}
                       >
-                        {noticeCount}
-                      </span>
+                        <Calculator
+                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                            heroButtonsTheme === 'status-badges'
+                              ? 'text-[#34d399]'
+                              : 'text-emerald-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
+                            heroButtonsTheme === 'status-badges'
+                              ? 'text-[#34d399]'
+                              : THEME_CLASSES.studioHalftoneSilverLabel
+                          }`}
+                        >
+                          Rank Predictor
+                        </span>
+                      </button>
                     )}
+                  </div>
+
+                  {/* Row 2: 3 buttons (College Space + Video Guides + Notice Board) */}
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                    {/* 3. College Space */}
+                    <button
+                      type="button"
+                      onClick={onOpenCollegeSpace}
+                      className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
+                        heroButtonsTheme === 'status-badges'
+                          ? 'bg-[#1b152e]/90 text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                          : `${THEME_CLASSES.studioHalftoneSilverButton} h-[38px] sm:h-[42px]`
+                      }`}
+                    >
+                      <Compass
+                        className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'text-[#c084fc]'
+                            : 'text-zinc-200'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'text-[#c084fc]'
+                            : THEME_CLASSES.studioHalftoneSilverLabel
+                        }`}
+                      >
+                        College Space
+                      </span>
+                      <ArrowRight
+                        className={`w-3 h-3 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'text-[#c084fc]/70'
+                            : 'text-zinc-200'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {/* 4. Video Guides with YouTube Logo */}
+                    <button
+                      type="button"
+                      onClick={onExploreVideos}
+                      className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
+                        heroButtonsTheme === 'status-badges'
+                          ? 'bg-[#261318]/90 text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                          : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
+                      }`}
+                    >
+                      <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+                      <span
+                        className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'text-[#f87171]'
+                            : THEME_CLASSES.studioHalftoneSilverLabel
+                        }`}
+                      >
+                        Video Guides
+                      </span>
+                    </button>
+
+                    {/* 5. Notice Board with Red Dot Notification System */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={onOpenNoticeBoard}
+                        className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
+                          heroButtonsTheme === 'status-badges'
+                            ? 'bg-[#101c33]/90 text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                            : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
+                        }`}
+                      >
+                        <Bell
+                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
+                            heroButtonsTheme === 'status-badges'
+                              ? 'text-[#60a5fa]'
+                              : 'text-zinc-200'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
+                            heroButtonsTheme === 'status-badges'
+                              ? 'text-[#60a5fa]'
+                              : THEME_CLASSES.studioHalftoneSilverLabel
+                          }`}
+                        >
+                          Notice Board
+                        </span>
+                        <ArrowUpRight
+                          className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                            heroButtonsTheme === 'status-badges'
+                              ? 'text-[#60a5fa]/70'
+                              : 'text-zinc-200'
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {noticeCount > 0 && (
+                          <span className="sr-only"> ({noticeCount} active notices)</span>
+                        )}
+                      </button>
+
+                      {/* Red Dot Notification Counter Badge */}
+                      {noticeCount > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.7)] pointer-events-none"
+                        >
+                          {noticeCount}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
 

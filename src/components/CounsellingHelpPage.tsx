@@ -190,11 +190,11 @@ const CARD_META_MAP: Record<
     saveLabel: 'Guide',
   },
   'paid-support': {
-    kicker: 'Paid Guide · Closed',
+    kicker: 'Paid Guide · Open',
     meta: 'Season 2 · 2027',
     chips: ['Choice Filling PDF', 'Telegram & Discord'],
     highlight: '₹139',
-    highlightSub: 'Season 1 closed · Opens 7 June 2027',
+    highlightSub: 'Advance booking open · Begins 7 June 2027',
     ctaLabel: 'Free vs. Paid',
     saveLabel: 'Paid Guide',
   },
@@ -320,7 +320,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   NSICGP Counselling Help Program
                 </h1>
                 <p className="text-[15.5px] sm:text-[17px] text-zinc-300 leading-relaxed max-w-[54ch]">
-                  Free IAT &amp; NEST checklists and official portal shortcuts are open below for everyone. The separate paid NSICGP Starter Package ({priceLabel} one-time) is currently closed for Season 1 (2026) and opens for Season 2 on 7 June 2027 — no payment link or enrolment form is active right now.
+                  Free IAT &amp; NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027.
                 </p>
               </div>
 
@@ -335,9 +335,9 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   paid guide (one-time)
                 </span>
                 <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
-                <span>Season 1 (2026) closed</span>
+                <span>Season 2 advance booking is open at {priceLabel}</span>
                 <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
-                <span>Season 2 opens 7 June 2027</span>
+                <span>Counselling begins 7 June 2027</span>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -360,7 +360,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px] cursor-pointer group"
                 >
                   <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Season 2 Alert</span>
+                  <span>Season 2 Booking</span>
                 </button>
 
                 <button
@@ -385,10 +385,10 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                       Season 1 · 2026
                     </p>
                     <p className="text-xs text-zinc-500 mt-0.5">
-                      Closed &amp; blocked
+                      Completed · 35+ mentored
                     </p>
                   </div>
-                  <Lock className="w-4 h-4 text-zinc-600 shrink-0" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
                 </div>
 
                 <button
@@ -401,7 +401,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                       Season 2 · 2027
                     </p>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Opens 7 June
+                      Advance booking open · 7 June
                     </p>
                   </div>
                   <ArrowUpRight className="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
@@ -563,7 +563,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                       What You Actually Get
                     </h2>
                     <p className="text-[14px] sm:text-[15px] text-zinc-400 leading-relaxed">
-                      What the paid NSICGP Starter Package ({priceLabel}) covers when Season 2 opens on 7 June 2027:
+                      Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027 — what the Starter Package covers:
                     </p>
                   </div>
                   <span className="sm:hidden text-[11px] font-mono text-zinc-500 shrink-0">
@@ -632,7 +632,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   Current Availability &amp; How Access Works
                 </h3>
                 <p className="text-sm text-zinc-400 leading-relaxed">
-                  Season 1 (2026) is closed and online payment is currently inactive. When Season 2 opens on 7 June 2027 ({priceLabel} one-time), enrolled students receive group invites and guide materials by email. Meanwhile, all 8 counselling checklists below and all 9 College Space degrees remain completely free.
+                  Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. Students can complete advance booking via the Google Form on the Subscription page and receive group invites and guide materials by email after verification. Meanwhile, all 8 counselling checklists below and all 10 College Space degrees remain completely free.
                 </p>
               </div>
             </div>
@@ -653,10 +653,10 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
               </div>
               <div className="space-y-1.5 min-w-0">
                 <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
-                  NSICGP Season 2 opens 7 June 2027
+                  Season 2 advance booking is open at {priceLabel}
                 </h3>
                 <p className="text-sm text-zinc-400 max-w-xl">
-                  Season 1 (2026) is closed and online checkout is currently inactive. Request an opening alert or compare Free vs. Paid Guide details.
+                  Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. Book via the Subscription page or compare Free vs. Paid Guide details.
                 </p>
               </div>
             </div>
@@ -668,7 +668,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold min-h-[48px] cursor-pointer whitespace-nowrap"
               >
                 <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Season 2 Alert</span>
+                <span>Season 2 Booking</span>
               </button>
               <button
                 type="button"
@@ -1074,7 +1074,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   id="season2-modal-title"
                   className="font-display text-2xl font-bold text-white"
                 >
-                  NSICGP Season 2 · 7 June 2027
+                  NSICGP Season 2 · Advance Booking
                 </h3>
               </div>
               <button
@@ -1088,34 +1088,34 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
             </div>
 
             <p className="text-sm text-blue-50/90 leading-relaxed">
-              Season 1 (2026) is closed, and online payment is currently inactive. Season 2 (<strong className="text-white">{priceLabel}</strong> one-time) is planned to open on <strong className="text-white">7 June 2027</strong> with the IISER Counselling Help Starter Package.
+              Season 2 advance booking is open at <strong className="text-white">{priceLabel}</strong>. Counselling begins <strong className="text-white">7 June 2027</strong> with the IISER Counselling Help Starter Package.
             </p>
 
             <div className="rounded-xl bg-black/25 border border-white/20 p-4 space-y-1.5 text-xs text-blue-50/90">
-              <p className="font-semibold text-white">What the Paid Guide Includes (When Open)</p>
+              <p className="font-semibold text-white">What the Paid Guide Includes</p>
               <p>• Telegram &amp; Discord separate group access, counselling resources, choice filling PDF, IISER guidance materials, and post-IISER career resources + Free ML Group Access.</p>
-              <p>• Currently closed for enrolment — all IAT/NEST checklists, College Space degrees, and Institute directory remain 100% free.</p>
+              <p>• Advance booking is open now via the Google Form on the Subscription page — all IAT/NEST checklists, College Space degrees, and Institute directory remain 100% free.</p>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-              <a
-                href={`mailto:${CHANNEL.email}?subject=NSICGP%20Season%202%20(2027)%20Opening%20Alert`}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white text-[#09090B] text-sm font-bold hover:bg-zinc-100 transition-colors"
-              >
-                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Email for Opening Alert</span>
-              </a>
               <button
                 type="button"
                 onClick={() => {
                   setSeason2ModalOpen(false);
                   onNavigatePage('subscription');
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/15 border border-white/30 text-white text-sm font-semibold hover:bg-white/25 transition-colors cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white text-[#09090B] text-sm font-bold hover:bg-zinc-100 transition-colors cursor-pointer"
               >
-                <span>Free vs. Paid Guide</span>
+                <span>Advance Book ({priceLabel})</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
+              <a
+                href={`mailto:${CHANNEL.email}?subject=NSICGP%20Season%202%20(2027)%20Booking%20Question`}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white/15 border border-white/30 text-white text-sm font-semibold hover:bg-white/25 transition-colors"
+              >
+                <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Email Support</span>
+              </a>
             </div>
           </div>
         </div>
@@ -1269,7 +1269,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-white text-[#09090B] text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer shrink-0"
               >
-                <span>Season 2 Alert</span>
+                <span>Season 2 Booking</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>

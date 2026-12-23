@@ -457,6 +457,14 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHeroButtonsThemeConfig(data) {
+      return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['themeId', 'updatedBy', 'updatedAt'])
+        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver']
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOrganizationLogo(data) {
       return data.keys().hasAll([
           'organizationName', 'shortName', 'aliases', 'organizationType',
@@ -774,7 +782,7 @@ service cloud.firestore {
     // Public Site Config (Single docs: nsicgp, popupAd, snapshotTheme; Admin writes only)
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme'];
+      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme'];
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
@@ -783,6 +791,7 @@ service cloud.firestore {
           (configId == 'nsicgp' && isValidNsicgpSiteConfig(incoming()))
           || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
           || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
+          || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
         );
       allow delete: if false;
     }

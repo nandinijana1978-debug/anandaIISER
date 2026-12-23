@@ -66,7 +66,7 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
                     <li className="flex items-start gap-2.5">
                       <FileCheck2 className="w-4 h-4 text-indigo-200 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
-                        <strong className="text-white font-semibold">Counselling Help (Free + Paid Guide):</strong> Free IAT &amp; NEST checklists for everyone, plus the separate paid NSICGP counselling guide (when open).
+                        <strong className="text-white font-semibold">Counselling Help (Free + Paid Guide):</strong> Free IAT &amp; NEST checklists for everyone, plus the paid NSICGP counselling guide (Season 2 advance booking is open at ₹139; counselling begins 7 June 2027).
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">
@@ -119,7 +119,7 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
                       For College Students (BS-MS &amp; B.Tech)
                     </h3>
                     <p className="text-sm text-zinc-400 leading-relaxed">
-                      Once you enter college, switch straight into <strong className="text-white font-medium">College Space</strong> — a dedicated resource workbench built around 9 science and engineering degrees.
+                      Once you enter college, switch straight into <strong className="text-white font-medium">College Space</strong> — a dedicated resource workbench built around 10 science and engineering degrees.
                     </p>
                   </div>
 
@@ -128,7 +128,7 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
                       <Compass className="w-4 h-4 text-zinc-200 shrink-0 mt-0.5" aria-hidden="true" />
                       <span>
                         <strong className="text-white font-semibold">
-                          <span className="text-emerald-400 text-[15px] sm:text-base font-bold tabular-nums">9</span> Degree Workspaces (100% Free):
+                          <span className="text-emerald-400 text-[15px] sm:text-base font-bold tabular-nums">10</span> Degree Workspaces (100% Free):
                         </strong>{' '}
                         Curated practice platforms, roadmaps, lab tools &amp; job boards for Data Science, IISER majors, B.Tech &amp; more.
                       </span>

@@ -325,7 +325,7 @@ export function TopVideosSection({
                   Essential Student Video Guides
                 </h2>
                 <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-                  In-depth admissions, syllabus, and Python DSA walkthroughs lead the showcase, with quick Shorts updates organized separately below. Filter by series or topic anytime.
+                  Free video walkthroughs helping students navigate IISER admissions, choice filling, campus life, and beginner Python &amp; DSA. Filter by series or topic anytime.
                 </p>
               </div>
 
@@ -514,7 +514,7 @@ export function TopVideosSection({
                 </span>
               </div>
               <p className="text-xs sm:text-[13px] text-zinc-400">
-                Quick strategy clips · <strong className="text-white font-semibold">224,810</strong> views (<strong className="text-white font-semibold">63%</strong> of reach)
+                Quick strategy clips · <strong className="text-white font-semibold">224,810</strong> views (<strong className="text-white font-semibold">63%</strong> of views)
               </p>
             </div>
 

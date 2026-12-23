@@ -1,6 +1,6 @@
 {
-  "name": "Ananda Jana — Product Manager Portfolio",
-  "description": "Machine Learning and Research portfolio of Ananda Jana (BS-MS Data Science, IISER Thiruvananthapuram) featuring deep learning systems, computer vision remote sensing pipelines, and hypergraph neural network research.",
+  "name": "IATX Edge™ — Student Guidance & College Resource Platform",
+  "description": "IATX Edge™ is a student platform by Ananda Jana (Anand IISERwallah, IISER Thiruvananthapuram) providing IAT & NEST counselling guidance, a 12-institute directory, College Space across 10 degrees, an SGPA/CGPA calculator, and internship listings.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

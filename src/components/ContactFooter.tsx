@@ -244,6 +244,13 @@ export function ContactFooter({ onNavigatePage }: ContactFooterProps) {
             </button>
             <button
               type="button"
+              onClick={() => onNavigatePage('internship-hunt')}
+              className="hover:text-white transition-colors cursor-pointer"
+            >
+              Internship Hunt
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigatePage('notice-board')}
               className="hover:text-white transition-colors cursor-pointer"
             >

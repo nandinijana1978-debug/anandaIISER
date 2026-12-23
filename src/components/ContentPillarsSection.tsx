@@ -59,10 +59,10 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
       id: 'shorts',
       topMetric: '152 Shorts',
       title: 'YouTube Shorts',
-      subtitle: 'Quick cutoff alerts & campus snapshots',
+      subtitle: 'Bite-sized cutoff alerts, campus glimpses & rapid exam updates',
       bigNumber: formats.shorts.views,
       bigUnit: 'views',
-      shareNote: `${formats.shorts.shareLabel} of channel reach`,
+      shareNote: `${formats.shorts.shareLabel} of channel views`,
       progressPct: 63,
       barColor: 'bg-emerald-400',
       activeDot: 0,
@@ -74,7 +74,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
       id: 'longform',
       topMetric: '141 Videos',
       title: 'Long-Form Videos',
-      subtitle: 'Deep cutoff guides & DSA tutorials',
+      subtitle: 'In-depth counselling strategies, syllabus breakdowns & DSA tutorials',
       bigNumber: `${formats.longForm.watchHours}h`,
       bigUnit: 'watch time',
       shareNote: `${formats.longForm.watchShareLabel} of total watch hours`,
@@ -89,7 +89,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
       id: 'live',
       topMetric: `${formats.live.count} Streams`,
       title: 'Live Streams',
-      subtitle: 'Real-time Q&A for aspirants & parents',
+      subtitle: 'Interactive counselling sessions answering student and parent questions',
       bigNumber: formats.live.views,
       bigUnit: 'views',
       shareNote: `${formats.live.count} live Q&A sessions`,
@@ -118,7 +118,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
               What You Get on Our YouTube Channel
             </h2>
             <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-              Three free video series and formats built to solve exam doubts, show real campus life at IISER TVM, and teach practical Data Science &amp; DSA skills.
+              Three free video series and guidance formats created to solve exam doubts, demystify IISER admissions, and help students master practical Data Science &amp; coding skills.
             </p>
           </div>
         </Reveal>
@@ -147,7 +147,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
                             isPurple ? 'text-indigo-100/90' : 'text-zinc-200'
                           }`}
                         >
-                          {pillar.keyStats[0].value} top {pillar.keyStats[0].label.toLowerCase()}
+                          {pillar.keyStats[0].value} {pillar.keyStats[0].label.toLowerCase()}
                         </span>
                         <Bookmark
                           className={`w-5 h-5 shrink-0 ${

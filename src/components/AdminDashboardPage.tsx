@@ -74,10 +74,16 @@ import {
 } from '../services/snapshotTheme';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { AdminAdvertisementSection } from './AdminAdvertisementSection';
+import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
+import {
+  DEFAULT_HERO_BUTTONS_THEME,
+  loadHeroButtonsThemeConfig,
+  type HeroButtonsThemeConfig,
+} from '../services/heroButtonsTheme';
 
 type AdminTab =
   | 'overview'
@@ -87,6 +93,7 @@ type AdminTab =
   | 'logos'
   | 'ads'
   | 'card-design'
+  | 'hero-buttons'
   | 'claims'
   | 'subscriptions'
   | 'resources'
@@ -120,6 +127,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotThemeConfig, setSnapshotThemeConfig] =
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
+  const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
+    useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
 
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
@@ -219,12 +228,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     if (!user) return;
     setLoading(true);
     try {
-      const [data, internshipRows, orgLogoRows, adConfig, cardThemeConfig] = await Promise.all([
+      const [data, internshipRows, orgLogoRows, adConfig, cardThemeConfig, heroThemeConfig] = await Promise.all([
         loadAdminOverviewData(),
         loadAdminInternships(),
         loadAllOrganizationLogos(),
         loadPopupAdConfig().catch(() => DEFAULT_POPUP_AD_CONFIG),
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
+        loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
       ]);
       setUsers(data.users);
       setClaims(data.claims);
@@ -239,6 +249,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setOrgLogos(orgLogoRows);
       setPopupAdConfig(adConfig);
       setSnapshotThemeConfig(cardThemeConfig);
+      setHeroButtonsThemeConfig(heroThemeConfig);
       const nextDrafts: Record<string, { subscribed: boolean; expiryDate: string }> = {};
       for (const u of data.users) {
         const sub = data.subscriptions.find(
@@ -553,6 +564,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
                 { id: 'ads', label: 'Ads', icon: Megaphone },
                 { id: 'card-design', label: 'Card Design', icon: Gift },
+                { id: 'hero-buttons', label: 'Hero Buttons', icon: LayoutGrid },
                 { id: 'claims', label: `Claims`, count: metrics.pendingClaims, icon: CreditCard },
                 { id: 'subscriptions', label: `Subs`, count: subs.length, icon: Sparkles },
                 { id: 'resources', label: `Resources`, count: resources.length, icon: BookOpen },
@@ -600,6 +612,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
               { id: 'ads', label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})` },
               { id: 'card-design', label: `Card Design (${isSnapshotThemeActive(snapshotThemeConfig) ? 'Festive' : 'Default'})` },
+              { id: 'hero-buttons', label: `Hero Buttons (${heroButtonsThemeConfig.themeId === 'status-badges' ? 'Status Badges' : 'Classic'})` },
               { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
               { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
               { id: 'resources', label: `Resources & Ann. (${resources.length})` },
@@ -1600,6 +1613,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             adminUid={user.uid}
             initialConfig={snapshotThemeConfig}
             onConfigSaved={(saved) => setSnapshotThemeConfig(saved)}
+            onNotify={notify}
+          />
+        )}
+        {/* HOMEPAGE HERO BUTTONS CUSTOMIZATION */}
+        {tab === 'hero-buttons' && (
+          <AdminHeroButtonsSection
+            adminUid={user.uid}
+            initialConfig={heroButtonsThemeConfig}
+            onConfigSaved={(saved) => setHeroButtonsThemeConfig(saved)}
             onNotify={notify}
           />
         )}

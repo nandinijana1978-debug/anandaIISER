@@ -33,7 +33,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="max-w-md w-full bg-[#111114] border border-white/10 rounded-2xl p-6 space-y-4 shadow-2xl">
             <h1 className="font-display text-xl font-bold text-white">Unable to render page</h1>
             <p className="text-sm text-zinc-400">
-              A browser runtime error occurred while loading the portfolio:
+              A browser runtime error occurred while loading IATX Edge™:
             </p>
             <pre className="text-xs font-mono bg-white/[0.04] border border-white/[0.08] rounded-lg p-3 text-zinc-300 overflow-x-auto">
               {this.state.errorMessage}

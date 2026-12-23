@@ -97,11 +97,11 @@ export const PAYMENT_CONFIG: IatxPaymentConfig = {
       'IISER guidance materials',
       'Post-IISER career guidance resources + Free ML Group Access',
     ],
-    timingNotice: 'The counselling program begins only after the examination ends (Season 2 · 7 June 2027).',
+    timingNotice: 'Season 2 advance booking is open at ₹139. Counselling begins 7 June 2027.',
     amountInr: 139,
     amountPaise: 13900,
     currency: 'INR',
-    seasonLabel: 'Season 2 (2027) · Advance Booking Available',
+    seasonLabel: 'Season 2 · Advance Booking Open',
     openingDateLabel: '7 June 2027',
   },
   methods: {

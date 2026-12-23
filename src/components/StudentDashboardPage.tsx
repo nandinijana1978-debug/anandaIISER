@@ -206,7 +206,7 @@ export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPagePro
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-white">Student Dashboard</h1>
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Sign in to view your subscription status, payment claims, announcements, and assigned resources. All 9+ degree inventories and calculators remain free without login.
+              Sign in to view your subscription status, payment claims, announcements, and assigned resources. All 10 degree inventories and calculators remain free without login.
             </p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">

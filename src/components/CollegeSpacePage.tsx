@@ -1933,6 +1933,44 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
             {/* DEGREES GRID (DEFAULT LANDING VIEW) */}
             {!isGlobalFiltering && landingView === 'degrees' && (
               <>
+                {/* Highlighted Section: Plan your 2027 admission */}
+                <div className="relative overflow-hidden rounded-[24px] p-6 sm:p-8 bg-gradient-to-br from-[#12111d] via-[#0d0e15] to-[#07080c] border border-white/[0.14] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] group">
+                  <div
+                    className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none group-hover:bg-indigo-500/25 transition-all duration-700"
+                    aria-hidden="true"
+                  />
+                  <div
+                    className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"
+                    aria-hidden="true"
+                  />
+
+                  <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div className="space-y-2 max-w-2xl">
+                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400 font-semibold block">
+                        Plan your 2027 admission
+                      </span>
+                      <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                        Know your target marks
+                      </h3>
+                      <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed">
+                        Pick any IISER programme and your category to see the marks to aim for, or enter your test marks to estimate your standing across all 13 programmes.
+                      </p>
+                    </div>
+
+                    <div className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onNavigatePage('rank-predictor')}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-white text-zinc-950 font-display text-sm font-bold tracking-tight shadow-[0_0_30px_rgba(255,255,255,0.2)] hover:bg-zinc-100 hover:shadow-[0_0_40px_rgba(255,255,255,0.35)] transition-all cursor-pointer group/btn"
+                      >
+                        <Calculator className="w-4 h-4 text-zinc-800" aria-hidden="true" />
+                        <span>Open Rank Predictor</span>
+                        <ArrowRight className="w-4 h-4 text-zinc-600 group-hover/btn:translate-x-0.5 transition-transform" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
                 <section className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-white/[0.08]">
                     <div>

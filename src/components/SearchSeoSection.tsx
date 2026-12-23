@@ -35,7 +35,7 @@ export function SearchSeoSection() {
                 What Students Search &amp; Ask Most
               </h2>
               <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-                Real exam, cutoff, campus, and coding questions students and parents across India search most — and what IATX Edge™ &amp; Anand IISERwallah answer.
+                The exact IISER cutoff, counselling, campus, and coding questions students search most — answered with direct guidance to help your journey.
               </p>
             </div>
 

@@ -16,6 +16,7 @@ import { Navbar } from './components/Navbar';
 import { OtherVideosModal } from './components/OtherVideosModal';
 import { PlatformTracksSection } from './components/PlatformTracksSection';
 import { ProductsSection } from './components/ProductsSection';
+import { RankPredictorPage } from './components/RankPredictorPage';
 import { SearchSeoSection } from './components/SearchSeoSection';
 import { SubscriptionPage } from './components/SubscriptionPage';
 import { TopVideosSection } from './components/TopVideosSection';
@@ -39,6 +40,11 @@ import {
   loadSnapshotThemeConfig,
   type SnapshotThemeConfig,
 } from './services/snapshotTheme';
+import {
+  DEFAULT_HERO_BUTTONS_THEME,
+  loadHeroButtonsThemeConfig,
+  type HeroButtonsThemeConfig,
+} from './services/heroButtonsTheme';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
@@ -52,6 +58,7 @@ function readPageFromHash(): PageId {
   if (path === '/institutes' || path.endsWith('/institutes')) return 'institutes';
   if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
   if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
+  if (path === '/rank-predictor' || path.endsWith('/rank-predictor')) return 'rank-predictor';
 
   const hash = window.location.hash.replace('#', '').toLowerCase();
   if (hash === 'admin') return 'admin';
@@ -69,6 +76,14 @@ function readPageFromHash(): PageId {
   ) {
     return 'college-space';
   }
+  if (
+    hash === 'rank-predictor' ||
+    hash === 'marks-rank-predictor' ||
+    hash === 'predictor' ||
+    hash === 'rank'
+  ) {
+    return 'rank-predictor';
+  }
   return 'home';
 }
 
@@ -81,6 +96,8 @@ export default function App() {
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotTheme, setSnapshotTheme] =
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
+  const [heroButtonsTheme, setHeroButtonsTheme] =
+    useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
   const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
@@ -125,6 +142,14 @@ export default function App() {
       })
       .catch(() => {
         // Keep default snapshot card design silently if unavailable
+      });
+
+    void loadHeroButtonsThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setHeroButtonsTheme(cfg);
+      })
+      .catch(() => {
+        // Keep default hero buttons theme silently if unavailable
       });
 
     return () => {
@@ -354,12 +379,14 @@ export default function App() {
               noticeCount={noticeCount}
               internshipCount={internshipCount}
               snapshotTheme={snapshotTheme}
+              heroButtonsTheme={heroButtonsTheme.themeId}
               onOpenCounselling={() => handleNavigatePage('counselling')}
               onOpenCollegeSpace={() => handleNavigatePage('college-space')}
               onOpenInternshipHunt={() => handleNavigatePage('internship-hunt')}
               onExploreVideos={() => handleJumpToSection('videos')}
               onOpenNoticeBoard={() => handleNavigatePage('notice-board')}
               onOpenOtherVideos={() => setArchiveOpen(true)}
+              onOpenRankPredictor={() => handleNavigatePage('rank-predictor')}
             />
             <ProductsSection onNavigatePage={handleNavigatePage} />
             <PlatformTracksSection onNavigatePage={handleNavigatePage} />
@@ -399,6 +426,10 @@ export default function App() {
 
         {activePage === 'college-space' && (
           <CollegeSpacePage onNavigatePage={handleNavigatePage} />
+        )}
+
+        {activePage === 'rank-predictor' && (
+          <RankPredictorPage onNavigatePage={handleNavigatePage} />
         )}
 
         {activePage === 'my-account' && (

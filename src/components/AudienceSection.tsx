@@ -19,7 +19,7 @@ export function AudienceSection() {
               Student &amp; Family Community
             </h2>
             <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-              Both college aspirants and parents learn side by side — using verified admissions clarity, campus ground truth, and beginner coding guides across India.
+              Supporting college aspirants and parents side by side with verified admissions clarity, campus ground truth, and beginner coding roadmaps across India.
             </p>
           </div>
         </Reveal>

@@ -310,7 +310,7 @@ export function AdminAdvertisementSection({
               )}
               <div className="flex items-baseline gap-2">
                 <span className="font-display text-3xl font-black text-white tabular-nums leading-none">
-                  {draft.counselling.priceText || '₹499'}
+                  {draft.counselling.priceText || '₹139'}
                 </span>
                 {draft.counselling.discountText && (
                   <span className="px-1.5 py-0.5 rounded-[4px] bg-emerald-400 text-zinc-950 font-mono text-[9px] font-extrabold uppercase">
@@ -326,7 +326,7 @@ export function AdminAdvertisementSection({
                 IISER Counselling Ad
               </p>
               <h3 className="font-display text-base font-bold text-white leading-snug mt-0.5 line-clamp-2">
-                {draft.counselling.headline || 'IISER Counselling Open'}
+                {draft.counselling.headline || 'NSICGP Season 2 Advance Booking'}
               </h3>
             </div>
             <span className="text-[11px] font-mono text-zinc-400">
@@ -663,7 +663,7 @@ export function AdminAdvertisementSection({
                 id="ad-cs-date"
                 type="text"
                 maxLength={100}
-                placeholder="e.g., Open Now · Closes May 25, 2027"
+                placeholder="e.g., Counselling begins 7 June 2027"
                 value={draft.counselling.dateText}
                 onChange={(e) =>
                   setDraft((prev) => ({
@@ -722,7 +722,7 @@ export function AdminAdvertisementSection({
                   id="ad-cs-price"
                   type="text"
                   maxLength={32}
-                  placeholder="₹499"
+                  placeholder="₹139"
                   value={draft.counselling.priceText}
                   onChange={(e) =>
                     setDraft((prev) => ({
@@ -741,7 +741,7 @@ export function AdminAdvertisementSection({
                   id="ad-cs-orig"
                   type="text"
                   maxLength={32}
-                  placeholder="₹999"
+                  placeholder="Optional (leave blank)"
                   value={draft.counselling.originalPriceText}
                   onChange={(e) =>
                     setDraft((prev) => ({
@@ -760,7 +760,7 @@ export function AdminAdvertisementSection({
                   id="ad-cs-discount"
                   type="text"
                   maxLength={40}
-                  placeholder="50% OFF"
+                  placeholder="Optional (leave blank)"
                   value={draft.counselling.discountText}
                   onChange={(e) =>
                     setDraft((prev) => ({

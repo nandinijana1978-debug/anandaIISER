@@ -372,7 +372,7 @@ export function PopupAdCardContent({
 
             <div className="space-y-2.5">
               <h2 className="font-display text-[30px] sm:text-[40px] font-black tracking-[-0.03em] leading-[1.03] text-white [text-wrap:balance]">
-                {config.counselling.headline || 'IISER Counselling Is Open Now'}
+                {config.counselling.headline || 'NSICGP Season 2 Advance Booking Is Open'}
               </h2>
               {config.counselling.description && (
                 <p className="text-sm sm:text-[15.5px] text-zinc-300 leading-relaxed max-w-[46ch]">
@@ -415,7 +415,7 @@ export function PopupAdCardContent({
                 }
                 className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 min-h-[50px] rounded-[8px] bg-white hover:bg-emerald-50 text-zinc-950 font-display text-sm sm:text-[15.5px] font-bold tracking-tight transition-colors cursor-pointer"
               >
-                <span>{config.counselling.ctaLabel || 'Reserve Your Slot'}</span>
+                <span>{config.counselling.ctaLabel || 'Advance Book (₹139)'}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             </div>
@@ -696,7 +696,7 @@ export function NoticeBoardAdCard({
                   className="w-5 h-5 rounded-full object-cover object-top ring-1 ring-emerald-400/50 shrink-0"
                 />
               )}
-              <span className="truncate">{config.counselling.badgeLabel || 'Counselling Open'}</span>
+              <span className="truncate">{config.counselling.badgeLabel || 'NSICGP · Season 2'}</span>
             </span>
             {config.counselling.dateText && (
               <span className="text-zinc-300/90 truncate">{config.counselling.dateText}</span>
@@ -728,7 +728,7 @@ export function NoticeBoardAdCard({
           )}
 
           <h2 className="font-display font-bold text-white text-lg sm:text-[19px] leading-snug tracking-[-0.02em] line-clamp-2">
-            {config.counselling.headline || 'IISER Counselling Is Open Now'}
+            {config.counselling.headline || 'NSICGP Season 2 Advance Booking Is Open'}
           </h2>
 
           {config.counselling.description && (
@@ -764,7 +764,7 @@ export function NoticeBoardAdCard({
             onClick={() => handleInternalOrExternalLink(config.counselling.ctaUrl, 'counselling')}
             className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[8px] bg-white hover:bg-emerald-50 text-zinc-950 text-xs font-bold cursor-pointer transition-colors"
           >
-            <span className="truncate">{config.counselling.ctaLabel || 'Reserve Your Slot'}</span>
+            <span className="truncate">{config.counselling.ctaLabel || 'Advance Book (₹139)'}</span>
             <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </button>
         </div>
