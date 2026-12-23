@@ -209,6 +209,59 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["priceInr", "buttonMode", "showDiscountBadge", "discountPercent", "updatedBy", "updatedAt"]
+    },
+    "OrganizationLogo": {
+      "title": "Organization Logo Inventory Item",
+      "description": "Central reusable organization record storing external HTTPS logo URL, aliases, and status.",
+      "type": "object",
+      "properties": {
+        "organizationName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "shortName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "aliases": { "type": "array" },
+        "organizationType": { "type": "string", "enum": ["Research Institute", "University", "Company", "Other"] },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "officialWebsite": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationName", "shortName", "aliases", "organizationType", "logoUrl", "officialWebsite", "isActive", "createdBy", "createdAt", "lastUpdated"]
+    },
+    "Internship": {
+      "title": "Internship Hunt Listing",
+      "description": "Curated external internship discovery listing referencing an organizationLogo record.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 128, "pattern": "^$|^[a-zA-Z0-9_\\-]+$" },
+        "internshipCategory": { "type": "string", "enum": ["Research", "Company"] },
+        "role": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "mentorName": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "subjects": { "type": "array" },
+        "eligibility": { "type": "string", "minLength": 0, "maxLength": 600 },
+        "duration": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "stipendType": { "type": "string", "enum": ["Paid", "Unpaid", "Not specified"] },
+        "stipendAmount": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "mode": { "type": "string", "enum": ["Online", "Offline", "Hybrid"] },
+        "location": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "applicationUrl": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "applicationOpenDate": { "type": "string", "format": "date-time" },
+        "applicationDeadline": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "format": "date-time" },
+        "closingSoonDays": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "listingDate": { "type": "string", "format": "date-time" },
+        "lastUpdated": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["draft", "published", "unpublished"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": [
+        "title", "organizationId", "internshipCategory", "role", "mentorName", "description",
+        "subjects", "eligibility", "duration", "stipendType", "stipendAmount", "mode",
+        "location", "applicationUrl", "applicationOpenDate", "applicationDeadline",
+        "expiryDate", "closingSoonDays", "listingDate", "lastUpdated", "status", "createdBy"
+      ]
     }
   },
   "firestore": {
@@ -224,6 +277,8 @@
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
     "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read NSICGP display config (doc ID: nsicgp)." },
+    "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
+    "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }
   }
 }

@@ -11,6 +11,7 @@ import { ContentPillarsSection } from './components/ContentPillarsSection';
 import { CounsellingHelpPage } from './components/CounsellingHelpPage';
 import { HeroSection } from './components/HeroSection';
 import { InstitutesPage } from './components/InstitutesPage';
+import { InternshipHuntPage } from './components/InternshipHuntPage';
 import { Navbar } from './components/Navbar';
 import { OtherVideosModal } from './components/OtherVideosModal';
 import { PlatformTracksSection } from './components/PlatformTracksSection';
@@ -33,6 +34,7 @@ function readPageFromHash(): PageId {
   if (path === '/admin' || path.endsWith('/admin')) return 'admin';
   if (path === '/my-account' || path.endsWith('/my-account')) return 'my-account';
   if (path === '/notice-board' || path.endsWith('/notice-board')) return 'notice-board';
+  if (path === '/internship-hunt' || path.endsWith('/internship-hunt')) return 'internship-hunt';
   if (path === '/counselling' || path.endsWith('/counselling')) return 'counselling';
   if (path === '/institutes' || path.endsWith('/institutes')) return 'institutes';
   if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
@@ -42,6 +44,7 @@ function readPageFromHash(): PageId {
   if (hash === 'admin') return 'admin';
   if (hash === 'my-account' || hash === 'account') return 'my-account';
   if (hash === 'notice-board' || hash === 'notices') return 'notice-board';
+  if (hash === 'internship-hunt' || hash === 'internships') return 'internship-hunt';
   if (hash === 'counselling' || hash === 'counselling-help') return 'counselling';
   if (hash === 'institutes') return 'institutes';
   if (hash === 'subscription' || hash === 'plans') return 'subscription';
@@ -77,7 +80,10 @@ export default function App() {
     void trackEvent('page_view', {
       page_name: activePage,
       page_location:
-        activePage === 'admin' || activePage === 'my-account' || activePage === 'notice-board'
+        activePage === 'admin' ||
+        activePage === 'my-account' ||
+        activePage === 'notice-board' ||
+        activePage === 'internship-hunt'
           ? `/${activePage}`
           : `#${activePage}`,
     });
@@ -94,11 +100,18 @@ export default function App() {
         window.location.pathname !== '/admin' &&
         window.location.pathname !== '/my-account' &&
         window.location.pathname !== '/notice-board' &&
+        window.location.pathname !== '/internship-hunt' &&
         !window.location.pathname.endsWith('/admin') &&
         !window.location.pathname.endsWith('/my-account') &&
-        !window.location.pathname.endsWith('/notice-board'));
+        !window.location.pathname.endsWith('/notice-board') &&
+        !window.location.pathname.endsWith('/internship-hunt'));
 
-    if (page === 'admin' || page === 'my-account' || page === 'notice-board') {
+    if (
+      page === 'admin' ||
+      page === 'my-account' ||
+      page === 'notice-board' ||
+      page === 'internship-hunt'
+    ) {
       if (isSubpathHost) {
         window.history.pushState(null, '', `${window.location.pathname}#${page}`);
       } else {
@@ -112,7 +125,8 @@ export default function App() {
       const basePath =
         window.location.pathname === '/admin' ||
         window.location.pathname === '/my-account' ||
-        window.location.pathname === '/notice-board'
+        window.location.pathname === '/notice-board' ||
+        window.location.pathname === '/internship-hunt'
           ? '/'
           : window.location.pathname;
       window.history.pushState(null, '', `${basePath}${nextHash}`);
@@ -200,6 +214,10 @@ export default function App() {
 
         {activePage === 'institutes' && (
           <InstitutesPage onNavigatePage={handleNavigatePage} />
+        )}
+
+        {activePage === 'internship-hunt' && (
+          <InternshipHuntPage onNavigatePage={handleNavigatePage} />
         )}
 
         {activePage === 'notice-board' && (

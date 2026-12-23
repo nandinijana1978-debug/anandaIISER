@@ -128,6 +128,52 @@ export function AuthModal() {
           </div>
         ) : (
           <>
+            {authModalMode !== 'reset' && (
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={authBusy}
+                  onClick={() => void signInWithGoogle()}
+                  className="w-full py-3 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-950 text-sm font-bold shadow-[0_6px_20px_-6px_rgba(255,255,255,0.35)] inline-flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.08.72-2.45 1.16-4.22 1.16-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.14 7.2 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.03 14.02c-.25-.72-.39-1.5-.39-2.3s.14-1.58.39-2.3V6.28H1.03A11.98 11.98 0 0 0 0 11.72c0 1.93.46 3.76 1.03 5.44l4-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.2 0 3.04 2.86 1.03 7.02l4 3.14c.98-2.94 3.73-5.41 6.97-5.41Z"
+                    />
+                  </svg>
+                  <span>
+                    {authBusy
+                      ? 'Connecting to Google…'
+                      : authModalMode === 'signup'
+                        ? 'Create Account with Google'
+                        : 'Continue with Google'}
+                  </span>
+                </button>
+                <p className="text-[11px] text-center text-zinc-400">
+                  Recommended — fastest way to sign in or create your account
+                </p>
+
+                <div className="flex items-center gap-3 text-[11px] text-zinc-500 pt-1">
+                  <span className="h-px flex-1 bg-white/[0.08]" />
+                  <span>or use email &amp; password</span>
+                  <span className="h-px flex-1 bg-white/[0.08]" />
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/[0.08]">
               <button
                 type="button"
@@ -233,14 +279,14 @@ export function AuthModal() {
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full py-2.5 px-4 rounded-xl bg-white text-zinc-950 text-sm font-semibold hover:bg-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-sm font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
               >
                 {authBusy
                   ? 'Please wait…'
                   : authModalMode === 'login'
                     ? 'Sign in with Email'
                     : authModalMode === 'signup'
-                      ? 'Create Account'
+                      ? 'Create Account with Email'
                       : 'Send Reset Link'}
               </button>
 
@@ -254,25 +300,6 @@ export function AuthModal() {
                 </button>
               )}
             </form>
-
-            {authModalMode !== 'reset' && (
-              <>
-                <div className="flex items-center gap-3 text-[11px] text-zinc-500">
-                  <span className="h-px flex-1 bg-white/[0.08]" />
-                  <span>or</span>
-                  <span className="h-px flex-1 bg-white/[0.08]" />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={authBusy}
-                  onClick={() => void signInWithGoogle()}
-                  className="w-full py-2.5 px-4 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.14] text-sm font-medium text-white transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Continue with Google
-                </button>
-              </>
-            )}
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500 pt-1">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />

@@ -42,7 +42,12 @@ import {
   TopHirer,
   getAllSearchableResources,
 } from '../data/collegeSpaceData';
-import { BRAND_INFO, PageId } from '../data/iatxPortalData';
+import {
+  BRAND_INFO,
+  INSTITUTES,
+  type InstituteRecord,
+  type PageId,
+} from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { CgpaCalculator } from './CgpaCalculator';
 
@@ -241,6 +246,46 @@ function DegreeHirerAvatar({ hirer, zIndex }: { hirer: TopHirer; zIndex: number 
         </span>
       )}
     </span>
+  );
+}
+
+const IISER_INSTITUTES: InstituteRecord[] = INSTITUTES.filter(
+  (inst) => inst.category === 'iiser'
+);
+
+function IiserCircleAvatar({ institute, zIndex }: { institute: InstituteRecord; zIndex: number }) {
+  const [srcIdx, setSrcIdx] = useState(0);
+  const domain = getHostname(institute.officialUrl);
+  const candidates = [
+    institute.logoUrl,
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
+  ];
+
+  return (
+    <a
+      href={institute.officialUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ zIndex }}
+      title={institute.name}
+      aria-label={`Open ${institute.name} official website`}
+      className="relative inline-flex items-center justify-center w-14 h-14 sm:w-[68px] sm:h-[68px] rounded-full bg-white ring-[2.5px] sm:ring-[3px] ring-[#07091b] overflow-hidden shrink-0 transition-transform duration-200 hover:scale-110 hover:!z-30 p-1.5 sm:p-2 shadow-[0_8px_24px_rgba(0,0,0,0.45)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white focus-visible:!z-30"
+    >
+      {srcIdx < candidates.length ? (
+        <img
+          src={candidates[srcIdx]}
+          alt={`${institute.name} logo`}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setSrcIdx((prev) => prev + 1)}
+          className="w-full h-full object-contain"
+        />
+      ) : (
+        <span className="text-[11px] sm:text-xs font-bold text-[#09090b] tracking-tight select-none">
+          {institute.monogram}
+        </span>
+      )}
+    </a>
   );
 }
 
@@ -1239,10 +1284,9 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
 
   return (
     <div className={`${THEME_CLASSES.heroSectionBg} text-[#FAFAFA] min-h-screen`}>
-      <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11 space-y-10 sm:space-y-12">
-        {/* DEGREE DETAIL VIEW */}
-        {selectedDegree ? (
-          <>
+      {/* DEGREE DETAIL VIEW */}
+      {selectedDegree ? (
+        <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-11 space-y-10 sm:space-y-12">
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-4">
@@ -1507,133 +1551,252 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                 />
               )}
             </section>
-          </>
-        ) : (
-          /* LANDING VIEW */
-          <>
-            <section className="space-y-8">
-              <button
-                type="button"
-                onClick={() => onNavigatePage('home')}
-                className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                <span>Back to Home</span>
-              </button>
+        </div>
+      ) : (
+        /* LANDING VIEW */
+        <>
+          {/* Opening Hero — Deep Midnight Indigo + Electric Violet-Blue Halftone Glow (copied from IN-HUNT) */}
+          <section className="relative overflow-hidden bg-[#04050e] pt-6 pb-20 sm:pt-10 sm:pb-24 lg:pt-12 lg:pb-28">
+            {/* Electric Indigo / Violet-Blue Horizon Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0"
+              style={{
+                background:
+                  'radial-gradient(95% 65% at 50% 96%, rgba(99, 102, 241, 0.72) 0%, rgba(79, 70, 229, 0.56) 32%, rgba(67, 56, 202, 0.24) 58%, rgba(4, 5, 14, 0) 82%), radial-gradient(62% 52% at 24% 88%, rgba(124, 58, 237, 0.52) 0%, rgba(79, 70, 229, 0.16) 52%, transparent 78%), radial-gradient(60% 48% at 78% 88%, rgba(59, 130, 246, 0.42) 0%, rgba(30, 64, 175, 0.14) 52%, transparent 78%), linear-gradient(180deg, #04050e 0%, #07091b 55%, #0c102e 100%)',
+              }}
+            />
 
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-                <div className="lg:col-span-7 space-y-5">
-                  <h1 className="font-display font-bold tracking-[-0.035em] text-[clamp(2.35rem,5vw,3.9rem)] leading-[1.03] text-white [text-wrap:balance]">
+            {/* Shimmering Halftone Pixel-Dot Grid across the Horizon Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-85"
+              style={{
+                backgroundImage:
+                  'radial-gradient(rgba(224, 231, 255, 0.42) 1.25px, transparent 1.25px)',
+                backgroundSize: '12px 12px',
+                maskImage:
+                  'radial-gradient(92% 62% at 50% 86%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, transparent 82%)',
+                WebkitMaskImage:
+                  'radial-gradient(92% 62% at 50% 86%, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.45) 52%, transparent 82%)',
+              }}
+            />
+
+            {/* Subtle Bottom Fade into Obsidian Grid */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#09090b] via-transparent to-transparent"
+            />
+
+            <div className={`${THEME_CLASSES.container} relative z-10`}>
+              {/* Top-left subtle back link */}
+              <div className="mb-4 sm:mb-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('home')}
+                  className="inline-flex items-center gap-2 text-xs sm:text-sm font-medium text-indigo-100/75 hover:text-white transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>Back to Home</span>
+                </button>
+              </div>
+
+              <div className="max-w-3xl mx-auto text-center flex flex-col items-center space-y-5 sm:space-y-6">
+                {/* Minimal White Brand Dart Emblem */}
+                <div className="flex flex-col items-center gap-2.5">
+                  <div className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.14] backdrop-blur-md flex items-center justify-center shadow-[0_0_28px_rgba(129,140,248,0.45)]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="w-5 h-5 text-white"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M21.4 3.6a.75.75 0 0 0-.82-.16L2.9 11.1a.75.75 0 0 0 .06 1.39l6.72 2.24 2.24 6.72a.75.75 0 0 0 1.39.06l7.66-17.68a.75.75 0 0 0 .43-.23Z" />
+                    </svg>
+                  </div>
+                  <p className="font-mono text-[11px] sm:text-xs tracking-[0.14em] uppercase text-indigo-100/80">
+                    {BRAND_INFO.platformName}
+                    {BRAND_INFO.trademark} · {BRAND_INFO.byline}
+                  </p>
+                </div>
+
+                {/* Dominant Display Headline */}
+                <div className="space-y-3 sm:space-y-4">
+                  <h1 className="font-display text-[38px] leading-[1.03] sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-white [text-wrap:balance] drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
                     College Space
+                    <br />
+                    Resource Hub
                   </h1>
-                  <p className="text-[15.5px] sm:text-[17px] text-zinc-300 leading-relaxed max-w-[58ch]">
-                    A <strong className="text-emerald-400 font-semibold">100% free</strong> curated resource hub by{' '}
+                  <p className="text-[14px] sm:text-[17px] text-indigo-100/85 max-w-xl mx-auto leading-relaxed">
+                    A <strong className="text-emerald-300 font-semibold">100% free</strong> curated hub for all {DEGREE_PROGRAMS.length} degree inventories, roadmaps, lab tools &amp; CGPA calculator — by{' '}
                     <span className="text-white font-semibold">
                       {BRAND_INFO.platformName}
                       {BRAND_INFO.trademark}
                     </span>{' '}
-                    — all 9 degree inventories, practice platforms, roadmaps, lab tools, job boards, and the built-in CGPA/SGPA calculator are open without payment or signup.
+                    {BRAND_INFO.byline}.
                   </p>
-
-                  <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08] sm:flex sm:flex-wrap sm:gap-3 sm:p-0 sm:bg-transparent sm:border-0 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLandingView('degrees');
-                        clearFilters();
-                      }}
-                      className={`px-2.5 sm:px-5 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center ${
-                        landingView === 'degrees' && !isGlobalFiltering
-                          ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                          : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      <span className="sm:hidden">Degrees ({DEGREE_PROGRAMS.length})</span>
-                      <span className="hidden sm:inline">All Degrees ({DEGREE_PROGRAMS.length})</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLandingView('common');
-                        clearFilters();
-                      }}
-                      className={`px-2.5 sm:px-5 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center ${
-                        landingView === 'common' && !isGlobalFiltering
-                          ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                          : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      <span className="sm:hidden">Common ({COMMON_RESOURCES.length})</span>
-                      <span className="hidden sm:inline">Common to All Branches ({COMMON_RESOURCES.length})</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setLandingView('saved');
-                        clearFilters();
-                      }}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-5 py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer text-center ${
-                        landingView === 'saved' && !isGlobalFiltering
-                          ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                          : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                      }`}
-                    >
-                      <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Saved ({savedIds.length})</span>
-                    </button>
-                  </div>
                 </div>
 
-                <div className="lg:col-span-5 space-y-3">
-                  <CollegeSpaceHeroArtwork
-                    degreeCount={DEGREE_PROGRAMS.length}
-                    totalCount={uniqueResourceCount}
-                  />
+                {/* Centered Frosted Glass Pill CTA + Overlapping Circular IISER Logos Stack */}
+                <div className="pt-1 flex flex-col items-center justify-center gap-4 w-full">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('college-space-overview')}
+                    className="group inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/[0.24] text-sm sm:text-[15px] font-medium text-white backdrop-blur-xl shadow-[0_10px_36px_rgba(67,56,202,0.5),inset_0_1px_0_rgba(255,255,255,0.34)] transition-all cursor-pointer min-h-[46px] whitespace-nowrap"
+                  >
+                    <span>Explore College Space</span>
+                    <ArrowRight
+                      className="w-4 h-4 text-indigo-100 group-hover:translate-x-0.5 transition-transform shrink-0"
+                      aria-hidden="true"
+                    />
+                  </button>
 
-                  {/* Compact Contact Us Card with Smaller Rounded-Rectangle Portrait */}
-                  <div className="cs-card-obsidian-sm p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
-                    <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-md">
-                        {!contactImgError ? (
-                          <img
-                            src={CHANNEL.mentorAvatarUrl}
-                            alt={CHANNEL.creatorName}
-                            referrerPolicy="no-referrer"
-                            onError={() => setContactImgError(true)}
-                            className="w-full h-full object-cover object-top"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center font-display text-sm font-bold text-white">
-                            AJ
-                          </div>
-                        )}
-                      </div>
+                  {/* Stacked Overlapping Circular IISER Logos (fetched via external links) */}
+                  <div className="flex flex-col items-center gap-2.5 max-w-full">
+                    <div
+                      className="flex flex-wrap md:flex-nowrap items-center justify-center -space-x-2.5 sm:-space-x-3.5 gap-y-2 py-2 px-3 max-w-full"
+                      aria-label="All 7 IISER institutes"
+                    >
+                      {IISER_INSTITUTES.map((inst, idx) => (
+                        <IiserCircleAvatar
+                          key={inst.id}
+                          institute={inst}
+                          zIndex={IISER_INSTITUTES.length - idx}
+                        />
+                      ))}
+                    </div>
+                    <p className="font-mono text-[10.5px] sm:text-[11px] tracking-[0.06em] text-indigo-100/75">
+                      All {IISER_INSTITUTES.length} IISERs · BS-MS, Science &amp; Engineering Pathways
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
 
-                      <div className="min-w-0 space-y-0.5">
-                        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">
-                          Contact Us
-                        </span>
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <p className="font-display text-[15px] sm:text-base font-bold text-white tracking-tight truncate">
-                            {CHANNEL.creatorName}
-                          </p>
-                          <BadgeCheck className="w-3.5 h-3.5 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
-                        </div>
-                        <p className="text-[11px] text-zinc-400 truncate">
-                          Suggest resources or report links
-                        </p>
-                      </div>
+          <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-11 space-y-10 sm:space-y-12">
+            {/* Frosted Glass Bezel containing the preserved CSP Card, Controls & Contact Card */}
+            <section
+              id="college-space-overview"
+              className="-mt-12 sm:-mt-16 relative z-20"
+            >
+              <div className="rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-3 bg-gradient-to-b from-white/[0.18] via-white/[0.07] to-white/[0.03] border border-white/[0.24] backdrop-blur-2xl shadow-[0_-22px_70px_-14px_rgba(99,102,241,0.58),0_28px_70px_-20px_rgba(0,0,0,0.95)]">
+                <div className="rounded-[15px] sm:rounded-[20px] bg-[#0a0b10]/95 border border-white/[0.09] p-4 sm:p-6">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
+                    <div className="lg:col-span-6">
+                      <CollegeSpaceHeroArtwork
+                        degreeCount={DEGREE_PROGRAMS.length}
+                        totalCount={uniqueResourceCount}
+                      />
                     </div>
 
-                    <a
-                      href={`mailto:${COLLEGE_SPACE_CONTACT_EMAIL}?subject=College%20Space%20Feedback%20%2F%20Resource%20Suggestion`}
-                      className="relative z-10 cs-btn-silver px-3 py-2 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
-                    >
-                      <Mail className="w-3 h-3" aria-hidden="true" />
-                      <span>Email</span>
-                    </a>
+                    <div className="lg:col-span-6 flex flex-col justify-between gap-4 sm:gap-5">
+                      <div className="space-y-2">
+                        <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-indigo-200/80">
+                          {DEGREE_PROGRAMS.length} Degree Workspaces · Open Access
+                        </p>
+                        <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                          Jump straight into your degree toolkit
+                        </h2>
+                        <p className="text-[13px] sm:text-[14px] text-zinc-400 leading-relaxed">
+                          Practice platforms, structured roadmaps, lab tools, career boards, and the built-in CGPA/SGPA calculator — open without payment or signup.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08] sm:flex sm:flex-wrap sm:gap-2.5 sm:p-0 sm:bg-transparent sm:border-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLandingView('degrees');
+                            clearFilters();
+                          }}
+                          className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                            landingView === 'degrees' && !isGlobalFiltering
+                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                          }`}
+                        >
+                          <span className="sm:hidden">Degrees ({DEGREE_PROGRAMS.length})</span>
+                          <span className="hidden sm:inline">All Degrees ({DEGREE_PROGRAMS.length})</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLandingView('common');
+                            clearFilters();
+                          }}
+                          className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                            landingView === 'common' && !isGlobalFiltering
+                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                          }`}
+                        >
+                          <span className="sm:hidden">Common ({COMMON_RESOURCES.length})</span>
+                          <span className="hidden sm:inline">Common to All Branches ({COMMON_RESOURCES.length})</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLandingView('saved');
+                            clearFilters();
+                          }}
+                          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                            landingView === 'saved' && !isGlobalFiltering
+                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                          }`}
+                        >
+                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Saved ({savedIds.length})</span>
+                        </button>
+                      </div>
+
+                      {/* Compact Contact Us Card with Smaller Rounded-Rectangle Portrait */}
+                      <div className="cs-card-obsidian-sm p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
+                        <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-md">
+                            {!contactImgError ? (
+                              <img
+                                src={CHANNEL.mentorAvatarUrl}
+                                alt={CHANNEL.creatorName}
+                                referrerPolicy="no-referrer"
+                                onError={() => setContactImgError(true)}
+                                className="w-full h-full object-cover object-top"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center font-display text-sm font-bold text-white">
+                                AJ
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 space-y-0.5">
+                            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">
+                              Contact Us
+                            </span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <p className="font-display text-[15px] sm:text-base font-bold text-white tracking-tight truncate">
+                                {CHANNEL.creatorName}
+                              </p>
+                              <BadgeCheck className="w-3.5 h-3.5 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
+                            </div>
+                            <p className="text-[11px] text-zinc-400 truncate">
+                              Suggest resources or report links
+                            </p>
+                          </div>
+                        </div>
+
+                        <a
+                          href={`mailto:${COLLEGE_SPACE_CONTACT_EMAIL}?subject=College%20Space%20Feedback%20%2F%20Resource%20Suggestion`}
+                          className="relative z-10 cs-btn-silver px-3 py-2 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                        >
+                          <Mail className="w-3 h-3" aria-hidden="true" />
+                          <span>Email</span>
+                        </a>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1979,9 +2142,9 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                 </section>
               </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

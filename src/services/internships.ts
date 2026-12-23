@@ -1,0 +1,1050 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import { INSTITUTES } from '../data/iatxPortalData';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+
+export type InternshipCategory = 'Research' | 'Company';
+export type StipendType = 'Paid' | 'Unpaid' | 'Not specified';
+export type InternshipMode = 'Online' | 'Offline' | 'Hybrid';
+export type PublicationStatus = 'draft' | 'published' | 'unpublished';
+export type AvailabilityStatus = 'Upcoming' | 'Open' | 'Closing Soon' | 'Expired';
+export type OrganizationType = 'Research Institute' | 'University' | 'Company' | 'Other';
+
+export const ACADEMIC_DOMAINS = [
+  'Computer Science',
+  'Data Science',
+  'Artificial Intelligence / Machine Learning',
+  'Mathematics / Statistics',
+  'Physics',
+  'Chemistry',
+  'Biology',
+  'Earth Science',
+  'Electronics',
+  'Engineering',
+  'Interdisciplinary',
+  'Other',
+] as const;
+
+export type AcademicDomain = (typeof ACADEMIC_DOMAINS)[number];
+
+export interface OrganizationLogoRecord {
+  id: string;
+  organizationName: string;
+  shortName: string;
+  aliases: string[];
+  organizationType: OrganizationType;
+  logoUrl: string;
+  officialWebsite: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: Timestamp | null;
+  lastUpdated: Timestamp | null;
+}
+
+export interface OrganizationLogoInput {
+  id?: string;
+  organizationName: string;
+  shortName: string;
+  aliases: string[];
+  organizationType: OrganizationType;
+  logoUrl: string;
+  officialWebsite: string;
+  isActive: boolean;
+}
+
+export interface InternshipRecord {
+  id: string;
+  title: string;
+  organizationId: string;
+  internshipCategory: InternshipCategory;
+  role: string;
+  mentorName: string;
+  description: string;
+  subjects: string[];
+  eligibility: string;
+  duration: string;
+  stipendType: StipendType;
+  stipendAmount: string;
+  mode: InternshipMode;
+  location: string;
+  applicationUrl: string;
+  applicationOpenDate: Timestamp | null;
+  applicationDeadline: Timestamp | null;
+  expiryDate: Timestamp | null;
+  closingSoonDays: number;
+  listingDate: Timestamp | null;
+  lastUpdated: Timestamp | null;
+  status: PublicationStatus;
+  createdBy: string;
+}
+
+export interface InternshipInput {
+  id?: string;
+  title: string;
+  organizationId: string;
+  internshipCategory: InternshipCategory;
+  role: string;
+  mentorName: string;
+  description: string;
+  subjects: string[];
+  eligibility: string;
+  duration: string;
+  stipendType: StipendType;
+  stipendAmount: string;
+  mode: InternshipMode;
+  location: string;
+  applicationUrl: string;
+  applicationOpenDate: Timestamp | null;
+  applicationDeadline: Timestamp | null;
+  expiryDate: Timestamp | null;
+  closingSoonDays: number;
+  status: PublicationStatus;
+}
+
+export const INTERNSHIP_HUNT_DISCLAIMER =
+  "Internship Hunt is an independent internship discovery platform. We curate internship opportunities for students but do not provide internships, conduct recruitment, process applications, or guarantee selection. Applications must be submitted through the respective organization's official portal.";
+
+function makeDocId(prefix: string): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().replace(/-/g, '')
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  return `${prefix}_${rand}`.slice(0, 120);
+}
+
+function slugifyId(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+  return slug || makeDocId('org');
+}
+
+function asTimestampOrNull(val: unknown): Timestamp | null {
+  if (!val) return null;
+  if (val instanceof Timestamp) return val;
+  if (
+    typeof val === 'object' &&
+    val !== null &&
+    'toMillis' in val &&
+    typeof (val as { toMillis: () => number }).toMillis === 'function'
+  ) {
+    return val as Timestamp;
+  }
+  return null;
+}
+
+function normalizeStringList(items: unknown, maxItems: number): string[] {
+  if (!Array.isArray(items)) return [];
+  const cleaned: string[] = [];
+  for (const entry of items) {
+    if (typeof entry === 'string') {
+      const trimmed = entry.trim().slice(0, 128);
+      if (trimmed && !cleaned.includes(trimmed)) {
+        cleaned.push(trimmed);
+      }
+    }
+    if (cleaned.length >= maxItems) break;
+  }
+  return cleaned;
+}
+
+export function isValidHttpsUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed.startsWith('https://') || trimmed.length > 512) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function isValidOptionalHttpsUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  return isValidHttpsUrl(trimmed);
+}
+
+export function verifyImageLoads(
+  url: string,
+  timeoutMs = 7000
+): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = url.trim();
+  if (!isValidHttpsUrl(trimmed)) {
+    return Promise.resolve({
+      ok: false,
+      error: 'Enter a valid external https:// image URL.',
+    });
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve({
+        ok: false,
+        error: 'Image timed out while loading. Verify the URL is publicly accessible.',
+      });
+    }, timeoutMs);
+
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (img.naturalWidth === 0 && img.naturalHeight === 0) {
+        resolve({ ok: false, error: 'URL did not render a valid image.' });
+        return;
+      }
+      resolve({ ok: true });
+    };
+    img.onerror = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve({
+        ok: false,
+        error: 'Could not load image from this URL. Check that it links directly to a public image.',
+      });
+    };
+    img.src = trimmed;
+  });
+}
+
+export function dateInputToStartTimestamp(dateStr: string): Timestamp | null {
+  const clean = dateStr.trim();
+  if (!clean) return null;
+  const parsed = new Date(`${clean}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return Timestamp.fromDate(parsed);
+}
+
+export function dateInputToEndTimestamp(dateStr: string): Timestamp | null {
+  const clean = dateStr.trim();
+  if (!clean) return null;
+  const parsed = new Date(`${clean}T23:59:59`);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return Timestamp.fromDate(parsed);
+}
+
+export function timestampToDateInput(ts: Timestamp | null): string {
+  if (!ts) return '';
+  const d = ts.toDate();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function formatInternshipDate(ts: Timestamp | null, fallback = 'Not specified'): string {
+  if (!ts) return fallback;
+  return ts.toDate().toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function computeAvailabilityStatus(
+  item: Pick<InternshipRecord, 'applicationOpenDate' | 'applicationDeadline' | 'expiryDate' | 'closingSoonDays'>,
+  nowMs: number = Date.now()
+): AvailabilityStatus {
+  const expiryMs = item.expiryDate ? item.expiryDate.toMillis() : null;
+  const deadlineMs = item.applicationDeadline ? item.applicationDeadline.toMillis() : null;
+  const openMs = item.applicationOpenDate ? item.applicationOpenDate.toMillis() : null;
+
+  if (expiryMs !== null && nowMs >= expiryMs) {
+    return 'Expired';
+  }
+  if (deadlineMs !== null && nowMs > deadlineMs) {
+    return 'Expired';
+  }
+  if (openMs !== null && nowMs < openMs) {
+    return 'Upcoming';
+  }
+
+  const closingWindowDays = Math.min(60, Math.max(1, item.closingSoonDays || 7));
+  const closingThresholdMs = closingWindowDays * 24 * 60 * 60 * 1000;
+  const targetMs = deadlineMs ?? expiryMs;
+  if (targetMs !== null && targetMs - nowMs <= closingThresholdMs) {
+    return 'Closing Soon';
+  }
+
+  return 'Open';
+}
+
+export function isPubliclyActiveInternship(
+  item: InternshipRecord,
+  nowMs: number = Date.now()
+): boolean {
+  if (item.status !== 'published') return false;
+  if (!item.expiryDate || item.expiryDate.toMillis() <= nowMs) return false;
+  return computeAvailabilityStatus(item, nowMs) !== 'Expired';
+}
+
+export function isAdminExpiredInternship(
+  item: InternshipRecord,
+  nowMs: number = Date.now()
+): boolean {
+  if (item.expiryDate && item.expiryDate.toMillis() <= nowMs) return true;
+  if (item.applicationDeadline && item.applicationDeadline.toMillis() < nowMs) return true;
+  return false;
+}
+
+export function getOrganizationMonogram(name: string, shortName?: string): string {
+  const base = (shortName || name || 'ORG').trim();
+  const words = base.split(/\s+/).filter(Boolean);
+  if (words.length === 1) {
+    return words[0].slice(0, 4).toUpperCase();
+  }
+  return words
+    .slice(0, 3)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join('');
+}
+
+function mapOrganizationLogo(id: string, raw: Record<string, unknown>): OrganizationLogoRecord {
+  const orgType = raw.organizationType;
+  const normalizedType: OrganizationType =
+    orgType === 'Research Institute' ||
+    orgType === 'University' ||
+    orgType === 'Company' ||
+    orgType === 'Other'
+      ? orgType
+      : 'Other';
+
+  return {
+    id,
+    organizationName: String(raw.organizationName || ''),
+    shortName: String(raw.shortName || ''),
+    aliases: normalizeStringList(raw.aliases, 15),
+    organizationType: normalizedType,
+    logoUrl: String(raw.logoUrl || ''),
+    officialWebsite: String(raw.officialWebsite || ''),
+    isActive: raw.isActive !== false,
+    createdBy: String(raw.createdBy || ''),
+    createdAt: asTimestampOrNull(raw.createdAt),
+    lastUpdated: asTimestampOrNull(raw.lastUpdated),
+  };
+}
+
+function mapInternship(id: string, raw: Record<string, unknown>): InternshipRecord {
+  const cat = raw.internshipCategory === 'Company' ? 'Company' : 'Research';
+  const stipendType: StipendType =
+    raw.stipendType === 'Paid' || raw.stipendType === 'Unpaid' || raw.stipendType === 'Not specified'
+      ? raw.stipendType
+      : 'Not specified';
+  const mode: InternshipMode =
+    raw.mode === 'Online' || raw.mode === 'Offline' || raw.mode === 'Hybrid' ? raw.mode : 'Offline';
+  const status: PublicationStatus =
+    raw.status === 'published' || raw.status === 'unpublished' || raw.status === 'draft'
+      ? raw.status
+      : 'draft';
+  const closingRaw = Number(raw.closingSoonDays);
+  const closingSoonDays =
+    Number.isFinite(closingRaw) && closingRaw >= 1 && closingRaw <= 60 ? Math.round(closingRaw) : 7;
+
+  return {
+    id,
+    title: String(raw.title || ''),
+    organizationId: String(raw.organizationId || ''),
+    internshipCategory: cat,
+    role: String(raw.role || ''),
+    mentorName: String(raw.mentorName || ''),
+    description: String(raw.description || ''),
+    subjects: normalizeStringList(raw.subjects, 12),
+    eligibility: String(raw.eligibility || ''),
+    duration: String(raw.duration || ''),
+    stipendType,
+    stipendAmount: String(raw.stipendAmount || ''),
+    mode,
+    location: String(raw.location || ''),
+    applicationUrl: String(raw.applicationUrl || ''),
+    applicationOpenDate: asTimestampOrNull(raw.applicationOpenDate),
+    applicationDeadline: asTimestampOrNull(raw.applicationDeadline),
+    expiryDate: asTimestampOrNull(raw.expiryDate),
+    closingSoonDays,
+    listingDate: asTimestampOrNull(raw.listingDate),
+    lastUpdated: asTimestampOrNull(raw.lastUpdated),
+    status,
+    createdBy: String(raw.createdBy || ''),
+  };
+}
+
+async function writeAdminLog(
+  adminUid: string,
+  action: string,
+  targetType: string,
+  targetId: string,
+  note: string
+): Promise<void> {
+  const logId = makeDocId('log');
+  await setDoc(doc(db, 'adminLogs', logId), {
+    adminUid,
+    action: action.slice(0, 80),
+    targetType: targetType.slice(0, 40),
+    targetId: targetId.slice(0, 192),
+    note: note.slice(0, 400),
+    createdAt: serverTimestamp(),
+  });
+}
+
+// ---------- Public Queries ----------
+
+export async function loadActiveOrganizationLogos(): Promise<OrganizationLogoRecord[]> {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'organizationLogos'), where('isActive', '==', true), limit(200))
+    );
+    return snap.docs
+      .map((d) => mapOrganizationLogo(d.id, d.data()))
+      .sort((a, b) => a.organizationName.localeCompare(b.organizationName));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'organizationLogos');
+  }
+}
+
+export async function loadPublicInternships(): Promise<InternshipRecord[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'internships'),
+        where('status', '==', 'published'),
+        limit(100)
+      )
+    );
+    const nowMs = Date.now();
+    return snap.docs
+      .map((d) => mapInternship(d.id, d.data()))
+      .filter((item) => isPubliclyActiveInternship(item, nowMs))
+      .sort((a, b) => (b.listingDate?.toMillis() ?? 0) - (a.listingDate?.toMillis() ?? 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'internships');
+  }
+}
+
+// ---------- Admin Queries & Mutations ----------
+
+export async function loadAllOrganizationLogos(): Promise<OrganizationLogoRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'organizationLogos'), limit(200)));
+    return snap.docs
+      .map((d) => mapOrganizationLogo(d.id, d.data()))
+      .sort((a, b) => a.organizationName.localeCompare(b.organizationName));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'organizationLogos');
+  }
+}
+
+export async function loadAdminInternships(): Promise<InternshipRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'internships'), limit(200)));
+    return snap.docs
+      .map((d) => mapInternship(d.id, d.data()))
+      .sort((a, b) => (b.lastUpdated?.toMillis() ?? 0) - (a.lastUpdated?.toMillis() ?? 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'internships');
+  }
+}
+
+export async function adminSaveOrganizationLogo(
+  adminUid: string,
+  input: OrganizationLogoInput,
+  existingRecord?: OrganizationLogoRecord
+): Promise<string> {
+  const organizationName = input.organizationName.trim().slice(0, 160);
+  const shortName = input.shortName.trim().slice(0, 60);
+  const aliases = normalizeStringList(input.aliases, 15);
+  const logoUrl = input.logoUrl.trim().slice(0, 512);
+  const officialWebsite = input.officialWebsite.trim().slice(0, 512);
+
+  if (organizationName.length < 2) {
+    throw new Error('Organization name must be at least 2 characters.');
+  }
+  if (shortName.length < 1) {
+    throw new Error('Short name is required.');
+  }
+  if (!isValidOptionalHttpsUrl(logoUrl)) {
+    throw new Error('Logo URL must be empty or a valid https:// image URL.');
+  }
+  if (!isValidOptionalHttpsUrl(officialWebsite)) {
+    throw new Error('Official website must be empty or a valid https:// URL.');
+  }
+  if (logoUrl) {
+    const check = await verifyImageLoads(logoUrl);
+    if (!check.ok) {
+      throw new Error(check.error || 'Logo URL could not be loaded as an image.');
+    }
+  }
+
+  const orgId = existingRecord?.id || input.id || slugifyId(shortName || organizationName);
+  const path = `organizationLogos/${orgId}`;
+
+  try {
+    if (existingRecord) {
+      await updateDoc(doc(db, 'organizationLogos', orgId), {
+        organizationName,
+        shortName,
+        aliases,
+        organizationType: input.organizationType,
+        logoUrl,
+        officialWebsite,
+        isActive: input.isActive,
+        lastUpdated: serverTimestamp(),
+      });
+      await writeAdminLog(
+        adminUid,
+        'update_organization_logo',
+        'organizationLogos',
+        orgId,
+        `Updated organization ${organizationName}`
+      );
+    } else {
+      await setDoc(doc(db, 'organizationLogos', orgId), {
+        organizationName,
+        shortName,
+        aliases,
+        organizationType: input.organizationType,
+        logoUrl,
+        officialWebsite,
+        isActive: input.isActive,
+        createdBy: adminUid,
+        createdAt: serverTimestamp(),
+        lastUpdated: serverTimestamp(),
+      });
+      await writeAdminLog(
+        adminUid,
+        'create_organization_logo',
+        'organizationLogos',
+        orgId,
+        `Added organization ${organizationName}`
+      );
+    }
+    return orgId;
+  } catch (err) {
+    handleFirestoreError(err, existingRecord ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function adminToggleOrganizationActive(
+  adminUid: string,
+  org: OrganizationLogoRecord,
+  isActive: boolean
+): Promise<void> {
+  const path = `organizationLogos/${org.id}`;
+  try {
+    await updateDoc(doc(db, 'organizationLogos', org.id), {
+      isActive,
+      lastUpdated: serverTimestamp(),
+    });
+    await writeAdminLog(
+      adminUid,
+      isActive ? 'activate_organization_logo' : 'deactivate_organization_logo',
+      'organizationLogos',
+      org.id,
+      `${isActive ? 'Activated' : 'Deactivated'} ${org.organizationName}`
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export interface SeedOrganizationEntry {
+  id: string;
+  organizationName: string;
+  shortName: string;
+  aliases: string[];
+  officialWebsite: string;
+  logoUrl: string;
+}
+
+export const IIT_LOGO_SEEDS: SeedOrganizationEntry[] = [
+  {
+    id: 'iit-bombay',
+    organizationName: 'Indian Institute of Technology Bombay',
+    shortName: 'IIT Bombay',
+    aliases: ['IITB', 'Bombay', 'Mumbai'],
+    officialWebsite: 'https://www.iitb.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitb.ac.in&sz=256',
+  },
+  {
+    id: 'iit-delhi',
+    organizationName: 'Indian Institute of Technology Delhi',
+    shortName: 'IIT Delhi',
+    aliases: ['IITD', 'Delhi', 'New Delhi'],
+    officialWebsite: 'https://home.iitd.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitd.ac.in&sz=256',
+  },
+  {
+    id: 'iit-madras',
+    organizationName: 'Indian Institute of Technology Madras',
+    shortName: 'IIT Madras',
+    aliases: ['IITM', 'Madras', 'Chennai'],
+    officialWebsite: 'https://www.iitm.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitm.ac.in&sz=256',
+  },
+  {
+    id: 'iit-kanpur',
+    organizationName: 'Indian Institute of Technology Kanpur',
+    shortName: 'IIT Kanpur',
+    aliases: ['IITK', 'Kanpur'],
+    officialWebsite: 'https://www.iitk.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitk.ac.in&sz=256',
+  },
+  {
+    id: 'iit-kharagpur',
+    organizationName: 'Indian Institute of Technology Kharagpur',
+    shortName: 'IIT Kharagpur',
+    aliases: ['IITKGP', 'KGP', 'Kharagpur'],
+    officialWebsite: 'https://www.iitkgp.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitkgp.ac.in&sz=256',
+  },
+  {
+    id: 'iit-roorkee',
+    organizationName: 'Indian Institute of Technology Roorkee',
+    shortName: 'IIT Roorkee',
+    aliases: ['IITR', 'Roorkee'],
+    officialWebsite: 'https://www.iitr.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitr.ac.in&sz=256',
+  },
+  {
+    id: 'iit-guwahati',
+    organizationName: 'Indian Institute of Technology Guwahati',
+    shortName: 'IIT Guwahati',
+    aliases: ['IITG', 'Guwahati'],
+    officialWebsite: 'https://www.iitg.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitg.ac.in&sz=256',
+  },
+  {
+    id: 'iit-hyderabad',
+    organizationName: 'Indian Institute of Technology Hyderabad',
+    shortName: 'IIT Hyderabad',
+    aliases: ['IITH', 'Hyderabad'],
+    officialWebsite: 'https://www.iith.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iith.ac.in&sz=256',
+  },
+  {
+    id: 'iit-gandhinagar',
+    organizationName: 'Indian Institute of Technology Gandhinagar',
+    shortName: 'IIT Gandhinagar',
+    aliases: ['IITGN', 'Gandhinagar'],
+    officialWebsite: 'https://iitgn.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitgn.ac.in&sz=256',
+  },
+  {
+    id: 'iit-bhubaneswar',
+    organizationName: 'Indian Institute of Technology Bhubaneswar',
+    shortName: 'IIT Bhubaneswar',
+    aliases: ['IITBBS', 'Bhubaneswar'],
+    officialWebsite: 'https://www.iitbbs.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitbbs.ac.in&sz=256',
+  },
+  {
+    id: 'iit-ropar',
+    organizationName: 'Indian Institute of Technology Ropar',
+    shortName: 'IIT Ropar',
+    aliases: ['IITRPR', 'Ropar'],
+    officialWebsite: 'https://www.iitrpr.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitrpr.ac.in&sz=256',
+  },
+  {
+    id: 'iit-patna',
+    organizationName: 'Indian Institute of Technology Patna',
+    shortName: 'IIT Patna',
+    aliases: ['IITP', 'Patna'],
+    officialWebsite: 'https://www.iitp.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitp.ac.in&sz=256',
+  },
+  {
+    id: 'iit-jodhpur',
+    organizationName: 'Indian Institute of Technology Jodhpur',
+    shortName: 'IIT Jodhpur',
+    aliases: ['IITJ', 'Jodhpur'],
+    officialWebsite: 'https://iitj.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitj.ac.in&sz=256',
+  },
+  {
+    id: 'iit-mandi',
+    organizationName: 'Indian Institute of Technology Mandi',
+    shortName: 'IIT Mandi',
+    aliases: ['Mandi', 'Himachal'],
+    officialWebsite: 'https://www.iitmandi.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitmandi.ac.in&sz=256',
+  },
+  {
+    id: 'iit-indore',
+    organizationName: 'Indian Institute of Technology Indore',
+    shortName: 'IIT Indore',
+    aliases: ['IITI', 'Indore'],
+    officialWebsite: 'https://www.iiti.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iiti.ac.in&sz=256',
+  },
+  {
+    id: 'iit-bhu-varanasi',
+    organizationName: 'Indian Institute of Technology (BHU) Varanasi',
+    shortName: 'IIT (BHU) Varanasi',
+    aliases: ['IIT BHU', 'IITBHU', 'Varanasi', 'Banaras'],
+    officialWebsite: 'https://www.iitbhu.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitbhu.ac.in&sz=256',
+  },
+  {
+    id: 'iit-ism-dhanbad',
+    organizationName: 'Indian Institute of Technology (Indian School of Mines) Dhanbad',
+    shortName: 'IIT (ISM) Dhanbad',
+    aliases: ['IIT ISM', 'IITISM', 'ISM Dhanbad', 'Dhanbad'],
+    officialWebsite: 'https://www.iitism.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitism.ac.in&sz=256',
+  },
+  {
+    id: 'iit-tirupati',
+    organizationName: 'Indian Institute of Technology Tirupati',
+    shortName: 'IIT Tirupati',
+    aliases: ['IITTP', 'Tirupati'],
+    officialWebsite: 'https://www.iittp.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iittp.ac.in&sz=256',
+  },
+  {
+    id: 'iit-palakkad',
+    organizationName: 'Indian Institute of Technology Palakkad',
+    shortName: 'IIT Palakkad',
+    aliases: ['IITPKD', 'Palakkad'],
+    officialWebsite: 'https://iitpkd.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitpkd.ac.in&sz=256',
+  },
+  {
+    id: 'iit-jammu',
+    organizationName: 'Indian Institute of Technology Jammu',
+    shortName: 'IIT Jammu',
+    aliases: ['IITJMU', 'Jammu'],
+    officialWebsite: 'https://www.iitjammu.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitjammu.ac.in&sz=256',
+  },
+  {
+    id: 'iit-dharwad',
+    organizationName: 'Indian Institute of Technology Dharwad',
+    shortName: 'IIT Dharwad',
+    aliases: ['IITDH', 'Dharwad'],
+    officialWebsite: 'https://www.iitdh.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitdh.ac.in&sz=256',
+  },
+  {
+    id: 'iit-bhilai',
+    organizationName: 'Indian Institute of Technology Bhilai',
+    shortName: 'IIT Bhilai',
+    aliases: ['Bhilai'],
+    officialWebsite: 'https://www.iitbhilai.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitbhilai.ac.in&sz=256',
+  },
+  {
+    id: 'iit-goa',
+    organizationName: 'Indian Institute of Technology Goa',
+    shortName: 'IIT Goa',
+    aliases: ['Goa'],
+    officialWebsite: 'https://iitgoa.ac.in/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://iitgoa.ac.in&sz=256',
+  },
+];
+
+export async function adminSeedAllIits(
+  adminUid: string,
+  existingOrgs: OrganizationLogoRecord[]
+): Promise<{ addedCount: number; skippedCount: number }> {
+  const existingIds = new Set(existingOrgs.map((o) => o.id));
+  const existingShortNames = new Set(existingOrgs.map((o) => o.shortName.trim().toLowerCase()));
+  const existingNames = new Set(existingOrgs.map((o) => o.organizationName.trim().toLowerCase()));
+  const batch = writeBatch(db);
+  let addedCount = 0;
+  let skippedCount = 0;
+
+  for (const iit of IIT_LOGO_SEEDS) {
+    if (
+      existingIds.has(iit.id) ||
+      existingShortNames.has(iit.shortName.trim().toLowerCase()) ||
+      existingNames.has(iit.organizationName.trim().toLowerCase())
+    ) {
+      skippedCount += 1;
+      continue;
+    }
+
+    batch.set(doc(db, 'organizationLogos', iit.id), {
+      organizationName: iit.organizationName.slice(0, 160),
+      shortName: iit.shortName.slice(0, 60),
+      aliases: normalizeStringList(iit.aliases, 15),
+      organizationType: 'University',
+      logoUrl: iit.logoUrl.slice(0, 512),
+      officialWebsite: iit.officialWebsite.slice(0, 512),
+      isActive: true,
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+    });
+    addedCount += 1;
+  }
+
+  if (addedCount === 0) {
+    return { addedCount: 0, skippedCount };
+  }
+
+  try {
+    await batch.commit();
+    await writeAdminLog(
+      adminUid,
+      'seed_all_iits',
+      'organizationLogos',
+      'batch_23_iits',
+      `Imported ${addedCount} IIT logos (${skippedCount} already existed)`
+    );
+    return { addedCount, skippedCount };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'organizationLogos');
+  }
+}
+
+export async function adminSeedVerifiedInstitutes(
+  adminUid: string,
+  existingOrgs: OrganizationLogoRecord[]
+): Promise<{ addedCount: number; skippedCount: number }> {
+  const existingIds = new Set(existingOrgs.map((o) => o.id));
+  const batch = writeBatch(db);
+  let addedCount = 0;
+  let skippedCount = 0;
+
+  for (const inst of INSTITUTES) {
+    if (existingIds.has(inst.id)) {
+      skippedCount += 1;
+      continue;
+    }
+    const orgType: OrganizationType = inst.category === 'iit-cmi' ? 'University' : 'Research Institute';
+    const cityAlias = inst.location.split(',')[0]?.trim() || '';
+    const aliases = normalizeStringList(
+      [inst.monogram, inst.shortName, cityAlias].filter(
+        (v) => v && v.toLowerCase() !== inst.name.toLowerCase()
+      ),
+      15
+    );
+
+    batch.set(doc(db, 'organizationLogos', inst.id), {
+      organizationName: inst.name.slice(0, 160),
+      shortName: inst.shortName.slice(0, 60),
+      aliases,
+      organizationType: orgType,
+      logoUrl: inst.logoUrl.slice(0, 512),
+      officialWebsite: inst.officialUrl.slice(0, 512),
+      isActive: true,
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+    });
+    addedCount += 1;
+  }
+
+  if (addedCount === 0) {
+    return { addedCount: 0, skippedCount };
+  }
+
+  try {
+    await batch.commit();
+    await writeAdminLog(
+      adminUid,
+      'seed_verified_institutes',
+      'organizationLogos',
+      'batch_12_institutes',
+      `Imported ${addedCount} verified institute logos (${skippedCount} already existed)`
+    );
+    return { addedCount, skippedCount };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'organizationLogos');
+  }
+}
+
+export function validateInternshipForPublish(input: InternshipInput): string | null {
+  if (input.title.trim().length < 2) {
+    return 'Internship title must be at least 2 characters before publishing.';
+  }
+  if (!input.organizationId.trim()) {
+    return 'Select an organization from the Logo Inventory before publishing.';
+  }
+  if (input.mentorName.trim().length < 2) {
+    return 'Mentor / Instructor / Program Lead name is required before publishing.';
+  }
+  if (input.description.trim().length < 10) {
+    return 'Description must be at least 10 characters before publishing.';
+  }
+  if (!isValidHttpsUrl(input.applicationUrl)) {
+    return 'A valid official https:// application URL is required before publishing.';
+  }
+  if (!input.expiryDate) {
+    return 'Expiry date is required before publishing.';
+  }
+  if (input.expiryDate.toMillis() <= Date.now()) {
+    return 'Expiry date must be in the future to publish an active listing.';
+  }
+  return null;
+}
+
+export async function adminSaveInternship(
+  adminUid: string,
+  input: InternshipInput,
+  existingRecord?: InternshipRecord
+): Promise<string> {
+  const title = input.title.trim().slice(0, 180);
+  const organizationId = input.organizationId.trim().slice(0, 128);
+  const role = input.role.trim().slice(0, 140);
+  const mentorName = input.mentorName.trim().slice(0, 160);
+  const description = input.description.trim().slice(0, 4000);
+  const subjects = normalizeStringList(input.subjects, 12);
+  const eligibility = input.eligibility.trim().slice(0, 600);
+  const duration = input.duration.trim().slice(0, 100);
+  const stipendAmount =
+    input.stipendType === 'Paid'
+      ? input.stipendAmount.trim().slice(0, 100) || 'Not specified'
+      : input.stipendType === 'Unpaid'
+        ? 'Unpaid'
+        : 'Not specified';
+  const location = input.location.trim().slice(0, 160);
+  const applicationUrl = input.applicationUrl.trim().slice(0, 512);
+  const closingSoonDays = Math.min(60, Math.max(1, Math.round(input.closingSoonDays || 7)));
+
+  if (title.length < 1) {
+    throw new Error('Enter an internship title (even for drafts).');
+  }
+  if (!isValidOptionalHttpsUrl(applicationUrl)) {
+    throw new Error('Official application URL must be empty or start with https://.');
+  }
+  if (input.status === 'published') {
+    const publishError = validateInternshipForPublish({
+      ...input,
+      title,
+      organizationId,
+      mentorName,
+      description,
+      applicationUrl,
+    });
+    if (publishError) {
+      throw new Error(publishError);
+    }
+  }
+
+  const internshipId = existingRecord?.id || input.id || makeDocId('int');
+  const path = `internships/${internshipId}`;
+
+  const mutablePayload = {
+    title,
+    organizationId,
+    internshipCategory: input.internshipCategory,
+    role,
+    mentorName,
+    description,
+    subjects,
+    eligibility,
+    duration,
+    stipendType: input.stipendType,
+    stipendAmount,
+    mode: input.mode,
+    location,
+    applicationUrl,
+    applicationOpenDate: input.applicationOpenDate ?? null,
+    applicationDeadline: input.applicationDeadline ?? null,
+    expiryDate: input.expiryDate ?? null,
+    closingSoonDays,
+    lastUpdated: serverTimestamp(),
+    status: input.status,
+  };
+
+  try {
+    if (existingRecord) {
+      await updateDoc(doc(db, 'internships', internshipId), mutablePayload);
+      await writeAdminLog(
+        adminUid,
+        `update_internship_${input.status}`,
+        'internships',
+        internshipId,
+        `Updated internship "${title}" (${input.status})`
+      );
+    } else {
+      await setDoc(doc(db, 'internships', internshipId), {
+        ...mutablePayload,
+        listingDate: serverTimestamp(),
+        createdBy: adminUid,
+      });
+      await writeAdminLog(
+        adminUid,
+        `create_internship_${input.status}`,
+        'internships',
+        internshipId,
+        `Created internship "${title}" (${input.status})`
+      );
+    }
+    return internshipId;
+  } catch (err) {
+    handleFirestoreError(err, existingRecord ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function adminUpdateInternshipStatus(
+  adminUid: string,
+  item: InternshipRecord,
+  nextStatus: PublicationStatus
+): Promise<void> {
+  if (nextStatus === 'published') {
+    const publishError = validateInternshipForPublish({
+      ...item,
+      status: 'published',
+    });
+    if (publishError) {
+      throw new Error(publishError);
+    }
+  }
+  const path = `internships/${item.id}`;
+  try {
+    await updateDoc(doc(db, 'internships', item.id), {
+      status: nextStatus,
+      lastUpdated: serverTimestamp(),
+    });
+    await writeAdminLog(
+      adminUid,
+      `internship_status_${nextStatus}`,
+      'internships',
+      item.id,
+      `Changed "${item.title}" to ${nextStatus}`
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminDeleteInternship(
+  adminUid: string,
+  item: InternshipRecord
+): Promise<void> {
+  const path = `internships/${item.id}`;
+  try {
+    await deleteDoc(doc(db, 'internships', item.id));
+    await writeAdminLog(
+      adminUid,
+      'delete_internship',
+      'internships',
+      item.id,
+      `Deleted internship "${item.title}"`
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}

@@ -92,10 +92,10 @@ export function Navbar({
       onClick: () => onNavigatePage('subscription'),
     },
     {
-      id: 'videos',
-      label: 'Videos',
-      isActive: false,
-      onClick: () => onNavigateSection('videos'),
+      id: 'internship-hunt',
+      label: 'Internship Hunt',
+      isActive: activePage === 'internship-hunt',
+      onClick: () => onNavigatePage('internship-hunt'),
     },
   ];
 

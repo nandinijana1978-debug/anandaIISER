@@ -10,10 +10,6 @@ service cloud.firestore {
     // ---------------------------------------------------------
     // ADMINISTRATOR ACCESS (SPARK-ONLY SECURITY)
     // ---------------------------------------------------------
-    // Strictly requires a verified Firebase Auth email claim
-    // matching the designated administrator email inside rules.
-    // After your first login, you can optionally lock this even
-    // tighter to your exact Firebase Auth UID.
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email_verified == true
@@ -369,6 +365,75 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOrganizationLogo(data) {
+      return data.keys().hasAll([
+          'organizationName', 'shortName', 'aliases', 'organizationType',
+          'logoUrl', 'officialWebsite', 'isActive', 'createdBy', 'createdAt', 'lastUpdated'
+        ])
+        && data.keys().hasOnly([
+          'organizationName', 'shortName', 'aliases', 'organizationType',
+          'logoUrl', 'officialWebsite', 'isActive', 'createdBy', 'createdAt', 'lastUpdated'
+        ])
+        && data.organizationName is string && data.organizationName.size() >= 2 && data.organizationName.size() <= 160
+        && data.shortName is string && data.shortName.size() >= 1 && data.shortName.size() <= 60
+        && isValidStringList(data.aliases, 15)
+        && data.organizationType is string && data.organizationType in ['Research Institute', 'University', 'Company', 'Other']
+        && isValidOptionalUrl(data.logoUrl)
+        && isValidOptionalUrl(data.officialWebsite)
+        && data.isActive is bool
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.lastUpdated is timestamp;
+    }
+
+    function isValidInternship(data) {
+      return data.keys().hasAll([
+          'title', 'organizationId', 'internshipCategory', 'role', 'mentorName', 'description',
+          'subjects', 'eligibility', 'duration', 'stipendType', 'stipendAmount', 'mode',
+          'location', 'applicationUrl', 'applicationOpenDate', 'applicationDeadline',
+          'expiryDate', 'closingSoonDays', 'listingDate', 'lastUpdated', 'status', 'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'title', 'organizationId', 'internshipCategory', 'role', 'mentorName', 'description',
+          'subjects', 'eligibility', 'duration', 'stipendType', 'stipendAmount', 'mode',
+          'location', 'applicationUrl', 'applicationOpenDate', 'applicationDeadline',
+          'expiryDate', 'closingSoonDays', 'listingDate', 'lastUpdated', 'status', 'createdBy'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.organizationId is string && data.organizationId.size() <= 128 && data.organizationId.matches('^$|^[a-zA-Z0-9_\\-]+$')
+        && data.internshipCategory is string && data.internshipCategory in ['Research', 'Company']
+        && data.role is string && data.role.size() <= 140
+        && data.mentorName is string && data.mentorName.size() <= 160
+        && data.description is string && data.description.size() <= 4000
+        && isValidStringList(data.subjects, 12)
+        && data.eligibility is string && data.eligibility.size() <= 600
+        && data.duration is string && data.duration.size() <= 100
+        && data.stipendType is string && data.stipendType in ['Paid', 'Unpaid', 'Not specified']
+        && data.stipendAmount is string && data.stipendAmount.size() <= 100
+        && data.mode is string && data.mode in ['Online', 'Offline', 'Hybrid']
+        && data.location is string && data.location.size() <= 160
+        && isValidOptionalUrl(data.applicationUrl)
+        && (data.applicationOpenDate == null || data.applicationOpenDate is timestamp)
+        && (data.applicationDeadline == null || data.applicationDeadline is timestamp)
+        && (data.expiryDate == null || data.expiryDate is timestamp)
+        && data.closingSoonDays is int && data.closingSoonDays >= 1 && data.closingSoonDays <= 60
+        && data.listingDate is timestamp
+        && data.lastUpdated is timestamp
+        && data.status is string && data.status in ['draft', 'published', 'unpublished']
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 && data.createdBy.matches('^[a-zA-Z0-9_\\-]+$')
+        && (
+          data.status != 'published'
+          || (
+            data.title.size() >= 2
+            && data.organizationId.size() >= 1
+            && data.mentorName.size() >= 2
+            && data.description.size() >= 10
+            && isValidHttpsUrl(data.applicationUrl)
+            && data.expiryDate is timestamp
+          )
+        );
+    }
+
     // ---------------------------------------------------------
     // Users (Private PII Profile)
     // ---------------------------------------------------------
@@ -625,6 +690,73 @@ service cloud.firestore {
         && isValidNsicgpSiteConfig(incoming())
         && isValidTimestamp(incoming().updatedAt);
       allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Organization Logo Inventory (External HTTPS URLs only; Public active reads)
+    // ---------------------------------------------------------
+    match /organizationLogos/{orgId} {
+      allow get: if isValidId(orgId) && (isAdmin() || existing().isActive == true);
+      allow list: if isAdmin() || resource.data.isActive == true;
+
+      allow create: if isAdmin()
+        && isValidId(orgId)
+        && isValidOrganizationLogo(incoming())
+        && incoming().createdBy == request.auth.uid
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().lastUpdated);
+
+      allow update: if isAdmin()
+        && isValidId(orgId)
+        && isValidOrganizationLogo(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && isValidTimestamp(incoming().lastUpdated)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'organizationName', 'shortName', 'aliases', 'organizationType',
+          'logoUrl', 'officialWebsite', 'isActive', 'lastUpdated'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(orgId);
+    }
+
+    // ---------------------------------------------------------
+    // Internship Hunt Listings (Public active/published reads; Admin-only CRUD)
+    // ---------------------------------------------------------
+    match /internships/{internshipId} {
+      allow get: if isValidId(internshipId) && (
+        isAdmin()
+        || (
+          existing().status == 'published'
+          && existing().expiryDate is timestamp
+          && existing().expiryDate > request.time
+        )
+      );
+      allow list: if isAdmin() || resource.data.status == 'published';
+
+      allow create: if isAdmin()
+        && isValidId(internshipId)
+        && isValidInternship(incoming())
+        && incoming().createdBy == request.auth.uid
+        && isValidTimestamp(incoming().listingDate)
+        && isValidTimestamp(incoming().lastUpdated)
+        && (incoming().organizationId == '' || exists(/databases/$(database)/documents/organizationLogos/$(incoming().organizationId)));
+
+      allow update: if isAdmin()
+        && isValidId(internshipId)
+        && isValidInternship(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().listingDate == existing().listingDate
+        && isValidTimestamp(incoming().lastUpdated)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'organizationId', 'internshipCategory', 'role', 'mentorName', 'description',
+          'subjects', 'eligibility', 'duration', 'stipendType', 'stipendAmount', 'mode',
+          'location', 'applicationUrl', 'applicationOpenDate', 'applicationDeadline',
+          'expiryDate', 'closingSoonDays', 'lastUpdated', 'status'
+        ])
+        && (incoming().organizationId == '' || exists(/databases/$(database)/documents/organizationLogos/$(incoming().organizationId)));
+
+      allow delete: if isAdmin() && isValidId(internshipId);
     }
 
     // ---------------------------------------------------------

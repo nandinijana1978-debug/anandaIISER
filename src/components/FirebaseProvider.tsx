@@ -81,14 +81,18 @@ function sanitizePhotoUrl(url: string | null): string {
   return url.slice(0, MAX_PHOTO_URL_LEN);
 }
 
-function mapFirebaseAuthError(err: unknown): string {
+function mapFirebaseAuthError(err: unknown, method: 'google' | 'email' = 'email'): string {
   const code =
     err && typeof err === 'object' && 'code' in err
       ? String((err as { code?: unknown }).code)
       : '';
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+  if (code) {
+    console.warn('Firebase Auth error:', code, err);
+  }
   switch (code) {
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Please sign in instead.';
+      return 'An account with this email already exists. Please sign in or Continue with Google.';
     case 'auth/invalid-email':
       return 'Please enter a valid email address.';
     case 'auth/weak-password':
@@ -99,14 +103,26 @@ function mapFirebaseAuthError(err: unknown): string {
       return 'Incorrect email or password. Please check your details and try again.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a few minutes and try again.';
+    case 'auth/unauthorized-domain':
+      return `Google Sign-In is not authorized for "${host}". Add "${host}" in Firebase Console → Authentication → Settings → Authorized domains.`;
     case 'auth/operation-not-allowed':
-      return 'Email/Password sign-in is not enabled yet in Firebase Console. You can use Google Sign-In meanwhile.';
+      return method === 'google'
+        ? 'Google Sign-In is not enabled in Firebase Console → Authentication → Sign-in method.'
+        : 'Email/Password sign-in is not enabled in Firebase Console. Use Continue with Google above.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using another sign-in method. Sign in with that method first.';
+    case 'auth/web-storage-unsupported':
+      return 'Browser storage/cookies required for Google Sign-In are blocked. Allow cookies/popups or open the app in a standalone tab.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection and retry.';
     case 'auth/popup-blocked':
-      return 'Popup was blocked by your browser. Please allow popups for this site and try again.';
+      return 'Sign-in popup was blocked by your browser. Allow popups for this site and click Continue with Google again.';
+    case 'auth/internal-error':
+      return 'Google Sign-In could not open cleanly (auth/internal-error). Allow popups/cookies or verify authorized domains in Firebase Console.';
     default:
-      return 'Authentication could not be completed. Please try again.';
+      return code
+        ? `Authentication could not be completed (${code}). Please try again.`
+        : 'Authentication could not be completed. Please try again.';
   }
 }
 
@@ -219,32 +235,31 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         try {
           await ensureUserProfile(nextUser);
           if (active) setProfileReady(true);
-          const subs = await loadSubsForUser(nextUser.uid);
-          const hasSub = subs.some((s) => s.status === 'active');
-          void syncAnalyticsIdentity(
-            nextUser.uid,
-            hasSub
-              ? 'subscriber'
-              : nextUser.emailVerified
-                ? 'authenticated'
-                : 'registered_unverified'
-          );
-          if (nextUser.emailVerified) {
-            try {
-              await getDocs(query(collection(db, 'adminLogs'), limit(1)));
-              if (active) setIsAdmin(true);
-            } catch {
-              if (active) setIsAdmin(false);
-            }
-          } else {
-            if (active) setIsAdmin(false);
-          }
         } catch (err) {
           console.error('Failed to sync user profile:', err);
-          if (active) {
-            setProfileReady(false);
-            setIsAdmin(false);
+          if (active) setProfileReady(false);
+        }
+
+        const subs = await loadSubsForUser(nextUser.uid);
+        const hasSub = subs.some((s) => s.status === 'active');
+        void syncAnalyticsIdentity(
+          nextUser.uid,
+          hasSub
+            ? 'subscriber'
+            : nextUser.emailVerified
+              ? 'authenticated'
+              : 'registered_unverified'
+        );
+
+        if (nextUser.emailVerified) {
+          try {
+            await getDocs(query(collection(db, 'adminLogs'), limit(1)));
+            if (active) setIsAdmin(true);
+          } catch {
+            if (active) setIsAdmin(false);
           }
+        } else if (active) {
+          setIsAdmin(false);
         }
       } else {
         setSubscriptions([]);
@@ -305,7 +320,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return false;
       }
-      setAuthError(mapFirebaseAuthError(err));
+      setAuthError(mapFirebaseAuthError(err, 'google'));
       return false;
     } finally {
       setAuthBusy(false);

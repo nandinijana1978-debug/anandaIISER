@@ -3,12 +3,14 @@ import {
   AlertTriangle,
   Bell,
   BookOpen,
+  Briefcase,
   Check,
   Copy,
   CreditCard,
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Image as ImageIcon,
   Inbox,
   LayoutGrid,
   Lock,
@@ -51,11 +53,27 @@ import {
   type ResourceEntry,
   type SubscriptionStatus,
 } from '../services/sparkAdmin';
+import {
+  loadAdminInternships,
+  loadAllOrganizationLogos,
+  type InternshipRecord,
+  type OrganizationLogoRecord,
+} from '../services/internships';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { AdminInternshipSection } from './AdminInternshipSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
 
-type AdminTab = 'overview' | 'users' | 'notices' | 'claims' | 'subscriptions' | 'resources' | 'inbox';
+type AdminTab =
+  | 'overview'
+  | 'users'
+  | 'notices'
+  | 'internships'
+  | 'logos'
+  | 'claims'
+  | 'subscriptions'
+  | 'resources'
+  | 'inbox';
 
 interface AdminDashboardPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -80,6 +98,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [enquiries, setEnquiries] = useState<AdminEnquiryRow[]>([]);
   const [feedback, setFeedback] = useState<AdminFeedbackRow[]>([]);
   const [logs, setLogs] = useState<AdminLogRow[]>([]);
+  const [internships, setInternships] = useState<InternshipRecord[]>([]);
+  const [orgLogos, setOrgLogos] = useState<OrganizationLogoRecord[]>([]);
 
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
@@ -179,7 +199,11 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     if (!user) return;
     setLoading(true);
     try {
-      const data = await loadAdminOverviewData();
+      const [data, internshipRows, orgLogoRows] = await Promise.all([
+        loadAdminOverviewData(),
+        loadAdminInternships(),
+        loadAllOrganizationLogos(),
+      ]);
       setUsers(data.users);
       setClaims(data.claims);
       setSubs(data.subscriptions);
@@ -189,6 +213,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setEnquiries(data.enquiries);
       setFeedback(data.feedback);
       setLogs(data.logs);
+      setInternships(internshipRows);
+      setOrgLogos(orgLogoRows);
       const nextDrafts: Record<string, { subscribed: boolean; expiryDate: string }> = {};
       for (const u of data.users) {
         const sub = data.subscriptions.find(
@@ -445,6 +471,18 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             </h1>
           </div>
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setTab('logos')}
+              className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap transition-colors ${
+                tab === 'logos'
+                  ? 'bg-white text-zinc-950 border-white'
+                  : 'bg-purple-500/15 border-purple-400/35 text-purple-200 hover:bg-purple-500/25'
+              }`}
+            >
+              <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Logo Inventory ({orgLogos.length})</span>
+            </button>
             <a
               href="https://docs.google.com/spreadsheets/d/1Y8LAmXXXH2qlhtlBIn1VBHEWrBSb7aTi7n6jtDPCWPM/edit?usp=sharing"
               target="_blank"
@@ -487,6 +525,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 { id: 'overview', label: 'Overview', icon: LayoutGrid },
                 { id: 'users', label: `Users`, count: users.length, icon: Users },
                 { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
+                { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
+                { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
                 { id: 'claims', label: `Claims`, count: metrics.pendingClaims, icon: CreditCard },
                 { id: 'subscriptions', label: `Subs`, count: subs.length, icon: Sparkles },
                 { id: 'resources', label: `Resources`, count: resources.length, icon: BookOpen },
@@ -530,6 +570,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               { id: 'overview', label: 'Overview' },
               { id: 'users', label: `Users (${users.length})` },
               { id: 'notices', label: `Notice Board (${notices.length})` },
+              { id: 'internships', label: `Internship Hunt (${internships.length})` },
+              { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
               { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
               { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
               { id: 'resources', label: `Resources & Ann. (${resources.length})` },
@@ -1490,6 +1532,29 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               )}
             </div>
           </div>
+        )}
+        {/* INTERNSHIP HUNT */}
+        {tab === 'internships' && (
+          <AdminInternshipSection
+            adminUid={user.uid}
+            internships={internships}
+            organizations={orgLogos}
+            onRefresh={loadAll}
+            onNotify={notify}
+            onOpenLogoInventory={() => setTab('logos')}
+          />
+        )}
+        {/* DEDICATED LOGO INVENTORY */}
+        {tab === 'logos' && (
+          <AdminInternshipSection
+            adminUid={user.uid}
+            internships={internships}
+            organizations={orgLogos}
+            onRefresh={loadAll}
+            onNotify={notify}
+            standaloneLogosOnly
+            onOpenInternships={() => setTab('internships')}
+          />
         )}
       </div>
     </div>
