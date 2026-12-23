@@ -6,6 +6,7 @@ import { submitEnquiry, submitFeedback, type FeedbackCategory } from '../service
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { useFirebase } from './FirebaseProvider';
 import { Reveal } from './Reveal';
+import { IatxLogo } from './Logo';
 import { YouTubeLogo } from './YouTubeIcons';
 
 interface ContactFooterProps {
@@ -212,9 +213,12 @@ export function ContactFooter({ onNavigatePage }: ContactFooterProps) {
 
         {/* Quiet Editorial Footer Row */}
         <div className="mt-10 pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-[13px] text-zinc-500">
-          <span>
-            {BRAND_INFO.platformName}
-            {BRAND_INFO.trademark} · {CHANNEL.name} · {CHANNEL.institution}
+          <span className="inline-flex items-center gap-2.5">
+            <IatxLogo size={24} title="" />
+            <span>
+              {BRAND_INFO.platformName}
+              {BRAND_INFO.trademark} · {CHANNEL.name} · {CHANNEL.institution}
+            </span>
           </span>
           <div className="flex flex-wrap items-center gap-5 sm:gap-6">
             <button

@@ -817,6 +817,326 @@ export async function adminSeedAllIits(
   }
 }
 
+export interface CompanyPortalSeedEntry {
+  orgId: string;
+  internshipId: string;
+  organizationName: string;
+  shortName: string;
+  aliases: string[];
+  logoUrl: string;
+  officialWebsite: string;
+  applicationUrl: string;
+}
+
+export const COMPANY_PORTAL_SEEDS: CompanyPortalSeedEntry[] = [
+  {
+    orgId: 'google',
+    internshipId: 'company-portal-google-2027',
+    organizationName: 'Google',
+    shortName: 'Google',
+    aliases: ['Alphabet', 'Google India', 'Google Careers'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://careers.google.com&sz=256',
+    officialWebsite: 'https://www.google.com/about/careers/applications/',
+    applicationUrl: 'https://www.google.com/about/careers/applications/',
+  },
+  {
+    orgId: 'microsoft',
+    internshipId: 'company-portal-microsoft-2027',
+    organizationName: 'Microsoft',
+    shortName: 'Microsoft',
+    aliases: ['MSFT', 'Microsoft India', 'Microsoft Research'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://careers.microsoft.com&sz=256',
+    officialWebsite: 'https://careers.microsoft.com/v2/global/en/home.html',
+    applicationUrl: 'https://careers.microsoft.com/v2/global/en/home.html',
+  },
+  {
+    orgId: 'amazon',
+    internshipId: 'company-portal-amazon-2027',
+    organizationName: 'Amazon',
+    shortName: 'Amazon',
+    aliases: ['AWS', 'Amazon India', 'Amazon Science'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.amazon.jobs&sz=256',
+    officialWebsite: 'https://www.amazon.jobs/en/',
+    applicationUrl: 'https://www.amazon.jobs/en/',
+  },
+  {
+    orgId: 'adobe',
+    internshipId: 'company-portal-adobe-2027',
+    organizationName: 'Adobe',
+    shortName: 'Adobe',
+    aliases: ['Adobe Research', 'Adobe India'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://careers.adobe.com&sz=256',
+    officialWebsite: 'https://careers.adobe.com/',
+    applicationUrl: 'https://careers.adobe.com/',
+  },
+  {
+    orgId: 'nvidia',
+    internshipId: 'company-portal-nvidia-2027',
+    organizationName: 'NVIDIA',
+    shortName: 'NVIDIA',
+    aliases: ['Nvidia India', 'CUDA', 'GPU'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.nvidia.com&sz=256',
+    officialWebsite: 'https://www.nvidia.com/en-us/about-nvidia/careers/',
+    applicationUrl: 'https://www.nvidia.com/en-us/about-nvidia/careers/',
+  },
+  {
+    orgId: 'qualcomm',
+    internshipId: 'company-portal-qualcomm-2027',
+    organizationName: 'Qualcomm',
+    shortName: 'Qualcomm',
+    aliases: ['Qualcomm India', 'QCT'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://careers.qualcomm.com&sz=256',
+    officialWebsite: 'https://careers.qualcomm.com/',
+    applicationUrl: 'https://careers.qualcomm.com/',
+  },
+  {
+    orgId: 'intel',
+    internshipId: 'company-portal-intel-2027',
+    organizationName: 'Intel',
+    shortName: 'Intel',
+    aliases: ['Intel India', 'Intel Labs'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://jobs.intel.com&sz=256',
+    officialWebsite: 'https://jobs.intel.com/',
+    applicationUrl: 'https://jobs.intel.com/',
+  },
+  {
+    orgId: 'ibm',
+    internshipId: 'company-portal-ibm-2027',
+    organizationName: 'IBM',
+    shortName: 'IBM',
+    aliases: ['IBM Research', 'IBM India'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.ibm.com&sz=256',
+    officialWebsite: 'https://www.ibm.com/careers',
+    applicationUrl: 'https://www.ibm.com/careers',
+  },
+  {
+    orgId: 'atlassian',
+    internshipId: 'company-portal-atlassian-2027',
+    organizationName: 'Atlassian',
+    shortName: 'Atlassian',
+    aliases: ['Atlassian India', 'Jira'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.atlassian.com&sz=256',
+    officialWebsite: 'https://www.atlassian.com/company/careers',
+    applicationUrl: 'https://www.atlassian.com/company/careers',
+  },
+  {
+    orgId: 'jpmorgan-chase',
+    internshipId: 'company-portal-jpmorgan-2027',
+    organizationName: 'JPMorgan Chase',
+    shortName: 'JPMorgan Chase',
+    aliases: ['JPMC', 'JP Morgan', 'JPMorgan'],
+    logoUrl: 'https://www.google.com/s2/favicons?domain_url=https://www.jpmorgan.com&sz=256',
+    officialWebsite: 'https://careers.jpmorgan.com/global/en/students/programs',
+    applicationUrl: 'https://careers.jpmorgan.com/global/en/students/programs',
+  },
+];
+
+export async function adminSeedCompanyInternshipPortals(
+  adminUid: string,
+  existingOrgs: OrganizationLogoRecord[],
+  existingInternships: InternshipRecord[]
+): Promise<{ addedInternships: number; addedLogos: number; skippedInternships: number }> {
+  const existingOrgById = new Map(existingOrgs.map((o) => [o.id, o]));
+  const existingOrgByName = new Map(
+    existingOrgs.map((o) => [o.organizationName.trim().toLowerCase(), o])
+  );
+  const existingInternshipIds = new Set(existingInternships.map((i) => i.id));
+  const existingPortalUrls = new Set(
+    existingInternships.map((i) => i.applicationUrl.trim().toLowerCase())
+  );
+
+  const sixMonthExpiry = dateInputToEndTimestamp('2027-06-30')!;
+
+  const logoBatch = writeBatch(db);
+  const internshipBatch = writeBatch(db);
+  let addedInternships = 0;
+  let addedLogos = 0;
+  let skippedInternships = 0;
+
+  for (const entry of COMPANY_PORTAL_SEEDS) {
+    const matchedOrg =
+      existingOrgById.get(entry.orgId) ||
+      existingOrgByName.get(entry.organizationName.trim().toLowerCase());
+    const resolvedOrgId = matchedOrg ? matchedOrg.id : entry.orgId;
+
+    if (!matchedOrg) {
+      logoBatch.set(doc(db, 'organizationLogos', resolvedOrgId), {
+        organizationName: entry.organizationName.slice(0, 160),
+        shortName: entry.shortName.slice(0, 60),
+        aliases: normalizeStringList(entry.aliases, 15),
+        organizationType: 'Company',
+        logoUrl: entry.logoUrl.slice(0, 512),
+        officialWebsite: entry.officialWebsite.slice(0, 512),
+        isActive: true,
+        createdBy: adminUid,
+        createdAt: serverTimestamp(),
+        lastUpdated: serverTimestamp(),
+      });
+      addedLogos += 1;
+    }
+
+    if (
+      existingInternshipIds.has(entry.internshipId) ||
+      existingPortalUrls.has(entry.applicationUrl.trim().toLowerCase())
+    ) {
+      skippedInternships += 1;
+      continue;
+    }
+
+    internshipBatch.set(doc(db, 'internships', entry.internshipId), {
+      title: `${entry.shortName} — CS, Data Science & AI/ML Internships (Careers Portal)`.slice(
+        0,
+        180
+      ),
+      organizationId: resolvedOrgId,
+      internshipCategory: 'Company',
+      role: 'SWE Intern / ML & AI Intern / Data Science Intern / Research Intern',
+      mentorName: `${entry.shortName} Official Careers Portal`,
+      description:
+        `Official ${entry.organizationName} careers portal shortlisted for CS, Data Science, AI/ML, Computer Vision, Deep Learning, Generative AI, and Applied Research roles (target window: May–July 2027). Search for Software Engineering Intern, Machine Learning, AI, Data Science, or Research Intern postings.\n\n` +
+        `Accuracy note: This entry links to the official careers portal — not a verified live vacancy. Exact dates, location/mode, stipend, duration, and eligibility must be confirmed on the specific live requisition. Automatically expires 6 months after listing.`,
+      subjects: [
+        'Computer Science',
+        'Data Science',
+        'Artificial Intelligence / Machine Learning',
+      ],
+      eligibility:
+        'Verify India, degree & year eligibility directly on the specific posting (Target: May–July 2027).',
+      duration: 'Confirm on specific posting',
+      stipendType: 'Not specified',
+      stipendAmount: 'Not specified',
+      mode: 'Hybrid',
+      location: 'Check India / onsite / hybrid / remote in posting',
+      applicationUrl: entry.applicationUrl.slice(0, 512),
+      applicationOpenDate: null,
+      applicationDeadline: null,
+      expiryDate: sixMonthExpiry,
+      closingSoonDays: 7,
+      listingDate: serverTimestamp(),
+      lastUpdated: serverTimestamp(),
+      status: 'published',
+      createdBy: adminUid,
+    });
+    addedInternships += 1;
+  }
+
+  if (addedInternships === 0 && addedLogos === 0) {
+    return { addedInternships: 0, addedLogos: 0, skippedInternships };
+  }
+
+  // Commit logos BEFORE internships so Firestore's exists() check on
+  // /organizationLogos/{organizationId} sees the newly created logo docs.
+  if (addedLogos > 0) {
+    try {
+      await logoBatch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'organizationLogos');
+    }
+  }
+
+  if (addedInternships > 0) {
+    try {
+      await internshipBatch.commit();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'internships');
+    }
+  }
+
+  try {
+    await writeAdminLog(
+      adminUid,
+      'seed_company_portals',
+      'internships',
+      'batch_10_company_portals',
+      `Imported ${addedInternships} company portals & ${addedLogos} logos (${skippedInternships} skipped); 6-month expiry set`
+    );
+    return { addedInternships, addedLogos, skippedInternships };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'adminLogs');
+  }
+}
+
+export async function adminUpdateInternshipDates(
+  adminUid: string,
+  item: InternshipRecord,
+  expiryDateStr: string,
+  applicationDeadlineStr: string
+): Promise<void> {
+  const nextExpiry = dateInputToEndTimestamp(expiryDateStr);
+  if (!nextExpiry) {
+    throw new Error('Select a valid website expiry date.');
+  }
+  const cleanDeadline = applicationDeadlineStr.trim();
+  const nextDeadline = cleanDeadline ? dateInputToEndTimestamp(cleanDeadline) : null;
+  if (cleanDeadline && !nextDeadline) {
+    throw new Error('Company application deadline must be a valid date or left blank.');
+  }
+
+  const path = `internships/${item.id}`;
+  try {
+    await updateDoc(doc(db, 'internships', item.id), {
+      expiryDate: nextExpiry,
+      applicationDeadline: nextDeadline,
+      lastUpdated: serverTimestamp(),
+    });
+    await writeAdminLog(
+      adminUid,
+      'update_internship_dates',
+      'internships',
+      item.id,
+      `Updated dates for "${item.title}" — expiry: ${expiryDateStr}, company deadline: ${cleanDeadline || 'unspecified'}`
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function adminBulkSetInternshipExpiryDate(
+  adminUid: string,
+  items: InternshipRecord[],
+  expiryDateStr: string
+): Promise<{ updatedCount: number; skippedCount: number }> {
+  const nextExpiry = dateInputToEndTimestamp(expiryDateStr);
+  if (!nextExpiry) {
+    throw new Error('Select a valid website expiry date.');
+  }
+
+  const batch = writeBatch(db);
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (const item of items) {
+    const currentDateStr = timestampToDateInput(item.expiryDate);
+    if (currentDateStr === expiryDateStr) {
+      skippedCount += 1;
+      continue;
+    }
+    batch.update(doc(db, 'internships', item.id), {
+      expiryDate: nextExpiry,
+      lastUpdated: serverTimestamp(),
+    });
+    updatedCount += 1;
+  }
+
+  if (updatedCount === 0) {
+    return { updatedCount: 0, skippedCount };
+  }
+
+  try {
+    await batch.commit();
+    await writeAdminLog(
+      adminUid,
+      'bulk_set_internship_expiry',
+      'internships',
+      `bulk_expiry_${expiryDateStr.replace(/-/g, '')}`,
+      `Set website expiry date to ${expiryDateStr} for ${updatedCount} existing internship(s) (${skippedCount} already matched)`
+    );
+    return { updatedCount, skippedCount };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, 'internships');
+  }
+}
+
 export async function adminSeedVerifiedInstitutes(
   adminUid: string,
   existingOrgs: OrganizationLogoRecord[]

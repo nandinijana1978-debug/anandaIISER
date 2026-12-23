@@ -3,22 +3,26 @@ import { ArrowUpRight, BadgeCheck, Check, LogIn, LogOut, Menu, ShieldCheck, X } 
 import { CHANNEL } from '../data/channelData';
 import { BRAND_INFO, PageId } from '../data/iatxPortalData';
 import { useFirebase } from './FirebaseProvider';
+import { IatxLogo } from './Logo';
 
 interface NavbarProps {
   activePage: PageId;
+  noticeCount: number;
+  internshipCount: number;
   onNavigatePage: (page: PageId) => void;
   onNavigateSection: (sectionId: string) => void;
 }
 
 export function Navbar({
   activePage,
+  noticeCount,
+  internshipCount,
   onNavigatePage,
   onNavigateSection,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
-  const [avatarError, setAvatarError] = useState(false);
   const [userImgError, setUserImgError] = useState(false);
   const { user, authReady, isAdmin, authBusy, authError, openAuthModal, signOutUser, clearAuthError } =
     useFirebase();
@@ -53,6 +57,7 @@ export function Navbar({
     id: string;
     label: string;
     isActive: boolean;
+    badgeCount?: number;
     onClick: () => void;
   }[] = [
     {
@@ -74,9 +79,17 @@ export function Navbar({
       onClick: () => onNavigatePage('institutes'),
     },
     {
+      id: 'internship-hunt',
+      label: 'Internship Hunt',
+      isActive: activePage === 'internship-hunt',
+      badgeCount: internshipCount,
+      onClick: () => onNavigatePage('internship-hunt'),
+    },
+    {
       id: 'notice-board',
       label: 'Notice Board',
       isActive: activePage === 'notice-board',
+      badgeCount: noticeCount,
       onClick: () => onNavigatePage('notice-board'),
     },
     {
@@ -90,12 +103,6 @@ export function Navbar({
       label: 'Subscription',
       isActive: activePage === 'subscription',
       onClick: () => onNavigatePage('subscription'),
-    },
-    {
-      id: 'internship-hunt',
-      label: 'Internship Hunt',
-      isActive: activePage === 'internship-hunt',
-      onClick: () => onNavigatePage('internship-hunt'),
     },
   ];
 
@@ -120,21 +127,12 @@ export function Navbar({
               : 'max-md:translate-x-0 max-md:opacity-100'
           }`}
         >
-          <span className="w-10 h-10 rounded-full overflow-hidden bg-zinc-900 border border-white/20 flex items-center justify-center shrink-0 transition-colors group-hover:border-white/35">
-            {!avatarError ? (
-              <img
-                src={CHANNEL.portraitUrl}
-                alt={`${CHANNEL.creatorName} portrait`}
-                referrerPolicy="no-referrer"
-                onError={() => setAvatarError(true)}
-                className="w-full h-full object-cover object-top"
-              />
-            ) : (
-              <span className="font-display text-xs font-bold text-white tracking-tight">
-                AJ
-              </span>
-            )}
-          </span>
+          <IatxLogo
+            size={40}
+            glow
+            title=""
+            className="transition-transform duration-200 group-hover:scale-105"
+          />
           <span className="flex flex-col leading-none">
             <span className="inline-flex items-center gap-1.5 font-display text-[17px] sm:text-[18.5px] font-bold tracking-tight text-white">
               <span>
@@ -165,13 +163,24 @@ export function Navbar({
               type="button"
               onClick={item.onClick}
               aria-current={item.isActive ? 'page' : undefined}
-              className={`whitespace-nowrap shrink-0 px-3 py-1.5 rounded-full cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+              className={`relative whitespace-nowrap shrink-0 px-3 py-1.5 rounded-full cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                 item.isActive
                   ? 'bg-white/[0.12] text-white font-semibold'
                   : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
               }`}
             >
               {item.label}
+              {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 -right-1 z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.55)] pointer-events-none"
+                  >
+                    {item.badgeCount}
+                  </span>
+                  <span className="sr-only"> ({item.badgeCount})</span>
+                </>
+              )}
             </button>
           ))}
         </nav>
@@ -268,14 +277,27 @@ export function Navbar({
                   setMobileOpen(false);
                   item.onClick();
                 }}
-                className={`flex items-center justify-between px-4 py-2.5 text-[14.5px] font-medium rounded-xl border min-h-[44px] cursor-pointer text-left transition-colors ${
+                className={`relative flex items-center justify-between px-4 py-2.5 text-[14.5px] font-medium rounded-xl border min-h-[44px] cursor-pointer text-left transition-colors ${
                   item.isActive
                     ? 'bg-white/[0.12] border-white/25 text-white'
                     : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12'
                 }`}
               >
-                <span>{item.label}</span>
+                <span>
+                  {item.label}
+                  {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                    <span className="sr-only"> ({item.badgeCount})</span>
+                  )}
+                </span>
                 <ArrowUpRight className="w-4 h-4 text-zinc-400" aria-hidden="true" />
+                {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)] pointer-events-none"
+                  >
+                    {item.badgeCount}
+                  </span>
+                )}
               </button>
             ))}
 

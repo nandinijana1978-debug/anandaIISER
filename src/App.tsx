@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AudienceSection } from './components/AudienceSection';
 import { CollegeSpacePage } from './components/CollegeSpacePage';
 import { ContactFooter } from './components/ContactFooter';
@@ -27,6 +27,8 @@ import { AuthModal } from './components/AuthModal';
 import { NoticeBoardPage } from './components/NoticeBoardPage';
 import { StudentDashboardPage } from './components/StudentDashboardPage';
 import { trackEvent } from './services/analytics';
+import { loadPublicInternships } from './services/internships';
+import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
 function readPageFromHash(): PageId {
@@ -63,6 +65,57 @@ export default function App() {
   const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
   const [videoFilter, setVideoFilter] = useState<PillarId>('all');
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [noticeCount, setNoticeCount] = useState(0);
+  const [internshipCount, setInternshipCount] = useState(0);
+  const prevPageRef = useRef<PageId>(activePage);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void loadActiveNotices()
+      .then((notices) => {
+        if (!cancelled) setNoticeCount(notices.length);
+      })
+      .catch(() => {
+        // Keep current count silently if read fails
+      });
+
+    void loadPublicInternships()
+      .then((internships) => {
+        if (!cancelled) setInternshipCount(internships.length);
+      })
+      .catch(() => {
+        // Keep current count silently if read fails
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    const leftAdmin = prevPageRef.current === 'admin' && activePage !== 'admin';
+    prevPageRef.current = activePage;
+    if (!leftAdmin) return;
+
+    let cancelled = false;
+
+    void loadActiveNotices()
+      .then((notices) => {
+        if (!cancelled) setNoticeCount(notices.length);
+      })
+      .catch(() => {});
+
+    void loadPublicInternships()
+      .then((internships) => {
+        if (!cancelled) setInternshipCount(internships.length);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage]);
 
   useEffect(() => {
     const onRouteChange = () => {
@@ -180,6 +233,8 @@ export default function App() {
     <div className={`min-h-screen flex flex-col ${THEME_CLASSES.pageBg} text-[#FAFAFA]`}>
       <Navbar
         activePage={activePage}
+        noticeCount={noticeCount}
+        internshipCount={internshipCount}
         onNavigatePage={handleNavigatePage}
         onNavigateSection={handleJumpToSection}
       />
@@ -188,12 +243,14 @@ export default function App() {
         {activePage === 'home' && (
           <>
             <HeroSection
+              noticeCount={noticeCount}
+              internshipCount={internshipCount}
               onOpenCounselling={() => handleNavigatePage('counselling')}
               onOpenCollegeSpace={() => handleNavigatePage('college-space')}
+              onOpenInternshipHunt={() => handleNavigatePage('internship-hunt')}
               onExploreVideos={() => handleJumpToSection('videos')}
               onOpenNoticeBoard={() => handleNavigatePage('notice-board')}
               onOpenOtherVideos={() => setArchiveOpen(true)}
-              onSelectPillar={handleSelectPillar}
             />
             <ProductsSection onNavigatePage={handleNavigatePage} />
             <PlatformTracksSection onNavigatePage={handleNavigatePage} />

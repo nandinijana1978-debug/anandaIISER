@@ -40,6 +40,7 @@ import {
   type StipendType,
 } from '../services/internships';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { IatxLogo } from './Logo';
 
 interface InternshipHuntPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -1003,18 +1004,9 @@ export function InternshipHuntPage({ onNavigatePage }: InternshipHuntPageProps) 
         {/* Centered Hero Content & Native IN-HUNT Branding */}
         <div className={`${THEME_CLASSES.container} relative z-10`}>
           <div className="max-w-3xl mx-auto text-center flex flex-col items-center space-y-5 sm:space-y-6">
-            {/* Minimal White Brand Dart Emblem */}
+            {/* Glassmorphic IATX IX Brand Mark */}
             <div className="flex flex-col items-center gap-2.5">
-              <div className="w-10 h-10 rounded-full bg-white/[0.06] border border-white/[0.14] backdrop-blur-md flex items-center justify-center shadow-[0_0_28px_rgba(129,140,248,0.45)]">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-5 h-5 text-white"
-                  fill="currentColor"
-                  aria-hidden="true"
-                >
-                  <path d="M21.4 3.6a.75.75 0 0 0-.82-.16L2.9 11.1a.75.75 0 0 0 .06 1.39l6.72 2.24 2.24 6.72a.75.75 0 0 0 1.39.06l7.66-17.68a.75.75 0 0 0 .43-.23Z" />
-                </svg>
-              </div>
+              <IatxLogo size={48} glow />
               <p className="font-mono text-[11px] sm:text-xs tracking-[0.14em] uppercase text-indigo-100/80">
                 {BRAND_INFO.platformName}
                 {BRAND_INFO.trademark} · {BRAND_INFO.byline}

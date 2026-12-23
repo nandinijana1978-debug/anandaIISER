@@ -5,8 +5,8 @@ import {
   ArrowUpRight,
   Award,
   Bell,
+  Briefcase,
   Check,
-  ChevronDown,
   Compass,
   Eye,
   GraduationCap,
@@ -25,16 +25,17 @@ import {
   GreenUpArrowCircle,
   YouTubeLogo,
   YouTubeMonoIcon,
-  YouTubeShortsMark,
 } from './YouTubeIcons';
 
 interface HeroSectionProps {
+  noticeCount: number;
+  internshipCount: number;
   onOpenCounselling: () => void;
   onOpenCollegeSpace: () => void;
+  onOpenInternshipHunt: () => void;
   onExploreVideos: () => void;
   onOpenNoticeBoard: () => void;
   onOpenOtherVideos: () => void;
-  onSelectPillar: (pillar: 'admissions' | 'campus' | 'datascience') => void;
 }
 
 function CspAuroraBackdrop({
@@ -158,18 +159,19 @@ function HighlightIcon({ id }: { id: string }) {
 }
 
 export function HeroSection({
+  noticeCount,
+  internshipCount,
   onOpenCounselling,
   onOpenCollegeSpace,
+  onOpenInternshipHunt,
   onExploreVideos,
   onOpenNoticeBoard,
   onOpenOtherVideos,
-  onSelectPillar,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
   const [bannerError, setBannerError] = useState(false);
-  const [shortsExpanded, setShortsExpanded] = useState(false);
 
-  const { lifetime, formats } = CHANNEL_STATS;
+  const { lifetime } = CHANNEL_STATS;
 
   return (
     <section
@@ -223,21 +225,32 @@ export function HeroSection({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 items-start">
+              <div className="grid grid-cols-2 gap-2.5 items-stretch">
                 <button
                   type="button"
-                  onClick={() => onSelectPillar('admissions')}
-                  className="mobile-glass-tile flex flex-col gap-1.5 p-3 text-left cursor-pointer"
+                  onClick={onOpenInternshipHunt}
+                  className="group relative mobile-glass-tile flex flex-col justify-between gap-1.5 p-3 text-left cursor-pointer hover:border-white/25 transition-colors"
                 >
+                  {internshipCount > 0 && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+                      >
+                        {internshipCount}
+                      </span>
+                      <span className="sr-only"> ({internshipCount} open internships)</span>
+                    </>
+                  )}
                   <div className="flex items-center justify-between">
-                    <YouTubeShortsMark className="w-4 h-4 shrink-0" />
-                    <span className="font-mono text-[10px] text-zinc-400">152 Shorts</span>
+                    <Briefcase className="w-4 h-4 text-zinc-200 shrink-0" aria-hidden="true" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                   </div>
-                  <span className="font-display text-xl font-bold text-white tabular-nums leading-tight">
-                    {formats.shorts.views}
+                  <span className="font-display text-xl font-extrabold tracking-tight text-white leading-tight">
+                    IN-HUNT
                   </span>
                   <span className="text-[11px] text-zinc-300 leading-tight">
-                    views · <strong className="text-white font-semibold">{formats.shorts.shareLabel}</strong> reach
+                    See open internships
                   </span>
                 </button>
 
@@ -394,25 +407,38 @@ export function HeroSection({
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={onOpenNoticeBoard}
-                    className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
-                  >
-                    <Bell
-                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={onOpenNoticeBoard}
+                      className={`group ${THEME_CLASSES.obsidianHalftoneSilverButton} w-full h-[40px] sm:h-[50px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-300`}
                     >
-                      Notice Board
-                    </span>
-                    <ArrowUpRight
-                      className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
+                      <Bell
+                        className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110"
+                        aria-hidden="true"
+                      />
+                      <span
+                        className={`relative z-10 font-display text-[11.5px] sm:text-[13.5px] lg:text-[14px] font-bold tracking-tight whitespace-nowrap truncate drop-shadow-sm ${THEME_CLASSES.studioHalftoneSilverLabel}`}
+                      >
+                        Notice Board
+                      </span>
+                      <ArrowUpRight
+                        className="relative z-10 w-3 h-3 sm:w-3.5 sm:h-3.5 text-zinc-200 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                        aria-hidden="true"
+                      />
+                      {noticeCount > 0 && (
+                        <span className="sr-only"> ({noticeCount} active notices)</span>
+                      )}
+                    </button>
+                    {noticeCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+                      >
+                        {noticeCount}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Minimal YouTube Icon Link */}
@@ -488,69 +514,59 @@ export function HeroSection({
                   </p>
                 </div>
 
-                {/* Format Breakdown Tiles (White counts, neutral % labels) */}
+                {/* Quick Access Tiles */}
                 <div className="pt-3 border-t border-white/[0.07] space-y-2">
                   <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                    <span>Format Breakdown</span>
-                    <span className="font-mono">Lifetime</span>
+                    <span>Quick Access</span>
+                    <span className="font-mono">Live</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 items-start">
-                    {/* Shorts Tile */}
-                    <div className="glass-tile p-3 flex flex-col justify-between gap-2 transition-colors hover:border-white/25">
-                      <button
-                        type="button"
-                        onClick={() => onSelectPillar('admissions')}
-                        className="group space-y-1.5 text-left cursor-pointer w-full"
-                      >
+                  <div className="grid grid-cols-2 gap-2.5 items-stretch">
+                    {/* IN-HUNT Internship Hunt Tile */}
+                    <button
+                      type="button"
+                      onClick={onOpenInternshipHunt}
+                      className="group relative glass-tile p-3 flex flex-col justify-between gap-2 text-left cursor-pointer transition-all hover:border-white/25 hover:-translate-y-0.5"
+                    >
+                      {internshipCount > 0 && (
+                        <>
+                          <span
+                            aria-hidden="true"
+                            className="absolute -top-2 -right-2 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
+                          >
+                            {internshipCount}
+                          </span>
+                          <span className="sr-only"> ({internshipCount} open internships)</span>
+                        </>
+                      )}
+
+                      <div className="space-y-1.5 w-full">
                         <div className="flex items-center justify-between gap-1">
                           <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-zinc-200">
-                            <YouTubeShortsMark className="w-3.5 h-3.5 shrink-0" />
-                            <span>Shorts</span>
+                            <Briefcase className="w-3.5 h-3.5 text-zinc-300 shrink-0" aria-hidden="true" />
+                            <span>Internships</span>
                           </span>
                           <ArrowUpRight
                             className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                             aria-hidden="true"
                           />
                         </div>
-                        <span className="font-display text-2xl font-bold text-white tabular-nums block leading-tight">
-                          {formats.shorts.views}
+                        <span className="font-display text-[25px] font-black tracking-tight text-white block leading-none pt-0.5">
+                          IN-HUNT
                         </span>
-                        <span className="text-[11px] text-zinc-400 block leading-tight">
-                          views · <strong className="text-zinc-200 font-semibold">{formats.shorts.shareLabel}</strong> of reach
+                        <span className="text-[11px] text-zinc-300 block leading-tight">
+                          See open internships
                         </span>
-                      </button>
-
-                      <div className="pt-2 border-t border-white/[0.08]">
-                        <button
-                          type="button"
-                          aria-expanded={shortsExpanded}
-                          onClick={() => setShortsExpanded((prev) => !prev)}
-                          className="w-full flex items-center justify-between gap-1 text-[10px] font-mono text-zinc-300 hover:text-white cursor-pointer py-0.5"
-                        >
-                          <span>152 uploads</span>
-                          <ChevronDown
-                            className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
-                              shortsExpanded ? 'rotate-180' : ''
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-                        <div
-                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                            shortsExpanded
-                              ? 'grid-rows-[1fr] opacity-100 mt-1.5'
-                              : 'grid-rows-[0fr] opacity-0'
-                          }`}
-                        >
-                          <div className="overflow-hidden">
-                            <p className="text-[10.5px] leading-[1.45] text-zinc-300">
-                              Peak Short: <span className="text-white font-semibold tabular-nums">28,581</span> views · Best stayed: <span className="text-white font-semibold tabular-nums">92.2%</span>.
-                            </p>
-                          </div>
-                        </div>
                       </div>
-                    </div>
+
+                      <div className="pt-2 mt-0.5 border-t border-white/[0.08] w-full flex items-center justify-between gap-1 text-[10.5px] font-mono text-zinc-300 group-hover:text-white font-semibold">
+                        <span>Explore Listings</span>
+                        <ArrowRight
+                          className="w-3 h-3 text-zinc-400 group-hover:text-white transition-transform duration-150 group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
 
                     {/* College Space Access Tile with Aurora Border & Background Highlight */}
                     <button

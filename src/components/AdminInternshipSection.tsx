@@ -4,6 +4,7 @@ import {
   Archive,
   Briefcase,
   Building2,
+  Calendar,
   CheckCircle2,
   Download,
   Edit3,
@@ -19,12 +20,15 @@ import {
 } from 'lucide-react';
 import {
   ACADEMIC_DOMAINS,
+  adminBulkSetInternshipExpiryDate,
   adminDeleteInternship,
   adminSaveInternship,
   adminSaveOrganizationLogo,
   adminSeedAllIits,
+  adminSeedCompanyInternshipPortals,
   adminSeedVerifiedInstitutes,
   adminToggleOrganizationActive,
+  adminUpdateInternshipDates,
   adminUpdateInternshipStatus,
   computeAvailabilityStatus,
   dateInputToEndTimestamp,
@@ -179,6 +183,12 @@ export function AdminInternshipSection({
   const [orgBusy, setOrgBusy] = useState(false);
   const [seedBusy, setSeedBusy] = useState(false);
   const [seedIitBusy, setSeedIitBusy] = useState(false);
+  const [seedCompanyBusy, setSeedCompanyBusy] = useState(false);
+  const [bulkExpiryDate, setBulkExpiryDate] = useState('2027-06-30');
+  const [bulkExpiryBusy, setBulkExpiryBusy] = useState(false);
+  const [dateEditorId, setDateEditorId] = useState<string | null>(null);
+  const [dateEditorExpiry, setDateEditorExpiry] = useState('');
+  const [dateEditorDeadline, setDateEditorDeadline] = useState('');
   const [logoTestState, setLogoTestState] = useState<{
     status: 'idle' | 'testing' | 'ok' | 'error';
     message?: string;
@@ -461,6 +471,78 @@ export function AdminInternshipSection({
     }
   };
 
+  const handleSeedCompanyPortals = async () => {
+    setSeedCompanyBusy(true);
+    try {
+      const res = await adminSeedCompanyInternshipPortals(
+        adminUid,
+        organizations,
+        internships
+      );
+      if (res.addedInternships === 0 && res.addedLogos === 0) {
+        onNotify('All 10 company internship portals are already listed.');
+      } else {
+        onNotify(
+          `Added ${res.addedInternships} company internship portals (6-month expiry)${
+            res.addedLogos > 0 ? ` and ${res.addedLogos} company logos` : ''
+          }${res.skippedInternships > 0 ? `; ${res.skippedInternships} already existed` : ''}. Click Edit on any listing to update details.`
+        );
+      }
+      await onRefresh();
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Could not import the 10 company internship portals.'
+      );
+    } finally {
+      setSeedCompanyBusy(false);
+    }
+  };
+
+  const handleBulkSetExpiry = async (targetDate: string) => {
+    if (internships.length === 0) {
+      onNotify('No existing internships to update yet.');
+      return;
+    }
+    setBulkExpiryBusy(true);
+    try {
+      const res = await adminBulkSetInternshipExpiryDate(adminUid, internships, targetDate);
+      if (res.updatedCount === 0) {
+        onNotify(`All ${internships.length} existing internship(s) already expire on ${targetDate}.`);
+      } else {
+        onNotify(
+          `Updated website expiry date to ${targetDate} for ${res.updatedCount} internship(s)${
+            res.skippedCount > 0 ? ` (${res.skippedCount} already set)` : ''
+          }.`
+        );
+      }
+      await onRefresh();
+    } catch (err) {
+      onNotify(
+        err instanceof Error ? err.message : 'Could not update expiry dates for existing listings.'
+      );
+    } finally {
+      setBulkExpiryBusy(false);
+    }
+  };
+
+  const handleSaveRowDates = async (item: InternshipRecord) => {
+    setActionBusyId(item.id);
+    try {
+      await adminUpdateInternshipDates(adminUid, item, dateEditorExpiry, dateEditorDeadline);
+      setDateEditorId(null);
+      onNotify(
+        `Updated dates for "${item.title}" — website expiry: ${dateEditorExpiry}, company deadline: ${
+          dateEditorDeadline.trim() || 'Unspecified'
+        }.`
+      );
+      await onRefresh();
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not update dates.');
+    } finally {
+      setActionBusyId(null);
+    }
+  };
+
   const renderInternshipRow = (item: InternshipRecord, showExpiryReason = false) => {
     const org = orgMap[item.organizationId];
     const availability = computeAvailabilityStatus(item);
@@ -471,9 +553,10 @@ export function AdminInternshipSection({
     return (
       <div
         key={item.id}
-        className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 text-xs min-w-0"
+        className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 text-xs min-w-0"
       >
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 min-w-0">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
           <OrganizationLogoBadge
             organization={org}
             fallbackName={org?.organizationName || 'ORG'}
@@ -546,6 +629,28 @@ export function AdminInternshipSection({
           >
             <Eye className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Preview</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={() => {
+              if (dateEditorId === item.id) {
+                setDateEditorId(null);
+              } else {
+                setDateEditorId(item.id);
+                setDateEditorExpiry(timestampToDateInput(item.expiryDate) || '2027-06-30');
+                setDateEditorDeadline(timestampToDateInput(item.applicationDeadline));
+              }
+            }}
+            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+              dateEditorId === item.id
+                ? 'bg-purple-500/25 border-purple-400/50 text-purple-100'
+                : 'bg-white/[0.06] hover:bg-white/[0.14] border-white/[0.12] text-zinc-200'
+            }`}
+          >
+            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Dates / Expiry</span>
           </button>
 
           <button
@@ -647,6 +752,62 @@ export function AdminInternshipSection({
             </button>
           )}
         </div>
+      </div>
+
+      {dateEditorId === item.id && (
+        <div className="mt-3 pt-3 border-t border-white/[0.08] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div className="sm:col-span-4 space-y-1">
+            <label className="text-[10.5px] font-medium text-zinc-300">
+              Website Expiry Date <span className="text-red-300">*</span>
+            </label>
+            <input
+              type="date"
+              value={dateEditorExpiry}
+              onChange={(e) => setDateEditorExpiry(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[#0b0b0e] border border-white/[0.14] text-xs text-white"
+            />
+          </div>
+          <div className="sm:col-span-4 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[10.5px] font-medium text-zinc-300">
+                Company Deadline (optional)
+              </label>
+              {dateEditorDeadline && (
+                <button
+                  type="button"
+                  onClick={() => setDateEditorDeadline('')}
+                  className="text-[10px] text-zinc-400 hover:text-white underline cursor-pointer"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <input
+              type="date"
+              value={dateEditorDeadline}
+              onChange={(e) => setDateEditorDeadline(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded-lg bg-[#0b0b0e] border border-white/[0.14] text-xs text-white"
+            />
+          </div>
+          <div className="sm:col-span-4 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void handleSaveRowDates(item)}
+              className="flex-1 px-3 py-1.5 rounded-lg bg-white text-zinc-950 text-[11px] font-bold hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
+            >
+              {isBusy ? 'Saving…' : 'Save Dates'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDateEditorId(null)}
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.12] text-[11px] text-zinc-300 hover:text-white cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       </div>
     );
   };
@@ -1095,9 +1256,22 @@ export function AdminInternshipSection({
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-medium text-zinc-300">
-                  Application Deadline (optional)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-medium text-zinc-300">
+                    Company Deadline (optional)
+                  </label>
+                  {form.applicationDeadlineStr && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((p) => ({ ...p, applicationDeadlineStr: '' }))
+                      }
+                      className="text-[10.5px] text-zinc-400 hover:text-white underline cursor-pointer"
+                    >
+                      Clear (Unspecified)
+                    </button>
+                  )}
+                </div>
                 <input
                   type="date"
                   value={form.applicationDeadlineStr}
@@ -1106,18 +1280,33 @@ export function AdminInternshipSection({
                   }
                   className="w-full px-3 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
                 />
+                <p className="text-[10px] text-zinc-500">
+                  Leave blank if the company has not specified a last date to apply.
+                </p>
               </div>
 
               <div className="space-y-1">
-                <label className="text-[11px] font-medium text-zinc-300">
-                  Public Expiry Date <span className="text-red-300">*</span>
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-medium text-zinc-300">
+                    Website Expiry Date <span className="text-red-300">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, expiryDateStr: '2027-06-30' }))}
+                    className="text-[10.5px] text-purple-300 hover:text-purple-200 underline cursor-pointer"
+                  >
+                    Jun 30, 2027
+                  </button>
+                </div>
                 <input
                   type="date"
                   value={form.expiryDateStr}
                   onChange={(e) => setForm((p) => ({ ...p, expiryDateStr: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
                 />
+                <p className="text-[10px] text-zinc-500">
+                  After this date, the listing automatically expires from our site.
+                </p>
               </div>
 
               <div className="space-y-1">
@@ -1204,6 +1393,50 @@ export function AdminInternshipSection({
       {/* B. MANAGE EXISTING INTERNSHIPS */}
       {!standaloneLogosOnly && subTab === 'manage' && (
         <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-white/[0.08]">
+            <div>
+              <p className="text-xs font-semibold text-white">Company Internship Portals &amp; Bulk Expiry</p>
+              <p className="text-[11px] text-zinc-400">
+                Import all 10 shortlisted companies (default website expiry: June 30, 2027), or update the website expiry date for all existing listings at once.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b0b0e] border border-white/[0.12] p-1">
+                <input
+                  type="date"
+                  aria-label="Bulk website expiry date"
+                  value={bulkExpiryDate}
+                  onChange={(e) => setBulkExpiryDate(e.target.value)}
+                  className="bg-transparent px-2 py-1 text-[11px] text-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={bulkExpiryBusy || !bulkExpiryDate}
+                  onClick={() => void handleBulkSetExpiry(bulkExpiryDate)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-[11px] font-semibold text-emerald-200 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Calendar className="w-3 h-3" aria-hidden="true" />
+                  <span>
+                    {bulkExpiryBusy
+                      ? 'Updating…'
+                      : bulkExpiryDate === '2027-06-30'
+                        ? 'Set All → Jun 30, 2027'
+                        : 'Set All Expiry'}
+                  </span>
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={seedCompanyBusy}
+                onClick={() => void handleSeedCompanyPortals()}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-500/15 border border-purple-400/35 text-[11px] font-semibold text-purple-200 hover:bg-purple-500/25 cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{seedCompanyBusy ? 'Importing…' : 'Import 10 Company Portals'}</span>
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
             <div className="relative md:col-span-6">
               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
