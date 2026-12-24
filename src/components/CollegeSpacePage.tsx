@@ -16,6 +16,7 @@ import {
   Calculator,
   Check,
   CheckSquare,
+  ChevronDown,
   ChevronRight,
   Compass,
   Flag,
@@ -987,6 +988,7 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
   const [selectedPricing, setSelectedPricing] = useState<ResourcePricing[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<ResourceType[]>([]);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [toolkitOpen, setToolkitOpen] = useState(false);
   const [contactImgError, setContactImgError] = useState(false);
   const [checkedSkills, setCheckedSkills] = useState<Record<string, boolean>>(() => {
     try {
@@ -1666,132 +1668,204 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
             </div>
           </section>
 
-          <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-11 space-y-10 sm:space-y-12">
-            {/* Frosted Glass Bezel containing the preserved CSP Card, Controls & Contact Card */}
+          <div className="w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 pb-11 space-y-6 sm:space-y-8">
+            {/* Compact Top Action Row: Circular College Space Toggle (left) + Open Rank Predictor (right) */}
             <section
               id="college-space-overview"
-              className="-mt-12 sm:-mt-16 relative z-20"
+              className="-mt-6 sm:-mt-8 relative z-20 space-y-3"
             >
-              <div className="rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-3 bg-gradient-to-b from-white/[0.18] via-white/[0.07] to-white/[0.03] border border-white/[0.24] backdrop-blur-2xl shadow-[0_-22px_70px_-14px_rgba(99,102,241,0.58),0_28px_70px_-20px_rgba(0,0,0,0.95)]">
-                <div className="rounded-[15px] sm:rounded-[20px] bg-[#0a0b10]/95 border border-white/[0.09] p-4 sm:p-6">
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
-                    <div className="lg:col-span-6">
-                      <CollegeSpaceHeroArtwork
-                        degreeCount={DEGREE_PROGRAMS.length}
-                        totalCount={uniqueResourceCount}
-                      />
+              <div className="flex items-center justify-between gap-2.5 sm:gap-3 p-1.5 sm:p-2 rounded-full sm:rounded-2xl bg-[#0c0d14]/90 border border-white/[0.18] backdrop-blur-2xl shadow-[0_-14px_45px_-16px_rgba(99,102,241,0.55),0_18px_40px_-18px_rgba(0,0,0,0.9)]">
+                {/* Left: Circular College Space button on mobile; compact pill toggle on desktop */}
+                <button
+                  type="button"
+                  onClick={() => setToolkitOpen((prev) => !prev)}
+                  aria-expanded={toolkitOpen}
+                  aria-controls="college-space-toolkit-drawer"
+                  aria-label={toolkitOpen ? 'Collapse College Space toolkit' : 'Expand College Space toolkit'}
+                  title={toolkitOpen ? 'Collapse Degree Toolkit' : 'Open Degree Toolkit'}
+                  className={`inline-flex items-center justify-center sm:justify-start gap-2.5 w-11 h-11 sm:w-auto sm:h-11 sm:pl-1.5 sm:pr-4 rounded-full border transition-all cursor-pointer shrink-0 ${
+                    toolkitOpen
+                      ? 'bg-indigo-500/25 border-indigo-300/60 text-white shadow-[0_0_20px_rgba(99,102,241,0.35)]'
+                      : 'bg-white/[0.08] border-white/[0.16] text-zinc-100 hover:bg-white/[0.14]'
+                  }`}
+                >
+                  <span className="w-8 h-8 rounded-full bg-indigo-500/30 border border-indigo-300/40 flex items-center justify-center text-indigo-100 shrink-0">
+                    {toolkitOpen ? (
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Compass className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="hidden sm:inline-flex items-center gap-2">
+                    <span className="font-display text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap">
+                      College Space Toolkit
+                    </span>
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-indigo-200/80 whitespace-nowrap">
+                      {DEGREE_PROGRAMS.length} Degrees
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-zinc-300 transition-transform duration-200 ${
+                        toolkitOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                {/* Right: Compact Rank Predictor CTA button */}
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('rank-predictor')}
+                  className="flex-1 sm:flex-initial h-11 inline-flex items-center justify-center gap-2 px-4 sm:px-5 rounded-full sm:rounded-xl bg-white text-zinc-950 font-display text-xs sm:text-[13px] font-bold tracking-tight shadow-[0_0_24px_rgba(255,255,255,0.16)] hover:bg-zinc-100 transition-all cursor-pointer group/rp"
+                >
+                  <Calculator className="w-4 h-4 text-zinc-800 shrink-0" aria-hidden="true" />
+                  <span className="whitespace-nowrap">Open Rank Predictor</span>
+                  <span className="hidden md:inline font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    · 2027 Marks
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0 group-hover/rp:translate-x-0.5 transition-transform" aria-hidden="true" />
+                </button>
+              </div>
+
+              {/* Collapsible Frosted Glass Bezel containing the preserved CSP Card, Controls & Contact Card */}
+              {toolkitOpen && (
+                <div
+                  id="college-space-toolkit-drawer"
+                  className="rounded-[20px] sm:rounded-[28px] p-1.5 sm:p-3 bg-gradient-to-b from-white/[0.18] via-white/[0.07] to-white/[0.03] border border-white/[0.24] backdrop-blur-2xl shadow-[0_28px_70px_-20px_rgba(0,0,0,0.95)]"
+                >
+                  <div className="rounded-[15px] sm:rounded-[20px] bg-[#0a0b10]/95 border border-white/[0.09] p-4 sm:p-6">
+                    <div className="flex items-center justify-end mb-3">
+                      <button
+                        type="button"
+                        onClick={() => setToolkitOpen(false)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-medium text-zinc-300 hover:text-white hover:bg-white/[0.12] cursor-pointer"
+                      >
+                        <X className="w-3 h-3" aria-hidden="true" />
+                        <span>Collapse</span>
+                      </button>
                     </div>
-
-                    <div className="lg:col-span-6 flex flex-col justify-between gap-4 sm:gap-5">
-                      <div className="space-y-2">
-                        <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-indigo-200/80">
-                          {DEGREE_PROGRAMS.length} Degree Workspaces · Open Access
-                        </p>
-                        <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
-                          Jump straight into your degree toolkit
-                        </h2>
-                        <p className="text-[13px] sm:text-[14px] text-zinc-400 leading-relaxed">
-                          Practice platforms, structured roadmaps, lab tools, career boards, and the built-in CGPA/SGPA calculator — open without payment or signup.
-                        </p>
+                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
+                      <div className="lg:col-span-6">
+                        <CollegeSpaceHeroArtwork
+                          degreeCount={DEGREE_PROGRAMS.length}
+                          totalCount={uniqueResourceCount}
+                        />
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08] sm:flex sm:flex-wrap sm:gap-2.5 sm:p-0 sm:bg-transparent sm:border-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLandingView('degrees');
-                            clearFilters();
-                          }}
-                          className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
-                            landingView === 'degrees' && !isGlobalFiltering
-                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                          }`}
-                        >
-                          <span className="sm:hidden">Degrees ({DEGREE_PROGRAMS.length})</span>
-                          <span className="hidden sm:inline">All Degrees ({DEGREE_PROGRAMS.length})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLandingView('common');
-                            clearFilters();
-                          }}
-                          className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
-                            landingView === 'common' && !isGlobalFiltering
-                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                          }`}
-                        >
-                          <span className="sm:hidden">Common ({COMMON_RESOURCES.length})</span>
-                          <span className="hidden sm:inline">Common to All Branches ({COMMON_RESOURCES.length})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setLandingView('saved');
-                            clearFilters();
-                          }}
-                          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
-                            landingView === 'saved' && !isGlobalFiltering
-                              ? 'bg-white text-[#09090b] hover:bg-zinc-200'
-                              : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
-                          }`}
-                        >
-                          <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Saved ({savedIds.length})</span>
-                        </button>
-                      </div>
-
-                      {/* Compact Contact Us Card with Smaller Rounded-Rectangle Portrait */}
-                      <div className="cs-card-obsidian-sm p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
-                        <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-                          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-md">
-                            {!contactImgError ? (
-                              <img
-                                src={CHANNEL.mentorAvatarUrl}
-                                alt={CHANNEL.creatorName}
-                                referrerPolicy="no-referrer"
-                                onError={() => setContactImgError(true)}
-                                className="w-full h-full object-cover object-top"
-                              />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center font-display text-sm font-bold text-white">
-                                AJ
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="min-w-0 space-y-0.5">
-                            <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">
-                              Contact Us
-                            </span>
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <p className="font-display text-[15px] sm:text-base font-bold text-white tracking-tight truncate">
-                                {CHANNEL.creatorName}
-                              </p>
-                              <BadgeCheck className="w-3.5 h-3.5 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
-                            </div>
-                            <p className="text-[11px] text-zinc-400 truncate">
-                              Suggest resources or report links
-                            </p>
-                          </div>
+                      <div className="lg:col-span-6 flex flex-col justify-between gap-4 sm:gap-5">
+                        <div className="space-y-2">
+                          <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-indigo-200/80">
+                            {DEGREE_PROGRAMS.length} Degree Workspaces · Open Access
+                          </p>
+                          <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                            Jump straight into your degree toolkit
+                          </h2>
+                          <p className="text-[13px] sm:text-[14px] text-zinc-400 leading-relaxed">
+                            Practice platforms, structured roadmaps, lab tools, career boards, and the built-in CGPA/SGPA calculator — open without payment or signup.
+                          </p>
                         </div>
 
-                        <a
-                          href={`mailto:${COLLEGE_SPACE_CONTACT_EMAIL}?subject=College%20Space%20Feedback%20%2F%20Resource%20Suggestion`}
-                          className="relative z-10 cs-btn-silver px-3 py-2 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
-                        >
-                          <Mail className="w-3 h-3" aria-hidden="true" />
-                          <span>Email</span>
-                        </a>
+                        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08] sm:flex sm:flex-wrap sm:gap-2.5 sm:p-0 sm:bg-transparent sm:border-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLandingView('degrees');
+                              clearFilters();
+                              setToolkitOpen(false);
+                            }}
+                            className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                              landingView === 'degrees' && !isGlobalFiltering
+                                ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                                : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                            }`}
+                          >
+                            <span className="sm:hidden">Degrees ({DEGREE_PROGRAMS.length})</span>
+                            <span className="hidden sm:inline">All Degrees ({DEGREE_PROGRAMS.length})</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLandingView('common');
+                              clearFilters();
+                              setToolkitOpen(false);
+                            }}
+                            className={`px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                              landingView === 'common' && !isGlobalFiltering
+                                ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                                : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                            }`}
+                          >
+                            <span className="sm:hidden">Common ({COMMON_RESOURCES.length})</span>
+                            <span className="hidden sm:inline">Common to All Branches ({COMMON_RESOURCES.length})</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLandingView('saved');
+                              clearFilters();
+                              setToolkitOpen(false);
+                            }}
+                            className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2.5 rounded-lg text-xs sm:text-[13px] font-semibold transition-colors cursor-pointer text-center ${
+                              landingView === 'saved' && !isGlobalFiltering
+                                ? 'bg-white text-[#09090b] hover:bg-zinc-200'
+                                : 'bg-transparent sm:bg-white/[0.06] text-zinc-300 sm:text-zinc-200 border-0 sm:border sm:border-white/[0.14] hover:bg-white/[0.12]'
+                            }`}
+                          >
+                            <Bookmark className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Saved ({savedIds.length})</span>
+                          </button>
+                        </div>
+
+                        {/* Compact Contact Us Card with Smaller Rounded-Rectangle Portrait */}
+                        <div className="cs-card-obsidian-sm p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
+                          <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-md">
+                              {!contactImgError ? (
+                                <img
+                                  src={CHANNEL.mentorAvatarUrl}
+                                  alt={CHANNEL.creatorName}
+                                  referrerPolicy="no-referrer"
+                                  onError={() => setContactImgError(true)}
+                                  className="w-full h-full object-cover object-top"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center font-display text-sm font-bold text-white">
+                                  AJ
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 space-y-0.5">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">
+                                Contact Us
+                              </span>
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <p className="font-display text-[15px] sm:text-base font-bold text-white tracking-tight truncate">
+                                  {CHANNEL.creatorName}
+                                </p>
+                                <BadgeCheck className="w-3.5 h-3.5 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
+                              </div>
+                              <p className="text-[11px] text-zinc-400 truncate">
+                                Suggest resources or report links
+                              </p>
+                            </div>
+                          </div>
+
+                          <a
+                            href={`mailto:${COLLEGE_SPACE_CONTACT_EMAIL}?subject=College%20Space%20Feedback%20%2F%20Resource%20Suggestion`}
+                            className="relative z-10 cs-btn-silver px-3 py-2 text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0"
+                          >
+                            <Mail className="w-3 h-3" aria-hidden="true" />
+                            <span>Email</span>
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
             </section>
 
             {/* GLOBAL SEARCH / FILTER RESULTS */}
@@ -1933,44 +2007,6 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
             {/* DEGREES GRID (DEFAULT LANDING VIEW) */}
             {!isGlobalFiltering && landingView === 'degrees' && (
               <>
-                {/* Highlighted Section: Plan your 2027 admission */}
-                <div className="relative overflow-hidden rounded-[24px] p-6 sm:p-8 bg-gradient-to-br from-[#12111d] via-[#0d0e15] to-[#07080c] border border-white/[0.14] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.12)] group">
-                  <div
-                    className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none group-hover:bg-indigo-500/25 transition-all duration-700"
-                    aria-hidden="true"
-                  />
-                  <div
-                    className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"
-                    aria-hidden="true"
-                  />
-
-                  <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div className="space-y-2 max-w-2xl">
-                      <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400 font-semibold block">
-                        Plan your 2027 admission
-                      </span>
-                      <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                        Know your target marks
-                      </h3>
-                      <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed">
-                        Pick any IISER programme and your category to see the marks to aim for, or enter your test marks to estimate your standing across all 13 programmes.
-                      </p>
-                    </div>
-
-                    <div className="shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => onNavigatePage('rank-predictor')}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-white text-zinc-950 font-display text-sm font-bold tracking-tight shadow-[0_0_30px_rgba(255,255,255,0.2)] hover:bg-zinc-100 hover:shadow-[0_0_40px_rgba(255,255,255,0.35)] transition-all cursor-pointer group/btn"
-                      >
-                        <Calculator className="w-4 h-4 text-zinc-800" aria-hidden="true" />
-                        <span>Open Rank Predictor</span>
-                        <ArrowRight className="w-4 h-4 text-zinc-600 group-hover/btn:translate-x-0.5 transition-transform" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
                 <section className="space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-white/[0.08]">
                     <div>
