@@ -305,7 +305,7 @@
       "description": "Single public-read config controlling homepage hero 5-button styling and floating institute cutout PNG (doc ID: heroButtonsTheme).",
       "type": "object",
       "properties": {
-        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver"] },
+        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills"] },
         "institutePng": { "type": "string", "enum": ["iisc", "iiser-tvm", "iiser-tvm-festive"] },
         "headlineMode": { "type": "string", "enum": ["default", "counselling-live"] },
         "showHeadlineIiserLogos": { "type": "boolean" },
@@ -313,6 +313,23 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["themeId", "updatedBy", "updatedAt"]
+    },
+    "SharedResourceCard": {
+      "title": "Shared Resource Card (II Resource Board)",
+      "description": "Custom admin-built resource card with 1-3 external HTTPS link buttons, design preset, card-scoped white/dark theme, and audience targeting.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "design": { "type": "string", "enum": ["banner", "compact", "split", "toggle"] },
+        "theme": { "type": "string", "enum": ["white", "dark"] },
+        "audience": { "type": "string", "enum": ["selected", "all_users", "all_subscribers"] },
+        "recipientIds": { "type": "array" },
+        "buttons": { "type": "array" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "design", "theme", "audience", "recipientIds", "buttons", "createdBy", "createdAt"]
     }
   },
   "firestore": {
@@ -325,6 +342,7 @@
     "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Manually verified payment records." },
     "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/SubscriptionRecord" }, "description": "Admin-managed subscriptions." },
     "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMetadata" }, "description": "Access-controlled external resource metadata." },
+    "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
     "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme)." },

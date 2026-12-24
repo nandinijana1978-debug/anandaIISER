@@ -7,7 +7,7 @@ import {
 import { publicAsset } from '../data/channelData';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
-export type HeroButtonsThemeId = 'status-badges' | 'halftone-silver';
+export type HeroButtonsThemeId = 'status-badges' | 'halftone-silver' | 'glow-pills';
 export type HeroInstitutePngId = 'iisc' | 'iiser-tvm' | 'iiser-tvm-festive';
 export type HeroHeadlineMode = 'default' | 'counselling-live';
 
@@ -90,7 +90,9 @@ const HEADLINE_STORAGE_KEY = 'iatx_hero_headline_mode';
 const HEADLINE_LOGOS_STORAGE_KEY = 'iatx_hero_headline_iiser_logos';
 
 function mapThemeId(val: unknown): HeroButtonsThemeId {
-  return val === 'halftone-silver' ? 'halftone-silver' : 'status-badges';
+  if (val === 'halftone-silver') return 'halftone-silver';
+  if (val === 'glow-pills') return 'glow-pills';
+  return 'status-badges';
 }
 
 function mapInstitutePngId(val: unknown): HeroInstitutePngId {
@@ -144,7 +146,11 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
   let fallbackLogos: boolean = DEFAULT_HERO_BUTTONS_THEME.showHeadlineIiserLogos;
   try {
     const localTheme = localStorage.getItem(STORAGE_KEY);
-    if (localTheme === 'halftone-silver' || localTheme === 'status-badges') {
+    if (
+      localTheme === 'halftone-silver' ||
+      localTheme === 'status-badges' ||
+      localTheme === 'glow-pills'
+    ) {
       fallbackTheme = localTheme;
     }
     const localInst = localStorage.getItem(INSTITUTE_STORAGE_KEY);

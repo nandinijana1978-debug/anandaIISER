@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  FolderKanban,
   Gift,
   Image as ImageIcon,
   Inbox,
@@ -76,6 +77,7 @@ import { THEME_CLASSES } from '../theme/cardTheme';
 import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
+import { AdminResourceCardsSection } from './AdminResourceCardsSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
@@ -88,6 +90,7 @@ import {
 type AdminTab =
   | 'overview'
   | 'users'
+  | 'resource-cards'
   | 'notices'
   | 'internships'
   | 'logos'
@@ -559,6 +562,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               [
                 { id: 'overview', label: 'Overview', icon: LayoutGrid },
                 { id: 'users', label: `Users`, count: users.length, icon: Users },
+                { id: 'resource-cards', label: 'Resource Cards', icon: FolderKanban },
                 { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
                 { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
                 { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
@@ -607,12 +611,22 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             [
               { id: 'overview', label: 'Overview' },
               { id: 'users', label: `Users (${users.length})` },
+              { id: 'resource-cards', label: 'Resource Cards' },
               { id: 'notices', label: `Notice Board (${notices.length})` },
               { id: 'internships', label: `Internship Hunt (${internships.length})` },
               { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
               { id: 'ads', label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})` },
               { id: 'card-design', label: `Card Design (${isSnapshotThemeActive(snapshotThemeConfig) ? 'Festive' : 'Default'})` },
-              { id: 'hero-buttons', label: `Hero Buttons (${heroButtonsThemeConfig.themeId === 'status-badges' ? 'Status Badges' : 'Classic'})` },
+              {
+                id: 'hero-buttons',
+                label: `Hero Buttons (${
+                  heroButtonsThemeConfig.themeId === 'status-badges'
+                    ? 'Status Badges'
+                    : heroButtonsThemeConfig.themeId === 'glow-pills'
+                      ? 'Glow Pills'
+                      : 'Classic'
+                })`,
+              },
               { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
               { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
               { id: 'resources', label: `Resources & Ann. (${resources.length})` },
@@ -670,15 +684,25 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 <Users className="w-4 h-4" />
                 <span>Registered Accounts</span>
               </h2>
-              <div className="relative w-full sm:w-64">
-                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name, email or UID…"
-                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
-                />
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setTab('resource-cards')}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 text-xs font-semibold cursor-pointer whitespace-nowrap"
+                >
+                  <FolderKanban className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Send Resource Card</span>
+                </button>
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search name, email or UID…"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1622,6 +1646,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             adminUid={user.uid}
             initialConfig={heroButtonsThemeConfig}
             onConfigSaved={(saved) => setHeroButtonsThemeConfig(saved)}
+            onNotify={notify}
+          />
+        )}
+        {/* CUSTOM RESOURCE CARDS BUILDER (II RESOURCE BOARD) */}
+        {tab === 'resource-cards' && (
+          <AdminResourceCardsSection
+            adminUid={user.uid}
+            users={users}
+            subs={subs}
             onNotify={notify}
           />
         )}

@@ -10,6 +10,7 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
+  FolderKanban,
   Lock,
   Mail,
   MessageSquare,
@@ -31,13 +32,19 @@ import {
   type PaymentMethod,
   type ResourceEntry,
 } from '../services/sparkAdmin';
+import {
+  loadMySharedResourceCards,
+  type SharedResourceCard,
+} from '../services/sharedResourceCards';
 import { submitEnquiry, submitFeedback, type FeedbackCategory } from '../services/support';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
+import { SharedResourceCardView } from './SharedResourceCardView';
 
 interface StudentDashboardPageProps {
   onNavigatePage: (page: PageId) => void;
+  onSharedResourceCountChange?: (count: number) => void;
 }
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -49,7 +56,10 @@ const STATUS_BADGE_MAP: Record<string, string> = {
   suspended: 'bg-red-500/15 border-red-400/30 text-red-200',
 };
 
-export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPageProps) {
+export function StudentDashboardPage({
+  onNavigatePage,
+  onSharedResourceCountChange,
+}: StudentDashboardPageProps) {
   const {
     user,
     authReady,
@@ -66,6 +76,7 @@ export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPagePro
 
   const [claims, setClaims] = useState<PaymentClaimRecord[]>([]);
   const [resources, setResources] = useState<ResourceEntry[]>([]);
+  const [sharedCards, setSharedCards] = useState<SharedResourceCard[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
@@ -92,18 +103,21 @@ export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPagePro
     setLoading(true);
     try {
       await refreshSubscriptions();
-      const [claimRows, resRows, annRows] = await Promise.all([
+      const [claimRows, resRows, annRows, sharedCardRows] = await Promise.all([
         loadMyPaymentClaims(user.uid).catch(() => []),
         loadStudentResources(isSubscribed).catch(() => []),
         loadStudentAnnouncements(isSubscribed).catch(() => []),
+        loadMySharedResourceCards(user.uid, isSubscribed).catch(() => []),
       ]);
       setClaims(claimRows);
       setResources(resRows);
       setAnnouncements(annRows);
+      setSharedCards(sharedCardRows);
+      onSharedResourceCountChange?.(sharedCardRows.length);
     } finally {
       setLoading(false);
     }
-  }, [user, isSubscribed, refreshSubscriptions]);
+  }, [user, isSubscribed, refreshSubscriptions, onSharedResourceCountChange]);
 
   useEffect(() => {
     if (authReady && user) {
@@ -366,6 +380,54 @@ export function StudentDashboardPage({ onNavigatePage }: StudentDashboardPagePro
             </div>
           </div>
         )}
+
+        {/* II Resource Board — Admin-Shared Custom Resource Cards */}
+        <section
+          aria-labelledby="ii-resource-board-heading"
+          className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="ii-resource-board-heading"
+                  className="font-display text-lg sm:text-xl font-bold text-white flex items-center gap-2"
+                >
+                  <FolderKanban className="w-4 h-4 text-red-400 shrink-0" aria-hidden="true" />
+                  <span>II Resource Board</span>
+                </h2>
+                {sharedCards.length > 0 && (
+                  <span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1.5 rounded-full bg-red-500 text-white text-[11px] font-bold leading-none tabular-nums shadow-[0_2px_10px_rgba(239,68,68,0.45)]">
+                    {sharedCards.length}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-400">
+                Direct document packs and curated web links shared with your account by the admin.
+              </p>
+            </div>
+          </div>
+
+          {sharedCards.length === 0 ? (
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-5 text-xs text-zinc-400">
+              No resource cards have been shared to your II Resource Board yet. Whenever the admin shares a document or link pack with you, it will appear right here.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 items-stretch">
+              {sharedCards.map((card) => (
+                <SharedResourceCardView
+                  key={card.id}
+                  title={card.title}
+                  description={card.description}
+                  design={card.design}
+                  theme={card.theme}
+                  buttons={card.buttons}
+                  metaLabel={formatFirestoreDate(card.createdAt)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* Subscription Summary & Purchased Products */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

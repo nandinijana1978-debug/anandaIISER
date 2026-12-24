@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { FolderKanban, X } from 'lucide-react';
 import { AudienceSection } from './components/AudienceSection';
 import { CollegeSpacePage } from './components/CollegeSpacePage';
 import { ContactFooter } from './components/ContactFooter';
@@ -45,6 +46,9 @@ import {
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
 } from './services/heroButtonsTheme';
+import { useFirebase } from './components/FirebaseProvider';
+import { PAYMENT_CONFIG } from './config/paymentConfig';
+import { loadMySharedResourceCards } from './services/sharedResourceCards';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
@@ -88,11 +92,14 @@ function readPageFromHash(): PageId {
 }
 
 export default function App() {
+  const { user, authReady, hasActiveSubscription } = useFirebase();
   const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
   const [videoFilter, setVideoFilter] = useState<PillarId>('all');
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [noticeCount, setNoticeCount] = useState(0);
   const [internshipCount, setInternshipCount] = useState(0);
+  const [sharedResourceCount, setSharedResourceCount] = useState(0);
+  const [resourceToastVisible, setResourceToastVisible] = useState(false);
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotTheme, setSnapshotTheme] =
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
@@ -102,6 +109,7 @@ export default function App() {
   const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
   const appOpenedAtRef = useRef<number>(Date.now());
+  const resourceToastShownForUidRef = useRef<string | null>(null);
   // In-memory only: resets on every page reload/refresh/URL revisit,
   // but persists across in-app navigation bar switches.
   const popupShownFingerprintRef = useRef<string | null>(null);
@@ -194,10 +202,60 @@ export default function App() {
       })
       .catch(() => {});
 
+    if (user) {
+      const isSub = hasActiveSubscription(PAYMENT_CONFIG.product.id);
+      void loadMySharedResourceCards(user.uid, isSub)
+        .then((cards) => {
+          if (!cancelled) setSharedResourceCount(cards.length);
+        })
+        .catch(() => {});
+    }
+
     return () => {
       cancelled = true;
     };
-  }, [activePage]);
+  }, [activePage, user, hasActiveSubscription]);
+
+  // Load shared resource card count for signed-in user & show auto 3s red popup once per visit
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user) {
+      setSharedResourceCount(0);
+      setResourceToastVisible(false);
+      resourceToastShownForUidRef.current = null;
+      return;
+    }
+
+    let cancelled = false;
+    const isSub = hasActiveSubscription(PAYMENT_CONFIG.product.id);
+
+    void loadMySharedResourceCards(user.uid, isSub)
+      .then((cards) => {
+        if (cancelled) return;
+        setSharedResourceCount(cards.length);
+        if (
+          cards.length > 0 &&
+          resourceToastShownForUidRef.current !== user.uid &&
+          activePage !== 'admin'
+        ) {
+          resourceToastShownForUidRef.current = user.uid;
+          setResourceToastVisible(true);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user, hasActiveSubscription, activePage]);
+
+  useEffect(() => {
+    if (!resourceToastVisible) return;
+    const timer = window.setTimeout(() => {
+      setResourceToastVisible(false);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [resourceToastVisible]);
 
   // Trigger popup ad cleanly for all visitors (including guests) after 2s / scroll, never on /admin
   useEffect(() => {
@@ -374,6 +432,7 @@ export default function App() {
         activePage={activePage}
         noticeCount={noticeCount}
         internshipCount={internshipCount}
+        sharedResourceCount={sharedResourceCount}
         onNavigatePage={handleNavigatePage}
         onNavigateSection={handleJumpToSection}
       />
@@ -443,7 +502,10 @@ export default function App() {
         )}
 
         {activePage === 'my-account' && (
-          <StudentDashboardPage onNavigatePage={handleNavigatePage} />
+          <StudentDashboardPage
+            onNavigatePage={handleNavigatePage}
+            onSharedResourceCountChange={setSharedResourceCount}
+          />
         )}
 
         {activePage === 'admin' && (
@@ -464,6 +526,46 @@ export default function App() {
         onClose={() => setPopupAdOpen(false)}
         onNavigatePage={handleNavigatePage}
       />
+
+      {/* Auto-dismissing red toast for shared II Resource Board items (visible on mobile & desktop) */}
+      {resourceToastVisible && sharedResourceCount > 0 && activePage !== 'admin' && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-[76px] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-sm"
+        >
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-red-600 text-white border border-red-300/50 px-3.5 py-2.5 shadow-[0_18px_40px_-10px_rgba(220,38,38,0.65)]">
+            <button
+              type="button"
+              onClick={() => {
+                setResourceToastVisible(false);
+                handleNavigatePage('my-account');
+              }}
+              className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <FolderKanban className="w-4 h-4 text-white" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-xs font-bold">
+                  {sharedResourceCount} Resource{sharedResourceCount === 1 ? '' : 's'} Shared With You
+                </span>
+                <span className="block text-[11px] text-red-50/90 mt-0.5">
+                  Tap to open Account → II Resource Board
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setResourceToastVisible(false)}
+              aria-label="Dismiss notification"
+              className="p-1 rounded-lg hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <AuthModal />
       <AnalyticsConsentBanner />

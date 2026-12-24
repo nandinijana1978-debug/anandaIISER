@@ -9,6 +9,7 @@ interface NavbarProps {
   activePage: PageId;
   noticeCount: number;
   internshipCount: number;
+  sharedResourceCount?: number;
   onNavigatePage: (page: PageId) => void;
   onNavigateSection: (sectionId: string) => void;
 }
@@ -17,6 +18,7 @@ export function Navbar({
   activePage,
   noticeCount,
   internshipCount,
+  sharedResourceCount = 0,
   onNavigatePage,
   onNavigateSection,
 }: NavbarProps) {
@@ -252,7 +254,7 @@ export function Navbar({
                 type="button"
                 onClick={() => onNavigatePage('my-account')}
                 title="Open Student Dashboard (/my-account)"
-                className={`inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 min-h-[40px] rounded-full border text-[12.5px] font-medium transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 min-h-[40px] rounded-full border text-[12.5px] font-medium transition-colors cursor-pointer ${
                   isLight
                     ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 hover:bg-zinc-200 hover:text-zinc-950'
                     : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
@@ -274,6 +276,23 @@ export function Navbar({
                   </span>
                 )}
                 <span>Account</span>
+                {sharedResourceCount > 0 && (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
+                        isLight
+                          ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
+                          : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.6)]'
+                      }`}
+                    >
+                      {sharedResourceCount}
+                    </span>
+                    <span className="sr-only">
+                      {' '}({sharedResourceCount} shared resource{sharedResourceCount === 1 ? '' : 's'})
+                    </span>
+                  </>
+                )}
               </button>
               {isAdmin && (
                 <button
@@ -345,13 +364,30 @@ export function Navbar({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className={`lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-xl transition-all cursor-pointer active:scale-95 ${
+            className={`relative lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-xl transition-all cursor-pointer active:scale-95 ${
               isLight
                 ? 'border-[#DFE3E8] bg-white text-zinc-900 hover:bg-zinc-100 shadow-sm'
                 : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
             }`}
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-5 h-5" />}
+            {!mobileOpen && authReady && user && sharedResourceCount > 0 && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-1 -right-1 z-10 min-w-[17px] h-[17px] px-1 rounded-full bg-red-500 text-white text-[9.5px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
+                    isLight
+                      ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
+                      : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.6)]'
+                  }`}
+                >
+                  {sharedResourceCount}
+                </span>
+                <span className="sr-only">
+                  {' '}({sharedResourceCount} shared resource{sharedResourceCount === 1 ? '' : 's'} in My Account)
+                </span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -466,13 +502,25 @@ export function Navbar({
                         setMobileOpen(false);
                         onNavigatePage('my-account');
                       }}
-                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold min-h-[44px] rounded-xl border cursor-pointer ${
+                      className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold min-h-[44px] rounded-xl border cursor-pointer ${
                         isLight
                           ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-900 hover:bg-zinc-200'
                           : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
                       }`}
                     >
                       <span>My Account</span>
+                      {sharedResourceCount > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className={`min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums inline-flex items-center justify-center ${
+                            isLight
+                              ? 'shadow-[0_0_0_1px_#ffffff]'
+                              : 'shadow-[0_0_0_1px_#111115]'
+                          }`}
+                        >
+                          {sharedResourceCount}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"

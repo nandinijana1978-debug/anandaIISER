@@ -609,24 +609,38 @@ export function HeroSection({
                   <div className="relative z-10 w-full sm:w-fit p-1.5 sm:p-2.5 rounded-[10px] sm:rounded-[12px] bg-[#0e0f13] border border-white/[0.1] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] max-w-full flex flex-col gap-1.5 sm:gap-2.5">
                     {/* Row 1: 2 bigger horizontal rectangular buttons (Counselling Help + Rank Predictor) */}
                     <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
-                      {/* 1. Counselling Help (Always White button) */}
+                      {/* 1. Counselling Help */}
                       <button
                         type="button"
                         onClick={onOpenCounselling}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-[6px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
                           !onOpenRankPredictor ? 'col-span-2 sm:col-span-1' : ''
                         } ${
-                          heroButtonsTheme === 'status-badges'
-                            ? 'bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
-                            : THEME_CLASSES.heroSilverButton
+                          heroButtonsTheme === 'glow-pills'
+                            ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
+                            : heroButtonsTheme === 'status-badges'
+                              ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
+                              : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
                         }`}
                       >
-                        <Check
-                          className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
-                          strokeWidth={2.8}
-                          aria-hidden="true"
-                        />
-                        <span className="font-display text-[12.5px] sm:text-[14.5px] font-bold text-[#09090B] tracking-tight">
+                        {heroButtonsTheme === 'glow-pills' ? (
+                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
+                            <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <Check
+                            className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
+                            strokeWidth={2.8}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span
+                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'font-semibold text-[#f4f4f5]'
+                              : 'font-bold text-[#09090B]'
+                          }`}
+                        >
                           Counselling Help
                         </span>
                       </button>
@@ -636,25 +650,35 @@ export function HeroSection({
                         <button
                           type="button"
                           onClick={onOpenRankPredictor}
-                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-[6px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                              : THEME_CLASSES.obsidianHalftoneSilverButton
+                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                           }`}
                         >
-                          <Calculator
-                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#34d399]'
-                                : 'text-emerald-400'
-                            }`}
-                            aria-hidden="true"
-                          />
+                          {heroButtonsTheme === 'glow-pills' ? (
+                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
+                              <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <Calculator
+                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                                heroButtonsTheme === 'status-badges'
+                                  ? 'text-[#34d399]'
+                                  : 'text-emerald-400'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span
-                            className={`font-display text-[12.5px] sm:text-[14.5px] font-bold tracking-tight ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#34d399]'
-                                : THEME_CLASSES.studioHalftoneSilverLabel
+                            className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                              heroButtonsTheme === 'glow-pills'
+                                ? 'font-semibold text-[#f4f4f5]'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'font-bold text-[#34d399]'
+                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                             }`}
                           >
                             Rank Predictor
@@ -669,34 +693,46 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={onOpenCollegeSpace}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-[6px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
-                          heroButtonsTheme === 'status-badges'
-                            ? 'bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                            : THEME_CLASSES.studioHalftoneSilverButton
+                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
+                          heroButtonsTheme === 'glow-pills'
+                            ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
+                            : heroButtonsTheme === 'status-badges'
+                              ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                              : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
                         }`}
                       >
-                        <Compass
-                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'text-[#c084fc]'
-                              : 'text-zinc-200'
-                          }`}
-                          aria-hidden="true"
-                        />
+                        {heroButtonsTheme === 'glow-pills' ? (
+                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
+                            <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <Compass
+                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                              heroButtonsTheme === 'status-badges'
+                                ? 'text-[#c084fc]'
+                                : 'text-zinc-200'
+                            }`}
+                            aria-hidden="true"
+                          />
+                        )}
                         <span
-                          className={`font-display text-[12.5px] sm:text-[14.5px] font-bold tracking-tight ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'text-[#c084fc]'
-                              : THEME_CLASSES.studioHalftoneSilverLabel
+                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'font-semibold text-[#f4f4f5]'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'font-bold text-[#c084fc]'
+                                : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                           }`}
                         >
                           College Space
                         </span>
                         <ArrowRight
                           className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'text-[#c084fc]/70'
-                              : 'text-zinc-200'
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'text-[#ddd6fe]/80'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'text-[#c084fc]/70'
+                                : 'text-zinc-200'
                           }`}
                           aria-hidden="true"
                         />
@@ -706,18 +742,28 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={onExploreVideos}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-[6px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
-                          heroButtonsTheme === 'status-badges'
-                            ? 'bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                            : THEME_CLASSES.obsidianHalftoneSilverButton
+                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
+                          heroButtonsTheme === 'glow-pills'
+                            ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
+                            : heroButtonsTheme === 'status-badges'
+                              ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                              : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                         }`}
                       >
-                        <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+                        {heroButtonsTheme === 'glow-pills' ? (
+                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
+                            <YouTubeLogo className="w-3 h-2" />
+                          </span>
+                        ) : (
+                          <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+                        )}
                         <span
-                          className={`font-display text-[12.5px] sm:text-[14.5px] font-bold tracking-tight ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'text-[#f87171]'
-                              : THEME_CLASSES.studioHalftoneSilverLabel
+                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'font-semibold text-[#f4f4f5]'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'font-bold text-[#f87171]'
+                                : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                           }`}
                         >
                           Video Guides
@@ -729,34 +775,46 @@ export function HeroSection({
                         <button
                           type="button"
                           onClick={onOpenNoticeBoard}
-                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-[6px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
-                            heroButtonsTheme === 'status-badges'
-                              ? 'bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                              : THEME_CLASSES.obsidianHalftoneSilverButton
+                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
+                            heroButtonsTheme === 'glow-pills'
+                              ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                           }`}
                         >
-                          <Bell
-                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#60a5fa]'
-                                : 'text-zinc-200'
-                            }`}
-                            aria-hidden="true"
-                          />
+                          {heroButtonsTheme === 'glow-pills' ? (
+                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
+                              <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <Bell
+                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
+                                heroButtonsTheme === 'status-badges'
+                                  ? 'text-[#60a5fa]'
+                                  : 'text-zinc-200'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
                           <span
-                            className={`font-display text-[12.5px] sm:text-[14.5px] font-bold tracking-tight ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#60a5fa]'
-                                : THEME_CLASSES.studioHalftoneSilverLabel
+                            className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                              heroButtonsTheme === 'glow-pills'
+                                ? 'font-semibold text-[#f4f4f5]'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'font-bold text-[#60a5fa]'
+                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                             }`}
                           >
                             Notice Board
                           </span>
                           <ArrowUpRight
                             className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#60a5fa]/70'
-                                : 'text-zinc-200'
+                              heroButtonsTheme === 'glow-pills'
+                                ? 'text-[#bfdbfe]/80'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'text-[#60a5fa]/70'
+                                  : 'text-zinc-200'
                             }`}
                             aria-hidden="true"
                           />

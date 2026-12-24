@@ -92,7 +92,22 @@ const THEME_OPTIONS: ThemeOption[] = [
       'The original obsidian halftone silver and purple metallic button style, structured into the same 5-button 2-row cluster with white Counselling Help button.',
     accentColor: 'indigo',
   },
+  {
+    id: 'glow-pills',
+    name: 'Glow Pills (Attached Image Theme)',
+    badge: 'New Theme 3',
+    tagline: 'Rounded dark pills with vivid right-lit neon edge glow',
+    description:
+      'Pitch-dark capsule pills with crisp solid pastel icon circles and luminous emerald, cyan, violet, rose, and blue right-edge glows inspired by your attached image.',
+    accentColor: 'cyan',
+  },
 ];
+
+function getThemeLabel(id: HeroButtonsThemeId): string {
+  if (id === 'status-badges') return 'Status Badges';
+  if (id === 'glow-pills') return 'Glow Pills';
+  return 'Halftone Silver';
+}
 
 function HeroButtonsDockPreview({
   themeId,
@@ -142,25 +157,35 @@ function HeroButtonsDockPreview({
         >
           <button
             type="button"
-            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+            className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
-                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+                : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'status-badges'
-                ? 'bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)]'
-                : THEME_CLASSES.heroSilverButton
+              themeId === 'glow-pills'
+                ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
+                : themeId === 'status-badges'
+                  ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)]'
+                  : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
             }`}
           >
-            <Check
-              className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
-              strokeWidth={2.8}
-              aria-hidden="true"
-            />
+            {themeId === 'glow-pills' ? (
+              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
+                <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
+              </span>
+            ) : (
+              <Check
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
+                strokeWidth={2.8}
+                aria-hidden="true"
+              />
+            )}
             <span
-              className={`font-display font-bold text-[#09090B] tracking-tight ${
-                mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
-              }`}
+              className={`font-display tracking-tight ${
+                themeId === 'glow-pills'
+                  ? 'font-semibold text-[#f4f4f5]'
+                  : 'font-bold text-[#09090B]'
+              } ${mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'}`}
             >
               Counselling Help
             </span>
@@ -168,29 +193,39 @@ function HeroButtonsDockPreview({
 
           <button
             type="button"
-            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+            className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
-                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+                : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'status-badges'
-                ? 'bg-[#122416] text-[#34d399] border border-[#34d399]/30 shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                : THEME_CLASSES.obsidianHalftoneSilverButton
+              themeId === 'glow-pills'
+                ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
+                : themeId === 'status-badges'
+                  ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
             }`}
           >
-            <Calculator
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                themeId === 'status-badges' ? 'text-[#34d399]' : 'text-emerald-400'
-              }`}
-              aria-hidden="true"
-            />
+            {themeId === 'glow-pills' ? (
+              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
+                <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+              </span>
+            ) : (
+              <Calculator
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                  themeId === 'status-badges' ? 'text-[#34d399]' : 'text-emerald-400'
+                }`}
+                aria-hidden="true"
+              />
+            )}
             <span
-              className={`font-display font-bold tracking-tight ${
+              className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'status-badges'
-                  ? 'text-[#34d399]'
-                  : THEME_CLASSES.studioHalftoneSilverLabel
+                themeId === 'glow-pills'
+                  ? 'font-semibold text-[#f4f4f5]'
+                  : themeId === 'status-badges'
+                    ? 'font-bold text-[#34d399]'
+                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               Rank Predictor
@@ -208,36 +243,50 @@ function HeroButtonsDockPreview({
         >
           <button
             type="button"
-            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+            className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
-                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+                : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'status-badges'
-                ? 'bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                : THEME_CLASSES.studioHalftoneSilverButton
+              themeId === 'glow-pills'
+                ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
+                : themeId === 'status-badges'
+                  ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                  : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
             }`}
           >
-            <Compass
-              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                themeId === 'status-badges' ? 'text-[#c084fc]' : 'text-zinc-200'
-              }`}
-              aria-hidden="true"
-            />
+            {themeId === 'glow-pills' ? (
+              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
+                <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+              </span>
+            ) : (
+              <Compass
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                  themeId === 'status-badges' ? 'text-[#c084fc]' : 'text-zinc-200'
+                }`}
+                aria-hidden="true"
+              />
+            )}
             <span
-              className={`font-display font-bold tracking-tight ${
+              className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'status-badges'
-                  ? 'text-[#c084fc]'
-                  : THEME_CLASSES.studioHalftoneSilverLabel
+                themeId === 'glow-pills'
+                  ? 'font-semibold text-[#f4f4f5]'
+                  : themeId === 'status-badges'
+                    ? 'font-bold text-[#c084fc]'
+                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               College Space
             </span>
             <ArrowRight
               className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                themeId === 'status-badges' ? 'text-[#c084fc]/70' : 'text-zinc-200'
+                themeId === 'glow-pills'
+                  ? 'text-[#ddd6fe]/80'
+                  : themeId === 'status-badges'
+                    ? 'text-[#c084fc]/70'
+                    : 'text-zinc-200'
               }`}
               aria-hidden="true"
             />
@@ -245,24 +294,34 @@ function HeroButtonsDockPreview({
 
           <button
             type="button"
-            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+            className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
-                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+                : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'status-badges'
-                ? 'bg-[#261318] text-[#f87171] border border-[#f87171]/30 shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                : THEME_CLASSES.obsidianHalftoneSilverButton
+              themeId === 'glow-pills'
+                ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
+                : themeId === 'status-badges'
+                  ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
             }`}
           >
-            <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+            {themeId === 'glow-pills' ? (
+              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
+                <YouTubeLogo className="w-3 h-2" />
+              </span>
+            ) : (
+              <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+            )}
             <span
-              className={`font-display font-bold tracking-tight ${
+              className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'status-badges'
-                  ? 'text-[#f87171]'
-                  : THEME_CLASSES.studioHalftoneSilverLabel
+                themeId === 'glow-pills'
+                  ? 'font-semibold text-[#f4f4f5]'
+                  : themeId === 'status-badges'
+                    ? 'font-bold text-[#f87171]'
+                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               Video Guides
@@ -272,36 +331,50 @@ function HeroButtonsDockPreview({
           <div className={mobileMode ? 'relative col-span-2 w-full' : 'relative'}>
             <button
               type="button"
-              className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+              className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
                 mobileMode
                   ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
-                  : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+                  : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
               } ${
-                themeId === 'status-badges'
-                  ? 'bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                  : THEME_CLASSES.obsidianHalftoneSilverButton
+                themeId === 'glow-pills'
+                  ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                  : themeId === 'status-badges'
+                    ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
               }`}
             >
-              <Bell
-                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                  themeId === 'status-badges' ? 'text-[#60a5fa]' : 'text-zinc-200'
-                }`}
-                aria-hidden="true"
-              />
+              {themeId === 'glow-pills' ? (
+                <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
+                  <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                </span>
+              ) : (
+                <Bell
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                    themeId === 'status-badges' ? 'text-[#60a5fa]' : 'text-zinc-200'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
               <span
-                className={`font-display font-bold tracking-tight ${
+                className={`font-display tracking-tight ${
                   mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
                 } ${
-                  themeId === 'status-badges'
-                    ? 'text-[#60a5fa]'
-                    : THEME_CLASSES.studioHalftoneSilverLabel
+                  themeId === 'glow-pills'
+                    ? 'font-semibold text-[#f4f4f5]'
+                    : themeId === 'status-badges'
+                      ? 'font-bold text-[#60a5fa]'
+                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                 }`}
               >
                 Notice Board
               </span>
               <ArrowUpRight
                 className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                  themeId === 'status-badges' ? 'text-[#60a5fa]/70' : 'text-zinc-200'
+                  themeId === 'glow-pills'
+                    ? 'text-[#bfdbfe]/80'
+                    : themeId === 'status-badges'
+                      ? 'text-[#60a5fa]/70'
+                      : 'text-zinc-200'
                 }`}
                 aria-hidden="true"
               />
@@ -386,7 +459,7 @@ export function AdminHeroButtonsSection({
       onNotify(
         `Saved: ${saved.headlineMode === 'counselling-live' ? 'Counselling LIVE' : 'Default'} headline (${
           saved.showHeadlineIiserLogos ? '7 logos ON' : '7 logos OFF'
-        }), ${saved.themeId === 'status-badges' ? 'Status Badges' : 'Classic'} theme & ${
+        }), ${getThemeLabel(saved.themeId)} theme & ${
           getHeroInstitutePngOption(saved.institutePng).label
         }.`
       );
@@ -728,7 +801,7 @@ export function AdminHeroButtonsSection({
           Button Color Theme
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           {THEME_OPTIONS.map((opt) => {
             const isSelected = selectedTheme === opt.id;
             const isLive = initialConfig.themeId === opt.id;
@@ -804,6 +877,24 @@ export function AdminHeroButtonsSection({
                         Blue
                       </span>
                     </>
+                  ) : opt.id === 'glow-pills' ? (
+                    <>
+                      <span className="hero-glow-pill hero-glow-pill--emerald px-2 py-0.5 text-[10px] font-semibold">
+                        Done
+                      </span>
+                      <span className="hero-glow-pill hero-glow-pill--cyan px-2 py-0.5 text-[10px] font-semibold">
+                        Cyan
+                      </span>
+                      <span className="hero-glow-pill hero-glow-pill--violet px-2 py-0.5 text-[10px] font-semibold">
+                        Violet
+                      </span>
+                      <span className="hero-glow-pill hero-glow-pill--rose px-2 py-0.5 text-[10px] font-semibold">
+                        Rose
+                      </span>
+                      <span className="hero-glow-pill hero-glow-pill--blue px-2 py-0.5 text-[10px] font-semibold">
+                        Blue
+                      </span>
+                    </>
                   ) : (
                     <>
                       <span className="px-2 py-1 rounded-[5px] bg-white text-zinc-950 text-[10.5px] font-bold">
@@ -838,7 +929,7 @@ export function AdminHeroButtonsSection({
             <p className="text-xs text-zinc-400">
               Showing <strong className="text-zinc-200">{selectedPngOpt.label}</strong> above the{' '}
               <strong className="text-zinc-200">
-                {selectedTheme === 'status-badges' ? 'Status Badges' : 'Halftone Silver'}
+                {getThemeLabel(selectedTheme)}
               </strong>{' '}
               5-button box.
             </p>
@@ -891,8 +982,7 @@ export function AdminHeroButtonsSection({
                   Button Container &amp; Institute PNG Preview
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5 truncate">
-                  {selectedPngOpt.label} ·{' '}
-                  {selectedTheme === 'status-badges' ? 'Status Badges' : 'Halftone Silver'}
+                  {selectedPngOpt.label} · {getThemeLabel(selectedTheme)}
                 </p>
               </div>
               <button

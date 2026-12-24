@@ -297,6 +297,46 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidResourceButton(btn) {
+      return btn is map
+        && btn.keys().hasAll(['id', 'label', 'note', 'url'])
+        && btn.keys().hasOnly(['id', 'label', 'note', 'url'])
+        && btn.id is string && btn.id.size() >= 1 && btn.id.size() <= 40
+        && btn.label is string && btn.label.size() >= 1 && btn.label.size() <= 60
+        && btn.note is string && btn.note.size() <= 200
+        && isValidHttpsUrl(btn.url);
+    }
+
+    function isValidResourceButtonList(items) {
+      return items is list
+        && items.size() >= 1
+        && items.size() <= 3
+        && isValidResourceButton(items[0])
+        && (items.size() < 2 || isValidResourceButton(items[1]))
+        && (items.size() < 3 || isValidResourceButton(items[2]));
+    }
+
+    function isValidSharedResourceCard(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'design', 'theme', 'audience',
+          'recipientIds', 'buttons', 'createdBy', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'design', 'theme', 'audience',
+          'recipientIds', 'buttons', 'createdBy', 'createdAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.description is string && data.description.size() <= 600
+        && data.design is string && data.design in ['banner', 'compact', 'split', 'toggle']
+        && data.theme is string && data.theme in ['white', 'dark']
+        && data.audience is string && data.audience in ['selected', 'all_users', 'all_subscribers']
+        && isValidStringList(data.recipientIds, 500)
+        && (data.audience != 'selected' || data.recipientIds.size() >= 1)
+        && isValidResourceButtonList(data.buttons)
+        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
     function isValidAnnouncement(data) {
       return data.keys().hasAll(['title', 'body', 'audience', 'published', 'createdBy', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['title', 'body', 'audience', 'published', 'createdBy', 'createdAt', 'updatedAt'])
@@ -460,7 +500,7 @@ service cloud.firestore {
     function isValidHeroButtonsThemeConfig(data) {
       return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos', 'updatedBy', 'updatedAt'])
-        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver']
+        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills']
         && (!('institutePng' in data) || (data.institutePng is string && data.institutePng in ['iisc', 'iiser-tvm', 'iiser-tvm-festive']))
         && (!('headlineMode' in data) || (data.headlineMode is string && data.headlineMode in ['default', 'counselling-live']))
         && (!('showHeadlineIiserLogos' in data) || data.showHeadlineIiserLogos is bool)
@@ -717,6 +757,29 @@ service cloud.firestore {
         && isValidTimestamp(incoming().updatedAt)
         && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'productId', 'externalUrl', 'accessLevel', 'published', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(resourceId);
+    }
+
+    // ---------------------------------------------------------
+    // Shared Resource Cards (II Resource Board; Admin-only create/delete)
+    // ---------------------------------------------------------
+    match /sharedResourceCards/{cardId} {
+      allow get: if isValidId(cardId) && (
+        isAdmin()
+        || (isSignedIn() && existing().audience == 'all_users')
+        || (isSignedIn() && existing().audience == 'all_subscribers' && hasActiveNsicgpSubscription())
+        || (isSignedIn() && request.auth.uid in existing().recipientIds)
+      );
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.audience == 'all_users')
+        || (isSignedIn() && resource.data.audience == 'all_subscribers' && hasActiveNsicgpSubscription())
+        || (isSignedIn() && request.auth.uid in resource.data.recipientIds);
+
+      allow create: if isAdmin()
+        && isValidId(cardId)
+        && isValidSharedResourceCard(incoming())
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(cardId);
     }
 
     // ---------------------------------------------------------
