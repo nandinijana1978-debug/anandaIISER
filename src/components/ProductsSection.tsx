@@ -481,39 +481,38 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
       <div className={THEME_CLASSES.container}>
         {/* Highlighted Section: Plan your 2027 admission */}
         <div className="mb-10 sm:mb-12">
-          <div className="relative overflow-hidden rounded-[28px] p-6 sm:p-8 bg-white text-zinc-950 border border-white/40 shadow-[0_30px_70px_-15px_rgba(255,255,255,0.22),0_10px_30px_rgba(0,0,0,0.5)] group">
-            <div
-              className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-indigo-500/15 blur-3xl pointer-events-none group-hover:bg-indigo-500/25 transition-all duration-700"
-              aria-hidden="true"
-            />
-            <div
-              className="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"
-              aria-hidden="true"
-            />
+          <div className="rounded-[32px] p-[9px] bg-[#E5E6E8] border border-[#D4D6DA] shadow-[inset_0_2px_4px_rgba(255,255,255,0.85),0_22px_50px_-20px_rgba(0,0,0,0.55)]">
+            <div className="relative rounded-[24px] p-5 sm:p-7 bg-white border border-white shadow-[inset_0_1px_0_rgba(255,255,255,1),0_4px_14px_rgba(0,0,0,0.06)]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
+                <div className="space-y-1.5 max-w-2xl">
+                  <span className="font-sans text-[13px] sm:text-[14px] font-semibold tracking-[-0.01em] text-[#A2A5AC] block">
+                    Plan your 2027 admission
+                  </span>
+                  <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#222326] tracking-[-0.03em] flex items-center gap-2.5 flex-wrap">
+                    <span>Know your target marks</span>
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] bg-gradient-to-br from-[#F0ECFB] via-[#E8EDF9] to-[#DCE4F4] border-2 border-white shadow-[0_6px_14px_-4px_rgba(0,0,0,0.22)] rotate-6 shrink-0"
+                    >
+                      <Calculator className="w-4 h-4 text-[#222326]" strokeWidth={2.2} />
+                    </span>
+                  </h3>
+                  <p className="text-sm sm:text-[15px] font-medium text-[#8E929B] leading-relaxed">
+                    Pick any IISER programme and your category to see the target marks, or enter your test marks to estimate your standing across all 13 programmes.
+                  </p>
+                </div>
 
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-2 max-w-2xl">
-                <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-emerald-400 font-semibold block">
-                  Plan your 2027 admission
-                </span>
-                <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  Know your target marks
-                </h3>
-                <p className="text-sm sm:text-[15px] text-zinc-300 leading-relaxed">
-                  Pick any IISER programme and your category to see the target marks, or enter your test marks to estimate your standing across all 13 programmes.
-                </p>
-              </div>
-
-              <div className="shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('rank-predictor')}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-white text-zinc-950 font-display text-sm font-bold tracking-tight shadow-[0_0_30px_rgba(255,255,255,0.2)] hover:bg-zinc-100 hover:shadow-[0_0_40px_rgba(255,255,255,0.35)] transition-all cursor-pointer group/btn"
-                >
-                  <Calculator className="w-4 h-4 text-zinc-800" aria-hidden="true" />
-                  <span>Open Rank Predictor</span>
-                  <ArrowRight className="w-4 h-4 text-zinc-600 group-hover/btn:translate-x-0.5 transition-transform" aria-hidden="true" />
-                </button>
+                <div className="shrink-0 pt-4 border-t border-[#ECEEF1] md:pt-0 md:border-t-0">
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('rank-predictor')}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-2xl bg-[#141416] hover:bg-black text-white font-display text-sm font-bold tracking-tight shadow-[0_10px_22px_-10px_rgba(0,0,0,0.5)] transition-all cursor-pointer group/btn"
+                  >
+                    <Calculator className="w-4 h-4 text-zinc-200" aria-hidden="true" />
+                    <span>Open Rank Predictor</span>
+                    <ArrowRight className="w-4 h-4 text-zinc-400 group-hover/btn:text-white group-hover/btn:translate-x-0.5 transition-all" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>

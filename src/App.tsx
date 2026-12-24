@@ -188,6 +188,12 @@ export default function App() {
       })
       .catch(() => {});
 
+    void loadHeroButtonsThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setHeroButtonsTheme(cfg);
+      })
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
@@ -380,6 +386,9 @@ export default function App() {
               internshipCount={internshipCount}
               snapshotTheme={snapshotTheme}
               heroButtonsTheme={heroButtonsTheme.themeId}
+              heroInstitutePng={heroButtonsTheme.institutePng}
+              heroHeadlineMode={heroButtonsTheme.headlineMode}
+              showHeroIiserLogos={heroButtonsTheme.showHeadlineIiserLogos}
               onOpenCounselling={() => handleNavigatePage('counselling')}
               onOpenCollegeSpace={() => handleNavigatePage('college-space')}
               onOpenInternshipHunt={() => handleNavigatePage('internship-hunt')}
@@ -387,6 +396,7 @@ export default function App() {
               onOpenNoticeBoard={() => handleNavigatePage('notice-board')}
               onOpenOtherVideos={() => setArchiveOpen(true)}
               onOpenRankPredictor={() => handleNavigatePage('rank-predictor')}
+              onOpenSubscription={() => handleNavigatePage('subscription')}
             />
             <ProductsSection onNavigatePage={handleNavigatePage} />
             <PlatformTracksSection onNavigatePage={handleNavigatePage} />

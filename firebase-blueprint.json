@@ -299,6 +299,20 @@
         "themeId", "expiresAt", "backgroundPreset", "customGradientFrom", "customGradientTo",
         "showSantaHat", "showSnowCap", "showGiftBoxes", "showOrnaments", "updatedBy", "updatedAt"
       ]
+    },
+    "HeroButtonsThemeConfig": {
+      "title": "Hero Buttons Theme & Institute PNG Config",
+      "description": "Single public-read config controlling homepage hero 5-button styling and floating institute cutout PNG (doc ID: heroButtonsTheme).",
+      "type": "object",
+      "properties": {
+        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver"] },
+        "institutePng": { "type": "string", "enum": ["iisc", "iiser-tvm", "iiser-tvm-festive"] },
+        "headlineMode": { "type": "string", "enum": ["default", "counselling-live"] },
+        "showHeadlineIiserLogos": { "type": "boolean" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["themeId", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {

@@ -1,24 +1,61 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  Building2,
   Calculator,
   Check,
   Compass,
+  Eye,
   Info,
   LayoutGrid,
+  Monitor,
   RotateCcw,
   Save,
+  Smartphone,
   Sparkles,
+  Type,
+  X,
 } from 'lucide-react';
 import {
   adminSaveHeroButtonsThemeConfig,
+  getHeroInstitutePngOption,
+  HERO_INSTITUTE_PNG_OPTIONS,
+  resolveHeroInstitutePngUrl,
   type HeroButtonsThemeConfig,
   type HeroButtonsThemeId,
+  type HeroHeadlineMode,
+  type HeroInstitutePngId,
 } from '../services/heroButtonsTheme';
+import { INSTITUTES } from '../data/iatxPortalData';
+import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { YouTubeLogo } from './YouTubeIcons';
+
+const ADMIN_IISER_LOGOS = INSTITUTES.filter((inst) => inst.category === 'iiser');
+
+function MiniIiserLogoStrip() {
+  return (
+    <div className="inline-flex flex-nowrap items-center -space-x-1.5 shrink-0" aria-label="7 IISER logos">
+      {ADMIN_IISER_LOGOS.map((inst, idx) => (
+        <span
+          key={inst.id}
+          style={{ zIndex: ADMIN_IISER_LOGOS.length - idx }}
+          className="relative inline-flex items-center justify-center w-6 h-6 rounded-full bg-white ring-[1.5px] ring-[#09090d] overflow-hidden p-0.5 shrink-0"
+        >
+          <img
+            src={inst.logoUrl}
+            alt={inst.shortName}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-contain"
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 interface AdminHeroButtonsSectionProps {
   adminUid: string;
@@ -43,7 +80,7 @@ const THEME_OPTIONS: ThemeOption[] = [
     badge: 'Default / New',
     tagline: 'Dark translucent status badges with rich accent tints',
     description:
-      'Modeled after modern dark status badges: rich emerald, lavender, crimson, and sky blue translucent badges with crisp colored icons, alongside a pure white primary Counselling Help button. Staggered in 2 rows with medium 14px rounded corners.',
+      'Rich emerald, lavender, crimson, and sky blue translucent buttons alongside a pure white primary Counselling Help button in a compact 2-row horizontal rectangular dock.',
     accentColor: 'emerald',
   },
   {
@@ -52,10 +89,235 @@ const THEME_OPTIONS: ThemeOption[] = [
     badge: 'Classic',
     tagline: 'Obsidian halftone silver and studio purple metallic',
     description:
-      'The original obsidian halftone silver and purple metallic button style, restructured into the same 5-button 2-row cluster with white Counselling Help button.',
+      'The original obsidian halftone silver and purple metallic button style, structured into the same 5-button 2-row cluster with white Counselling Help button.',
     accentColor: 'indigo',
   },
 ];
+
+function HeroButtonsDockPreview({
+  themeId,
+  institutePng,
+  mobileMode = false,
+}: {
+  themeId: HeroButtonsThemeId;
+  institutePng: HeroInstitutePngId;
+  mobileMode?: boolean;
+}) {
+  const opt = getHeroInstitutePngOption(institutePng);
+  const url = resolveHeroInstitutePngUrl(institutePng);
+
+  return (
+    <div
+      className={`relative flex flex-col items-center ${
+        mobileMode ? 'w-full max-w-[356px] mx-auto' : 'w-fit max-w-full'
+      }`}
+    >
+      <img
+        src={url}
+        alt={`${opt.label} — ${opt.subtitle}`}
+        referrerPolicy="no-referrer"
+        className={`pointer-events-none select-none relative z-0 max-w-[92%] h-auto drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)] ${
+          mobileMode
+            ? institutePng === 'iiser-tvm'
+              ? 'w-[260px] -mb-5'
+              : institutePng === 'iiser-tvm-festive'
+                ? 'w-[260px] -mb-2'
+                : 'w-[250px] -mb-2'
+            : `${opt.sizeClass} ${opt.overlapClass}`
+        }`}
+      />
+
+      <div
+        className={`relative z-10 rounded-[10px] sm:rounded-[12px] bg-[#0e0f13] border border-white/[0.1] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] max-w-full flex flex-col ${
+          mobileMode ? 'w-full p-1.5 gap-1.5' : 'w-fit p-2 sm:p-2.5 gap-2 sm:gap-2.5'
+        }`}
+      >
+        {/* Row 1: Counselling Help + Rank Predictor */}
+        <div
+          className={
+            mobileMode
+              ? 'grid grid-cols-2 items-stretch gap-1.5 w-full'
+              : 'flex flex-wrap items-center gap-2 sm:gap-2.5'
+          }
+        >
+          <button
+            type="button"
+            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+              mobileMode
+                ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
+                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+            } ${
+              themeId === 'status-badges'
+                ? 'bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)]'
+                : THEME_CLASSES.heroSilverButton
+            }`}
+          >
+            <Check
+              className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
+              strokeWidth={2.8}
+              aria-hidden="true"
+            />
+            <span
+              className={`font-display font-bold text-[#09090B] tracking-tight ${
+                mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+              }`}
+            >
+              Counselling Help
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+              mobileMode
+                ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
+                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+            } ${
+              themeId === 'status-badges'
+                ? 'bg-[#122416] text-[#34d399] border border-[#34d399]/30 shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                : THEME_CLASSES.obsidianHalftoneSilverButton
+            }`}
+          >
+            <Calculator
+              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                themeId === 'status-badges' ? 'text-[#34d399]' : 'text-emerald-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`font-display font-bold tracking-tight ${
+                mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+              } ${
+                themeId === 'status-badges'
+                  ? 'text-[#34d399]'
+                  : THEME_CLASSES.studioHalftoneSilverLabel
+              }`}
+            >
+              Rank Predictor
+            </span>
+          </button>
+        </div>
+
+        {/* Row 2: College Space + Video Guides + Notice Board */}
+        <div
+          className={
+            mobileMode
+              ? 'grid grid-cols-2 items-stretch gap-1.5 w-full'
+              : 'flex flex-wrap items-center gap-2 sm:gap-2.5'
+          }
+        >
+          <button
+            type="button"
+            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+              mobileMode
+                ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
+                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+            } ${
+              themeId === 'status-badges'
+                ? 'bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                : THEME_CLASSES.studioHalftoneSilverButton
+            }`}
+          >
+            <Compass
+              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                themeId === 'status-badges' ? 'text-[#c084fc]' : 'text-zinc-200'
+              }`}
+              aria-hidden="true"
+            />
+            <span
+              className={`font-display font-bold tracking-tight ${
+                mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+              } ${
+                themeId === 'status-badges'
+                  ? 'text-[#c084fc]'
+                  : THEME_CLASSES.studioHalftoneSilverLabel
+              }`}
+            >
+              College Space
+            </span>
+            <ArrowRight
+              className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                themeId === 'status-badges' ? 'text-[#c084fc]/70' : 'text-zinc-200'
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+              mobileMode
+                ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
+                : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+            } ${
+              themeId === 'status-badges'
+                ? 'bg-[#261318] text-[#f87171] border border-[#f87171]/30 shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                : THEME_CLASSES.obsidianHalftoneSilverButton
+            }`}
+          >
+            <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+            <span
+              className={`font-display font-bold tracking-tight ${
+                mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+              } ${
+                themeId === 'status-badges'
+                  ? 'text-[#f87171]'
+                  : THEME_CLASSES.studioHalftoneSilverLabel
+              }`}
+            >
+              Video Guides
+            </span>
+          </button>
+
+          <div className={mobileMode ? 'relative col-span-2 w-full' : 'relative'}>
+            <button
+              type="button"
+              className={`group inline-flex items-center justify-center rounded-[6px] cursor-default select-none whitespace-nowrap ${
+                mobileMode
+                  ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
+                  : 'gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
+              } ${
+                themeId === 'status-badges'
+                  ? 'bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                  : THEME_CLASSES.obsidianHalftoneSilverButton
+              }`}
+            >
+              <Bell
+                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                  themeId === 'status-badges' ? 'text-[#60a5fa]' : 'text-zinc-200'
+                }`}
+                aria-hidden="true"
+              />
+              <span
+                className={`font-display font-bold tracking-tight ${
+                  mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
+                } ${
+                  themeId === 'status-badges'
+                    ? 'text-[#60a5fa]'
+                    : THEME_CLASSES.studioHalftoneSilverLabel
+                }`}
+              >
+                Notice Board
+              </span>
+              <ArrowUpRight
+                className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                  themeId === 'status-badges' ? 'text-[#60a5fa]/70' : 'text-zinc-200'
+                }`}
+                aria-hidden="true"
+              />
+            </button>
+            <span
+              aria-hidden="true"
+              className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#0e0f13,0_2px_8px_rgba(239,68,68,0.7)] pointer-events-none"
+            >
+              3
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function AdminHeroButtonsSection({
   adminUid,
@@ -63,25 +325,96 @@ export function AdminHeroButtonsSection({
   onConfigSaved,
   onNotify,
 }: AdminHeroButtonsSectionProps) {
+  const initialInstitute: HeroInstitutePngId = initialConfig.institutePng || 'iisc';
+  const initialHeadline: HeroHeadlineMode = initialConfig.headlineMode || 'default';
+  const initialShowLogos: boolean =
+    typeof initialConfig.showHeadlineIiserLogos === 'boolean'
+      ? initialConfig.showHeadlineIiserLogos
+      : true;
+  const { config: nsicgpConfig } = useNsicgpConfig();
+
   const [selectedTheme, setSelectedTheme] = useState<HeroButtonsThemeId>(
     initialConfig.themeId || 'status-badges'
   );
+  const [selectedInstitutePng, setSelectedInstitutePng] =
+    useState<HeroInstitutePngId>(initialInstitute);
+  const [selectedHeadlineMode, setSelectedHeadlineMode] =
+    useState<HeroHeadlineMode>(initialHeadline);
+  const [selectedShowLogos, setSelectedShowLogos] = useState<boolean>(initialShowLogos);
   const [saving, setSaving] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMobile, setPreviewMobile] = useState(false);
+
+  // Sync draft state when loaded config refreshes from Firestore
+  useEffect(() => {
+    setSelectedTheme(initialConfig.themeId || 'status-badges');
+    setSelectedInstitutePng(initialConfig.institutePng || 'iisc');
+    setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
+    setSelectedShowLogos(
+      typeof initialConfig.showHeadlineIiserLogos === 'boolean'
+        ? initialConfig.showHeadlineIiserLogos
+        : true
+    );
+  }, [
+    initialConfig.themeId,
+    initialConfig.institutePng,
+    initialConfig.headlineMode,
+    initialConfig.showHeadlineIiserLogos,
+  ]);
+
+  // Allow closing preview modal with Escape
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [previewOpen]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const saved = await adminSaveHeroButtonsThemeConfig(adminUid, selectedTheme);
+      const saved = await adminSaveHeroButtonsThemeConfig(
+        adminUid,
+        selectedTheme,
+        selectedInstitutePng,
+        selectedHeadlineMode,
+        selectedShowLogos
+      );
       onConfigSaved(saved);
-      onNotify('Hero buttons theme saved successfully.');
+      onNotify(
+        `Saved: ${saved.headlineMode === 'counselling-live' ? 'Counselling LIVE' : 'Default'} headline (${
+          saved.showHeadlineIiserLogos ? '7 logos ON' : '7 logos OFF'
+        }), ${saved.themeId === 'status-badges' ? 'Status Badges' : 'Classic'} theme & ${
+          getHeroInstitutePngOption(saved.institutePng).label
+        }.`
+      );
     } catch {
-      onNotify('Hero buttons theme preference cached locally.');
+      onNotify('Hero buttons settings cached locally.');
     } finally {
       setSaving(false);
     }
   };
 
-  const isDirty = selectedTheme !== initialConfig.themeId;
+  const handleReset = () => {
+    setSelectedTheme(initialConfig.themeId || 'status-badges');
+    setSelectedInstitutePng(initialConfig.institutePng || 'iisc');
+    setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
+    setSelectedShowLogos(initialShowLogos);
+  };
+
+  const isDirty =
+    selectedTheme !== initialConfig.themeId ||
+    selectedInstitutePng !== initialInstitute ||
+    selectedHeadlineMode !== initialHeadline ||
+    selectedShowLogos !== initialShowLogos;
+
+  const selectedPngOpt = getHeroInstitutePngOption(selectedInstitutePng);
+  const priceDropPreview =
+    nsicgpConfig.discountPercent > 0
+      ? `-${nsicgpConfig.discountPercent}% price drop`
+      : 'Price Drop';
 
   return (
     <div className="space-y-6">
@@ -93,19 +426,28 @@ export function AdminHeroButtonsSection({
             <span>Homepage Hero CTA Customization</span>
           </div>
           <h2 className="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Hero Buttons Theme &amp; Stacking
+            Hero Buttons &amp; Institute Cutout PNG
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Control which visual styling to display on the 5 homepage hero buttons. Both options use the new 2-row staggered cluster layout with medium rounded corners.
+            Choose which button theme and floating institute cutout PNG appear on the homepage 5-button box. Preview in a popup before saving.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="px-3.5 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.16] text-xs font-semibold text-white transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <Eye className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+            <span>Preview Container</span>
+          </button>
+
           {isDirty && (
             <button
               type="button"
-              onClick={() => setSelectedTheme(initialConfig.themeId)}
-              className="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-medium text-zinc-300 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+              onClick={handleReset}
+              className="px-3 py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-medium text-zinc-300 transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -116,41 +458,226 @@ export function AdminHeroButtonsSection({
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-display text-xs sm:text-sm font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] inline-flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-display text-xs sm:text-sm font-bold transition-all shadow-[0_0_20px_rgba(16,185,129,0.3)] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
           >
             <Save className="w-4 h-4" aria-hidden="true" />
-            <span>{saving ? 'Saving...' : 'Save Theme Preference'}</span>
+            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
           </button>
         </div>
       </div>
 
-      {/* Theme Choice Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        {THEME_OPTIONS.map((opt) => {
-          const isSelected = selectedTheme === opt.id;
-          const isLive = initialConfig.themeId === opt.id;
-
-          return (
-            <div
-              key={opt.id}
-              onClick={() => setSelectedTheme(opt.id)}
-              className={`relative rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
-                isSelected
-                  ? 'bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border-emerald-400/50 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.12)]'
-                  : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
+      {/* Homepage Headline Text Selector */}
+      <div className="space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Type className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+              Homepage Headline Text
+            </h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={selectedShowLogos}
+              onClick={() => setSelectedShowLogos((prev) => !prev)}
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
+                selectedShowLogos
+                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                  : 'bg-white/[0.05] border-white/[0.12] text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              <div className="space-y-3">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  selectedShowLogos ? 'bg-emerald-400' : 'bg-zinc-500'
+                }`}
+              />
+              <span>7 IISER Logos: {selectedShowLogos ? 'ON' : 'OFF'}</span>
+            </button>
+            <span className="text-[11px] font-mono text-zinc-400">
+              Selected:{' '}
+              <strong className="text-zinc-200">
+                {selectedHeadlineMode === 'counselling-live'
+                  ? 'Counselling Help is LIVE'
+                  : 'Default Headline'}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          {/* Option 1: Default Headline */}
+          <div
+            onClick={() => setSelectedHeadlineMode('default')}
+            className={`relative rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
+              selectedHeadlineMode === 'default'
+                ? 'bg-gradient-to-br from-emerald-950/30 via-zinc-900/85 to-zinc-950 border-emerald-400/50 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.3),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold tracking-wide uppercase ${
+                    selectedHeadlineMode === 'default'
+                      ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/35'
+                      : 'bg-white/[0.06] text-zinc-400 border border-white/[0.08]'
+                  }`}
+                >
+                  Default
+                </span>
+                {initialHeadline === 'default' && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white text-zinc-950">
+                    Active on Site
+                  </span>
+                )}
+              </div>
+              <div
+                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                  selectedHeadlineMode === 'default'
+                    ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
+                    : 'border-white/30 bg-transparent'
+                }`}
+              >
+                {selectedHeadlineMode === 'default' && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#09090d] border border-white/[0.07] p-4 space-y-1.5">
+              <p className="font-display text-lg font-bold tracking-tight text-white leading-tight">
+                From IAT/NEST to college life,
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="font-display text-lg font-bold tracking-tight text-zinc-500 leading-tight">
+                  one student hub.
+                </p>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[#09090B] font-display text-[11px] font-bold leading-none whitespace-nowrap">
+                  <span>Open Rank Predictor</span>
+                  <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                </span>
+              </div>
+              {selectedShowLogos && (
+                <div className="flex items-center gap-2 pt-1">
+                  <MiniIiserLogoStrip />
+                  <span className="font-mono text-[10px] text-zinc-400">All 7 IISERs</span>
+                </div>
+              )}
+            </div>
+
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Standard evergreen homepage headline with a highlighted white Open Rank Predictor button and compact 7 IISER logos row below.
+            </p>
+          </div>
+
+          {/* Option 2: IAT 2027 Admission Counselling Help is LIVE */}
+          <div
+            onClick={() => setSelectedHeadlineMode('counselling-live')}
+            className={`relative rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
+              selectedHeadlineMode === 'counselling-live'
+                ? 'bg-gradient-to-br from-emerald-950/30 via-zinc-900/85 to-zinc-950 border-emerald-400/50 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.3),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold tracking-wide uppercase ${
+                    selectedHeadlineMode === 'counselling-live'
+                      ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/35'
+                      : 'bg-white/[0.06] text-zinc-400 border border-white/[0.08]'
+                  }`}
+                >
+                  Live Campaign
+                </span>
+                {initialHeadline === 'counselling-live' && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white text-zinc-950">
+                    Active on Site
+                  </span>
+                )}
+              </div>
+              <div
+                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                  selectedHeadlineMode === 'counselling-live'
+                    ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
+                    : 'border-white/30 bg-transparent'
+                }`}
+              >
+                {selectedHeadlineMode === 'counselling-live' && (
+                  <Check className="w-3.5 h-3.5 stroke-[3]" />
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-[#09090d] border border-white/[0.07] p-4 space-y-1.5">
+              <p className="font-display text-lg font-bold tracking-tight text-white leading-tight">
+                IAT 2027 Admission
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-display text-base sm:text-lg font-bold tracking-tight text-zinc-400 leading-tight">
+                  Counselling Help is <span className="text-emerald-400">LIVE</span>
+                </span>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[10.5px] font-bold leading-none whitespace-nowrap">
+                  {priceDropPreview}
+                </span>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white text-[#09090B] font-display text-[11px] font-bold leading-none whitespace-nowrap">
+                  <span>Go to Subscription</span>
+                  <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                </span>
+              </div>
+              {selectedShowLogos && (
+                <div className="flex items-center gap-2 pt-1">
+                  <MiniIiserLogoStrip />
+                  <span className="font-mono text-[10px] text-zinc-400">All 7 IISERs</span>
+                </div>
+              )}
+            </div>
+
+            <p className="text-xs text-zinc-400 leading-relaxed">
+              Shows the green price-drop tag (pulls your live % from NSICGP Pricing) and a highlighted white button linking to the Subscription page.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Institute Cutout PNG Selector */}
+      <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-blue-400 shrink-0" aria-hidden="true" />
+            <h3 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+              Floating Institute Cutout PNG
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono text-zinc-400">
+            Selected: <strong className="text-zinc-200">{selectedPngOpt.label}</strong>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {HERO_INSTITUTE_PNG_OPTIONS.map((opt) => {
+            const isSelected = selectedInstitutePng === opt.id;
+            const isLive = initialInstitute === opt.id;
+
+            return (
+              <div
+                key={opt.id}
+                onClick={() => setSelectedInstitutePng(opt.id)}
+                className={`relative rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
+                  isSelected
+                    ? 'bg-gradient-to-br from-blue-950/35 via-zinc-900/85 to-zinc-950 border-blue-400/50 shadow-[0_12px_32px_-12px_rgba(59,130,246,0.32),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold tracking-wide uppercase ${
                         isSelected
-                          ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                          ? 'bg-blue-400/20 text-blue-300 border border-blue-400/35'
                           : 'bg-white/[0.06] text-zinc-400 border border-white/[0.08]'
                       }`}
                     >
-                      {opt.badge}
+                      {opt.isDefault ? 'Default' : 'Alternate'}
                     </span>
                     {isLive && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white text-zinc-950">
@@ -162,7 +689,7 @@ export function AdminHeroButtonsSection({
                   <div
                     className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                       isSelected
-                        ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
+                        ? 'border-blue-400 bg-blue-400 text-zinc-950'
                         : 'border-white/30 bg-transparent'
                     }`}
                   >
@@ -170,60 +697,137 @@ export function AdminHeroButtonsSection({
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <h3 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
-                    {opt.name}
-                  </h3>
-                  <p className="text-xs text-zinc-300 font-medium">{opt.tagline}</p>
+                {/* Cutout Thumbnail Preview */}
+                <div className="h-[132px] sm:h-[148px] rounded-xl bg-[#09090d] border border-white/[0.07] flex items-end justify-center px-3 pt-3 overflow-hidden">
+                  <img
+                    src={resolveHeroInstitutePngUrl(opt.id)}
+                    alt={`${opt.label} — ${opt.subtitle}`}
+                    referrerPolicy="no-referrer"
+                    className="max-h-full w-auto object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.75)]"
+                  />
                 </div>
 
-                <p className="text-xs text-zinc-400 leading-relaxed">{opt.description}</p>
+                <div className="space-y-1">
+                  <h4 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+                    {opt.label}
+                  </h4>
+                  <p className="text-xs text-zinc-300 font-medium">{opt.subtitle}</p>
+                  <p className="text-xs text-zinc-400 leading-relaxed pt-0.5">
+                    {opt.description}
+                  </p>
+                </div>
               </div>
-
-              {/* Mini Preview Chip Strip */}
-              <div className="pt-3 border-t border-white/[0.08] flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10.5px] font-mono text-zinc-500 mr-1">Preview:</span>
-                {opt.id === 'status-badges' ? (
-                  <>
-                    <span className="px-2 py-1 rounded-lg bg-white text-zinc-950 text-[10.5px] font-bold">
-                      White
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#122416] text-[#34d399] border border-[#34d399]/30 text-[10.5px] font-bold">
-                      Emerald
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 text-[10.5px] font-bold">
-                      Purple
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#261318] text-[#f87171] border border-[#f87171]/30 text-[10.5px] font-bold">
-                      Red
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 text-[10.5px] font-bold">
-                      Blue
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="px-2 py-1 rounded-lg bg-white text-zinc-950 text-[10.5px] font-bold">
-                      White
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#18181b] text-zinc-200 border border-white/20 text-[10.5px] font-bold">
-                      Obsidian
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#2e1065]/40 text-purple-200 border border-purple-400/30 text-[10.5px] font-bold">
-                      Purple Studio
-                    </span>
-                    <span className="px-2 py-1 rounded-lg bg-[#18181b] text-zinc-200 border border-white/20 text-[10.5px] font-bold">
-                      Halftone
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
 
-      {/* Full Live Preview Box */}
+      {/* Button Theme Choice Cards */}
+      <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+        <h3 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+          Button Color Theme
+        </h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+          {THEME_OPTIONS.map((opt) => {
+            const isSelected = selectedTheme === opt.id;
+            const isLive = initialConfig.themeId === opt.id;
+
+            return (
+              <div
+                key={opt.id}
+                onClick={() => setSelectedTheme(opt.id)}
+                className={`relative rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
+                  isSelected
+                    ? 'bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border-emerald-400/50 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-mono font-bold tracking-wide uppercase ${
+                          isSelected
+                            ? 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/30'
+                            : 'bg-white/[0.06] text-zinc-400 border border-white/[0.08]'
+                        }`}
+                      >
+                        {opt.badge}
+                      </span>
+                      {isLive && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-white text-zinc-950">
+                          Active on Site
+                        </span>
+                      )}
+                    </div>
+
+                    <div
+                      className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                        isSelected
+                          ? 'border-emerald-400 bg-emerald-400 text-zinc-950'
+                          : 'border-white/30 bg-transparent'
+                      }`}
+                    >
+                      {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+                      {opt.name}
+                    </h4>
+                    <p className="text-xs text-zinc-300 font-medium">{opt.tagline}</p>
+                  </div>
+
+                  <p className="text-xs text-zinc-400 leading-relaxed">{opt.description}</p>
+                </div>
+
+                {/* Mini Preview Chip Strip */}
+                <div className="pt-3 border-t border-white/[0.08] flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10.5px] font-mono text-zinc-500 mr-1">Preview:</span>
+                  {opt.id === 'status-badges' ? (
+                    <>
+                      <span className="px-2 py-1 rounded-[5px] bg-white text-zinc-950 text-[10.5px] font-bold">
+                        White
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 text-[10.5px] font-bold">
+                        Emerald
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 text-[10.5px] font-bold">
+                        Purple
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 text-[10.5px] font-bold">
+                        Red
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 text-[10.5px] font-bold">
+                        Blue
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="px-2 py-1 rounded-[5px] bg-white text-zinc-950 text-[10.5px] font-bold">
+                        White
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#18181b] text-zinc-200 border border-white/20 text-[10.5px] font-bold">
+                        Obsidian
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#2e1065]/40 text-purple-200 border border-purple-400/30 text-[10.5px] font-bold">
+                        Purple Studio
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#18181b] text-zinc-200 border border-white/20 text-[10.5px] font-bold">
+                        Halftone
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Inline Live Preview Box */}
       <div className="cs-card-obsidian p-5 sm:p-7 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
           <div className="space-y-0.5">
@@ -232,183 +836,161 @@ export function AdminHeroButtonsSection({
               <span>Interactive Live Preview</span>
             </h3>
             <p className="text-xs text-zinc-400">
-              Exact appearance of the 5 stacked buttons on the homepage hero under the selected{' '}
+              Showing <strong className="text-zinc-200">{selectedPngOpt.label}</strong> above the{' '}
               <strong className="text-zinc-200">
                 {selectedTheme === 'status-badges' ? 'Status Badges' : 'Halftone Silver'}
               </strong>{' '}
-              theme.
+              5-button box.
             </p>
           </div>
-          <span className="text-[11px] font-mono text-zinc-400 bg-white/[0.04] px-2.5 py-1 rounded-md border border-white/[0.08]">
-            Variable Widths · 14px Medium Radius
-          </span>
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11.5px] font-medium text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <Eye className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+            <span>Open Preview Popup</span>
+          </button>
         </div>
 
-        {/* Live Buttons Dock Rendered in Selected Theme */}
-        <div className="p-6 sm:p-8 rounded-2xl bg-[#08080b] border border-white/[0.08] flex items-center justify-start">
-          <div className="w-full max-w-xl space-y-3">
-            <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-widest block">
-              Hero CTA Section Preview
-            </span>
-
-            {/* The 5 Stacked Buttons */}
-            <div className="p-2 sm:p-2.5 rounded-[22px] bg-white/[0.02] border border-white/[0.08] shadow-[0_18px_40px_-22px_rgba(0,0,0,0.9)] max-w-fit flex flex-col gap-2 sm:gap-2.5">
-              {/* Row 1: 2 buttons (Counselling Help + Rank Predictor) */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                {/* 1. Counselling Help (Always White) */}
-                <button
-                  type="button"
-                  className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap ${
-                    selectedTheme === 'status-badges'
-                      ? 'bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100'
-                      : `${THEME_CLASSES.heroSilverButton} h-[38px] sm:h-[42px]`
-                  }`}
-                >
-                  <Check
-                    className="w-3.5 h-3.5 text-emerald-700 shrink-0"
-                    strokeWidth={2.8}
-                    aria-hidden="true"
-                  />
-                  <span className="font-display text-[12.5px] sm:text-[13.5px] font-bold text-[#09090B] tracking-tight">
-                    Counselling Help
-                  </span>
-                </button>
-
-                {/* 2. Rank Predictor */}
-                <button
-                  type="button"
-                  className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap ${
-                    selectedTheme === 'status-badges'
-                      ? 'bg-[#122416]/90 text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                      : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
-                  }`}
-                >
-                  <Calculator
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      selectedTheme === 'status-badges' ? 'text-[#34d399]' : 'text-emerald-400'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
-                      selectedTheme === 'status-badges'
-                        ? 'text-[#34d399]'
-                        : THEME_CLASSES.studioHalftoneSilverLabel
-                    }`}
-                  >
-                    Rank Predictor
-                  </span>
-                </button>
-              </div>
-
-              {/* Row 2: 3 buttons (College Space + Video Guides + Notice Board) */}
-              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                {/* 3. College Space */}
-                <button
-                  type="button"
-                  className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap ${
-                    selectedTheme === 'status-badges'
-                      ? 'bg-[#1b152e]/90 text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                      : `${THEME_CLASSES.studioHalftoneSilverButton} h-[38px] sm:h-[42px]`
-                  }`}
-                >
-                  <Compass
-                    className={`w-3.5 h-3.5 shrink-0 ${
-                      selectedTheme === 'status-badges' ? 'text-[#c084fc]' : 'text-zinc-200'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span
-                    className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
-                      selectedTheme === 'status-badges'
-                        ? 'text-[#c084fc]'
-                        : THEME_CLASSES.studioHalftoneSilverLabel
-                    }`}
-                  >
-                    College Space
-                  </span>
-                  <ArrowRight
-                    className={`w-3 h-3 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
-                      selectedTheme === 'status-badges' ? 'text-[#c084fc]/70' : 'text-zinc-200'
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                {/* 4. Video Guides with YouTube Logo */}
-                <button
-                  type="button"
-                  className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap ${
-                    selectedTheme === 'status-badges'
-                      ? 'bg-[#261318]/90 text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                      : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
-                  }`}
-                >
-                  <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
-                  <span
-                    className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
-                      selectedTheme === 'status-badges'
-                        ? 'text-[#f87171]'
-                        : THEME_CLASSES.studioHalftoneSilverLabel
-                    }`}
-                  >
-                    Video Guides
-                  </span>
-                </button>
-
-                {/* 5. Notice Board with Red Dot Notification Counter */}
-                <div className="relative">
-                  <button
-                    type="button"
-                    className={`group inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl cursor-pointer transition-all duration-200 select-none whitespace-nowrap ${
-                      selectedTheme === 'status-badges'
-                        ? 'bg-[#101c33]/90 text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                        : `${THEME_CLASSES.obsidianHalftoneSilverButton} h-[38px] sm:h-[42px]`
-                    }`}
-                  >
-                    <Bell
-                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
-                        selectedTheme === 'status-badges' ? 'text-[#60a5fa]' : 'text-zinc-200'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`font-display text-[12.5px] sm:text-[13.5px] font-bold tracking-tight ${
-                        selectedTheme === 'status-badges'
-                          ? 'text-[#60a5fa]'
-                          : THEME_CLASSES.studioHalftoneSilverLabel
-                      }`}
-                    >
-                      Notice Board
-                    </span>
-                    <ArrowUpRight
-                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                        selectedTheme === 'status-badges' ? 'text-[#60a5fa]/70' : 'text-zinc-200'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  {/* Red Dot Notification Counter Badge */}
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.7)] pointer-events-none"
-                  >
-                    3
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div className="p-5 sm:p-8 rounded-2xl bg-[#08080b] border border-white/[0.08] flex items-center justify-center sm:justify-start overflow-x-auto">
+          <HeroButtonsDockPreview
+            themeId={selectedTheme}
+            institutePng={selectedInstitutePng}
+          />
         </div>
 
         <div className="flex items-start gap-2.5 text-xs text-zinc-400 bg-white/[0.03] p-3 rounded-xl border border-white/[0.06]">
           <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
           <p>
-            The selected theme is saved in the site configuration document and will be applied instantly to all visitors on the homepage hero section.
+            Both the button theme and selected institute cutout PNG are saved to Firestore and stay active for all visitors until you change and save them again.
           </p>
         </div>
       </div>
+
+      {/* Preview Popup Modal */}
+      {previewOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="hero-preview-modal-title"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm"
+          onClick={() => setPreviewOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#101015] border border-white/[0.12] shadow-[0_32px_80px_-20px_rgba(0,0,0,0.95)] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/[0.08]">
+              <div className="min-w-0">
+                <h3
+                  id="hero-preview-modal-title"
+                  className="font-display text-base sm:text-lg font-bold text-white truncate"
+                >
+                  Button Container &amp; Institute PNG Preview
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5 truncate">
+                  {selectedPngOpt.label} ·{' '}
+                  {selectedTheme === 'status-badges' ? 'Status Badges' : 'Halftone Silver'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewOpen(false)}
+                aria-label="Close preview popup"
+                className="w-9 h-9 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/[0.1] flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Controls: PNG Switch + Viewport Switch */}
+            <div className="px-5 py-3 bg-white/[0.02] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {HERO_INSTITUTE_PNG_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSelectedInstitutePng(opt.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                      selectedInstitutePng === opt.id
+                        ? 'bg-blue-500 text-white'
+                        : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1] border border-white/[0.08]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewMobile(false)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    !previewMobile
+                      ? 'bg-white text-zinc-950 font-semibold'
+                      : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Monitor className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Desktop</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewMobile(true)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    previewMobile
+                      ? 'bg-white text-zinc-950 font-semibold'
+                      : 'bg-white/[0.05] text-zinc-300 hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Mobile</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Stage */}
+            <div className="px-4 py-8 sm:px-8 sm:py-10 bg-[#09090B] flex items-center justify-center overflow-x-auto">
+              <HeroButtonsDockPreview
+                themeId={selectedTheme}
+                institutePng={selectedInstitutePng}
+                mobileMode={previewMobile}
+              />
+            </div>
+
+            {/* Modal Footer */}
+            <div className="px-5 py-4 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs text-zinc-400">
+                {isDirty ? 'Unsaved changes selected.' : 'Matches the live homepage.'}
+              </p>
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.12] text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleSave();
+                    setPreviewOpen(false);
+                  }}
+                  disabled={saving}
+                  className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-display text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{saving ? 'Saving...' : 'Save & Apply'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

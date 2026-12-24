@@ -459,8 +459,11 @@ service cloud.firestore {
 
     function isValidHeroButtonsThemeConfig(data) {
       return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['themeId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos', 'updatedBy', 'updatedAt'])
         && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver']
+        && (!('institutePng' in data) || (data.institutePng is string && data.institutePng in ['iisc', 'iiser-tvm', 'iiser-tvm-festive']))
+        && (!('headlineMode' in data) || (data.headlineMode is string && data.headlineMode in ['default', 'counselling-live']))
+        && (!('showHeadlineIiserLogos' in data) || data.showHeadlineIiserLogos is bool)
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
