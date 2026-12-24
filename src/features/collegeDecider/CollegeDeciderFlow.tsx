@@ -195,9 +195,9 @@ export function CollegeDeciderFlow({
     }
   }, [uid, isEligible, session]);
 
-  // Scroll page back to top smoothly when step or stage changes
+  // Scroll page back to top when step or stage changes
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }, [stage, modeAStep, modeBStep, pdfPreview]);
 
   // Clean up blob URLs on change / unmount
@@ -469,23 +469,30 @@ export function CollegeDeciderFlow({
     void trackEvent('college_decider_helpful', { response: choice, mode: session.mode });
   };
 
+  const isQuizStage =
+    !pdfPreview &&
+    (stage === 'confirm_session' ||
+      stage === 'mode_a_quiz' ||
+      stage === 'privacy_gate' ||
+      stage === 'mode_b_quiz');
+
   const topNavBar = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => onNavigatePage('home')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap"
         >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Back to Home</span>
         </button>
         <button
           type="button"
           onClick={() => onNavigatePage('rank-predictor')}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap"
         >
-          <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Back to Rank Predictor</span>
         </button>
       </div>
@@ -496,17 +503,25 @@ export function CollegeDeciderFlow({
             <button
               type="button"
               onClick={() => setPdfPreview(null)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-xs font-semibold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Results</span>
+            </button>
+          ) : isQuizStage ? (
+            <button
+              type="button"
+              onClick={() => setStage('mode_picker')}
+              className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
+            >
+              Change Mode
             </button>
           ) : (
             stage === 'results' && (
               <button
                 type="button"
                 onClick={() => setStage('mode_picker')}
-                className="px-4 py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] cursor-pointer"
+                className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
               >
                 Switch Mode
               </button>
@@ -619,7 +634,7 @@ export function CollegeDeciderFlow({
     };
 
     const chipClass = (active: boolean) =>
-      `px-4 sm:px-5 py-3 min-h-[48px] rounded-2xl text-base sm:text-lg font-semibold transition-colors cursor-pointer text-left ${
+      `px-3.5 sm:px-4 py-2 sm:py-2.5 min-h-[40px] sm:min-h-[42px] rounded-xl text-sm sm:text-[15px] font-semibold leading-snug transition-colors cursor-pointer text-left ${
         active
           ? 'bg-[#0F171E] text-white'
           : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA] hover:border-zinc-400'
@@ -651,8 +666,8 @@ export function CollegeDeciderFlow({
         onSkip = null;
         onNone = null;
         body = (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-3">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => handleModeAUpdate('hasClass12Maths', 'yes')}
@@ -682,7 +697,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {TAG_LABELS.map((t) => (
               <button
                 key={t.key}
@@ -704,7 +719,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {TAG_LABELS.map((t) => {
               const selected = session.modeA.secondarySubjects.includes(t.key);
               return (
@@ -741,7 +756,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'bs_ms', label: '5-yr BS-MS' },
@@ -770,8 +785,8 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2.5">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               {(
                 [
                   { id: 'first_priority', label: 'Economics is my first priority' },
@@ -804,7 +819,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'yes_prefer', label: 'Prefer CDS / Data' },
@@ -833,8 +848,8 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="space-y-3">
-            <div className="flex flex-wrap gap-2.5">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               {(
                 [
                   { id: 'take_btech_any', label: 'Still take Bhopal B.Tech' },
@@ -863,9 +878,9 @@ export function CollegeDeciderFlow({
         questionTitle = 'Your Name & Expected Marks out of 240 (Before Exam)';
         onNone = null;
         body = (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="space-y-1.5">
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
                 <label className="block text-xs font-semibold text-zinc-700">
                   Student Name (printed big on PDF report)
                 </label>
@@ -875,11 +890,11 @@ export function CollegeDeciderFlow({
                   value={session.modeB.studentName}
                   onChange={(e) => handleModeBUpdate('studentName', e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-semibold text-[#0F171E]"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E]"
                 />
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label className="block text-xs font-semibold text-zinc-700">
                   Expected Marks out of 240 (Optional)
                 </label>
@@ -891,17 +906,17 @@ export function CollegeDeciderFlow({
                   value={session.modeA.expectedMarksBeforeExam}
                   onChange={(e) => handleModeAUpdate('expectedMarksBeforeExam', e.target.value)}
                   placeholder="e.g. 155"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-lg font-bold text-[#0F171E] tabular-nums"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-base font-bold text-[#0F171E] tabular-nums"
                 />
               </div>
             </div>
 
             {expRankPreview && (
-              <div className="rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 py-3 text-xs sm:text-sm text-[#0F171E]">
+              <div className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 py-2.5 text-xs sm:text-sm text-[#0F171E]">
                 Website preview CRL range at {parsedExpMarks}/240:{' '}
                 <strong className="font-bold">{expRankPreview.estimateText}</strong>
                 <span className="block text-[11px] text-zinc-500 mt-0.5">
-                  Note: Downloadable PDF shows &ldquo;Expected marks as reported by student&rdquo; only — no expected rank is printed on the report card.
+                  Downloadable PDF shows &ldquo;Expected marks as reported by student&rdquo; only — no expected rank is printed.
                 </span>
               </div>
             )}
@@ -916,7 +931,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'research_phd', label: 'Research & PhD' },
@@ -945,7 +960,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'love', label: 'Love coding' },
@@ -974,7 +989,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'legacy', label: 'Old research campus' },
@@ -1003,7 +1018,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'North', label: 'North India' },
@@ -1034,21 +1049,21 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <input
               type="text"
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value)}
               placeholder="Search your state or UT..."
-              className="w-full max-w-sm min-h-[46px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
+              className="w-full sm:max-w-sm min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
             />
-            <div className="flex flex-wrap gap-2 max-h-[195px] overflow-y-auto pr-1">
+            <div className="flex flex-wrap gap-1.5 max-h-[165px] sm:max-h-[205px] overflow-y-auto pr-1">
               {filteredStates.map((st) => (
                 <button
                   key={st.name}
                   type="button"
                   onClick={() => handleModeAUpdate('homeState', st.name)}
-                  className={`px-4 py-2 min-h-[44px] rounded-2xl text-sm sm:text-base font-semibold cursor-pointer transition-colors ${
+                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
                     session.modeA.homeState === st.name
                       ? 'bg-[#0F171E] text-white'
                       : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA] hover:border-zinc-400'
@@ -1058,7 +1073,7 @@ export function CollegeDeciderFlow({
                 </button>
               ))}
             </div>
-            <p className="text-xs text-zinc-500">
+            <p className="text-[11px] sm:text-xs text-zinc-500">
               Used only for travel proximity fit. Living in a state gives no admission advantage.
             </p>
           </div>
@@ -1072,7 +1087,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'same_state', label: 'Same state' },
@@ -1100,7 +1115,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'cool_winter', label: 'Cool winters' },
@@ -1129,7 +1144,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {[
               { v: 1, label: '1 · Not important' },
               { v: 2, label: '2 · Slightly' },
@@ -1157,7 +1172,7 @@ export function CollegeDeciderFlow({
           goNext();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
             {(
               [
                 { id: 'settled', label: 'Settled legacy' },
@@ -1186,7 +1201,7 @@ export function CollegeDeciderFlow({
           void handleFinishModeA();
         };
         body = (
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             {(['Branch', 'Institute', 'Home', 'Equal'] as MattersMoreOption[]).map((opt) => (
               <button
                 key={opt}
@@ -1203,72 +1218,76 @@ export function CollegeDeciderFlow({
     }
 
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-            <span>
-              Question {q + 1} of {TOTAL_MODE_A_STEPS}
-            </span>
-            <span className="tabular-nums">{progressPct}%</span>
+      <div className="flex flex-col flex-1 min-h-0 gap-3.5 sm:gap-4">
+        <div className="shrink-0 space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>
+                Mode A · Question {q + 1} of {TOTAL_MODE_A_STEPS}
+              </span>
+              <span className="tabular-nums">{progressPct}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 rounded-full bg-[#ECEEF1] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
+
+          <h2 className="font-display text-lg sm:text-[22px] font-bold text-[#0F171E] leading-snug">
+            {questionTitle}
+          </h2>
         </div>
 
-        <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E] leading-snug">
-          {questionTitle}
-        </h2>
+        <div className="flex-1 min-h-0 md:overflow-y-auto md:pr-1">{body}</div>
 
-        <div>{body}</div>
+        <div className="shrink-0 pt-3 border-t border-[#ECEEF1] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          {(onNone || onSkip) && (
+            <div className="flex flex-wrap items-center gap-1.5 sm:order-2">
+              {onNone && (
+                <button
+                  type="button"
+                  onClick={onNone}
+                  className="px-3.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs sm:text-sm font-semibold text-zinc-700 cursor-pointer"
+                >
+                  None of these
+                </button>
+              )}
+              {onSkip && (
+                <button
+                  type="button"
+                  onClick={onSkip}
+                  className="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-zinc-500 hover:text-[#0F171E] cursor-pointer"
+                >
+                  Skip
+                </button>
+              )}
+            </div>
+          )}
 
-        {(onNone || onSkip) && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            {onNone && (
-              <button
-                type="button"
-                onClick={onNone}
-                className="px-4 py-2 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-sm font-semibold text-zinc-700 cursor-pointer"
-              >
-                None of these
-              </button>
-            )}
-            {onSkip && (
-              <button
-                type="button"
-                onClick={onSkip}
-                className="px-4 py-2 rounded-full text-sm font-semibold text-zinc-500 hover:text-[#0F171E] cursor-pointer"
-              >
-                Skip
-              </button>
-            )}
+          <div className="flex items-center justify-between gap-2.5 w-full sm:w-auto sm:flex-1 sm:order-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (q === 0) setStage('mode_picker');
+                else setModeAStep((s) => Math.max(0, s - 1));
+              }}
+              className="flex-1 sm:flex-none px-5 py-2.5 min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer text-center"
+            >
+              Back
+            </button>
+
+            <button
+              type="button"
+              disabled={q === 0 && !session.modeA.hasClass12Maths}
+              onClick={goNext}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors"
+            >
+              <span>{isLast ? 'See Predicted Order' : 'Next'}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
-        )}
-
-        <div className="pt-4 border-t border-[#ECEEF1] flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              if (q === 0) setStage('mode_picker');
-              else setModeAStep((s) => Math.max(0, s - 1));
-            }}
-            className="px-5 py-3 min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer"
-          >
-            Back
-          </button>
-
-          <button
-            type="button"
-            disabled={q === 0 && !session.modeA.hasClass12Maths}
-            onClick={goNext}
-            className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors"
-          >
-            <span>{isLast ? 'See Predicted Order' : 'Next'}</span>
-            <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </button>
         </div>
       </div>
     );
@@ -1285,317 +1304,320 @@ export function CollegeDeciderFlow({
     const liveRank =
       liveMarksNum !== null ? calculateApproximateOverallRank(liveMarksNum) : null;
 
+    const stepTitles = [
+      'Student Details & Category',
+      'Exact Exam Marks & Priority Balance',
+      'Special Courses & B.Tech Branch Choices',
+      'Rate Your Subject Interests (1 to 5)',
+      'Questions or Notes for Your Report',
+    ];
+
     return (
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
-            <span>
-              After-Exam Step {s + 1} of {TOTAL_MODE_B_STEPS}
-            </span>
-            <span className="tabular-nums">{pct}%</span>
+      <div className="flex flex-col flex-1 min-h-0 gap-3.5 sm:gap-4">
+        <div className="shrink-0 space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold text-zinc-500">
+              <span>
+                After-Exam Step {s + 1} of {TOTAL_MODE_B_STEPS}
+              </span>
+              <span className="tabular-nums">{pct}%</span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 rounded-full bg-[#ECEEF1] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
+
+          <h2 className="font-display text-lg sm:text-[22px] font-bold text-[#0F171E] leading-snug">
+            {stepTitles[s]}
+          </h2>
         </div>
 
-        {s === 0 && (
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
-              Student Details &amp; Category
-            </h2>
+        <div className="flex-1 min-h-0 md:overflow-y-auto md:pr-1">
+          {s === 0 && (
+            <div className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Student Name (printed big on report)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={100}
+                    value={session.modeB.studentName}
+                    onChange={(e) => handleModeBUpdate('studentName', e.target.value)}
+                    placeholder="Your full name"
+                    className="w-full min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E]"
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-700">
-                  Student Name (printed big on report)
-                </label>
-                <input
-                  type="text"
-                  maxLength={100}
-                  value={session.modeB.studentName}
-                  onChange={(e) => handleModeBUpdate('studentName', e.target.value)}
-                  placeholder="Your full name"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-semibold text-[#0F171E]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-700">
-                  Home State / UT
-                </label>
-                <select
-                  value={session.modeA.homeState}
-                  onChange={(e) => handleModeAUpdate('homeState', e.target.value)}
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-semibold text-[#0F171E]"
-                >
-                  <option value="">Select state / UT</option>
-                  {INDIAN_STATES_AND_UTS.map((st) => (
-                    <option key={st.name} value={st.name}>
-                      {st.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">
-                Did you take Maths in Class 12?
-              </span>
-              <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => handleModeAUpdate('hasClass12Maths', 'yes')}
-                  className={`px-5 py-3 min-h-[48px] rounded-2xl text-lg font-semibold cursor-pointer ${
-                    session.modeA.hasClass12Maths === 'yes'
-                      ? 'bg-[#0F171E] text-white'
-                      : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                  }`}
-                >
-                  Yes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleModeAUpdate('hasClass12Maths', 'no')}
-                  className={`px-5 py-3 min-h-[48px] rounded-2xl text-lg font-semibold cursor-pointer ${
-                    session.modeA.hasClass12Maths === 'no'
-                      ? 'bg-[#0F171E] text-white'
-                      : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                  }`}
-                >
-                  No
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">Category</span>
-              <div className="flex flex-wrap gap-2">
-                {(['General', 'OBC-NCL', 'SC', 'ST', 'EWS', 'PwD', 'KM'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => handleModeBUpdate('category', cat)}
-                    className={`px-4 py-2.5 min-h-[46px] rounded-2xl text-base font-semibold cursor-pointer ${
-                      session.modeB.category === cat
-                        ? 'bg-[#0F171E] text-white'
-                        : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                    }`}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Home State / UT
+                  </label>
+                  <select
+                    value={session.modeA.homeState}
+                    onChange={(e) => handleModeAUpdate('homeState', e.target.value)}
+                    className="w-full min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E]"
                   >
-                    {cat}
-                  </button>
-                ))}
+                    <option value="">Select state / UT</option>
+                    {INDIAN_STATES_AND_UTS.map((st) => (
+                      <option key={st.name} value={st.name}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-[auto_1fr] gap-3.5 items-start">
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-zinc-700">
+                    Class 12 Maths?
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleModeAUpdate('hasClass12Maths', 'yes')}
+                      className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-semibold cursor-pointer ${
+                        session.modeA.hasClass12Maths === 'yes'
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      Yes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleModeAUpdate('hasClass12Maths', 'no')}
+                      className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-semibold cursor-pointer ${
+                        session.modeA.hasClass12Maths === 'no'
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      No
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-zinc-700">Category</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['General', 'OBC-NCL', 'SC', 'ST', 'EWS', 'PwD', 'KM'] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => handleModeBUpdate('category', cat)}
+                        className={`px-3.5 py-2 min-h-[40px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer ${
+                          session.modeB.category === cat
+                            ? 'bg-[#0F171E] text-white'
+                            : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {s === 1 && (
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
-              Exact Exam Marks &amp; Priority Balance
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-500">
-              Enter your exact IAT exam marks out of 240. Marks never push a college down in your preference order.
-            </p>
+          {s === 1 && (
+            <div className="space-y-3.5">
+              <p className="text-xs text-zinc-500">
+                Enter your exact IAT exam marks out of 240. Marks never push a college down in your preference order.
+              </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-700">
-                  Exact Marks Scored (0–240)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={240}
-                  step={0.5}
-                  value={session.modeB.marks}
-                  onChange={(e) => handleModeBUpdate('marks', e.target.value)}
-                  placeholder="e.g. 142"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-lg font-bold text-[#0F171E] tabular-nums"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Exact Marks Scored (0–240)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={240}
+                    step={0.5}
+                    value={session.modeB.marks}
+                    onChange={(e) => handleModeBUpdate('marks', e.target.value)}
+                    placeholder="e.g. 142"
+                    className="w-full min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-base font-bold text-[#0F171E] tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Overall CRL Rank (if out)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={session.modeB.crlRank}
+                    onChange={(e) => handleModeBUpdate('crlRank', e.target.value)}
+                    placeholder="Optional"
+                    className="w-full min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E] tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-zinc-700">
+                    Category Rank (if out)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={session.modeB.categoryRank}
+                    onChange={(e) => handleModeBUpdate('categoryRank', e.target.value)}
+                    placeholder="Optional"
+                    className="w-full min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E] tabular-nums"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-700">
-                  Overall CRL Rank (if out)
-                </label>
-                <input
-                  type="text"
-                  maxLength={24}
-                  value={session.modeB.crlRank}
-                  onChange={(e) => handleModeBUpdate('crlRank', e.target.value)}
-                  placeholder="Optional"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-semibold text-[#0F171E] tabular-nums"
-                />
-              </div>
+              {liveRank && (
+                <div className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 py-2 text-xs sm:text-sm text-[#0F171E]">
+                  Website CRL estimate from {liveMarksNum} marks:{' '}
+                  <strong className="font-bold">{liveRank.estimateText}</strong>
+                  <span className="block text-[11px] text-zinc-500 mt-0.5">
+                    Shown on website only — downloadable PDF prints your exact marks scored, not expected rank.
+                  </span>
+                </div>
+              )}
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-zinc-700">
-                  Category Rank (if out)
-                </label>
-                <input
-                  type="text"
-                  maxLength={24}
-                  value={session.modeB.categoryRank}
-                  onChange={(e) => handleModeBUpdate('categoryRank', e.target.value)}
-                  placeholder="Optional"
-                  className="w-full min-h-[48px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-base font-semibold text-[#0F171E] tabular-nums"
-                />
-              </div>
-            </div>
-
-            {liveRank && (
-              <div className="rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 py-3 text-sm text-[#0F171E]">
-                Website CRL estimate from {liveMarksNum} marks:{' '}
-                <strong className="font-bold">{liveRank.estimateText}</strong>
-                <span className="block text-[11px] text-zinc-500 mt-0.5">
-                  Shown here on the website only — your downloadable PDF prints only your exact marks scored, not expected rank.
+                <span className="block text-xs font-semibold text-zinc-700">
+                  What matters more in your preference order?
                 </span>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">
-                What matters more in your preference order?
-              </span>
-              <div className="flex flex-wrap gap-2.5">
-                {(['Branch', 'Institute', 'Home', 'Equal'] as MattersMoreOption[]).map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => handleModeAUpdate('mattersMore', opt)}
-                    className={`px-5 py-2.5 min-h-[46px] rounded-2xl text-base font-semibold cursor-pointer ${
-                      session.modeA.mattersMore === opt
-                        ? 'bg-[#0F171E] text-white'
-                        : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                  {(['Branch', 'Institute', 'Home', 'Equal'] as MattersMoreOption[]).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => handleModeAUpdate('mattersMore', opt)}
+                      className={`px-4 py-2 min-h-[40px] rounded-xl text-sm font-semibold cursor-pointer ${
+                        session.modeA.mattersMore === opt
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {s === 2 && (
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
-              Special Courses &amp; B.Tech Branch Choices
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-500">
-              We predict your 13 IISER options directly from these answers — no manual college list needed.
-            </p>
+          {s === 2 && (
+            <div className="space-y-2.5">
+              <p className="text-xs text-zinc-500">
+                We predict all 13 IISER options directly from these choices — no manual college list needed.
+              </p>
 
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">
-                1. If offered Economics with your core subjects, how keen are you?
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { id: 'first_priority', label: 'First priority' },
-                    { id: 'interested_with_subjects', label: 'Interested with science' },
-                    { id: 'backup_only', label: 'Backup only' },
-                    { id: 'no_economics', label: 'No Economics' },
-                  ] as { id: EconomicsInterestPref; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleModeAUpdate('economicsInterest', opt.id)}
-                    className={`px-4 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer ${
-                      session.modeA.economicsInterest === opt.id
-                        ? 'bg-[#0F171E] text-white'
-                        : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#ECEEF1] p-2.5 sm:p-3 space-y-1.5">
+                <span className="block text-xs font-semibold text-zinc-700">
+                  1. If offered Economics with your core subjects, how keen are you?
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'first_priority', label: 'First priority' },
+                      { id: 'interested_with_subjects', label: 'Interested with science' },
+                      { id: 'backup_only', label: 'Backup only' },
+                      { id: 'no_economics', label: 'No Economics' },
+                    ] as { id: EconomicsInterestPref; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleModeAUpdate('economicsInterest', opt.id)}
+                      className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-[13px] font-semibold cursor-pointer ${
+                        session.modeA.economicsInterest === opt.id
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-white text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#ECEEF1] p-2.5 sm:p-3 space-y-1.5">
+                <span className="block text-xs font-semibold text-zinc-700">
+                  2. Computational &amp; Data Sciences (CDS) specialization?
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'yes_prefer', label: 'Prefer CDS / Data' },
+                      { id: 'open_mix', label: 'Open to both' },
+                      { id: 'no_pure_science', label: 'Prefer pure BS-MS' },
+                    ] as { id: CdsPreference; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleModeAUpdate('cdsPreference', opt.id)}
+                      className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-[13px] font-semibold cursor-pointer ${
+                        session.modeA.cdsPreference === opt.id
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-white text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#ECEEF1] p-2.5 sm:p-3 space-y-1.5">
+                <span className="block text-xs font-semibold text-zinc-700">
+                  3. If allotted IISER Bhopal B.Tech in a branch you did NOT want (e.g. ChemE):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: 'take_btech_any', label: 'Still take Bhopal B.Tech' },
+                      { id: 'prefer_bsms_instead', label: 'Prefer BS-MS instead' },
+                      { id: 'only_desired_branch', label: 'Only want exact B.Tech branch' },
+                    ] as { id: BtechFallbackPref; label: string }[]
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleModeAUpdate('btechFallback', opt.id)}
+                      className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-[13px] font-semibold cursor-pointer ${
+                        session.modeA.btechFallback === opt.id
+                          ? 'bg-[#0F171E] text-white'
+                          : 'bg-white text-[#0F171E] border border-[#E2E5EA]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
+          )}
 
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">
-                2. Computational &amp; Data Sciences (CDS) specialization?
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { id: 'yes_prefer', label: 'Prefer CDS / Data' },
-                    { id: 'open_mix', label: 'Open to both' },
-                    { id: 'no_pure_science', label: 'Prefer pure BS-MS' },
-                  ] as { id: CdsPreference; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleModeAUpdate('cdsPreference', opt.id)}
-                    className={`px-4 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer ${
-                      session.modeA.cdsPreference === opt.id
-                        ? 'bg-[#0F171E] text-white'
-                        : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <span className="block text-xs font-semibold text-zinc-700">
-                3. If allotted IISER Bhopal B.Tech in a branch you did NOT want (e.g. ChemE):
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {(
-                  [
-                    { id: 'take_btech_any', label: 'Still take Bhopal B.Tech' },
-                    { id: 'prefer_bsms_instead', label: 'Prefer BS-MS instead' },
-                    { id: 'only_desired_branch', label: 'Only want exact B.Tech branch' },
-                  ] as { id: BtechFallbackPref; label: string }[]
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => handleModeAUpdate('btechFallback', opt.id)}
-                    className={`px-4 py-2.5 rounded-2xl text-sm font-semibold cursor-pointer ${
-                      session.modeA.btechFallback === opt.id
-                        ? 'bg-[#0F171E] text-white'
-                        : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {s === 3 && (
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
-              Rate Your Subject Interests (1 to 5)
-            </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {s === 3 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {TAG_LABELS.map(({ key, label }) => {
                 const val = session.modeB.ratings[key] ?? 3;
                 return (
                   <div
                     key={key}
-                    className="rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] p-3.5 flex items-center justify-between gap-2"
+                    className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 py-2 flex items-center justify-between gap-2"
                   >
-                    <span className="text-sm sm:text-base font-semibold text-[#0F171E]">
+                    <span className="text-xs sm:text-sm font-semibold text-[#0F171E] min-w-0 truncate">
                       {label}
                     </span>
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 shrink-0">
                       {[1, 2, 3, 4, 5].map((num) => (
                         <button
                           key={num}
@@ -1606,7 +1628,7 @@ export function CollegeDeciderFlow({
                               [key]: num,
                             } as Record<TagKey, number>)
                           }
-                          className={`w-9 h-9 rounded-xl text-sm font-bold cursor-pointer transition-colors ${
+                          className={`w-7 h-8 sm:w-8 sm:h-8 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                             val === num
                               ? 'bg-[#0F171E] text-white'
                               : 'bg-white text-zinc-700 border border-[#DFE3E8]'
@@ -1620,39 +1642,36 @@ export function CollegeDeciderFlow({
                 );
               })}
             </div>
-          </div>
-        )}
+          )}
 
-        {s === 4 && (
-          <div className="space-y-5">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
-              Questions or Notes for Your Report
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-500">
-              Write any specific doubt or family preference. This prints directly onto your PDF report as-is.
-            </p>
-            <textarea
-              rows={4}
-              maxLength={600}
-              value={session.modeB.notes}
-              onChange={(e) => handleModeBUpdate('notes', e.target.value)}
-              placeholder="e.g. Confused between Kolkata CDS and Bhopal B.Tech DSE..."
-              className="w-full rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] p-4 text-base text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
-            />
-            <div className="text-right text-xs text-zinc-400 tabular-nums">
-              {session.modeB.notes.length} / 600
+          {s === 4 && (
+            <div className="space-y-2.5">
+              <p className="text-xs sm:text-sm text-zinc-500">
+                Write any specific doubt or family preference. This prints directly onto your PDF report as-is.
+              </p>
+              <textarea
+                rows={3}
+                maxLength={600}
+                value={session.modeB.notes}
+                onChange={(e) => handleModeBUpdate('notes', e.target.value)}
+                placeholder="e.g. Confused between Kolkata CDS and Bhopal B.Tech DSE..."
+                className="w-full rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] p-3.5 text-sm sm:text-base text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
+              />
+              <div className="text-right text-xs text-zinc-400 tabular-nums">
+                {session.modeB.notes.length} / 600
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        <div className="pt-4 border-t border-[#ECEEF1] flex items-center justify-between gap-3">
+        <div className="shrink-0 pt-3 border-t border-[#ECEEF1] flex items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => {
               if (s === 0) setStage('mode_picker');
               else setModeBStep((n) => Math.max(0, n - 1));
             }}
-            className="px-5 py-3 min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer"
+            className="flex-1 sm:flex-none px-5 py-2.5 min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer text-center"
           >
             Back
           </button>
@@ -1663,7 +1682,7 @@ export function CollegeDeciderFlow({
               if (s < TOTAL_MODE_B_STEPS - 1) setModeBStep((n) => n + 1);
               else void handleFinishModeB();
             }}
-            className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
           >
             <span>{s === TOTAL_MODE_B_STEPS - 1 ? 'See Counselling Plan' : 'Next'}</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -1674,35 +1693,51 @@ export function CollegeDeciderFlow({
   };
 
   return (
-    <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-16 sm:pb-24 overflow-x-clip">
+    <div
+      className={`relative bg-[#F4F5F7] text-[#0F171E] overflow-x-clip ${
+        isQuizStage ? 'min-h-[calc(100dvh-76px)] pb-5 sm:pb-6' : 'min-h-screen pb-16 sm:pb-24'
+      }`}
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
       />
-      <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-6">
+      <div
+        className={`relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 ${
+          isQuizStage ? 'pt-2.5 sm:pt-3.5 space-y-2.5 sm:space-y-3' : 'pt-6 sm:pt-10 space-y-6'
+        }`}
+      >
         {/* Top-left Home & Rank Predictor navigation buttons */}
         {topNavBar}
 
-        {/* Clean Standalone Header */}
-        <header className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[#0F171E] text-white text-xs font-bold">
-              IATX Edge
-            </span>
-            <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
-              Subscriber Access Active
-            </span>
-          </div>
-          <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-            {pdfPreview ? 'PDF Report Preview' : 'College Decider & Counselling'}
-          </h1>
-          <p className="text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
-            Predict your 1–13 IISER preference order purely from your academic interests and exam marks, with official guidance and a downloadable PDF report.
-          </p>
-        </header>
+        {/* Standalone Header (hidden once the quiz starts so desktop fits on one screen) */}
+        {!isQuizStage && (
+          <header className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3 py-1 rounded-full bg-[#0F171E] text-white text-xs font-bold">
+                IATX Edge
+              </span>
+              <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+                Subscriber Access Active
+              </span>
+            </div>
+            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
+              {pdfPreview ? 'PDF Report Preview' : 'College Decider & Counselling'}
+            </h1>
+            <p className="text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
+              Predict your 1–13 IISER preference order purely from your academic interests and exam marks, with official guidance and a downloadable PDF report.
+            </p>
+          </header>
+        )}
 
-        {/* Main Standalone Card (flows cleanly with page scroll, no popup/modal overflow) */}
-        <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-5 sm:p-8 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.14)] space-y-6">
+        {/* Main Standalone Card (contained cleanly on 1 desktop viewport during quiz, flows on results) */}
+        <section
+          className={`bg-white border border-[#E5E7EB] shadow-[0_16px_40px_-24px_rgba(15,23,42,0.14)] ${
+            isQuizStage
+              ? 'rounded-[22px] sm:rounded-[26px] p-4 sm:p-5 lg:p-6 md:max-h-[calc(100dvh-146px)] flex flex-col'
+              : 'rounded-[28px] p-5 sm:p-8 space-y-6'
+          }`}
+        >
           {/* PDF PREVIEW FULL-PAGE STATE */}
           {pdfPreview ? (
             <div className="flex flex-col gap-4">

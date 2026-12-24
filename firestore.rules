@@ -824,13 +824,15 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isAdmin() && isValidId(subscriptionId)
         && isValidSubscriptionRecord(incoming())
+        && incoming().subscriptionId == subscriptionId
         && isValidTimestamp(incoming().updatedAt);
       allow update: if isAdmin() && isValidId(subscriptionId)
         && isValidSubscriptionRecord(incoming())
+        && incoming().subscriptionId == subscriptionId
         && incoming().userId == existing().userId
         && incoming().productId == existing().productId
         && isValidTimestamp(incoming().updatedAt)
-        && incoming().diff(existing()).affectedKeys().hasOnly(['paymentId', 'status', 'startDate', 'expiryDate', 'updatedBy', 'adminNote', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['subscriptionId', 'paymentId', 'status', 'startDate', 'expiryDate', 'updatedBy', 'adminNote', 'updatedAt']);
       allow delete: if isAdmin() && isValidId(subscriptionId);
     }
 

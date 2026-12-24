@@ -47,7 +47,7 @@ import {
 } from '../features/collegeDecider/storage';
 import type { DeciderAccessConfig } from '../features/collegeDecider/types';
 import { THEME_CLASSES } from '../theme/cardTheme';
-import { useFirebase } from './FirebaseProvider';
+import { isSubscriptionUnexpired, useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { SharedResourceCardView } from './SharedResourceCardView';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -129,12 +129,21 @@ export function StudentDashboardPage({
     if (!user) return;
     setLoading(true);
     try {
-      await refreshSubscriptions();
+      const latestSubs = await refreshSubscriptions();
+      const latestSubscribed =
+        Boolean(user.emailVerified) &&
+        accountStatus !== 'suspended' &&
+        latestSubs.some(
+          (sub) =>
+            sub.productId === PAYMENT_CONFIG.product.id &&
+            sub.status === 'active' &&
+            isSubscriptionUnexpired(sub.expiryDate)
+        );
       const [claimRows, resRows, annRows, sharedCardRows, accessCfg] = await Promise.all([
         loadMyPaymentClaims(user.uid).catch(() => []),
-        loadStudentResources(isSubscribed).catch(() => []),
-        loadStudentAnnouncements(isSubscribed).catch(() => []),
-        loadMySharedResourceCards(user.uid, isSubscribed).catch(() => []),
+        loadStudentResources(latestSubscribed).catch(() => []),
+        loadStudentAnnouncements(latestSubscribed).catch(() => []),
+        loadMySharedResourceCards(user.uid, latestSubscribed).catch(() => []),
         loadDeciderAccessConfig(true).catch(() => ({ ...DEFAULT_ACCESS_CONFIG })),
       ]);
       setClaims(claimRows);
@@ -147,7 +156,7 @@ export function StudentDashboardPage({
     } finally {
       setLoading(false);
     }
-  }, [user, isSubscribed, refreshSubscriptions, onSharedResourceCountChange]);
+  }, [user, accountStatus, refreshSubscriptions, onSharedResourceCountChange]);
 
   useEffect(() => {
     if (authReady && user) {

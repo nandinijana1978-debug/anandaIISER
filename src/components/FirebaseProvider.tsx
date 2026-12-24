@@ -15,10 +15,12 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import {
   createContext,
@@ -71,7 +73,7 @@ interface FirebaseContextValue {
   sendPasswordReset: (email: string) => Promise<boolean>;
   resendVerificationEmail: () => Promise<boolean>;
   refreshUserVerification: () => Promise<boolean>;
-  refreshSubscriptions: () => Promise<void>;
+  refreshSubscriptions: () => Promise<UserSubscriptionRecord[]>;
   signOutUser: () => Promise<void>;
   clearAuthError: () => void;
   clearAuthSuccess: () => void;
@@ -327,6 +329,76 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     };
   }, [loadSubsForUser]);
 
+  // Live Firestore sync so admin subscription upgrades/revocations & account status updates
+  // appear immediately in the student's account without waiting for a manual page reload.
+  const activeUid = user?.uid ?? null;
+  const activeEmailVerified = Boolean(user?.emailVerified);
+  useEffect(() => {
+    if (!authReady || !activeUid) return;
+
+    const subsQuery = query(
+      collection(db, 'subscriptions'),
+      where('userId', '==', activeUid),
+      limit(10)
+    );
+    const unsubSubs = onSnapshot(
+      subsQuery,
+      (snap) => {
+        const liveList: UserSubscriptionRecord[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            productId: String(data.productId ?? ''),
+            paymentId: String(data.paymentId ?? ''),
+            status: String(data.status ?? ''),
+            startDate: data.startDate,
+            expiryDate: data.expiryDate,
+          };
+        });
+        setSubscriptions(liveList);
+        setSubscriptionsLoaded(true);
+        const hasSub =
+          activeEmailVerified &&
+          liveList.some((s) => s.status === 'active' && isSubscriptionUnexpired(s.expiryDate));
+        void syncAnalyticsIdentity(
+          activeUid,
+          hasSub
+            ? 'subscriber'
+            : activeEmailVerified
+              ? 'authenticated'
+              : 'registered_unverified'
+        );
+      },
+      (err) => {
+        console.warn('Live subscriptions sync warning:', err);
+      }
+    );
+
+    const unsubProfile = onSnapshot(
+      doc(db, 'users', activeUid),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        if (data?.accountStatus === 'suspended') {
+          setAccountStatus('suspended');
+        } else if (data?.accountStatus === 'active' || activeEmailVerified) {
+          setAccountStatus('active');
+        } else {
+          setAccountStatus('pending_verification');
+        }
+        setProfileReady(true);
+      },
+      (err) => {
+        console.warn('Live profile sync warning:', err);
+      }
+    );
+
+    return () => {
+      unsubSubs();
+      unsubProfile();
+    };
+  }, [authReady, activeUid, activeEmailVerified]);
+
   const finishAuthSuccess = useCallback(() => {
     setAuthModalOpen(false);
     setAuthModalReason(null);
@@ -496,8 +568,23 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   }, [finishAuthSuccess]);
 
-  const refreshSubscriptions = useCallback(async () => {
-    await loadSubsForUser(auth.currentUser?.uid ?? null);
+  const refreshSubscriptions = useCallback(async (): Promise<UserSubscriptionRecord[]> => {
+    const current = auth.currentUser;
+    if (current && !current.emailVerified) {
+      try {
+        await current.reload();
+        if (current.emailVerified) {
+          await current.getIdToken(true);
+          setUser({ ...current } as User);
+          const nextStatus = await ensureUserProfile(current);
+          setAccountStatus(nextStatus);
+          setProfileReady(true);
+        }
+      } catch {
+        // Ignore transient reload error and still refresh subscriptions
+      }
+    }
+    return loadSubsForUser(auth.currentUser?.uid ?? null);
   }, [loadSubsForUser]);
 
   const hasActiveSubscription = useCallback(

@@ -382,9 +382,9 @@ export async function loadAdminOverviewData(): Promise<{
 }> {
   const [usersSnap, claimsSnap, subsSnap, resSnap, annSnap, noticeSnap, enqSnap, fbSnap, logSnap] =
     await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(100))),
-      getDocs(query(collection(db, 'paymentClaims'), limit(100))),
-      getDocs(query(collection(db, 'subscriptions'), limit(100))),
+      getDocs(query(collection(db, 'users'), limit(250))),
+      getDocs(query(collection(db, 'paymentClaims'), limit(250))),
+      getDocs(query(collection(db, 'subscriptions'), limit(250))),
       getDocs(query(collection(db, 'resources'), limit(100))),
       getDocs(query(collection(db, 'announcements'), limit(50))),
       getDocs(query(collection(db, 'notices'), limit(100))),
@@ -566,6 +566,7 @@ export async function adminReviewPaymentClaim(input: {
   });
 
   if (decision === 'approved') {
+    const cleanExpiry = expiryDate.trim().slice(0, 40) || '2027-08-31';
     const paymentId = makeDocId('pay');
     batch.set(doc(db, 'payments', paymentId), {
       paymentId,
@@ -588,7 +589,7 @@ export async function adminReviewPaymentClaim(input: {
       paymentId,
       status: 'active',
       startDate: serverTimestamp(),
-      expiryDate: expiryDate.trim().slice(0, 40),
+      expiryDate: cleanExpiry,
       updatedBy: adminUid,
       adminNote: cleanNote || `Approved manual claim ${claim.referenceId}`,
       updatedAt: serverTimestamp(),
@@ -618,7 +619,11 @@ export async function adminReviewPaymentClaim(input: {
     createdAt: serverTimestamp(),
   });
 
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `subscriptions/${subId}`);
+  }
 }
 
 export async function adminUpsertSubscription(input: {
@@ -633,6 +638,10 @@ export async function adminUpsertSubscription(input: {
   const subId = `${input.userId}_${input.productId}`;
   const cleanNote = input.adminNote.trim().slice(0, 400);
   const paymentRef = (input.paymentId || 'admin_complimentary_grant').slice(0, 128);
+  const cleanExpiry =
+    input.status === 'active'
+      ? input.expiryDate.trim().slice(0, 40) || '2027-08-31'
+      : input.expiryDate.trim().slice(0, 40);
   const batch = writeBatch(db);
   batch.set(doc(db, 'subscriptions', subId), {
     subscriptionId: subId,
@@ -641,7 +650,7 @@ export async function adminUpsertSubscription(input: {
     paymentId: paymentRef,
     status: input.status,
     startDate: serverTimestamp(),
-    expiryDate: input.expiryDate.trim().slice(0, 40),
+    expiryDate: cleanExpiry,
     updatedBy: input.adminUid,
     adminNote: cleanNote,
     updatedAt: serverTimestamp(),
@@ -655,7 +664,11 @@ export async function adminUpsertSubscription(input: {
     note: cleanNote || `Set status to ${input.status}`,
     createdAt: serverTimestamp(),
   });
-  await batch.commit();
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `subscriptions/${subId}`);
+  }
 }
 
 export async function adminSaveResource(

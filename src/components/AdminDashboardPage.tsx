@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -121,7 +121,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [loading, setLoading] = useState(false);
   const [accessState, setAccessState] = useState<'checking' | 'granted' | 'denied'>('checking');
   const [copiedUid, setCopiedUid] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [claims, setClaims] = useState<PaymentClaimRecord[]>([]);
@@ -229,9 +230,31 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     }
   };
 
-  const notify = (msg: string) => {
-    setToast(msg);
-    window.setTimeout(() => setToast(null), 3500);
+  const formatAdminError = (err: unknown, fallback: string): string => {
+    if (!(err instanceof Error)) return fallback;
+    try {
+      const parsed = JSON.parse(err.message) as { error?: string; path?: string };
+      if (parsed && typeof parsed.error === 'string') {
+        if (parsed.error.toLowerCase().includes('permission')) {
+          return `Permission denied on ${parsed.path || 'Firestore'} — sign in as verified admin (ajana2006@gmail.com) and verify Firestore rules are deployed.`;
+        }
+        return `${parsed.error}${parsed.path ? ` (${parsed.path})` : ''}`;
+      }
+    } catch {
+      // plain error message
+    }
+    return err.message || fallback;
+  };
+
+  const notify = (msg: string, kind: 'ok' | 'err' = 'ok') => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ msg, kind });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, kind === 'err' ? 7000 : 3800);
   };
 
   const loadAll = useCallback(async () => {
@@ -372,6 +395,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const handleSaveUserSubscription = async (targetUser: AdminUserRow) => {
     if (!user) return;
     const draft = userSubDrafts[targetUser.uid] ?? { subscribed: false, expiryDate: expiryDraft };
+    const cleanExpiry = draft.subscribed ? draft.expiryDate.trim() || '2027-08-31' : '';
     setSavingUserUid(targetUser.uid);
     try {
       await adminUpsertSubscription({
@@ -379,7 +403,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         userId: targetUser.uid,
         productId: PAYMENT_CONFIG.product.id,
         status: draft.subscribed ? 'active' : 'expired',
-        expiryDate: draft.subscribed ? draft.expiryDate : '',
+        expiryDate: cleanExpiry,
         paymentId: draft.subscribed ? 'admin_complimentary_grant' : 'admin_revoked',
         adminNote: draft.subscribed
           ? `Upgraded to Subscriber by admin (${targetUser.email})`
@@ -392,7 +416,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       );
       await loadAll();
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not update user subscription.');
+      notify(formatAdminError(err, 'Could not update user subscription.'), 'err');
     } finally {
       setSavingUserUid(null);
     }
@@ -551,8 +575,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         </div>
 
         {toast && (
-          <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-200 flex items-center justify-between gap-3">
-            <span className="break-words min-w-0">{toast}</span>
+          <div
+            role={toast.kind === 'err' ? 'alert' : 'status'}
+            className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
+              toast.kind === 'err'
+                ? 'bg-red-500/15 border-red-400/35 text-red-200'
+                : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
+            }`}
+          >
+            <span className="break-words min-w-0">{toast.msg}</span>
             <button type="button" onClick={() => setToast(null)} className="cursor-pointer shrink-0">
               <X className="w-3.5 h-3.5" />
             </button>
@@ -679,7 +710,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 text-xs text-zinc-400 leading-relaxed flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-zinc-300" />
               <span>
-                Counts above are <strong className="text-zinc-200">live Firestore operational records</strong> (up to 100 docs per query on Spark), not unique visitor traffic. View visitor engagement reports directly in the Firebase / Google Analytics console.
+                Counts above are <strong className="text-zinc-200">live Firestore operational records</strong> (up to 250 user/claim/subscription docs per query on Spark), not unique visitor traffic. View visitor engagement reports directly in the Firebase / Google Analytics console.
               </span>
             </div>
           </div>
@@ -720,15 +751,24 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 const sub = subs.find(
                   (s) => s.userId === u.uid && s.productId === PAYMENT_CONFIG.product.id
                 );
+                const savedSubscribed = sub?.status === 'active';
+                const savedExpiry = sub?.expiryDate || '2027-08-31';
                 const draft = userSubDrafts[u.uid] ?? {
-                  subscribed: sub?.status === 'active',
-                  expiryDate: sub?.expiryDate || '2027-08-31',
+                  subscribed: savedSubscribed,
+                  expiryDate: savedExpiry,
                 };
+                const hasUnsavedSubChange =
+                  draft.subscribed !== savedSubscribed ||
+                  (draft.subscribed && (draft.expiryDate || '2027-08-31') !== savedExpiry);
                 const isSaving = savingUserUid === u.uid;
                 return (
                   <div
                     key={u.uid}
-                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4 text-xs min-w-0"
+                    className={`rounded-xl border p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4 text-xs min-w-0 ${
+                      hasUnsavedSubChange
+                        ? 'bg-amber-500/[0.06] border-amber-400/35'
+                        : 'bg-white/[0.03] border-white/[0.08]'
+                    }`}
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -744,6 +784,11 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         ) : (
                           <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-400 text-[10px] font-medium shrink-0">
                             Free
+                          </span>
+                        )}
+                        {hasUnsavedSubChange && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-semibold shrink-0">
+                            Unsaved — click Save
                           </span>
                         )}
                       </div>
@@ -778,7 +823,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                           onClick={() =>
                             setUserSubDrafts((prev) => ({
                               ...prev,
-                              [u.uid]: { ...draft, subscribed: true },
+                              [u.uid]: {
+                                subscribed: true,
+                                expiryDate: draft.expiryDate || '2027-08-31',
+                              },
                             }))
                           }
                           className={`px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
@@ -811,18 +859,26 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                           type="button"
                           disabled={isSaving}
                           onClick={() => void handleSaveUserSubscription(u)}
-                          className="px-3 py-2 sm:py-1.5 rounded-lg bg-white text-zinc-950 hover:bg-zinc-200 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                          className={`px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
+                            hasUnsavedSubChange
+                              ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300 ring-2 ring-amber-300/35'
+                              : 'bg-white text-zinc-950 hover:bg-zinc-200'
+                          }`}
                         >
-                          {isSaving ? 'Saving…' : 'Save'}
+                          {isSaving ? 'Saving…' : hasUnsavedSubChange ? 'Save Change' : 'Save'}
                         </button>
 
                         <button
                           type="button"
                           onClick={async () => {
-                            const next = u.accountStatus === 'suspended' ? 'active' : 'suspended';
-                            await adminToggleUserStatus(user.uid, u.uid, next);
-                            notify(`Account set to ${next}.`);
-                            await loadAll();
+                            try {
+                              const next = u.accountStatus === 'suspended' ? 'active' : 'suspended';
+                              await adminToggleUserStatus(user.uid, u.uid, next);
+                              notify(`Account set to ${next}.`);
+                              await loadAll();
+                            } catch (err) {
+                              notify(formatAdminError(err, 'Could not update account status.'), 'err');
+                            }
                           }}
                           className="px-3 py-2 sm:py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/[0.12] text-[11px] font-medium text-white cursor-pointer"
                         >
@@ -1120,16 +1176,20 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       <button
                         type="button"
                         onClick={async () => {
-                          await adminReviewPaymentClaim({
-                            adminUid: user.uid,
-                            claim: c,
-                            decision: 'approved',
-                            adminNote: noteDraft,
-                            expiryDate: expiryDraft,
-                          });
-                          setNoteDraft('');
-                          notify(`Approved claim ${c.referenceId} and activated subscription.`);
-                          await loadAll();
+                          try {
+                            await adminReviewPaymentClaim({
+                              adminUid: user.uid,
+                              claim: c,
+                              decision: 'approved',
+                              adminNote: noteDraft,
+                              expiryDate: expiryDraft,
+                            });
+                            setNoteDraft('');
+                            notify(`Approved claim ${c.referenceId} and activated subscription.`);
+                            await loadAll();
+                          } catch (err) {
+                            notify(formatAdminError(err, 'Could not approve claim.'), 'err');
+                          }
                         }}
                         className="px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-500 text-zinc-950 font-semibold cursor-pointer hover:bg-emerald-400"
                       >
@@ -1138,16 +1198,20 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       <button
                         type="button"
                         onClick={async () => {
-                          await adminReviewPaymentClaim({
-                            adminUid: user.uid,
-                            claim: c,
-                            decision: 'rejected',
-                            adminNote: noteDraft,
-                            expiryDate: '',
-                          });
-                          setNoteDraft('');
-                          notify(`Rejected claim ${c.referenceId}.`);
-                          await loadAll();
+                          try {
+                            await adminReviewPaymentClaim({
+                              adminUid: user.uid,
+                              claim: c,
+                              decision: 'rejected',
+                              adminNote: noteDraft,
+                              expiryDate: '',
+                            });
+                            setNoteDraft('');
+                            notify(`Rejected claim ${c.referenceId}.`);
+                            await loadAll();
+                          } catch (err) {
+                            notify(formatAdminError(err, 'Could not reject claim.'), 'err');
+                          }
                         }}
                         className="px-3 py-2 sm:py-1.5 rounded-lg bg-red-500/20 border border-red-400/30 text-red-200 font-semibold cursor-pointer hover:bg-red-500/30"
                       >
@@ -1338,16 +1402,20 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                             key={st}
                             type="button"
                             onClick={async () => {
-                              await adminUpsertSubscription({
-                                adminUid: user.uid,
-                                userId: s.userId,
-                                productId: s.productId,
-                                status: st,
-                                expiryDate: st === 'active' ? expiryDraft : s.expiryDate,
-                                adminNote: `Admin set status to ${st}`,
-                              });
-                              notify(`Subscription updated to ${st}.`);
-                              await loadAll();
+                              try {
+                                await adminUpsertSubscription({
+                                  adminUid: user.uid,
+                                  userId: s.userId,
+                                  productId: s.productId,
+                                  status: st,
+                                  expiryDate: st === 'active' ? expiryDraft : s.expiryDate,
+                                  adminNote: `Admin set status to ${st}`,
+                                });
+                                notify(`Subscription updated to ${st}.`);
+                                await loadAll();
+                              } catch (err) {
+                                notify(formatAdminError(err, 'Could not update subscription.'), 'err');
+                              }
                             }}
                             className="px-2.5 py-2 sm:py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.1] text-[11px] capitalize text-zinc-200 cursor-pointer"
                           >
