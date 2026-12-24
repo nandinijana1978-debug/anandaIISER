@@ -1516,34 +1516,19 @@
   color: #ffffff;
 }
 
-/* Aurora Subscriber Pass Card (Student Dashboard active subscriber badge) */
-@keyframes auroraShift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
+/* Stamped Halftone Subscriber Pass Card (Student Dashboard active subscriber badge) */
 .aurora-subscriber-pass {
   position: relative;
-  border-radius: 18px;
-  border: 1px solid rgba(167, 243, 208, 0.38);
+  border-radius: 14px;
+  border: 1px solid rgba(245, 208, 138, 0.34);
   background:
-    radial-gradient(65% 85% at 10% 10%, rgba(16, 185, 129, 0.36) 0%, transparent 62%),
-    radial-gradient(60% 80% at 88% 15%, rgba(139, 92, 246, 0.42) 0%, transparent 60%),
-    radial-gradient(55% 70% at 52% 95%, rgba(6, 182, 212, 0.3) 0%, transparent 65%),
-    linear-gradient(125deg, #061816 0%, #0b0e1e 38%, #160c2b 72%, #07191a 100%);
-  background-size: 160% 160%;
-  animation: auroraShift 14s ease-in-out infinite;
+    radial-gradient(rgba(245, 196, 108, 0.22) 1px, transparent 1.15px) 0 0 / 10px 10px,
+    radial-gradient(75% 120% at 96% 18%, rgba(217, 155, 67, 0.26) 0%, transparent 58%),
+    radial-gradient(60% 100% at 6% 90%, rgba(180, 118, 48, 0.16) 0%, transparent 62%),
+    linear-gradient(130deg, #12100d 0%, #19140f 52%, #110f0d 100%);
   box-shadow:
-    inset 0 1px 0 rgba(236, 253, 245, 0.42),
-    0 24px 60px -24px rgba(16, 185, 129, 0.42),
-    0 18px 44px -22px rgba(139, 92, 246, 0.45);
+    inset 0 1px 0 rgba(254, 240, 204, 0.28),
+    0 14px 36px -22px rgba(217, 155, 67, 0.42);
   overflow: hidden;
 }
 
@@ -1552,18 +1537,25 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    115deg,
-    transparent 24%,
-    rgba(255, 255, 255, 0.1) 46%,
-    transparent 62%
+    90deg,
+    rgba(18, 16, 13, 0.88) 0%,
+    rgba(18, 16, 13, 0.42) 55%,
+    rgba(18, 16, 13, 0.08) 100%
   );
   pointer-events: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .aurora-subscriber-pass {
-    animation: none;
-  }
+.subscriber-stamp-seal {
+  border: 1.5px solid rgba(245, 208, 138, 0.58);
+  box-shadow:
+    inset 0 0 0 2px rgba(18, 16, 13, 0.72),
+    inset 0 0 0 3px rgba(245, 208, 138, 0.34);
+  transform: rotate(-5deg);
+}
+
+.subscriber-stamp-inner {
+  border: 1px dashed rgba(245, 208, 138, 0.26);
+  border-radius: 10px;
 }
 
 .no-scrollbar {

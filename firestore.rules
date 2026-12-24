@@ -333,7 +333,7 @@ service cloud.firestore {
         && isValidStringList(data.recipientIds, 500)
         && (data.audience != 'selected' || data.recipientIds.size() >= 1)
         && isValidResourceButtonList(data.buttons)
-        && data.createdBy is string && data.createdBy == request.auth.uid
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp;
     }
 
@@ -777,8 +777,14 @@ service cloud.firestore {
       allow create: if isAdmin()
         && isValidId(cardId)
         && isValidSharedResourceCard(incoming())
+        && incoming().createdBy == request.auth.uid
         && isValidTimestamp(incoming().createdAt);
-      allow update: if false;
+      allow update: if isAdmin()
+        && isValidId(cardId)
+        && isValidSharedResourceCard(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['audience', 'recipientIds']);
       allow delete: if isAdmin() && isValidId(cardId);
     }
 

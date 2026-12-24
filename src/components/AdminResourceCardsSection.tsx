@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   FolderKanban,
   Moon,
+  Pencil,
   Plus,
   Search,
   Send,
@@ -23,6 +24,7 @@ import {
   adminCreateSharedResourceCard,
   adminDeleteSharedResourceCard,
   adminLoadAllSharedResourceCards,
+  adminUpdateSharedResourceCardRecipients,
   isValidResourceCardUrl,
   type ResourceCardAudience,
   type ResourceCardButton,
@@ -82,6 +84,8 @@ export function AdminResourceCardsSection({
   const [sentCards, setSentCards] = useState<SharedResourceCard[]>([]);
   const [loadingSent, setLoadingSent] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingCard, setEditingCard] = useState<SharedResourceCard | null>(null);
+  const topRef = useRef<HTMLDivElement | null>(null);
 
   const subscriberUidSet = useMemo(() => {
     const set = new Set<string>();
@@ -97,6 +101,14 @@ export function AdminResourceCardsSection({
     () => users.filter((u) => subscriberUidSet.has(u.uid)).length,
     [users, subscriberUidSet]
   );
+
+  const userLabelByUid = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of users) {
+      map.set(u.uid, u.displayName || u.email || u.uid);
+    }
+    return map;
+  }, [users]);
 
   const filteredUsers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -178,6 +190,31 @@ export function AdminResourceCardsSection({
     setSelectedUids(users.map((u) => u.uid));
   };
 
+  const handleStartEditAccess = (card: SharedResourceCard) => {
+    setEditingCard(card);
+    setAudienceMode(card.audience);
+    if (card.audience === 'all_users') {
+      setSelectedUids(users.map((u) => u.uid));
+    } else if (card.audience === 'all_subscribers') {
+      setSelectedUids(users.filter((u) => subscriberUidSet.has(u.uid)).map((u) => u.uid));
+    } else {
+      setSelectedUids([...card.recipientIds]);
+    }
+    setSearchQuery('');
+    setStep('recipients');
+    requestAnimationFrame(() => {
+      topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleCancelEditAccess = () => {
+    setEditingCard(null);
+    setSelectedUids([]);
+    setAudienceMode('selected');
+    setSearchQuery('');
+    setStep('build');
+  };
+
   const handleSendCard = async () => {
     if (audienceMode === 'selected' && selectedUids.length === 0) {
       onNotify('Select at least one user, or pick Send to All Subscribers / All Users.');
@@ -185,6 +222,35 @@ export function AdminResourceCardsSection({
     }
     setSending(true);
     try {
+      if (editingCard) {
+        const updated = await adminUpdateSharedResourceCardRecipients(
+          editingCard.id,
+          audienceMode,
+          selectedUids
+        );
+        setSentCards((prev) =>
+          prev.map((c) =>
+            c.id === editingCard.id
+              ? { ...c, audience: updated.audience, recipientIds: updated.recipientIds }
+              : c
+          )
+        );
+        const cardTitle = editingCard.title;
+        setEditingCard(null);
+        setSelectedUids([]);
+        setAudienceMode('selected');
+        setSearchQuery('');
+        setStep('build');
+        onNotify(
+          updated.audience === 'all_users'
+            ? `Updated viewing access for "${cardTitle}" → All Users.`
+            : updated.audience === 'all_subscribers'
+              ? `Updated viewing access for "${cardTitle}" → All Subscribers.`
+              : `Updated viewing access for "${cardTitle}" → ${updated.recipientIds.length} selected user(s).`
+        );
+        return;
+      }
+
       const created = await adminCreateSharedResourceCard({
         adminUid,
         title,
@@ -210,7 +276,13 @@ export function AdminResourceCardsSection({
             : `Resource card sent to ${selectedUids.length} selected user(s).`
       );
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not send resource card.');
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : editingCard
+            ? 'Could not update viewing access.'
+            : 'Could not send resource card.'
+      );
     } finally {
       setSending(false);
     }
@@ -221,6 +293,12 @@ export function AdminResourceCardsSection({
     try {
       await adminDeleteSharedResourceCard(cardId);
       setSentCards((prev) => prev.filter((c) => c.id !== cardId));
+      if (editingCard?.id === cardId) {
+        setEditingCard(null);
+        setSelectedUids([]);
+        setAudienceMode('selected');
+        setStep('build');
+      }
       onNotify('Resource card removed from II Resource Board.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Could not delete resource card.');
@@ -236,8 +314,16 @@ export function AdminResourceCardsSection({
         ? `All Active Subscribers (${activeSubscriberCount})`
         : `${selectedUids.length} manually selected user${selectedUids.length === 1 ? '' : 's'}`;
 
+  const activePreviewCard = editingCard ?? {
+    title,
+    description,
+    design,
+    theme,
+    buttons,
+  };
+
   return (
-    <div className="space-y-6">
+    <div ref={topRef} className="space-y-6 scroll-mt-24">
       {/* Header */}
       <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
@@ -263,10 +349,14 @@ export function AdminResourceCardsSection({
           </span>
           <span
             className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold ${
-              step === 'recipients' ? 'bg-white text-zinc-950' : 'text-zinc-400'
+              step === 'recipients'
+                ? editingCard
+                  ? 'bg-emerald-400 text-zinc-950'
+                  : 'bg-white text-zinc-950'
+                : 'text-zinc-400'
             }`}
           >
-            2. Recipients
+            {editingCard ? '2. Edit Access' : '2. Recipients'}
           </span>
         </div>
       </div>
@@ -502,19 +592,21 @@ export function AdminResourceCardsSection({
               <div>
                 <h3 className="font-display text-base sm:text-lg font-bold text-white flex items-center gap-2">
                   <Users className="w-4 h-4" aria-hidden="true" />
-                  <span>Choose Recipients</span>
+                  <span>{editingCard ? 'Edit Viewing Access' : 'Choose Recipients'}</span>
                 </h3>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Send to all subscribers, all users, or pick individual accounts manually.
+                  {editingCard
+                    ? `Update who can view "${editingCard.title}" inside their II Resource Board.`
+                    : 'Send to all subscribers, all users, or pick individual accounts manually.'}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setStep('build')}
+                onClick={editingCard ? handleCancelEditAccess : () => setStep('build')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/[0.12] text-xs font-medium text-zinc-200 hover:bg-white/[0.12] cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Edit Card</span>
+                <span>{editingCard ? 'Cancel Edit' : 'Edit Card'}</span>
               </button>
             </div>
 
@@ -636,23 +728,35 @@ export function AdminResourceCardsSection({
                 onClick={() => void handleSendCard()}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 text-zinc-950 text-xs sm:text-sm font-bold hover:bg-emerald-400 transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Send className="w-4 h-4" aria-hidden="true" />
-                <span>{sending ? 'Sending…' : 'Send Resource Card'}</span>
+                {editingCard ? (
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Send className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>
+                  {sending
+                    ? editingCard
+                      ? 'Saving…'
+                      : 'Sending…'
+                    : editingCard
+                      ? 'Save Access Changes'
+                      : 'Send Resource Card'}
+                </span>
               </button>
             </div>
           </div>
 
           <div className="lg:col-span-5 rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-3">
             <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-400">
-              Final Card Preview
+              {editingCard ? 'Editing Access For This Card' : 'Final Card Preview'}
             </p>
             <div className="rounded-2xl bg-[#09090b] border border-dashed border-white/[0.12] p-3.5 sm:p-4">
               <SharedResourceCardView
-                title={title}
-                description={description}
-                design={design}
-                theme={theme}
-                buttons={buttons}
+                title={activePreviewCard.title}
+                description={activePreviewCard.description}
+                design={activePreviewCard.design}
+                theme={activePreviewCard.theme}
+                buttons={activePreviewCard.buttons}
                 preview
               />
             </div>
@@ -677,44 +781,78 @@ export function AdminResourceCardsSection({
           </p>
         ) : (
           <div className="space-y-2.5">
-            {sentCards.map((card) => (
-              <div
-                key={card.id}
-                className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="font-display text-sm font-bold text-white break-words">
-                      {card.title}
-                    </p>
-                    <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-zinc-300 capitalize">
-                      {card.design} · {card.theme}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono text-emerald-200">
-                      {card.audience === 'all_users'
-                        ? 'All Users'
-                        : card.audience === 'all_subscribers'
-                          ? 'All Subscribers'
-                          : `${card.recipientIds.length} User(s)`}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 truncate">
-                    {card.buttons.map((b) => b.label).join(' · ')} · Sent{' '}
-                    {formatFirestoreDate(card.createdAt)}
-                  </p>
-                </div>
+            {sentCards.map((card) => {
+              const isEditingThis = editingCard?.id === card.id;
+              const recipientNames =
+                card.audience === 'selected'
+                  ? card.recipientIds.slice(0, 3).map((uid) => userLabelByUid.get(uid) || uid)
+                  : [];
+              const extraCount =
+                card.audience === 'selected' ? Math.max(0, card.recipientIds.length - 3) : 0;
 
-                <button
-                  type="button"
-                  disabled={deletingId === card.id}
-                  onClick={() => void handleDeleteCard(card.id)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-400/30 text-red-200 text-xs font-medium hover:bg-red-500/20 cursor-pointer shrink-0 disabled:opacity-50"
+              return (
+                <div
+                  key={card.id}
+                  className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                    isEditingThis
+                      ? 'bg-emerald-500/[0.06] border-emerald-400/50'
+                      : 'bg-white/[0.03] border-white/[0.08]'
+                  }`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{deletingId === card.id ? 'Removing…' : 'Delete'}</span>
-                </button>
-              </div>
-            ))}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="font-display text-sm font-bold text-white break-words">
+                        {card.title}
+                      </p>
+                      <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-zinc-300 capitalize">
+                        {card.design} · {card.theme}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono text-emerald-200">
+                        {card.audience === 'all_users'
+                          ? 'All Users'
+                          : card.audience === 'all_subscribers'
+                            ? 'All Subscribers'
+                            : `${card.recipientIds.length} User(s)`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 truncate">
+                      {card.buttons.map((b) => b.label).join(' · ')} · Sent{' '}
+                      {formatFirestoreDate(card.createdAt)}
+                    </p>
+                    {card.audience === 'selected' && recipientNames.length > 0 && (
+                      <p className="text-[11px] text-zinc-500 truncate">
+                        Access: {recipientNames.join(', ')}
+                        {extraCount > 0 ? ` +${extraCount} more` : ''}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEditAccess(card)}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        isEditingThis
+                          ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
+                          : 'bg-white/[0.06] border-white/[0.14] text-zinc-100 hover:bg-white/[0.14]'
+                      }`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{isEditingThis ? 'Editing' : 'Edit'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === card.id}
+                      onClick={() => void handleDeleteCard(card.id)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-400/30 text-red-200 text-xs font-medium hover:bg-red-500/20 cursor-pointer shrink-0 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{deletingId === card.id ? 'Removing…' : 'Delete'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

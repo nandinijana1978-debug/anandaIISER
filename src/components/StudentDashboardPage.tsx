@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  BadgeCheck,
   Bell,
+  BellOff,
   BookOpen,
   CalendarClock,
   Check,
@@ -17,7 +19,6 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import { PAYMENT_CONFIG } from '../config/paymentConfig';
 import { PageId } from '../data/iatxPortalData';
@@ -33,7 +34,9 @@ import {
   type ResourceEntry,
 } from '../services/sparkAdmin';
 import {
+  isResourcePopupMuted,
   loadMySharedResourceCards,
+  setResourcePopupMuted,
   type SharedResourceCard,
 } from '../services/sharedResourceCards';
 import { submitEnquiry, submitFeedback, type FeedbackCategory } from '../services/support';
@@ -80,6 +83,7 @@ export function StudentDashboardPage({
   const [announcements, setAnnouncements] = useState<AnnouncementEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
+  const [popupMuted, setPopupMuted] = useState(false);
 
   // Payment claim form
   const [claimMethod, setClaimMethod] = useState<PaymentMethod>('google_form');
@@ -124,6 +128,17 @@ export function StudentDashboardPage({
       void loadData();
     }
   }, [authReady, user, isSubscribed, loadData]);
+
+  useEffect(() => {
+    setPopupMuted(user ? isResourcePopupMuted(user.uid) : false);
+  }, [user]);
+
+  const handleTogglePopupMute = () => {
+    if (!user) return;
+    const next = !popupMuted;
+    setResourcePopupMuted(user.uid, next);
+    setPopupMuted(next);
+  };
 
   const handleCopyUid = async () => {
     if (!user) return;
@@ -326,55 +341,73 @@ export function StudentDashboardPage({
           </div>
         </div>
 
-        {/* Aurora Subscriber Pass — Displayed when upgraded by Admin */}
+        {/* Stamped Halftone Subscriber Pass — compact rectangle on mobile, stamped card on desktop */}
         {isSubscribed && (
-          <div className="aurora-subscriber-pass p-6 sm:p-7">
-            <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-[11px] font-mono font-semibold uppercase tracking-wider">
-                    <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Aurora Subscriber Pass</span>
-                  </span>
-                  <span className="font-mono text-[11px] text-cyan-200/90 uppercase tracking-wider">
-                    Verified Active
-                  </span>
-                </div>
-
-                <div>
-                  <h2 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-[-0.025em]">
-                    {user.displayName || 'IATX Edge Subscriber'}
-                  </h2>
-                  <p className="text-sm text-zinc-200/90 mt-0.5">{user.email}</p>
-                </div>
-
-                <p className="text-xs text-emerald-100/85 max-w-xl leading-relaxed">
-                  Your account has been upgraded to full subscriber status for{' '}
-                  <strong className="text-white">{PAYMENT_CONFIG.product.name}</strong>. Subscriber-only resources and announcements below are now unlocked.
-                </p>
+          <div className="aurora-subscriber-pass">
+            {/* Mobile view: compact full-width low-height subscriber bar */}
+            <div className="relative z-10 md:hidden px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <BadgeCheck className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <span className="text-xs font-semibold text-amber-50 truncate">
+                  Verified Subscriber
+                </span>
               </div>
+              <span className="px-2 py-0.5 rounded-full bg-amber-300/15 border border-amber-200/35 font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-200 shrink-0">
+                Active
+              </span>
+            </div>
 
-              <div className="rounded-xl bg-black/35 backdrop-blur-sm border border-white/15 p-4 space-y-2 text-xs min-w-[230px] shrink-0">
-                <div className="flex justify-between gap-4">
-                  <span className="text-zinc-300/80">Plan</span>
-                  <span className="text-white font-semibold">{PAYMENT_CONFIG.product.shortName}</span>
+            {/* Desktop view: compact stamped membership card */}
+            <div className="relative z-10 hidden md:block p-2.5">
+              <div className="subscriber-stamp-inner px-4 py-3.5 flex items-center justify-between gap-6">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <BadgeCheck className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-amber-200/95">
+                      Subscriber Pass · Verified Active
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <h2 className="font-display text-lg font-bold text-white tracking-[-0.02em]">
+                      {user.displayName || 'IATX Edge Subscriber'}
+                    </h2>
+                    <span className="text-xs text-stone-300/85 truncate">{user.email}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between gap-4">
-                  <span className="text-zinc-300/80">Valid Until</span>
-                  <span className="text-emerald-200 font-semibold font-mono">
-                    {activeSub?.expiryDate ? String(activeSub.expiryDate) : 'Active'}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <span className="text-zinc-300/80">Grant Type</span>
-                  <span className="text-purple-200 font-medium">
-                    {activeSub?.paymentId === 'admin_complimentary_grant'
-                      ? 'Admin Upgrade'
-                      : 'Verified Manual'}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-white/10 font-mono text-[10px] text-zinc-400 truncate">
-                  Pass ID: {activeSub?.id || `${user.uid}_${PAYMENT_CONFIG.product.id}`}
+
+                <div className="flex items-center gap-5 shrink-0">
+                  <div className="text-right space-y-0.5 text-[11px]">
+                    <div className="text-stone-300/80">
+                      Plan:{' '}
+                      <strong className="text-amber-50 font-semibold">
+                        {PAYMENT_CONFIG.product.shortName}
+                      </strong>
+                    </div>
+                    <div className="text-stone-300/80">
+                      Valid:{' '}
+                      <span className="font-mono text-amber-200 font-semibold">
+                        {activeSub?.expiryDate ? String(activeSub.expiryDate) : 'Active'}
+                      </span>
+                    </div>
+                    <div className="font-mono text-[10px] text-stone-400">
+                      ID: {(activeSub?.id || `${user.uid}_${PAYMENT_CONFIG.product.id}`).slice(0, 14)}
+                    </div>
+                  </div>
+
+                  <div
+                    aria-hidden="true"
+                    className="subscriber-stamp-seal w-[72px] h-[72px] rounded-full bg-amber-300/[0.06] flex flex-col items-center justify-center text-center leading-tight shrink-0"
+                  >
+                    <span className="font-mono text-[8px] font-bold uppercase tracking-[0.14em] text-amber-200/90">
+                      IATX
+                    </span>
+                    <span className="font-mono text-[9.5px] font-extrabold uppercase tracking-[0.08em] text-amber-100 mt-0.5">
+                      Verified
+                    </span>
+                    <span className="font-mono text-[7px] uppercase tracking-[0.14em] text-amber-200/80 mt-0.5">
+                      Subscriber
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -427,6 +460,37 @@ export function StudentDashboardPage({
               ))}
             </div>
           )}
+
+          {/* Bottom control: mute/unmute the refresh popup alert (red counter badge on Account always stays active) */}
+          <div className="pt-3 border-t border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <p className="text-[11px] text-zinc-400 leading-relaxed">
+              {popupMuted
+                ? 'Refresh popup alerts are turned off. The circular count badge on your Account bar stays active.'
+                : 'Hide the rectangular popup shown on refresh. The circular count badge on your Account bar stays active.'}
+            </p>
+            <button
+              type="button"
+              onClick={handleTogglePopupMute}
+              aria-pressed={popupMuted}
+              className={`w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+                popupMuted
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12]'
+              }`}
+            >
+              {popupMuted ? (
+                <>
+                  <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Turn On Popup Notifications</span>
+                </>
+              ) : (
+                <>
+                  <BellOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Turn Off Popup Notifications</span>
+                </>
+              )}
+            </button>
+          </div>
         </section>
 
         {/* Subscription Summary & Purchased Products */}

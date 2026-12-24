@@ -48,7 +48,11 @@ import {
 } from './services/heroButtonsTheme';
 import { useFirebase } from './components/FirebaseProvider';
 import { PAYMENT_CONFIG } from './config/paymentConfig';
-import { loadMySharedResourceCards } from './services/sharedResourceCards';
+import {
+  isResourcePopupMuted,
+  loadMySharedResourceCards,
+  RESOURCE_POPUP_PREF_EVENT,
+} from './services/sharedResourceCards';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
 
@@ -216,7 +220,7 @@ export default function App() {
     };
   }, [activePage, user, hasActiveSubscription]);
 
-  // Load shared resource card count for signed-in user & show auto 3s red popup once per visit
+  // Load shared resource card count for signed-in user & show auto 3s red popup once per visit unless muted
   useEffect(() => {
     if (!authReady) return;
     if (!user) {
@@ -235,6 +239,7 @@ export default function App() {
         setSharedResourceCount(cards.length);
         if (
           cards.length > 0 &&
+          !isResourcePopupMuted(user.uid) &&
           resourceToastShownForUidRef.current !== user.uid &&
           activePage !== 'admin'
         ) {
@@ -248,6 +253,18 @@ export default function App() {
       cancelled = true;
     };
   }, [authReady, user, hasActiveSubscription, activePage]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user) return;
+    const onPrefChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ uid?: string; muted?: boolean }>).detail;
+      if (detail?.uid === user.uid && detail?.muted) {
+        setResourceToastVisible(false);
+      }
+    };
+    window.addEventListener(RESOURCE_POPUP_PREF_EVENT, onPrefChange);
+    return () => window.removeEventListener(RESOURCE_POPUP_PREF_EVENT, onPrefChange);
+  }, [user]);
 
   useEffect(() => {
     if (!resourceToastVisible) return;

@@ -7,6 +7,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
   type Timestamp,
 } from 'firebase/firestore';
@@ -108,6 +109,37 @@ export function isValidResourceCardUrl(raw: string): boolean {
     return parsed.protocol === 'https:';
   } catch {
     return false;
+  }
+}
+
+export const RESOURCE_POPUP_PREF_EVENT = 'iatx:resource-popup-pref';
+
+function getResourcePopupMutedKey(uid: string): string {
+  return `iatx_rb_popup_muted_${uid}`;
+}
+
+export function isResourcePopupMuted(uid: string): boolean {
+  if (!uid || typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(getResourcePopupMutedKey(uid)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setResourcePopupMuted(uid: string, muted: boolean): void {
+  if (!uid || typeof window === 'undefined') return;
+  try {
+    if (muted) {
+      window.localStorage.setItem(getResourcePopupMutedKey(uid), '1');
+    } else {
+      window.localStorage.removeItem(getResourcePopupMutedKey(uid));
+    }
+    window.dispatchEvent(
+      new CustomEvent(RESOURCE_POPUP_PREF_EVENT, { detail: { uid, muted } })
+    );
+  } catch {
+    // ignore storage errors (e.g. private browsing restrictions)
   }
 }
 
@@ -232,6 +264,33 @@ export async function adminCreateSharedResourceCard(
     };
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, path);
+    throw err;
+  }
+}
+
+export async function adminUpdateSharedResourceCardRecipients(
+  cardId: string,
+  audience: ResourceCardAudience,
+  recipientIds: string[]
+): Promise<{ audience: ResourceCardAudience; recipientIds: string[] }> {
+  const uniqueRecipients =
+    audience === 'selected'
+      ? Array.from(new Set(recipientIds.map((id) => id.trim()).filter(Boolean))).slice(0, 500)
+      : [];
+
+  if (audience === 'selected' && uniqueRecipients.length === 0) {
+    throw new Error('Select at least one user or choose a shortcut audience.');
+  }
+
+  const path = `sharedResourceCards/${cardId}`;
+  try {
+    await updateDoc(doc(db, 'sharedResourceCards', cardId), {
+      audience,
+      recipientIds: uniqueRecipients,
+    });
+    return { audience, recipientIds: uniqueRecipients };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
     throw err;
   }
 }
