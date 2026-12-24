@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { FolderKanban, X } from 'lucide-react';
 import { AudienceSection } from './components/AudienceSection';
 import { CollegeSpacePage } from './components/CollegeSpacePage';
@@ -55,6 +55,14 @@ import {
 } from './services/sharedResourceCards';
 import { loadActiveNotices } from './services/sparkAdmin';
 import { THEME_CLASSES } from './theme/cardTheme';
+import { SectionErrorBoundary } from './components/SectionErrorBoundary';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+const CollegeDeciderFlow = lazyWithRetry(() =>
+  import('./features/collegeDecider/CollegeDeciderFlow').then((m) => ({
+    default: m.CollegeDeciderFlow,
+  }))
+);
 
 function readPageFromHash(): PageId {
   const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
@@ -67,6 +75,7 @@ function readPageFromHash(): PageId {
   if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
   if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
   if (path === '/rank-predictor' || path.endsWith('/rank-predictor')) return 'rank-predictor';
+  if (path === '/college-decider' || path.endsWith('/college-decider')) return 'college-decider';
 
   const hash = window.location.hash.replace('#', '').toLowerCase();
   if (hash === 'admin') return 'admin';
@@ -92,11 +101,14 @@ function readPageFromHash(): PageId {
   ) {
     return 'rank-predictor';
   }
+  if (hash === 'college-decider' || hash === 'decider') {
+    return 'college-decider';
+  }
   return 'home';
 }
 
 export default function App() {
-  const { user, authReady, hasActiveSubscription } = useFirebase();
+  const { user, authReady, hasActiveSubscription, refreshSubscriptions } = useFirebase();
   const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
   const [videoFilter, setVideoFilter] = useState<PillarId>('all');
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -207,6 +219,7 @@ export default function App() {
       .catch(() => {});
 
     if (user) {
+      void refreshSubscriptions();
       const isSub = hasActiveSubscription(PAYMENT_CONFIG.product.id);
       void loadMySharedResourceCards(user.uid, isSub)
         .then((cards) => {
@@ -218,7 +231,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [activePage, user, hasActiveSubscription]);
+  }, [activePage, user, hasActiveSubscription, refreshSubscriptions]);
 
   // Load shared resource card count for signed-in user & show auto 3s red popup once per visit unless muted
   useEffect(() => {
@@ -518,8 +531,32 @@ export default function App() {
           <RankPredictorPage onNavigatePage={handleNavigatePage} />
         )}
 
+        {activePage === 'college-decider' && (
+          <SectionErrorBoundary
+            sectionTitle="College Decider"
+            resetKey={`${activePage}:${user?.uid ?? 'signed-out'}`}
+            onNavigateHome={() => handleNavigatePage('home')}
+            onNavigateBack={() => handleNavigatePage('rank-predictor')}
+            backLabel="Back to Rank Predictor"
+          >
+            <Suspense
+              fallback={
+                <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center p-6 text-sm font-medium text-zinc-600">
+                  Loading College Decider...
+                </div>
+              }
+            >
+              <CollegeDeciderFlow
+                key={user?.uid ?? 'signed-out'}
+                onNavigatePage={handleNavigatePage}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
+        )}
+
         {activePage === 'my-account' && (
           <StudentDashboardPage
+            key={user?.uid ?? 'signed-out'}
             onNavigatePage={handleNavigatePage}
             onSharedResourceCountChange={setSharedResourceCount}
           />

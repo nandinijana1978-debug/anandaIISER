@@ -109,7 +109,7 @@ export function Navbar({
   ];
 
   const hideMobileChrome = isScrolled && !mobileOpen;
-  const isLight = activePage === 'rank-predictor';
+  const isLight = activePage === 'rank-predictor' || activePage === 'college-decider';
 
   return (
     <header
@@ -475,6 +475,7 @@ export function Navbar({
                 <span>Free Hub</span>
               </button>
             </div>
+
             <div className="pt-1">
               {authReady && user ? (
                 <div className="space-y-2">

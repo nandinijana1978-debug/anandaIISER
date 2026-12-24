@@ -40,10 +40,17 @@ import {
   type SharedResourceCard,
 } from '../services/sharedResourceCards';
 import { submitEnquiry, submitFeedback, type FeedbackCategory } from '../services/support';
+import {
+  canAccessCollegeDecider,
+  DEFAULT_ACCESS_CONFIG,
+  loadDeciderAccessConfig,
+} from '../features/collegeDecider/storage';
+import type { DeciderAccessConfig } from '../features/collegeDecider/types';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { SharedResourceCardView } from './SharedResourceCardView';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface StudentDashboardPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -66,6 +73,9 @@ export function StudentDashboardPage({
   const {
     user,
     authReady,
+    profileReady,
+    subscriptionsLoaded,
+    accountStatus,
     isAdmin,
     subscriptions,
     hasActiveSubscription,
@@ -81,6 +91,9 @@ export function StudentDashboardPage({
   const [resources, setResources] = useState<ResourceEntry[]>([]);
   const [sharedCards, setSharedCards] = useState<SharedResourceCard[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementEntry[]>([]);
+  const [deciderAccessConfig, setDeciderAccessConfig] =
+    useState<DeciderAccessConfig>(DEFAULT_ACCESS_CONFIG);
+  const [deciderAccessLoaded, setDeciderAccessLoaded] = useState(false);
   const [loading, setLoading] = useState(false);
   const [copiedUid, setCopiedUid] = useState(false);
   const [popupMuted, setPopupMuted] = useState(false);
@@ -100,6 +113,16 @@ export function StudentDashboardPage({
   const [supportBusy, setSupportBusy] = useState(false);
 
   const isSubscribed = hasActiveSubscription(PAYMENT_CONFIG.product.id);
+  const isEligibleForDecider = canAccessCollegeDecider({
+    authReady,
+    profileReady,
+    subscriptionsLoaded,
+    accessLoaded: deciderAccessLoaded,
+    user: user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
+    accountStatus,
+    isSubscriber: isSubscribed,
+    accessConfig: deciderAccessConfig,
+  });
   const activeSub = subscriptions.find((s) => s.productId === PAYMENT_CONFIG.product.id);
 
   const loadData = useCallback(async () => {
@@ -107,16 +130,19 @@ export function StudentDashboardPage({
     setLoading(true);
     try {
       await refreshSubscriptions();
-      const [claimRows, resRows, annRows, sharedCardRows] = await Promise.all([
+      const [claimRows, resRows, annRows, sharedCardRows, accessCfg] = await Promise.all([
         loadMyPaymentClaims(user.uid).catch(() => []),
         loadStudentResources(isSubscribed).catch(() => []),
         loadStudentAnnouncements(isSubscribed).catch(() => []),
         loadMySharedResourceCards(user.uid, isSubscribed).catch(() => []),
+        loadDeciderAccessConfig(true).catch(() => ({ ...DEFAULT_ACCESS_CONFIG })),
       ]);
       setClaims(claimRows);
       setResources(resRows);
       setAnnouncements(annRows);
       setSharedCards(sharedCardRows);
+      setDeciderAccessConfig(accessCfg);
+      setDeciderAccessLoaded(true);
       onSharedResourceCountChange?.(sharedCardRows.length);
     } finally {
       setLoading(false);
@@ -329,6 +355,7 @@ export function StudentDashboardPage({
                 </button>
               </>
             )}
+            <PWAInstallButton variant="account-header" />
             <button
               type="button"
               onClick={() => void loadData()}
@@ -340,6 +367,9 @@ export function StudentDashboardPage({
             </button>
           </div>
         </div>
+
+        {/* Install IATX Edge App to Phone / PC Banner Card */}
+        <PWAInstallButton variant="account-card" />
 
         {/* Stamped Halftone Subscriber Pass — compact rectangle on mobile, stamped card on desktop */}
         {isSubscribed && (
@@ -413,6 +443,78 @@ export function StudentDashboardPage({
             </div>
           </div>
         )}
+
+        {/* College Decider & After-Exam Counselling Direct Access Card */}
+        <section
+          aria-labelledby="account-college-decider-heading"
+          className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="account-college-decider-heading"
+                className="font-display text-lg sm:text-xl font-bold text-white"
+              >
+                College Decider &amp; Counselling
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${
+                  isEligibleForDecider
+                    ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                    : 'bg-white/[0.06] border-white/[0.14] text-zinc-300'
+                }`}
+              >
+                {isEligibleForDecider ? (
+                  <span>Unlocked</span>
+                ) : (
+                  <>
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                    <span>Subscriber Only</span>
+                  </>
+                )}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
+              {isEligibleForDecider
+                ? 'Open the standalone College Decider page to predict your 1–13 IISER order and preview or download your PDF counselling report.'
+                : !user.emailVerified
+                  ? 'Verify your email address first to check your College Decider access.'
+                  : 'Locked until the admin promotes your account to an active NSICGP Season 2 subscriber.'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isEligibleForDecider ? (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('college-decider')}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-zinc-950 text-xs sm:text-sm font-bold hover:bg-zinc-200 transition-colors cursor-pointer"
+              >
+                <span>Open College Decider</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-400 text-xs font-semibold opacity-55 cursor-not-allowed"
+                >
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Locked</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('subscription')}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/[0.08] border border-white/[0.14] text-zinc-100 text-xs font-semibold hover:bg-white/[0.14] cursor-pointer"
+                >
+                  <span>View Plans</span>
+                </button>
+              </>
+            )}
+          </div>
+        </section>
 
         {/* II Resource Board — Admin-Shared Custom Resource Cards */}
         <section

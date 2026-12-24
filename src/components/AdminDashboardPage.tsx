@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -87,10 +87,17 @@ import {
   type HeroButtonsThemeConfig,
 } from '../services/heroButtonsTheme';
 
+const AdminCollegeDeciderSection = lazy(() =>
+  import('../features/collegeDecider/AdminCollegeDeciderSection').then((m) => ({
+    default: m.AdminCollegeDeciderSection,
+  }))
+);
+
 type AdminTab =
   | 'overview'
   | 'users'
   | 'resource-cards'
+  | 'college-decider'
   | 'notices'
   | 'internships'
   | 'logos'
@@ -563,6 +570,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 { id: 'overview', label: 'Overview', icon: LayoutGrid },
                 { id: 'users', label: `Users`, count: users.length, icon: Users },
                 { id: 'resource-cards', label: 'Resource Cards', icon: FolderKanban },
+                { id: 'college-decider', label: 'College Decider', icon: ShieldCheck },
                 { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
                 { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
                 { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
@@ -612,6 +620,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               { id: 'overview', label: 'Overview' },
               { id: 'users', label: `Users (${users.length})` },
               { id: 'resource-cards', label: 'Resource Cards' },
+              { id: 'college-decider', label: 'College Decider' },
               { id: 'notices', label: `Notice Board (${notices.length})` },
               { id: 'internships', label: `Internship Hunt (${internships.length})` },
               { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
@@ -1657,6 +1666,18 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             subs={subs}
             onNotify={notify}
           />
+        )}
+        {/* COLLEGE DECIDER + AFTER-EXAM COUNSELLING ADMIN */}
+        {tab === 'college-decider' && (
+          <Suspense
+            fallback={
+              <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                Loading College Decider controls...
+              </div>
+            }
+          >
+            <AdminCollegeDeciderSection adminUid={user.uid} users={users} onNotify={notify} />
+          </Suspense>
         )}
       </div>
     </div>

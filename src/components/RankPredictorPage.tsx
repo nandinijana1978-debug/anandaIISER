@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -6,7 +6,9 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  Lock,
   Search,
+  Sparkles,
   Target,
 } from 'lucide-react';
 import { CHANNEL } from '../data/channelData';
@@ -20,6 +22,13 @@ import {
   type PredictorProgram,
   type ProgramStanding,
 } from '../data/rankPredictorData';
+import { useFirebase } from './FirebaseProvider';
+import {
+  canAccessCollegeDecider,
+  DEFAULT_ACCESS_CONFIG,
+  loadDeciderAccessConfig,
+} from '../features/collegeDecider/storage';
+import type { DeciderAccessConfig } from '../features/collegeDecider/types';
 
 interface RankPredictorPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -274,6 +283,68 @@ interface ScoreSnapshot {
 }
 
 export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
+  const {
+    user,
+    authReady,
+    profileReady,
+    subscriptionsLoaded,
+    accountStatus,
+    hasActiveSubscription,
+    openAuthModal,
+    refreshSubscriptions,
+  } = useFirebase();
+  const [deciderAccessConfig, setDeciderAccessConfig] =
+    useState<DeciderAccessConfig>(DEFAULT_ACCESS_CONFIG);
+  const [accessLoaded, setAccessLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void refreshSubscriptions();
+    void loadDeciderAccessConfig(true)
+      .then((cfg) => {
+        if (active) setDeciderAccessConfig(cfg);
+      })
+      .catch(() => {
+        // Fallback stays subscribers_only
+      })
+      .finally(() => {
+        if (active) setAccessLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [refreshSubscriptions]);
+
+  const isSubscriber = hasActiveSubscription('nsicgp_season_2');
+  const isEligibleForDecider = useMemo(
+    () =>
+      canAccessCollegeDecider({
+        authReady,
+        profileReady,
+        subscriptionsLoaded,
+        accessLoaded,
+        user: user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
+        accountStatus,
+        isSubscriber,
+        accessConfig: deciderAccessConfig,
+      }),
+    [
+      authReady,
+      profileReady,
+      subscriptionsLoaded,
+      accessLoaded,
+      user,
+      accountStatus,
+      isSubscriber,
+      deciderAccessConfig,
+    ]
+  );
+
+  const handleOpenDecider = () => {
+    if (!isEligibleForDecider) return;
+    onNavigatePage('college-decider');
+  };
+
   const [activeTab, setActiveTab] = useState<TabId>('score');
 
   // TAB 1: Two separate features (Left: Target Marks & Closing Rank | Right: Marks to Rank)
@@ -675,6 +746,107 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             })}
           </div>
         </header>
+
+        {/* IATX EDGE: COLLEGE DECIDER + AFTER-EXAM COUNSELLING ENTRY CARD */}
+        <section className="bg-white rounded-[28px] border border-[#DFE3E8] p-5 sm:p-6 shadow-[0_12px_30px_-20px_rgba(15,23,42,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-zinc-500">
+                Confused which college to choose?
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  isEligibleForDecider
+                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
+                    : 'bg-[#0F171E] text-white'
+                }`}
+              >
+                {isEligibleForDecider ? (
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span>
+                  {isEligibleForDecider
+                    ? 'Unlocked for your account'
+                    : deciderAccessConfig.accessMode === 'all_verified'
+                      ? 'Verified users'
+                      : 'Subscriber only'}
+                </span>
+              </span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
+              College Decider
+            </h2>
+            <p className="text-xs sm:text-sm text-zinc-600">
+              {isEligibleForDecider ? (
+                'Answer simple questions. Get your predicted 1–13 IISER order & downloadable PDF.'
+              ) : !user ? (
+                <>
+                  Locked for non-subscribers.{' '}
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('login', 'Sign in to check your subscriber access.')}
+                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
+                  >
+                    Sign in
+                  </button>{' '}
+                  or{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('subscription')}
+                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
+                  >
+                    get NSICGP subscription
+                  </button>
+                  .
+                </>
+              ) : !user.emailVerified ? (
+                'Verify your email to check subscriber access.'
+              ) : (
+                <>
+                  Locked until admin promotes your account to active subscriber.{' '}
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('subscription')}
+                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
+                  >
+                    View subscription plans
+                  </button>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={!isEligibleForDecider}
+            onClick={handleOpenDecider}
+            aria-label={
+              isEligibleForDecider
+                ? 'Open College Decider'
+                : 'College Decider locked for non-subscribers'
+            }
+            className={`inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
+              isEligibleForDecider
+                ? 'bg-[#0F171E] hover:bg-zinc-800 text-white cursor-pointer'
+                : 'bg-[#0F171E]/35 text-white/90 border border-zinc-300 opacity-55 cursor-not-allowed'
+            }`}
+          >
+            {isEligibleForDecider ? (
+              <>
+                <span>Open</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                <span>Locked</span>
+              </>
+            )}
+          </button>
+        </section>
 
         {/* TAB 1: Two Separate Features (Left: Target Marks & Closing Rank | Right: Marks to Rank) */}
         {activeTab === 'score' && (

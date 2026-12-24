@@ -1,0 +1,79 @@
+<svg viewBox="0 0 120 120" width="512" height="512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="iatx-clip">
+      <path d="M60 4 C95 4 116 14 116 60 C116 106 95 116 60 116 C25 116 4 106 4 60 C4 14 25 4 60 4 Z" />
+    </clipPath>
+
+    <!-- Top-right electric cobalt blue radial bloom -->
+    <radialGradient id="iatx-tr" cx="84%" cy="10%" r="60%" fx="88%" fy="8%">
+      <stop offset="0%" stop-color="#0f4bff" stop-opacity="1" />
+      <stop offset="28%" stop-color="#002cff" stop-opacity="0.96" />
+      <stop offset="56%" stop-color="#00169a" stop-opacity="0.58" />
+      <stop offset="82%" stop-color="#000638" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Secondary soft top-right blue-edge wrap -->
+    <radialGradient id="iatx-tre" cx="96%" cy="30%" r="44%">
+      <stop offset="0%" stop-color="#0c48ff" stop-opacity="0.82" />
+      <stop offset="48%" stop-color="#001ca8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Bottom-left electric cobalt blue radial bloom -->
+    <radialGradient id="iatx-bl" cx="14%" cy="88%" r="62%" fx="10%" fy="92%">
+      <stop offset="0%" stop-color="#2d6fff" stop-opacity="1" />
+      <stop offset="22%" stop-color="#0036ff" stop-opacity="0.98" />
+      <stop offset="52%" stop-color="#001aa8" stop-opacity="0.62" />
+      <stop offset="80%" stop-color="#00063a" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Secondary soft bottom-left blue-edge wrap -->
+    <radialGradient id="iatx-ble" cx="4%" cy="62%" r="42%">
+      <stop offset="0%" stop-color="#0a40ff" stop-opacity="0.72" />
+      <stop offset="52%" stop-color="#001692" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Subtle pure white to cool ice-silver vertical gradient for IX -->
+    <linearGradient id="iatx-text" x1="60" y1="41" x2="60" y2="81" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="58%" stop-color="#f4f7ff" />
+      <stop offset="100%" stop-color="#dce5ff" />
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#iatx-clip)">
+    <!-- Deep obsidian black base -->
+    <path d="M60 4 C95 4 116 14 116 60 C116 106 95 116 60 116 C25 116 4 106 4 60 C4 14 25 4 60 4 Z" fill="#000000" />
+
+    <!-- Diagonal electric cobalt glows -->
+    <rect x="0" y="0" width="120" height="120" fill="url(#iatx-tr)" />
+    <rect x="0" y="0" width="120" height="120" fill="url(#iatx-tre)" />
+    <rect x="0" y="0" width="120" height="120" fill="url(#iatx-bl)" />
+    <rect x="0" y="0" width="120" height="120" fill="url(#iatx-ble)" />
+
+    <!-- Sharp, flat-ended wide geometric IX lettermark -->
+    <g fill="url(#iatx-text)">
+      <!-- I -->
+      <rect x="26" y="41" width="15" height="40" />
+      <!-- X — two crossing wide flat-capped parallelograms -->
+      <polygon points="46,41 59.5,41 95,81 81.5,81" />
+      <polygon points="81.5,41 95,41 59.5,81 46,81" />
+    </g>
+
+    <!-- Superscript TM mark -->
+    <text
+      x="93.5"
+      y="36.5"
+      fill="#eef2ff"
+      font-family="system-ui, -apple-system, sans-serif"
+      font-size="8.8"
+      font-weight="600"
+      letter-spacing="-0.02em"
+    >
+      TM
+    </text>
+  </g>
+</svg>

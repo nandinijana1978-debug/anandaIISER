@@ -330,6 +330,65 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "description", "design", "theme", "audience", "recipientIds", "buttons", "createdBy", "createdAt"]
+    },
+    "CollegeDeciderAccessConfig": {
+      "title": "College Decider Access Config",
+      "description": "Admin-controlled access policy for College Decider (defaults strictly to subscribers_only).",
+      "type": "object",
+      "properties": {
+        "accessMode": { "type": "string", "enum": ["subscribers_only", "subscribers_and_selected", "all_verified"] },
+        "allowedUserIds": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accessMode", "allowedUserIds", "updatedBy", "updatedAt"]
+    },
+    "CollegeDeciderContent": {
+      "title": "College Decider Protected Content",
+      "description": "Subscriber-gated Section 8 college cards, editable tag score matrix, Verified 2027 switch, and counselling helper guide.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "verified2027": { "type": "boolean" },
+        "unverifiedBannerText": { "type": "string", "maxLength": 400 },
+        "tagMatrix": { "type": "object" },
+        "programCards": { "type": "object" },
+        "counselling": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "verified2027", "unverifiedBannerText", "tagMatrix", "programCards", "counselling", "updatedBy", "updatedAt"]
+    },
+    "CollegeDeciderSubmission": {
+      "title": "College Decider Student Submission",
+      "description": "Opt-in student counselling answers and final preference order saved for student and mentor review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "mode": { "type": "string", "enum": ["before_exam", "after_exam"] },
+        "homeState": { "type": "string", "maxLength": 80 },
+        "hasClass12Maths": { "type": "boolean" },
+        "category": { "type": "string", "maxLength": 32 },
+        "marks": { "type": "number" },
+        "expectedMarks": { "type": "number" },
+        "crlRank": { "type": "string", "maxLength": 32 },
+        "mattersMore": { "type": "string", "maxLength": 32 },
+        "economicsInterest": { "type": "string", "maxLength": 48 },
+        "cdsPreference": { "type": "string", "maxLength": 48 },
+        "btechFallback": { "type": "string", "maxLength": 48 },
+        "finalOrderIds": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 600 },
+        "modeASummary": { "type": "object" },
+        "ratings": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "studentName", "mode", "homeState", "hasClass12Maths", "category",
+        "marks", "expectedMarks", "crlRank", "mattersMore", "economicsInterest",
+        "cdsPreference", "btechFallback", "finalOrderIds", "notes", "modeASummary",
+        "ratings", "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -345,7 +404,9 @@
     "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, collegeDeciderAccess)." },
+    "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
+    "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private opt-in student counselling questionnaire answers." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }

@@ -39,6 +39,7 @@ import {
 } from '../firebase';
 import { syncAnalyticsIdentity, trackEvent } from '../services/analytics';
 import { loadUserSubscriptions, type UserSubscriptionRecord } from '../services/support';
+import { clearDeciderMemoryCaches } from '../features/collegeDecider/storage';
 
 const MAX_DISPLAY_NAME_LEN = 120;
 const MAX_EMAIL_LEN = 254;
@@ -50,6 +51,8 @@ interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   profileReady: boolean;
+  subscriptionsLoaded: boolean;
+  accountStatus: 'active' | 'pending_verification' | 'suspended';
   isAdmin: boolean;
   authBusy: boolean;
   authError: string | null;
@@ -126,9 +129,35 @@ function mapFirebaseAuthError(err: unknown, method: 'google' | 'email' = 'email'
   }
 }
 
-async function ensureUserProfile(user: User): Promise<void> {
+export function isSubscriptionUnexpired(expiryDate: unknown): boolean {
+  if (!expiryDate || expiryDate === '') return true;
+  if (typeof expiryDate === 'string') {
+    const trimmed = expiryDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const now = new Date();
+      const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      return trimmed >= todayIso;
+    }
+    const parsed = Date.parse(trimmed);
+    if (!Number.isNaN(parsed)) {
+      return parsed >= Date.now() - 86400000;
+    }
+    return true;
+  }
+  if (
+    typeof expiryDate === 'object' &&
+    expiryDate !== null &&
+    'toMillis' in expiryDate &&
+    typeof (expiryDate as { toMillis: () => number }).toMillis === 'function'
+  ) {
+    return (expiryDate as { toMillis: () => number }).toMillis() >= Date.now();
+  }
+  return true;
+}
+
+async function ensureUserProfile(user: User): Promise<'active' | 'pending_verification' | 'suspended'> {
   if (!user.email) {
-    return;
+    return user.emailVerified ? 'active' : 'pending_verification';
   }
 
   const profilePath = `users/${user.uid}`;
@@ -145,6 +174,9 @@ async function ensureUserProfile(user: User): Promise<void> {
     exists = snap.exists();
     if (exists) {
       const data = snap.data();
+      if (data && data.accountStatus === 'suspended') {
+        return 'suspended';
+      }
       if (
         data &&
         data.displayName === displayName &&
@@ -153,7 +185,7 @@ async function ensureUserProfile(user: User): Promise<void> {
         data.emailVerified === emailVerified &&
         data.accountStatus === accountStatus
       ) {
-        return;
+        return accountStatus;
       }
     }
   } catch (error) {
@@ -191,13 +223,16 @@ async function ensureUserProfile(user: User): Promise<void> {
       profilePath
     );
   }
+  return accountStatus;
 }
 
 export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
+  const [subscriptionsLoaded, setSubscriptionsLoaded] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [accountStatus, setAccountStatus] = useState<'active' | 'pending_verification' | 'suspended'>('pending_verification');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
@@ -211,14 +246,17 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const loadSubsForUser = useCallback(async (uid: string | null) => {
     if (!uid) {
       setSubscriptions([]);
+      setSubscriptionsLoaded(true);
       return [];
     }
     try {
       const list = await loadUserSubscriptions(uid);
       setSubscriptions(list);
+      setSubscriptionsLoaded(true);
       return list;
     } catch {
       setSubscriptions([]);
+      setSubscriptionsLoaded(true);
       return [];
     }
   }, []);
@@ -227,21 +265,34 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       if (!active) return;
+      clearDeciderMemoryCaches();
       setUser(nextUser);
       setAuthReady(true);
       setProfileReady(false);
+      setSubscriptionsLoaded(false);
+      setSubscriptions([]);
+      setIsAdmin(false);
+      setAccountStatus(nextUser?.emailVerified ? 'active' : 'pending_verification');
 
       if (nextUser) {
+        let resolvedStatus: 'active' | 'pending_verification' | 'suspended' =
+          nextUser.emailVerified ? 'active' : 'pending_verification';
         try {
-          await ensureUserProfile(nextUser);
-          if (active) setProfileReady(true);
+          resolvedStatus = await ensureUserProfile(nextUser);
+          if (active) {
+            setAccountStatus(resolvedStatus);
+            setProfileReady(true);
+          }
         } catch (err) {
           console.error('Failed to sync user profile:', err);
           if (active) setProfileReady(false);
         }
 
         const subs = await loadSubsForUser(nextUser.uid);
-        const hasSub = subs.some((s) => s.status === 'active');
+        const hasSub =
+          Boolean(nextUser.emailVerified) &&
+          resolvedStatus !== 'suspended' &&
+          subs.some((s) => s.status === 'active' && isSubscriptionUnexpired(s.expiryDate));
         void syncAnalyticsIdentity(
           nextUser.uid,
           hasSub
@@ -263,6 +314,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         }
       } else {
         setSubscriptions([]);
+        setSubscriptionsLoaded(true);
+        setAccountStatus('pending_verification');
         setIsAdmin(false);
         void syncAnalyticsIdentity(null, 'anonymous');
       }
@@ -425,7 +478,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       await auth.currentUser.getIdToken(true);
       const refreshed = auth.currentUser;
       setUser({ ...refreshed } as User);
-      await ensureUserProfile(refreshed);
+      const nextStatus = await ensureUserProfile(refreshed);
+      setAccountStatus(nextStatus);
+      setProfileReady(true);
       if (refreshed.emailVerified) {
         setAuthSuccessMessage('Email verified! Your account is ready.');
         finishAuthSuccess();
@@ -447,8 +502,15 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
 
   const hasActiveSubscription = useCallback(
     (productId: string) =>
-      subscriptions.some((sub) => sub.productId === productId && sub.status === 'active'),
-    [subscriptions]
+      Boolean(user?.emailVerified) &&
+      accountStatus !== 'suspended' &&
+      subscriptions.some(
+        (sub) =>
+          sub.productId === productId &&
+          sub.status === 'active' &&
+          isSubscriptionUnexpired(sub.expiryDate)
+      ),
+    [user?.emailVerified, accountStatus, subscriptions]
   );
 
   const signOutUser = useCallback(async () => {
@@ -457,9 +519,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     setAuthBusy(true);
     try {
       await signOut(auth);
+      clearDeciderMemoryCaches();
       setProfileReady(false);
       setIsAdmin(false);
       setSubscriptions([]);
+      setSubscriptionsLoaded(true);
       void trackEvent('logout');
     } catch {
       setAuthError('Could not sign out right now. Please try again.');
@@ -476,6 +540,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       profileReady,
+      subscriptionsLoaded,
+      accountStatus,
       isAdmin,
       authBusy,
       authError,
@@ -503,6 +569,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       user,
       authReady,
       profileReady,
+      subscriptionsLoaded,
+      accountStatus,
       isAdmin,
       authBusy,
       authError,

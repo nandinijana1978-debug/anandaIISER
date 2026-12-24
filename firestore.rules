@@ -104,10 +104,53 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
     }
 
+    function isNotSuspended() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        || !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
+        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'suspended';
+    }
+
+    function isSubUnexpired(subData) {
+      return !('expiryDate' in subData)
+        || subData.expiryDate == ''
+        || !(subData.expiryDate is string)
+        || !(subData.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        || (
+          timestamp.date(
+            int(subData.expiryDate[0:4]),
+            int(subData.expiryDate[5:7]),
+            int(subData.expiryDate[8:10])
+          ) + duration.value(24, 'h') > request.time
+        );
+    }
+
     function hasActiveNsicgpSubscription() {
       return isVerifiedUser()
+        && isNotSuspended()
         && exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2'))
-        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active';
+        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active'
+        && isSubUnexpired(get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data);
+    }
+
+    function hasCollegeDeciderAccess() {
+      return isVerifiedUser() && isNotSuspended() && (
+        !exists(/databases/$(database)/documents/siteConfig/collegeDeciderAccess)
+          ? hasActiveNsicgpSubscription()
+          : (
+            get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'all_verified'
+            || (
+              get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_and_selected'
+              && (
+                hasActiveNsicgpSubscription()
+                || request.auth.uid in get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.allowedUserIds
+              )
+            )
+            || (
+              get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_only'
+              && hasActiveNsicgpSubscription()
+            )
+          )
+      );
     }
 
     // ---------------------------------------------------------
@@ -508,6 +551,65 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidCollegeDeciderAccessConfig(data) {
+      return data.keys().hasAll(['accessMode', 'allowedUserIds', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['accessMode', 'allowedUserIds', 'updatedBy', 'updatedAt'])
+        && data.accessMode is string && data.accessMode in ['subscribers_only', 'subscribers_and_selected', 'all_verified']
+        && isValidStringList(data.allowedUserIds, 150)
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderContent(data) {
+      return data.keys().hasAll([
+          'version', 'verified2027', 'unverifiedBannerText', 'tagMatrix', 'programCards', 'counselling', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'version', 'verified2027', 'unverifiedBannerText', 'tagMatrix', 'programCards', 'counselling', 'updatedBy', 'updatedAt'
+        ])
+        && data.version is int && data.version >= 1
+        && data.verified2027 is bool
+        && data.unverifiedBannerText is string && data.unverifiedBannerText.size() <= 400
+        && data.tagMatrix is map
+        && data.programCards is map
+        && data.counselling is map
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderSubmission(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'studentName', 'mode', 'homeState', 'hasClass12Maths', 'category',
+          'marks', 'expectedMarks', 'crlRank', 'mattersMore', 'economicsInterest',
+          'cdsPreference', 'btechFallback', 'finalOrderIds', 'notes', 'modeASummary',
+          'ratings', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'studentName', 'mode', 'homeState', 'hasClass12Maths', 'category',
+          'marks', 'expectedMarks', 'crlRank', 'mattersMore', 'economicsInterest',
+          'cdsPreference', 'btechFallback', 'finalOrderIds', 'notes', 'modeASummary',
+          'ratings', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
+        && data.studentName is string && data.studentName.size() <= 120
+        && data.mode is string && data.mode in ['before_exam', 'after_exam']
+        && data.homeState is string && data.homeState.size() <= 80
+        && data.hasClass12Maths is bool
+        && data.category is string && data.category.size() <= 32
+        && (data.marks == null || ((data.marks is int || data.marks is float) && data.marks >= 0 && data.marks <= 240))
+        && (data.expectedMarks == null || ((data.expectedMarks is int || data.expectedMarks is float) && data.expectedMarks >= 0 && data.expectedMarks <= 240))
+        && data.crlRank is string && data.crlRank.size() <= 32
+        && data.mattersMore is string && data.mattersMore.size() <= 32
+        && data.economicsInterest is string && data.economicsInterest.size() <= 48
+        && data.cdsPreference is string && data.cdsPreference.size() <= 48
+        && data.btechFallback is string && data.btechFallback.size() <= 48
+        && data.finalOrderIds is list && data.finalOrderIds.size() <= 13
+        && data.notes is string && data.notes.size() <= 600
+        && data.modeASummary is map
+        && data.ratings is map
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOrganizationLogo(data) {
       return data.keys().hasAll([
           'organizationName', 'shortName', 'aliases', 'organizationType',
@@ -854,7 +956,7 @@ service cloud.firestore {
     // Public Site Config (Single docs: nsicgp, popupAd, snapshotTheme; Admin writes only)
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme'];
+      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'collegeDeciderAccess'];
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
@@ -864,8 +966,37 @@ service cloud.firestore {
           || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
           || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
           || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
+          || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
         );
       allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Protected Content (Subscriber/Eligible Read, Admin Write)
+    // ---------------------------------------------------------
+    match /collegeDeciderContent/{docId} {
+      allow get: if isValidId(docId) && docId == 'main' && (isAdmin() || hasCollegeDeciderAccess());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(docId)
+        && docId == 'main'
+        && isValidCollegeDeciderContent(incoming())
+        && isValidTimestamp(incoming().updatedAt);
+      allow delete: if isAdmin() && isValidId(docId);
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Student Submissions (Owner + Admin only)
+    // ---------------------------------------------------------
+    match /collegeDeciderSubmissions/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isOwner(userId)
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderSubmission(incoming(), userId)
+        && isValidTimestamp(incoming().updatedAt);
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
     }
 
     // ---------------------------------------------------------

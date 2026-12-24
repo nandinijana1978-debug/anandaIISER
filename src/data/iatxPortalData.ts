@@ -7,6 +7,7 @@ export type PageId =
   | 'subscription'
   | 'college-space'
   | 'rank-predictor'
+  | 'college-decider'
   | 'my-account'
   | 'admin';
 
