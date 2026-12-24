@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   Bell,
@@ -86,8 +86,10 @@ import {
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
 } from '../services/heroButtonsTheme';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { SectionErrorBoundary } from './SectionErrorBoundary';
 
-const AdminCollegeDeciderSection = lazy(() =>
+const AdminCollegeDeciderSection = lazyWithRetry(() =>
   import('../features/collegeDecider/AdminCollegeDeciderSection').then((m) => ({
     default: m.AdminCollegeDeciderSection,
   }))
@@ -1737,15 +1739,23 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         )}
         {/* COLLEGE DECIDER + AFTER-EXAM COUNSELLING ADMIN */}
         {tab === 'college-decider' && (
-          <Suspense
-            fallback={
-              <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
-                Loading College Decider controls...
-              </div>
-            }
+          <SectionErrorBoundary
+            sectionTitle="College Decider Admin"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
           >
-            <AdminCollegeDeciderSection adminUid={user.uid} users={users} onNotify={notify} />
-          </Suspense>
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                  Loading College Decider controls...
+                </div>
+              }
+            >
+              <AdminCollegeDeciderSection adminUid={user.uid} users={users} onNotify={notify} />
+            </Suspense>
+          </SectionErrorBoundary>
         )}
       </div>
     </div>

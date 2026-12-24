@@ -75,9 +75,19 @@ export function AdminCollegeDeciderSection({
   }, [loadAllDeciderAdmin]);
 
   const handleSeedInitialContent = async () => {
-    const mod = await import('./adminSeed');
-    setContent(structuredClone(mod.INITIAL_PREMIUM_DECIDER_CONTENT));
-    onNotify('Default 13 College Cards & Counselling Guide loaded into editor. Click Save Content to publish to Firestore.');
+    try {
+      const mod = await import('./adminSeed');
+      setContent(structuredClone(mod.INITIAL_PREMIUM_DECIDER_CONTENT));
+      onNotify(
+        'Default 13 College Cards & Counselling Guide loaded into editor. Click Save Content to publish to Firestore.'
+      );
+    } catch (err) {
+      onNotify(
+        err instanceof Error
+          ? err.message
+          : 'Could not load default seed data. Please reload the page and try again.'
+      );
+    }
   };
 
   const handleSaveAccess = async () => {
