@@ -1,108 +1,117 @@
 import type { jsPDF as JsPdfType } from 'jspdf';
 import { CHANNEL, publicAsset } from '../../data/channelData';
-import { TAG_LABELS } from './programs';
+import { buildDeciderReportModel } from './reportModel';
 import type {
   DeciderEvaluationResult,
   DeciderSessionState,
   PremiumDeciderContent,
 } from './types';
 
-function formatEconomicsLabel(val: string): string {
-  switch (val) {
-    case 'first_priority':
-      return 'First priority';
-    case 'interested_with_subjects':
-      return 'Interested alongside science';
-    case 'backup_only':
-      return 'Backup option only';
-    case 'no_economics':
-      return 'Not interested';
-    default:
-      return 'Skipped';
+const PAGE_W = 595.28; // A4 width in pt
+const PAGE_H = 841.89; // A4 height in pt
+const MARGIN_X = 68;
+const CONTENT_W = PAGE_W - MARGIN_X * 2; // ~459.28 pt
+const HEADER_IMG_X = 40;
+const HEADER_IMG_Y = 20;
+const HEADER_IMG_SIZE = 38;
+const BODY_TOP_CONTINUATION = 78;
+const MAX_Y = PAGE_H - 54; // ~787.89 pt
+const FOOTER_Y = PAGE_H - 26;
+
+const COLOR_BLACK: [number, number, number] = [0, 0, 0];
+const COLOR_HEADING: [number, number, number] = [59, 56, 56]; // #3B3838
+const COLOR_GREEN: [number, number, number] = [0, 176, 80]; // #00B050
+const COLOR_RED: [number, number, number] = [220, 38, 38]; // Red for ineligible Maths & FREEZE warning
+const COLOR_DARK_RED: [number, number, number] = [139, 0, 0]; // #8B0000 for important disclaimer
+const COLOR_GREY_ITALIC: [number, number, number] = [170, 166, 166]; // #AAA6A6
+const COLOR_MUTED: [number, number, number] = [88, 92, 99];
+const COLOR_LINK: [number, number, number] = [29, 78, 216];
+const COLOR_BADGE_NAVY: [number, number, number] = [15, 23, 42]; // #0F172A (1st priority navy blue)
+const COLOR_BADGE_YELLOW: [number, number, number] = [202, 138, 4]; // #CA8A04 (2nd priority deep yellow)
+
+interface PdfTextRun {
+  text: string;
+  color?: [number, number, number];
+  style?: ArimoWeight;
+  url?: string;
+}
+
+type ArimoWeight = 'normal' | 'bold' | 'italic' | 'bolditalic';
+
+interface ArimoFontCache {
+  normal: string;
+  bold: string;
+  italic: string;
+  bolditalic: string;
+}
+
+let cachedArimoFonts: ArimoFontCache | null = null;
+let cachedBrandSquarePng: string | null = null;
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+async function fetchAssetBase64(relativePath: string): Promise<string | null> {
+  try {
+    const url = /^https?:\/\//i.test(relativePath)
+      ? relativePath
+      : publicAsset(relativePath);
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    return uint8ToBase64(new Uint8Array(buf));
+  } catch {
+    return null;
   }
 }
 
-function formatCdsLabel(val: string): string {
-  switch (val) {
-    case 'yes_prefer':
-      return 'Yes, prefer CDS / Data';
-    case 'open_mix':
-      return 'Open to both';
-    case 'no_pure_science':
-      return 'Prefer pure BS-MS';
-    default:
-      return 'Skipped';
+async function loadArimoFontFamily(pdf: JsPdfType): Promise<string> {
+  if (!cachedArimoFonts) {
+    const [regular, bold, italic, bolditalic] = await Promise.all([
+      fetchAssetBase64('fonts/arimo/Arimo-Regular.ttf'),
+      fetchAssetBase64('fonts/arimo/Arimo-Bold.ttf'),
+      fetchAssetBase64('fonts/arimo/Arimo-Italic.ttf'),
+      fetchAssetBase64('fonts/arimo/Arimo-BoldItalic.ttf'),
+    ]);
+    if (regular && bold && italic && bolditalic) {
+      cachedArimoFonts = {
+        normal: regular,
+        bold,
+        italic,
+        bolditalic,
+      };
+    }
   }
-}
 
-function formatBtechFallbackLabel(val: string): string {
-  switch (val) {
-    case 'take_btech_any':
-      return 'Still take Bhopal B.Tech';
-    case 'prefer_bsms_instead':
-      return 'Prefer BS-MS instead';
-    case 'only_desired_branch':
-      return 'Only exact B.Tech branch';
-    default:
-      return 'Skipped';
+  if (!cachedArimoFonts) {
+    return 'helvetica';
   }
-}
 
-function buildAnswerPairs(session: DeciderSessionState): [string, string][] {
-  const { modeA, modeB, mode } = session;
-  const subjLabel =
-    modeA.primarySubject && modeA.primarySubject !== 'none' && modeA.primarySubject !== 'skip'
-      ? TAG_LABELS.find((t) => t.key === modeA.primarySubject)?.label ?? modeA.primarySubject
-      : 'Not specified';
-  const secLabels = modeA.secondarySubjects
-    .map((k) => TAG_LABELS.find((t) => t.key === k)?.short ?? k)
-    .join(', ');
-
-  const pairs: [string, string][] = [
-    ['Mode', mode === 'after_exam' ? 'After-Exam Counselling' : 'Before-Exam Exploration'],
-    ['Class 12 Maths', modeA.hasClass12Maths === 'no' ? 'No' : 'Yes'],
-    ['Main Subject', subjLabel],
-    ['Other Areas', secLabels || 'Skipped'],
-    [
-      'Degree Track',
-      modeA.degreeTrack === 'bs_ms'
-        ? '5-yr BS-MS'
-        : modeA.degreeTrack === 'btech'
-          ? '4-yr B.Tech'
-          : modeA.degreeTrack === 'bs_econ'
-            ? '4-yr BS Econ'
-            : 'Open to all',
-    ],
-    ['Economics Track', formatEconomicsLabel(modeA.economicsInterest)],
-    ['CDS / Data Track', formatCdsLabel(modeA.cdsPreference)],
-    ['B.Tech Off-Branch', formatBtechFallbackLabel(modeA.btechFallback)],
-    ['Home State', modeA.homeState || 'Not set'],
-    ['Matters More', String(modeA.mattersMore || 'Equal')],
-    [
-      'NIRF Focus',
-      typeof modeA.nirfImportance === 'number' ? `${modeA.nirfImportance} / 5` : 'Skipped',
-    ],
+  const files: [string, ArimoWeight, string][] = [
+    ['Arimo-Regular.ttf', 'normal', cachedArimoFonts.normal],
+    ['Arimo-Bold.ttf', 'bold', cachedArimoFonts.bold],
+    ['Arimo-Italic.ttf', 'italic', cachedArimoFonts.italic],
+    ['Arimo-BoldItalic.ttf', 'bolditalic', cachedArimoFonts.bolditalic],
   ];
 
-  if (mode === 'before_exam') {
-    pairs.push([
-      'Expected Marks',
-      modeA.expectedMarksBeforeExam.trim()
-        ? `${modeA.expectedMarksBeforeExam.trim()} / 240`
-        : 'Not reported',
-    ]);
-  } else {
-    pairs.push(['Category', modeB.category || 'Not set']);
-    pairs.push([
-      'Exact Marks',
-      modeB.marks.trim() ? `${modeB.marks.trim()} / 240` : 'Not entered',
-    ]);
+  for (const [filename, style, data] of files) {
+    pdf.addFileToVFS(filename, data);
+    pdf.addFont(filename, 'Arimo', style);
   }
-
-  return pairs;
+  return 'Arimo';
 }
 
 function loadImageElement(src: string, timeoutMs = 2800): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve(null);
+  }
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -130,98 +139,77 @@ function loadImageElement(src: string, timeoutMs = 2800): Promise<HTMLImageEleme
   });
 }
 
-async function renderSquareOrCirclePng(
-  src: string,
-  shape: 'circle' | 'rounded'
-): Promise<string | null> {
-  const img = await loadImageElement(src);
-  if (!img) return null;
-  try {
-    const size = 160;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
+async function loadSquareBrandDataUrl(): Promise<string | null> {
+  if (cachedBrandSquarePng) return cachedBrandSquarePng;
 
-    ctx.save();
-    if (shape === 'circle') {
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-    } else {
-      const r = 34;
-      ctx.beginPath();
-      ctx.moveTo(r, 0);
-      ctx.lineTo(size - r, 0);
-      ctx.quadraticCurveTo(size, 0, size, r);
-      ctx.lineTo(size, size - r);
-      ctx.quadraticCurveTo(size, size, size - r, size);
-      ctx.lineTo(r, size);
-      ctx.quadraticCurveTo(0, size, 0, size - r);
-      ctx.lineTo(0, r);
-      ctx.quadraticCurveTo(0, 0, r, 0);
-      ctx.closePath();
-      ctx.clip();
+  // Try mentor avatar first (matches reference visual), then square PWA icon
+  const candidates = [CHANNEL.mentorAvatarUrl, publicAsset('pwa-192x192.png')];
+
+  for (const src of candidates) {
+    const img = await loadImageElement(src);
+    if (img && typeof document !== 'undefined') {
+      try {
+        const size = 152;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const minSide = Math.min(img.width, img.height);
+          const sx = (img.width - minSide) / 2;
+          const sy = Math.max(0, (img.height - minSide) * 0.15);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+          cachedBrandSquarePng = canvas.toDataURL('image/png');
+          return cachedBrandSquarePng;
+        }
+      } catch {
+        // Fallback below
+      }
     }
 
-    // Crop square centered-top for portrait look
-    const minSide = Math.min(img.width, img.height);
-    const sx = (img.width - minSide) / 2;
-    const sy = shape === 'circle' ? Math.max(0, (img.height - minSide) * 0.15) : (img.height - minSide) / 2;
-    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-    ctx.restore();
-
-    if (shape === 'circle') {
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
-      ctx.stroke();
+    const rawB64 = await fetchAssetBase64(src);
+    if (rawB64) {
+      cachedBrandSquarePng = `data:image/png;base64,${rawB64}`;
+      return cachedBrandSquarePng;
     }
-
-    return canvas.toDataURL('image/png');
-  } catch {
-    return null;
   }
+
+  return null;
 }
 
-async function buildDeciderPdf(params: {
+export async function buildDeciderPdf(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
-  const { session, evaluation, content } = params;
-  const [{ jsPDF }, productLogoDataUrl, faceLogoDataUrl] = await Promise.all([
+  const model = buildDeciderReportModel(params);
+  const [{ jsPDF }, brandSquareDataUrl] = await Promise.all([
     import('jspdf'),
-    renderSquareOrCirclePng(publicAsset('pwa-192x192.png'), 'rounded'),
-    renderSquareOrCirclePng(CHANNEL.mentorAvatarUrl, 'circle'),
+    loadSquareBrandDataUrl(),
   ]);
 
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pageW = 210;
-  const pageH = 297;
-  const displayName = session.modeB.studentName.trim() || 'IAT 2027 Aspirant';
-  const modeBadge =
-    session.mode === 'after_exam' ? 'After-Exam Counselling' : 'Before-Exam Exploration';
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const fontFamily = await loadArimoFontFamily(pdf);
+  const currencySign = fontFamily === 'Arimo' ? '₹' : 'Rs ';
 
-  const drawWatermark = () => {
+  let y = 98;
+
+  const drawWatermarkOnCurrentPage = () => {
     try {
       const GStateCtor = (pdf as unknown as { GState?: new (opts: { opacity: number }) => unknown }).GState;
       if (GStateCtor && typeof pdf.setGState === 'function') {
-        pdf.setGState(new GStateCtor({ opacity: 0.06 }));
+        pdf.setGState(new GStateCtor({ opacity: 0.045 }));
       } else {
-        pdf.setTextColor(235, 238, 242);
+        pdf.setTextColor(238, 240, 243);
       }
     } catch {
-      pdf.setTextColor(235, 238, 242);
+      pdf.setTextColor(238, 240, 243);
     }
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(34);
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(46);
     pdf.setTextColor(15, 23, 30);
-    for (let wy = 58; wy <= 265; wy += 65) {
-      for (let wx = 25; wx <= 170; wx += 80) {
+    for (let wy = 190; wy <= 740; wy += 210) {
+      for (let wx = 75; wx <= 420; wx += 230) {
         pdf.text('IATX Edge', wx, wy, { angle: 32 });
       }
     }
@@ -231,329 +219,1149 @@ async function buildDeciderPdf(params: {
         pdf.setGState(new GStateCtor({ opacity: 1 }));
       }
     } catch {
-      // ignore
+      // Ignore graphics state restore issue
     }
   };
 
-  // --- PAGE 1 ---
-  drawWatermark();
+  const drawPageHeader = (pageNumber: number) => {
+    if (brandSquareDataUrl) {
+      try {
+        pdf.addImage(
+          brandSquareDataUrl,
+          'PNG',
+          HEADER_IMG_X,
+          HEADER_IMG_Y,
+          HEADER_IMG_SIZE,
+          HEADER_IMG_SIZE
+        );
+      } catch {
+        pdf.setDrawColor(200, 204, 210);
+        pdf.rect(HEADER_IMG_X, HEADER_IMG_Y, HEADER_IMG_SIZE, HEADER_IMG_SIZE, 'S');
+      }
+    } else {
+      pdf.setDrawColor(190, 195, 202);
+      pdf.setFillColor(248, 249, 250);
+      pdf.rect(HEADER_IMG_X, HEADER_IMG_Y, HEADER_IMG_SIZE, HEADER_IMG_SIZE, 'FD');
+      pdf.setFont(fontFamily, 'bold');
+      pdf.setFontSize(10);
+      pdf.setTextColor(...COLOR_HEADING);
+      pdf.text('AI', HEADER_IMG_X + HEADER_IMG_SIZE / 2, HEADER_IMG_Y + 23, { align: 'center' });
+    }
 
-  // Top dark header bar (NO student name here; left = brand title & mode, right = Product + Creator Face + YouTube logos)
-  pdf.setFillColor(15, 23, 30);
-  pdf.rect(0, 0, pageW, 28, 'F');
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(10);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text('Anand IISER', PAGE_W - MARGIN_X, 34, { align: 'right' });
 
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(16);
-  pdf.text('IATX Edge · College Decider Report', 14, 12);
+    if (pageNumber === 1) {
+      pdf.setFont(fontFamily, 'bold');
+      pdf.setFontSize(8.5);
+      pdf.setTextColor(...COLOR_HEADING);
+      pdf.text('SUBSCRIBER REPORT', PAGE_W - MARGIN_X, 46, { align: 'right' });
+    }
+  };
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(10.5);
-  pdf.setTextColor(203, 213, 225);
-  pdf.text(`${CHANNEL.name}  ·  ${modeBadge}`, 14, 20.5);
+  const addNewPage = () => {
+    pdf.addPage();
+    drawWatermarkOnCurrentPage();
+    drawPageHeader(pdf.getNumberOfPages());
+    y = BODY_TOP_CONTINUATION;
+  };
 
-  // Top-right corner: Product Logo (IATX Edge), Creator Face Logo, and YouTube Logo
-  const iconSize = 13;
-  const prodX = 148;
-  const faceX = 164.5;
-  const ytX = 181;
-  const logoY = 6.5;
+  drawWatermarkOnCurrentPage();
+  drawPageHeader(1);
 
-  if (productLogoDataUrl) {
-    pdf.addImage(productLogoDataUrl, 'PNG', prodX, logoY, iconSize, iconSize);
-  } else {
-    pdf.setFillColor(37, 99, 235);
-    pdf.roundedRect(prodX, logoY, iconSize, iconSize, 2.5, 2.5, 'F');
+  const ensureSpace = (neededPt: number) => {
+    if (y + neededPt > MAX_Y) {
+      addNewPage();
+    }
+  };
+
+  const writeSectionHeading = (title: string, minFollowingSpace = 68) => {
+    const upper = title.toUpperCase();
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(20);
+    const lines = pdf.splitTextToSize(upper, CONTENT_W) as string[];
+    const headingHeight = lines.length * 24 + 8;
+    ensureSpace(headingHeight + minFollowingSpace);
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(20);
+    pdf.setTextColor(...COLOR_HEADING);
+    for (const line of lines) {
+      pdf.text(line, MARGIN_X, y);
+      y += 24;
+    }
+    y += 4;
+  };
+
+  const writeWrappedParagraph = (
+    text: string,
+    opts?: {
+      x?: number;
+      maxWidth?: number;
+      fontSize?: number;
+      style?: ArimoWeight;
+      color?: [number, number, number];
+      lineHeight?: number;
+      spaceAfter?: number;
+    }
+  ) => {
+    const x = opts?.x ?? MARGIN_X;
+    const maxW = opts?.maxWidth ?? CONTENT_W - (x - MARGIN_X);
+    const fontSize = opts?.fontSize ?? 11;
+    const style = opts?.style ?? 'normal';
+    const color = opts?.color ?? COLOR_BLACK;
+    const lineHeight = opts?.lineHeight ?? Math.round(fontSize * 1.42 * 10) / 10;
+    const spaceAfter = opts?.spaceAfter ?? 5;
+
+    pdf.setFont(fontFamily, style);
+    pdf.setFontSize(fontSize);
+    pdf.setTextColor(...color);
+    const lines = pdf.splitTextToSize(text, maxW) as string[];
+    for (const line of lines) {
+      if (y + lineHeight > MAX_Y) {
+        addNewPage();
+        pdf.setFont(fontFamily, style);
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(...color);
+      }
+      pdf.text(line, x, y);
+      y += lineHeight;
+    }
+    y += spaceAfter;
+  };
+
+  const writeMixedBoldLeadParagraph = (
+    boldLead: string,
+    rest: string,
+    spaceAfter = 6
+  ) => {
+    const full = `${boldLead} ${rest}`;
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    const totalLines = pdf.splitTextToSize(full, CONTENT_W) as string[];
+    ensureSpace(Math.min(2, totalLines.length) * 15.6 + 4);
+
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    const leadW = pdf.getTextWidth(`${boldLead} `);
+    const firstLineRem = Math.max(80, CONTENT_W - leadW);
+
+    pdf.setFont(fontFamily, 'normal');
+    const words = rest.split(/\s+/).filter(Boolean);
+    let line1Rest = '';
+    let idx = 0;
+    while (idx < words.length) {
+      const candidate = line1Rest ? `${line1Rest} ${words[idx]}` : words[idx];
+      if (pdf.getTextWidth(candidate) <= firstLineRem) {
+        line1Rest = candidate;
+        idx++;
+      } else {
+        break;
+      }
+    }
+
+    if (y + 15.6 > MAX_Y) addNewPage();
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text(`${boldLead} `, MARGIN_X, y);
+
+    if (line1Rest) {
+      pdf.setFont(fontFamily, 'normal');
+      pdf.text(line1Rest, MARGIN_X + leadW, y);
+    }
+    y += 15.6;
+
+    const remainingText = words.slice(idx).join(' ');
+    if (remainingText) {
+      writeWrappedParagraph(remainingText, { spaceAfter });
+    } else {
+      y += spaceAfter;
+    }
+  };
+
+  const writeWrappedRuns = (
+    runs: PdfTextRun[],
+    startX: number,
+    maxW: number,
+    fontSize = 11,
+    lineHeight = 15.4,
+    spaceAfter = 4
+  ) => {
+    interface StyledToken {
+      text: string;
+      color: [number, number, number];
+      style: ArimoWeight;
+      width: number;
+      url?: string;
+    }
+
+    const tokens: StyledToken[] = [];
+    for (const run of runs) {
+      const color = run.color ?? COLOR_BLACK;
+      const style = run.style ?? 'normal';
+      pdf.setFont(fontFamily, style);
+      pdf.setFontSize(fontSize);
+      const parts = run.text.split(/(\s+)/).filter((p) => p.length > 0);
+      for (const part of parts) {
+        tokens.push({
+          text: part,
+          color,
+          style,
+          width: pdf.getTextWidth(part),
+          url: run.url,
+        });
+      }
+    }
+
+    const lines: StyledToken[][] = [];
+    let currentLine: StyledToken[] = [];
+    let currentW = 0;
+
+    for (const tok of tokens) {
+      const isSpace = /^\s+$/.test(tok.text);
+      if (isSpace && currentLine.length === 0) {
+        continue;
+      }
+      if (!isSpace && currentLine.length > 0 && currentW + tok.width > maxW) {
+        lines.push(currentLine);
+        currentLine = [tok];
+        currentW = tok.width;
+      } else {
+        currentLine.push(tok);
+        currentW += tok.width;
+      }
+    }
+    if (currentLine.length > 0) {
+      lines.push(currentLine);
+    }
+
+    ensureSpace(Math.min(2, Math.max(1, lines.length)) * lineHeight + 2);
+
+    for (let li = 0; li < lines.length; li++) {
+      if (y + lineHeight > MAX_Y) {
+        addNewPage();
+      }
+      let cx = startX;
+      for (const tok of lines[li]) {
+        pdf.setFont(fontFamily, tok.style);
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(...tok.color);
+        if (tok.url && !/^\s+$/.test(tok.text)) {
+          pdf.textWithLink(tok.text, cx, y, { url: tok.url });
+        } else {
+          pdf.text(tok.text, cx, y);
+        }
+        cx += tok.width;
+      }
+      y += lineHeight;
+    }
+    y += spaceAfter;
+  };
+
+  const drawSubjectBadgeRect = (
+    leftX: number,
+    cy: number,
+    code: string,
+    tone: 'primary' | 'secondary'
+  ) => {
+    const fill = tone === 'primary' ? COLOR_BADGE_NAVY : COLOR_BADGE_YELLOW;
+    pdf.setFillColor(...fill);
+    pdf.setFont(fontFamily, 'bold');
+    const codeFontSize = 7.5;
+    pdf.setFontSize(codeFontSize);
+    const codeUpper = code.toUpperCase();
+    const textW = pdf.getTextWidth(codeUpper);
+    const rectW = textW + 6;
+    const rectH = 10;
+    const rectX = leftX;
+    const rectY = cy - 5.5;
+    pdf.roundedRect(rectX, rectY, rectW, rectH, 3, 3, 'F');
     pdf.setTextColor(255, 255, 255);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(9);
-    pdf.text('IX', prodX + iconSize / 2, logoY + 8.5, { align: 'center' });
-  }
+    pdf.text(codeUpper, rectX + rectW / 2, cy + 2.4, { align: 'center' });
+    return rectW + 4;
+  };
 
-  if (faceLogoDataUrl) {
-    pdf.addImage(faceLogoDataUrl, 'PNG', faceX, logoY, iconSize, iconSize);
-  } else {
-    pdf.setFillColor(51, 65, 85);
-    pdf.circle(faceX + iconSize / 2, logoY + iconSize / 2, iconSize / 2, 'F');
-    pdf.setTextColor(255, 255, 255);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(8);
-    pdf.text('AJ', faceX + iconSize / 2, logoY + 8, { align: 'center' });
-  }
+  const writeNumberedItemWithBadges = (
+    numLabel: string,
+    programName: string,
+    suffix: string,
+    badges: { code: string; tone: 'primary' | 'secondary' }[],
+    spaceAfter = 3
+  ) => {
+    const indentX = MARGIN_X + 18;
+    const textX = indentX + 22;
+    const maxW = PAGE_W - MARGIN_X - textX;
+    const fontSize = 11;
+    const lineHeight = 15.4;
+    const r = 5.1;
+    const badgeStep = r * 2 + 2.6;
+    const badgesW = badges.length > 0 ? 4 + badges.length * badgeStep : 0;
 
-  // Red YouTube badge with crisp white play triangle + clickable channel URL
-  const ytH = 9.8;
-  const ytY = logoY + (iconSize - ytH) / 2;
-  const ytW = 14.5;
-  pdf.setFillColor(255, 0, 0);
-  pdf.roundedRect(ytX, ytY, ytW, ytH, 2.4, 2.4, 'F');
-  pdf.setFillColor(255, 255, 255);
-  pdf.triangle(ytX + 5.7, ytY + 2.4, ytX + 5.7, ytY + 7.4, ytX + 10.1, ytY + 4.9, 'F');
-  pdf.link(ytX, ytY, ytW, ytH, { url: CHANNEL.channelUrl });
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(fontSize);
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(6.8);
-  pdf.setTextColor(148, 163, 184);
-  pdf.text('YouTube', ytX + ytW / 2, logoY + iconSize + 3.6, { align: 'center' });
+    // Build simple single-line fast path if everything fits
+    const nameW = pdf.getTextWidth(programName);
+    const suffixW = suffix ? pdf.getTextWidth(suffix) : 0;
+    const computedBadgesW = badges.reduce((acc, b) => acc + pdf.getTextWidth(b.code.toUpperCase()) + 10, 0);
 
-  // BIG Student Name in the WHITE portion (never in black bar) + Marks line (NO expected rank on PDF!)
-  let y = 39;
-  pdf.setTextColor(15, 23, 30);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(22);
-  const nameText = displayName.length > 34 ? `${displayName.slice(0, 33)}…` : displayName;
-  pdf.text(nameText, 14, y);
+    if (nameW + computedBadgesW + suffixW <= maxW) {
+      ensureSpace(lineHeight + 2);
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setFontSize(fontSize);
+      pdf.setTextColor(...COLOR_BLACK);
+      pdf.text(numLabel, indentX, y);
+      pdf.text(programName, textX, y);
+      let cursorX = textX + nameW;
+      if (badges.length > 0) {
+        cursorX += 4;
+        const cy = y - 3.2;
+        for (const b of badges) {
+          const addedW = drawSubjectBadgeRect(cursorX, cy, b.code, b.tone);
+          cursorX += addedW;
+        }
+      }
+      if (suffix) {
+        pdf.setFont(fontFamily, 'normal');
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(...COLOR_BLACK);
+        pdf.text(suffix, cursorX, y);
+      }
+      y += lineHeight + spaceAfter;
+      return;
+    }
 
-  // Subscriber badge beside name / right aligned in white section
-  pdf.setFillColor(15, 23, 30);
-  pdf.roundedRect(166, y - 6.2, 30, 7.5, 3.5, 3.5, 'F');
-  pdf.setTextColor(255, 255, 255);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(8.5);
-  pdf.text('SUBSCRIBER', 181, y - 1.2, { align: 'center' });
+    // Wrapped path: draw name lines, place badges right after the name, then suffix
+    const nameLines = pdf.splitTextToSize(programName, maxW) as string[];
+    const needLines = Math.min(2, nameLines.length + (suffix ? 1 : 0));
+    ensureSpace(needLines * lineHeight + 2);
 
-  y += 6.5;
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10.5);
-  pdf.setTextColor(30, 41, 59);
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(fontSize);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text(numLabel, indentX, y);
 
-  if (session.mode === 'before_exam') {
-    const exp = session.modeA.expectedMarksBeforeExam.trim();
-    const expLabel = exp
-      ? `Expected Marks (as reported by student): ${exp} / 240`
-      : 'Expected Marks (as reported by student): Not reported';
-    pdf.text(expLabel, 14, y);
-  } else {
-    const exact = session.modeB.marks.trim();
-    const catPart = session.modeB.category ? `  |  Category: ${session.modeB.category}` : '';
-    const marksLabel = exact
-      ? `Marks Scored in Exam: ${exact} / 240${catPart}`
-      : `Marks Scored in Exam: Not entered${catPart}`;
-    pdf.text(marksLabel, 14, y);
-  }
+    let lastLineW = 0;
+    for (let li = 0; li < nameLines.length; li++) {
+      if (li > 0 && y + lineHeight > MAX_Y) {
+        addNewPage();
+        pdf.setFont(fontFamily, 'normal');
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(...COLOR_BLACK);
+      }
+      pdf.text(nameLines[li], textX, y);
+      lastLineW = pdf.getTextWidth(nameLines[li]);
+      if (li < nameLines.length - 1) {
+        y += lineHeight;
+      }
+    }
 
-  y += 3.5;
-  pdf.setDrawColor(226, 232, 240);
-  pdf.setLineWidth(0.4);
-  pdf.line(14, y, 196, y);
-  y += 7;
+    let afterBadgesX = textX + lastLineW;
+    if (badges.length > 0) {
+      if (lastLineW + computedBadgesW > maxW) {
+        y += lineHeight;
+        if (y + lineHeight > MAX_Y) addNewPage();
+        afterBadgesX = textX;
+      } else {
+        afterBadgesX += 4;
+      }
+      const cy = y - 3.2;
+      let bx = afterBadgesX;
+      for (const b of badges) {
+        const addedW = drawSubjectBadgeRect(bx, cy, b.code, b.tone);
+        bx += addedW;
+      }
+      afterBadgesX = bx;
+    }
 
-  // What we noticed
-  pdf.setTextColor(15, 23, 30);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11.5);
-  pdf.text('What We Noticed', 14, y);
-  y += 5;
+    if (suffix) {
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setFontSize(fontSize);
+      pdf.setTextColor(...COLOR_BLACK);
+      const remW = PAGE_W - MARGIN_X - afterBadgesX;
+      if (suffixW <= remW) {
+        pdf.text(suffix, afterBadgesX, y);
+        y += lineHeight;
+      } else {
+        y += lineHeight;
+        const suffixTrim = suffix.trimStart();
+        const sLines = pdf.splitTextToSize(suffixTrim, maxW) as string[];
+        for (const sLine of sLines) {
+          if (y + lineHeight > MAX_Y) {
+            addNewPage();
+            pdf.setFont(fontFamily, 'normal');
+            pdf.setFontSize(fontSize);
+            pdf.setTextColor(...COLOR_BLACK);
+          }
+          pdf.text(sLine, textX, y);
+          y += lineHeight;
+        }
+      }
+    } else {
+      y += lineHeight;
+    }
+    y += spaceAfter;
+  };
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.2);
-  pdf.setTextColor(51, 65, 85);
-  for (const notice of evaluation.notices) {
-    const lines = pdf.splitTextToSize(`• ${notice}`, 182) as string[];
-    pdf.text(lines, 14, y);
-    y += lines.length * 4.3;
-  }
-  if (evaluation.nirfReminder) {
-    pdf.text('• Check the latest NIRF list at nirfindia.org before final locking.', 14, y);
-    y += 4.5;
-  }
-
-  y += 3.5;
-
-  // Predicted Top 3 & Why
-  pdf.setTextColor(15, 23, 30);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11.5);
-  pdf.text('Why Your Predicted Top 3', 14, y);
-  y += 4.5;
-
-  const top3 = evaluation.ordered.slice(0, 3);
-  for (let i = 0; i < top3.length; i++) {
-    const item = top3[i];
+  const writePriorityColorLegend = (compact = false) => {
+    const { primary, secondary } = model.priorityLegend;
+    if (!primary && !secondary) return;
+    const noteText = compact
+      ? ''
+      : 'Both pills appear only if strong in both priorities. Colours do not change the preference order.';
+    const boxH = compact ? 22 : 34;
+    y += 3;
+    ensureSpace(boxH + 4);
     pdf.setFillColor(248, 250, 252);
     pdf.setDrawColor(226, 232, 240);
-    pdf.rect(14, y, 182, 16.5, 'FD');
+    pdf.setLineWidth(0.5);
+    pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 3, 3, 'FD');
 
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(10);
-    pdf.setTextColor(15, 23, 30);
-    const chanceSuffix =
-      item.chanceLabel && item.eligibleMaths ? ` · ${item.chanceLabel}` : '';
-    pdf.text(
-      `#${i + 1} ${item.program.name} (${item.confidencePct}% fit${chanceSuffix})`,
-      17,
-      y + 5.2
-    );
+    let lx = MARGIN_X + 10;
+    const rowY = y + 13;
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.7);
-    pdf.setTextColor(71, 85, 105);
-    const reasonLine = pdf.splitTextToSize(item.reasons.slice(0, 2).join(' '), 176) as string[];
-    pdf.text(reasonLine.slice(0, 2), 17, y + 10);
-    y += 18.2;
-  }
-
-  y += 3;
-
-  // Complete 1-13 Preference Order
-  pdf.setTextColor(15, 23, 30);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(11.5);
-  pdf.text('Predicted Preference Order (1–13)', 14, y);
-  y += 4.5;
-
-  for (let i = 0; i < evaluation.ordered.length; i++) {
-    const item = evaluation.ordered[i];
-    if (i % 2 === 0) {
-      pdf.setFillColor(244, 245, 247);
-      pdf.rect(14, y - 3.4, 182, 6.8, 'F');
+    if (primary) {
+      const addedW = drawSubjectBadgeRect(lx, rowY - 3, primary.code, 'primary');
+      lx += addedW + 6;
+      pdf.setFont(fontFamily, 'bold');
+      pdf.setFontSize(8.8);
+      pdf.setTextColor(...COLOR_BLACK);
+      const lead = `Navy Blue (${primary.code}): `;
+      pdf.text(lead, lx, rowY);
+      lx += pdf.getTextWidth(lead);
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setTextColor(...COLOR_MUTED);
+      const tail = `1st priority — ${primary.label}`;
+      pdf.text(tail, lx, rowY);
+      lx += pdf.getTextWidth(tail) + 16;
     }
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(9.5);
-    pdf.setTextColor(15, 23, 30);
-    pdf.text(`${String(i + 1).padStart(2, '0')}. ${item.program.name}`, 16, y + 1.1);
 
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.7);
-    const statusText = !item.eligibleMaths
-      ? 'Needs Class 12 Maths'
-      : item.chanceLabel
-        ? `${item.confidencePct}% fit · ${item.chanceLabel}`
-        : `${item.confidencePct}% fit`;
-    pdf.setTextColor(
-      !item.eligibleMaths ? 180 : 51,
-      !item.eligibleMaths ? 83 : 65,
-      !item.eligibleMaths ? 9 : 85
-    );
-    pdf.text(statusText, 193, y + 1.1, { align: 'right' });
-    y += 7.2;
-  }
+    if (secondary) {
+      const addedW = drawSubjectBadgeRect(lx, rowY - 3, secondary.code, 'secondary');
+      lx += addedW + 6;
+      pdf.setFont(fontFamily, 'bold');
+      pdf.setFontSize(8.8);
+      pdf.setTextColor(...COLOR_BLACK);
+      const lead = `Deep Yellow (${secondary.code}): `;
+      pdf.text(lead, lx, rowY);
+      lx += pdf.getTextWidth(lead);
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setTextColor(...COLOR_MUTED);
+      const tail = `2nd priority — ${secondary.label}`;
+      pdf.text(tail, lx, rowY);
+    }
 
-  pdf.setFontSize(8.2);
-  pdf.setTextColor(100, 116, 139);
-  pdf.text(
-    'Page 1 of 2 · Estimate, not a guarantee. Living in a state gives no admission advantage.',
-    14,
-    pageH - 9
-  );
+    if (!compact && noteText) {
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setFontSize(7.8);
+      pdf.setTextColor(...COLOR_MUTED);
+      pdf.text(noteText, MARGIN_X + 10, y + 26.5);
+    }
 
-  // --- PAGE 2 ---
-  pdf.addPage();
-  drawWatermark();
+    y += boxH + 6;
+  };
 
-  let y2 = 18;
-  pdf.setTextColor(15, 23, 30);
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(13);
-  pdf.text(`${displayName} · Your Quiz Inputs & Notes`, 14, y2);
-  y2 += 7;
+  const writeNumberedItem = (numLabel: string, text: string, spaceAfter = 5) => {
+    const indentX = MARGIN_X + 18;
+    const textX = indentX + 22;
+    const maxW = PAGE_W - MARGIN_X - textX;
 
-  const pairs = buildAnswerPairs(session);
-  pdf.setFontSize(9.2);
-  for (let i = 0; i < pairs.length; i++) {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const px = 14 + col * 93;
-    const py = y2 + row * 6.8;
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(71, 85, 105);
-    pdf.text(`${pairs[i][0]}:`, px, py);
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(15, 23, 30);
-    pdf.text(pairs[i][1].slice(0, 34), px + 34, py);
-  }
-  y2 += Math.ceil(pairs.length / 2) * 6.8 + 7;
-
-  if (session.mode === 'after_exam' && session.modeB.notes.trim()) {
-    pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'normal');
     pdf.setFontSize(11);
-    pdf.setTextColor(15, 23, 30);
-    pdf.text('Your Questions / Notes', 14, y2);
-    y2 += 5;
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(9.2);
-    pdf.setTextColor(51, 65, 85);
-    const nLines = pdf.splitTextToSize(session.modeB.notes.trim(), 182) as string[];
-    pdf.text(nLines.slice(0, 6), 14, y2);
-    y2 += Math.min(6, nLines.length) * 4.6 + 6;
-  }
+    const lines = pdf.splitTextToSize(text, maxW) as string[];
+    const minKeepLines = lines.length <= 3 ? lines.length : Math.min(2, lines.length);
+    ensureSpace(minKeepLines * 15.4 + 4);
 
-  // Counselling Next Steps
-  pdf.setFont('helvetica', 'bold');
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text(numLabel, indentX, y);
+
+    for (let i = 0; i < lines.length; i++) {
+      if (i > 0 && y + 15.4 > MAX_Y) {
+        addNewPage();
+        pdf.setFont(fontFamily, 'normal');
+        pdf.setFontSize(11);
+        pdf.setTextColor(...COLOR_BLACK);
+      }
+      pdf.text(lines[i], textX, y);
+      y += 15.4;
+    }
+    y += spaceAfter;
+  };
+
+  const writeNumberedRuns = (numLabel: string, runs: PdfTextRun[], spaceAfter = 3) => {
+    const indentX = MARGIN_X + 18;
+    const textX = indentX + 22;
+    const maxW = PAGE_W - MARGIN_X - textX;
+
+    ensureSpace(15.4 + 4);
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text(numLabel, indentX, y);
+    writeWrappedRuns(runs, textX, maxW, 11, 15.4, spaceAfter);
+  };
+
+  const writeBulletItem = (text: string, spaceAfter = 3.5) => {
+    const bulletX = MARGIN_X + 20;
+    const textX = bulletX + 14;
+    const maxW = PAGE_W - MARGIN_X - textX;
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    const lines = pdf.splitTextToSize(text, maxW) as string[];
+    ensureSpace(15.4);
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.text('•', bulletX, y);
+
+    for (let i = 0; i < lines.length; i++) {
+      if (i > 0 && y + 15.4 > MAX_Y) {
+        addNewPage();
+        pdf.setFont(fontFamily, 'normal');
+        pdf.setFontSize(11);
+        pdf.setTextColor(...COLOR_BLACK);
+      }
+      pdf.text(lines[i], textX, y);
+      y += 15.4;
+    }
+    y += spaceAfter;
+  };
+
+  // =====================================================================
+  // PAGE 1 TITLE BLOCK (MATCHING REFERENCE LAYOUT & 2027 BRANDING)
+  // =====================================================================
+  const docPart = 'NSICGP Doc ';
+  const mainPart = 'MAIN';
+  pdf.setFontSize(36);
+  pdf.setFont(fontFamily, 'bold');
+  const wDoc = pdf.getTextWidth(docPart);
+  pdf.setFont(fontFamily, 'italic');
+  const wMain = pdf.getTextWidth(mainPart);
+  const startTitleX = (PAGE_W - (wDoc + wMain)) / 2;
+
+  pdf.setFont(fontFamily, 'bold');
+  pdf.setTextColor(...COLOR_BLACK);
+  pdf.text(docPart, startTitleX, y);
+
+  pdf.setFont(fontFamily, 'italic');
+  pdf.setTextColor(...COLOR_GREY_ITALIC);
+  pdf.text(mainPart, startTitleX + wDoc, y);
+
+  y += 20;
+  pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(12);
-  pdf.setTextColor(15, 23, 30);
-  pdf.text('Counselling Next Steps', 14, y2);
-  y2 += 6;
+  pdf.setTextColor(...COLOR_BLACK);
+  pdf.text('NETAJI SUBHAS IISER COUNSELLING GUIDE PREMIUM 2027', PAGE_W / 2, y, {
+    align: 'center',
+  });
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.2);
-  pdf.setTextColor(51, 65, 85);
+  y += 30;
+  pdf.setFont(fontFamily, 'bold');
+  pdf.setFontSize(20);
+  pdf.setTextColor(...COLOR_BLACK);
+  pdf.text('Personal Preference Order and Guide', PAGE_W / 2, y, {
+    align: 'center',
+  });
 
-  const tips = content?.counselling?.roundTips?.length
-    ? content.counselling.roundTips
-    : [
-        'Keep your preference order based purely on genuine academic & personal preference.',
-        'Use Float to wait for higher preferences while holding an allotted seat after paying SAF.',
-        'Verify 2027 official rules, fees, and dates on iiseradmission.in before taking action.',
-      ];
+  y += 34;
 
-  for (const tip of tips) {
-    const lines = pdf.splitTextToSize(`• ${tip}`, 182) as string[];
-    pdf.text(lines, 14, y2);
-    y2 += lines.length * 4.6 + 1.4;
+  // =====================================================================
+  // 1. STUDENT DETAILS
+  // =====================================================================
+  writeSectionHeading('STUDENT DETAILS', 90);
+
+  // Name: 28 pt green (#00B050), wrapped cleanly if long
+  pdf.setFont(fontFamily, 'normal');
+  pdf.setFontSize(28);
+  pdf.setTextColor(...COLOR_GREEN);
+  const nameLines = pdf.splitTextToSize(`Name: ${model.displayName}`, CONTENT_W) as string[];
+  for (const nl of nameLines) {
+    if (y + 32 > MAX_Y) {
+      addNewPage();
+      pdf.setFont(fontFamily, 'normal');
+      pdf.setFontSize(28);
+      pdf.setTextColor(...COLOR_GREEN);
+    }
+    pdf.text(nl, MARGIN_X, y);
+    y += 32;
+  }
+  y += 2;
+
+  if (model.homeState) {
+    writeWrappedParagraph(`Home State: ${model.homeState}`, {
+      fontSize: 11,
+      style: 'normal',
+      spaceAfter: 4,
+    });
   }
 
-  if (content?.counselling?.documentChecklist?.length) {
-    y2 += 4;
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(11);
-    pdf.setTextColor(15, 23, 30);
-    pdf.text('Document Checklist', 14, y2);
-    y2 += 5;
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(8.8);
-    pdf.setTextColor(51, 65, 85);
-    for (const docItem of content.counselling.documentChecklist.slice(0, 8)) {
-      const lines = pdf.splitTextToSize(`[ ] ${docItem}`, 182) as string[];
-      pdf.text(lines, 14, y2);
-      y2 += lines.length * 4.2;
+  if (model.marksHeading) {
+    writeWrappedParagraph(model.marksHeading, {
+      fontSize: 18,
+      style: 'bold',
+      lineHeight: 22,
+      spaceAfter: 5,
+    });
+  }
+
+  if (model.rankLine) {
+    writeWrappedParagraph(model.rankLine, {
+      fontSize: 11,
+      spaceAfter: 3,
+    });
+  }
+
+  if (model.category) {
+    writeWrappedParagraph(`Category: ${model.category}`, {
+      fontSize: 11,
+      spaceAfter: 3,
+    });
+  }
+
+  if (model.careerGoalLabel) {
+    writeWrappedParagraph(`Career Goal: ${model.careerGoalLabel}`, {
+      fontSize: 11,
+      spaceAfter: 3,
+    });
+  }
+
+  if (model.keyPreferencesText) {
+    writeWrappedParagraph(`Key Preferences: ${model.keyPreferencesText}`, {
+      fontSize: 11,
+      spaceAfter: 3,
+    });
+  }
+
+  writeWrappedParagraph(`Counselling Code: ${model.counsellingCode}`, {
+    fontSize: 11,
+    spaceAfter: 14,
+  });
+
+  // =====================================================================
+  // 2. FINAL PREFERENCE ORDER
+  // =====================================================================
+  writeSectionHeading(model.mainOrderTitle, 70);
+
+  if (model.isCustomOrder) {
+    writeWrappedParagraph(
+      'Note: Shows your saved preference order including manual adjustments made in the app. Preference order stays independent of admission chance labels.',
+      { fontSize: 10, style: 'italic', color: COLOR_MUTED, spaceAfter: 6 }
+    );
+  }
+
+  for (const item of model.mainOrderItems) {
+    if (!item.eligibleMaths) {
+      writeNumberedRuns(
+        `${item.rank}.`,
+        [
+          { text: item.programName, color: COLOR_RED, style: 'bold' },
+          { text: ' — Not eligible: needs Class 12 Maths', color: COLOR_RED, style: 'normal' },
+        ],
+        3
+      );
+    } else {
+      const tags: string[] = [];
+      if (item.mathsRequired) {
+        tags.push('Maths required');
+      }
+      if (item.chanceSummary) {
+        tags.push(item.chanceSummary);
+      } else if (item.chanceLabel) {
+        tags.push(`Chance: ${item.chanceLabel}`);
+      }
+      const suffix = tags.length > 0 ? ` [${tags.join(' | ')}]` : '';
+      writeNumberedItemWithBadges(
+        `${item.rank}.`,
+        item.programName,
+        suffix,
+        item.subjectBadges,
+        item.portalNote ? 1.5 : 3
+      );
+      if (item.portalNote) {
+        writeWrappedParagraph(item.portalNote, {
+          x: MARGIN_X + 40,
+          fontSize: 9,
+          style: 'italic',
+          color: COLOR_MUTED,
+          lineHeight: 12,
+          spaceAfter: 3,
+        });
+      }
     }
   }
 
-  y2 += 6;
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(10.5);
-  pdf.setTextColor(15, 23, 30);
-  pdf.text('Important Links', 14, y2);
-  y2 += 6;
+  writePriorityColorLegend(false);
 
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(9.8);
-  pdf.setTextColor(37, 99, 235);
-  pdf.textWithLink('IISER Admissions Portal (iiseradmission.in)', 14, y2, {
-    url: 'https://iiseradmission.in',
-  });
-  y2 += 5.5;
-  pdf.textWithLink('NIRF Official Rankings (nirfindia.org)', 14, y2, {
-    url: 'https://nirfindia.org',
-  });
-  y2 += 5.5;
-  pdf.textWithLink(`${CHANNEL.name} Official YouTube Channel`, 14, y2, {
-    url: CHANNEL.channelUrl,
-  });
+  if (model.topPickDisplacedNote) {
+    y += 2;
+    ensureSpace(32);
+    pdf.setFillColor(254, 243, 199);
+    pdf.setDrawColor(245, 158, 11);
+    pdf.setLineWidth(0.5);
+    const boxLines = pdf.splitTextToSize(model.topPickDisplacedNote, CONTENT_W - 16);
+    const boxH = boxLines.length * 11 + 10;
+    pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 3, 3, 'FD');
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(9);
+    pdf.setTextColor(146, 64, 14);
+    pdf.text(boxLines, MARGIN_X + 8, y + 12);
+    y += boxH + 6;
+  }
 
-  pdf.setFontSize(8.2);
-  pdf.setTextColor(100, 116, 139);
-  pdf.text(
-    'Page 2 of 2 · Estimate, not a guarantee. Living in a state gives no admission advantage.',
-    14,
-    pageH - 9
+  if (model.nearHomeNote) {
+    y += 4;
+    writeWrappedParagraph(model.nearHomeNote, {
+      fontSize: 10.5,
+      style: 'bold',
+      color: COLOR_RED,
+      spaceAfter: 8,
+    });
+  } else {
+    y += 10;
+  }
+
+  if (model.alternativeView) {
+    writeSectionHeading(`Alternative view: according to ${model.alternativeView.subjectLabel}`, 70);
+    writeWrappedParagraph(
+      `Reference ranking computed with ${model.alternativeView.subjectLabel} as the first subject (Maths eligibility kept intact). Your saved preference order above remains unchanged.`,
+      { fontSize: 10, style: 'italic', color: COLOR_MUTED, spaceAfter: 6 }
+    );
+
+    for (const item of model.alternativeView.items) {
+      if (!item.eligibleMaths) {
+        writeNumberedRuns(
+          `${item.rank}.`,
+          [
+            { text: item.programName, color: COLOR_RED, style: 'bold' },
+            { text: ' — Not eligible: needs Class 12 Maths', color: COLOR_RED, style: 'normal' },
+          ],
+          3
+        );
+      } else {
+        const tags: string[] = [];
+        if (item.mathsRequired) {
+          tags.push('Maths required');
+        }
+        if (item.chanceSummary) {
+          tags.push(item.chanceSummary);
+        } else if (item.chanceLabel) {
+          tags.push(`Chance: ${item.chanceLabel}`);
+        }
+        const suffix = tags.length > 0 ? ` [${tags.join(' | ')}]` : '';
+        writeNumberedItemWithBadges(
+          `${item.rank}.`,
+          item.programName,
+          suffix,
+          item.subjectBadges,
+          item.portalNote ? 1.5 : 3
+        );
+        if (item.portalNote) {
+          writeWrappedParagraph(item.portalNote, {
+            x: MARGIN_X + 40,
+            fontSize: 9,
+            style: 'italic',
+            color: COLOR_MUTED,
+            lineHeight: 12,
+            spaceAfter: 3,
+          });
+        }
+      }
+    }
+
+    writePriorityColorLegend(true);
+
+    if (model.altTopPickDisplacedNote) {
+      y += 2;
+      ensureSpace(32);
+      pdf.setFillColor(254, 243, 199);
+      pdf.setDrawColor(245, 158, 11);
+      pdf.setLineWidth(0.5);
+      const boxLines = pdf.splitTextToSize(model.altTopPickDisplacedNote, CONTENT_W - 16);
+      const boxH = boxLines.length * 11 + 10;
+      pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 3, 3, 'FD');
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9);
+      pdf.setTextColor(146, 64, 14);
+      pdf.text(boxLines, MARGIN_X + 8, y + 12);
+      y += boxH + 6;
+    }
+
+    y += 10;
+  }
+
+  // =====================================================================
+  // 3. WHEN TO FREEZE OR FLOAT (STANDARD COUNSELLING GUIDE)
+  // =====================================================================
+  writeSectionHeading('WHEN TO FREEZE OR FLOAT', 95);
+
+  writeWrappedParagraph(
+    'During IISER counselling, seat allotment progresses according to your preference order and seat availability. Since newer campuses and less-preferred programs generally close at lower ranks, many students first receive offers from institutes appearing lower in their preference list (commonly IISER Berhampur, IISER Tirupati, Economics programs, etc.) before potentially moving upward in later rounds.',
+    { spaceAfter: 4 }
   );
 
-  const safeName = displayName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32) || 'student';
+  writeWrappedParagraph(
+    'If you receive a seat offer, you must first pay the Seat Acceptance Fee (SAF) to remain in the counselling process:',
+    { spaceAfter: 4 }
+  );
+
+  writeBulletItem(`${currencySign}${model.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM candidates`, 2.5);
+  writeBulletItem(`${currencySign}${model.safReserved.toLocaleString('en-IN')} for SC / ST candidates`, 4);
+
+  writeWrappedParagraph(
+    'Failure to pay the SAF within the prescribed deadline will result in cancellation of the offered seat and removal from subsequent counselling rounds.',
+    { spaceAfter: 4 }
+  );
+
+  writeWrappedParagraph('After paying the SAF, you may choose one of the following options:', {
+    spaceAfter: 5,
+  });
+
+  ensureSpace(48);
+  writeWrappedParagraph('FREEZE', { fontSize: 11, style: 'bold', spaceAfter: 3 });
+  writeBulletItem('Choose FREEZE if you are satisfied with the currently allotted institute/program.', 2.5);
+  writeBulletItem('Your seat becomes final.', 2.5);
+  writeBulletItem('You will not participate in any further counselling rounds.', 2.5);
+  writeBulletItem('No further upgrades will be considered.', 5);
+
+  ensureSpace(48);
+  writeWrappedParagraph('FLOAT', { fontSize: 11, style: 'bold', spaceAfter: 3 });
+  writeBulletItem(
+    'Choose FLOAT if you wish to keep your current seat while remaining eligible for higher preferences listed above it in your preference order.',
+    2.5
+  );
+  writeBulletItem('Your current seat remains protected.', 2.5);
+  writeBulletItem(
+    'In subsequent rounds, you may be upgraded to a higher-preference institute/program if a vacancy becomes available.',
+    2.5
+  );
+  writeBulletItem('If you are upgraded, you give up your earlier seat.', 2.5);
+  writeBulletItem(
+    'Important: FLOAT is NOT a one-time setting. You must log in and actively re-select FLOAT (or FREEZE) in EVERY subsequent counselling round after each allotment; missing one round risks automatic withdrawal/cancellation.',
+    2.5
+  );
+  writeBulletItem(
+    'Continue confirming FLOAT round-by-round until you receive a satisfactory allotment and choose FREEZE (or reach the final round).',
+    6
+  );
+
+  writeMixedBoldLeadParagraph(
+    'NSICGP Recommendation:',
+    'In most cases, students should choose FLOAT unless they have already received their preferred institute/program and are completely satisfied with the allotment. This maximizes the possibility of securing the highest preference available at your rank while keeping the currently allotted seat safe.',
+    5
+  );
+
+  // Item 2: Float/Freeze notice line
+  ensureSpace(28);
+  pdf.setDrawColor(...COLOR_HEADING);
+  pdf.setLineWidth(0.5);
+  pdf.line(MARGIN_X, y, PAGE_W - MARGIN_X, y);
+  y += 10;
+  if (model.counsellingNoticeLine.includes(model.admissionsUrl)) {
+    const [beforeUrl, afterUrl] = model.counsellingNoticeLine.split(model.admissionsUrl);
+    const runs: PdfTextRun[] = [];
+    if (beforeUrl) runs.push({ text: beforeUrl, color: COLOR_HEADING, style: 'normal' });
+    runs.push({ text: model.admissionsUrl, color: COLOR_LINK, style: 'normal', url: model.admissionsUrl });
+    if (afterUrl) runs.push({ text: afterUrl, color: COLOR_HEADING, style: 'normal' });
+    writeWrappedRuns(runs, MARGIN_X, CONTENT_W, 9.5, 13.5, 6);
+  } else {
+    writeWrappedParagraph(model.counsellingNoticeLine, {
+      fontSize: 9.5,
+      style: 'normal',
+      color: COLOR_HEADING,
+      spaceAfter: 6,
+    });
+  }
+  pdf.line(MARGIN_X, y - 2, PAGE_W - MARGIN_X, y - 2);
+  y += 10;
+
+  // =====================================================================
+  writeSectionHeading('COLLEGE-SPECIFIC JUSTIFICATIONS', 75);
+
+  const ELIGIBILITY_URL =
+    model.eligibilityUrl && model.eligibilityUrl.trim()
+      ? model.eligibilityUrl.trim()
+      : 'https://www.iiseradmission.in/eligibility';
+  for (const entry of model.justifications) {
+    if (!entry.eligibleMaths) {
+      const runs: PdfTextRun[] = [
+        { text: entry.programName, color: COLOR_RED, style: 'bold' },
+        { text: ' (Not eligible: needs Class 12 Maths): ', color: COLOR_RED, style: 'normal' },
+      ];
+      if (entry.body.includes(ELIGIBILITY_URL)) {
+        const [beforeUrl, afterUrl] = entry.body.split(ELIGIBILITY_URL);
+        if (beforeUrl) runs.push({ text: beforeUrl, color: COLOR_BLACK, style: 'normal' });
+        runs.push({ text: ELIGIBILITY_URL, color: COLOR_LINK, style: 'normal', url: ELIGIBILITY_URL });
+        if (afterUrl) runs.push({ text: afterUrl, color: COLOR_BLACK, style: 'normal' });
+      } else {
+        runs.push({ text: entry.body, color: COLOR_BLACK, style: 'normal' });
+      }
+      writeNumberedRuns(`${entry.rank}.`, runs, 6);
+    } else if (/https?:\/\/[^\s)]+/.test(entry.body)) {
+      const runs: PdfTextRun[] = [
+        { text: `${entry.programName}: `, color: COLOR_BLACK, style: 'bold' },
+      ];
+      const parts = entry.body.split(/(https?:\/\/[^\s)]+)/g);
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^https?:\/\//.test(part)) {
+          const cleanUrl = part.replace(/[.,;]+$/, '');
+          const trailingPunct = part.slice(cleanUrl.length);
+          runs.push({ text: cleanUrl, color: COLOR_LINK, style: 'normal', url: cleanUrl });
+          if (trailingPunct) runs.push({ text: trailingPunct, color: COLOR_BLACK, style: 'normal' });
+        } else {
+          runs.push({ text: part, color: COLOR_BLACK, style: 'normal' });
+        }
+      }
+      writeNumberedRuns(`${entry.rank}.`, runs, 6);
+    } else {
+      writeNumberedItem(`${entry.rank}.`, `${entry.programName}: ${entry.body}`, 6);
+    }
+  }
+
+  y += 10;
+
+  // =====================================================================
+  // 5. FINAL COUNSELLING ADVICE
+  // =====================================================================
+  writeSectionHeading('FINAL COUNSELLING ADVICE', 70);
+  for (const para of model.counsellingAdviceParas) {
+    writeWrappedParagraph(para, { spaceAfter: 6 });
+  }
+  y += 8;
+
+  // =====================================================================
+  // 6. FINAL CAREER ADVICE
+  // =====================================================================
+  writeSectionHeading('FINAL CAREER ADVICE', 70);
+  for (const para of model.careerAdviceParas) {
+    writeWrappedParagraph(para, { spaceAfter: 6 });
+  }
+  y += 8;
+
+  // =====================================================================
+  // 7. YOUR QUIZ ANSWERS AND REPORT SUMMARY (CURRENT SECTIONS PRESERVED)
+  // =====================================================================
+  writeSectionHeading('YOUR QUIZ ANSWERS AND SUMMARY', 75);
+
+  if (model.notices.length > 0 || model.nirfReminder) {
+    ensureSpace(44);
+    writeWrappedParagraph('What We Noticed', { fontSize: 12, style: 'bold', spaceAfter: 4 });
+    for (const notice of model.notices) {
+      writeBulletItem(notice, 2.5);
+    }
+    if (model.nirfReminder) {
+      writeBulletItem('Check the latest NIRF list at nirfindia.org before final locking.', 2.5);
+    }
+    y += 6;
+  }
+
+  ensureSpace(64);
+  writeWrappedParagraph('Your Top 3', { fontSize: 12, style: 'bold', spaceAfter: 4 });
+  for (let i = 0; i < model.top3Highlights.length; i++) {
+    const item = model.top3Highlights[i];
+    if (!item.eligibleMaths) {
+      ensureSpace(16);
+      writeWrappedRuns(
+        [
+          { text: `#${i + 1} `, color: COLOR_BLACK, style: 'bold' },
+          { text: item.programName, color: COLOR_RED, style: 'bold' },
+          { text: ' — Not eligible: needs Class 12 Maths', color: COLOR_RED, style: 'normal' },
+        ],
+        MARGIN_X,
+        CONTENT_W,
+        11,
+        15.4,
+        1.5
+      );
+    } else {
+      const chanceText = item.chanceSummary
+        ? ` (${item.chanceSummary})`
+        : item.chanceLabel
+          ? ` (Chance: ${item.chanceLabel})`
+          : '';
+      writeWrappedParagraph(`#${i + 1} ${item.programName}${chanceText}`, {
+        fontSize: 11,
+        style: 'bold',
+        spaceAfter: 1.5,
+      });
+    }
+    writeWrappedParagraph(item.reasons.join(' '), {
+      x: MARGIN_X + 14,
+      fontSize: 10.5,
+      color: COLOR_HEADING,
+      spaceAfter: 5,
+    });
+  }
+  y += 4;
+
+  ensureSpace(50);
+  writeWrappedParagraph('Your Quiz Answers', { fontSize: 12, style: 'bold', spaceAfter: 5 });
+  for (const [label, value] of model.quizRows) {
+    if (label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0) {
+      const runs: PdfTextRun[] = [{ text: `${label}: `, color: COLOR_BLACK, style: 'bold' }];
+      model.explicitPickEntries.forEach((p, idx) => {
+        if (idx > 0) runs.push({ text: ' > ', color: COLOR_BLACK, style: 'normal' });
+        if (p.ineligibleMaths) {
+          runs.push({
+            text: `${p.name} (Not eligible: needs Class 12 Maths)`,
+            color: COLOR_RED,
+            style: 'normal',
+          });
+        } else {
+          runs.push({ text: p.name, color: COLOR_BLACK, style: 'normal' });
+        }
+      });
+      writeWrappedRuns(runs, MARGIN_X, CONTENT_W, 11, 15.6, 3.5);
+    } else {
+      writeMixedBoldLeadParagraph(`${label}:`, value, 3.5);
+    }
+  }
+
+  if (model.studentNotes) {
+    y += 4;
+    ensureSpace(44);
+    writeWrappedParagraph('Your Questions / Notes', { fontSize: 12, style: 'bold', spaceAfter: 3 });
+    writeWrappedParagraph(model.studentNotes, { spaceAfter: 6 });
+  }
+
+  y += 4;
+  ensureSpace(50);
+  writeWrappedParagraph('Counselling Next Steps', { fontSize: 12, style: 'bold', spaceAfter: 4 });
+  for (const tip of model.roundTips) {
+    writeBulletItem(tip, 3);
+  }
+
+  y += 4;
+  ensureSpace(50);
+  writeWrappedParagraph('Document Checklist', { fontSize: 12, style: 'bold', spaceAfter: 4 });
+  for (const docItem of model.documentChecklist) {
+    writeBulletItem(`[ ] ${docItem}`, 2.5);
+  }
+
+  if (model.deadlines.length > 0) {
+    y += 4;
+    ensureSpace(44);
+    writeWrappedParagraph('Key Counselling Milestones', { fontSize: 12, style: 'bold', spaceAfter: 4 });
+    for (const d of model.deadlines) {
+      writeBulletItem(`${d.label}: ${d.dateText}`, 2.5);
+    }
+  }
+
+  y += 10;
+
+  // =====================================================================
+  // 8. OTHER INSTITUTIONS ACCEPTING IAT SCORES
+  // =====================================================================
+  writeSectionHeading('IMPORTANT NOTE REGARDING OTHER INSTITUTIONS ACCEPTING IAT SCORES', 75);
+
+  for (let i = 0; i < model.otherInstClauses.length; i++) {
+    writeNumberedItem(`${i + 1}.`, model.otherInstClauses[i], 4);
+  }
+
+  y += 10;
+
+  // =====================================================================
+  // 9. TERMS & CONDITIONS AND DISCLAIMER
+  // =====================================================================
+  writeSectionHeading('TERMS & CONDITIONS AND DISCLAIMER', 80);
+
+  writeWrappedParagraph(
+    'This IATX Edge / NSICGP (Netaji Subhas IISER Counselling Guide Premium) advisory report is generated from the quiz inputs provided in the app under the following advisory terms:',
+    { spaceAfter: 5 }
+  );
+
+  for (let i = 0; i < model.termsClauses.length; i++) {
+    writeNumberedItem(`${i + 1}.`, model.termsClauses[i], 4);
+  }
+
+  writeWrappedParagraph(
+    "NSICGP is a guidance initiative intended to assist students in making informed decisions. Admission to any institution is determined solely by official counselling authorities and the student's eligibility, rank, category, verified documents, and choices.",
+    { spaceAfter: 10 }
+  );
+
+  pdf.setFont(fontFamily, 'bold');
+  pdf.setFontSize(11);
+  const disclaimerLineH = Math.round(11 * 1.42 * 10) / 10;
+  const disclaimerHeadingLines = pdf.splitTextToSize(model.disclaimerHeading, CONTENT_W) as string[];
+  const disclaimerParaLines = model.disclaimerParagraphs.reduce(
+    (sum, p) => sum + (pdf.splitTextToSize(p, CONTENT_W) as string[]).length,
+    0
+  );
+  const disclaimerBlockHeight =
+    disclaimerHeadingLines.length * disclaimerLineH +
+    5 +
+    disclaimerParaLines * disclaimerLineH +
+    Math.max(0, model.disclaimerParagraphs.length - 1) * 5;
+  ensureSpace(Math.min(disclaimerBlockHeight, MAX_Y - BODY_TOP_CONTINUATION));
+  writeWrappedParagraph(model.disclaimerHeading, {
+    fontSize: 11,
+    style: 'bold',
+    color: COLOR_DARK_RED,
+    spaceAfter: 5,
+  });
+  for (let i = 0; i < model.disclaimerParagraphs.length; i++) {
+    writeWrappedParagraph(model.disclaimerParagraphs[i], {
+      fontSize: 11,
+      style: 'bold',
+      color: COLOR_DARK_RED,
+      spaceAfter: i === model.disclaimerParagraphs.length - 1 ? 12 : 5,
+    });
+  }
+
+  // =====================================================================
+  // 10. IMPORTANT LINKS (CLICKABLE URLS)
+  // =====================================================================
+  writeSectionHeading('IMPORTANT LINKS', 75);
+
+  for (const item of model.importantLinks) {
+    ensureSpace(22);
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_BLACK);
+    const labelStr = `${item.label}: `;
+    pdf.text(labelStr, MARGIN_X, y);
+    const labelWidth = pdf.getTextWidth(labelStr);
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(11);
+    pdf.setTextColor(...COLOR_LINK);
+    const remWidth = PAGE_W - MARGIN_X - (MARGIN_X + labelWidth);
+    if (pdf.getTextWidth(item.url) <= remWidth) {
+      pdf.textWithLink(item.url, MARGIN_X + labelWidth, y, { url: item.url });
+      y += 17;
+    } else {
+      y += 15;
+      pdf.textWithLink(item.url, MARGIN_X + 14, y, { url: item.url });
+      y += 17;
+    }
+  }
+
+  // =====================================================================
+  // STAMP PAGE FOOTERS WITH FINAL PAGE COUNT
+  // =====================================================================
+  const totalPages = pdf.getNumberOfPages();
+  for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+    pdf.setPage(pageNum);
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(8.5);
+    pdf.setTextColor(...COLOR_MUTED);
+    pdf.text(
+      `Page ${pageNum} of ${totalPages}  ·  Estimate, not a guarantee. Living in a state gives no admission advantage.`,
+      MARGIN_X,
+      FOOTER_Y
+    );
+  }
+
   return {
     pdf,
-    filename: `iatx-edge-college-decider-${safeName}.pdf`,
+    filename: model.filename,
   };
 }
 
@@ -572,7 +1380,7 @@ export async function createDeciderPdfBlobUrl(params: {
 }
 
 /**
- * Downloads the generated A4 PDF report directly.
+ * Downloads the generated A4 PDF report directly (uses blob URL fallback on mobile browsers if needed).
  */
 export async function downloadDeciderPdf(params: {
   session: DeciderSessionState;

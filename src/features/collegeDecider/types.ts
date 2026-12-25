@@ -2,6 +2,8 @@ export type DeciderMode = 'before_exam' | 'after_exam';
 
 export type TagKey = 'bio' | 'che' | 'phy' | 'mat' | 'env' | 'cs' | 'eng' | 'eco';
 
+export type DeciderTrack = 'economics' | 'data_science' | 'engineering' | 'science_default';
+
 export type RegionName = 'North' | 'East' | 'West' | 'Central' | 'South';
 
 export type MattersMoreOption = 'Branch' | 'Institute' | 'Home' | 'Equal';
@@ -10,7 +12,35 @@ export type TrackPreference = 'bs_ms' | 'btech' | 'bs_econ' | 'all' | 'none' | '
 
 export type CampusSettingPref = 'legacy' | 'tech_growth' | 'scenic_quiet' | 'no_pref' | 'none' | 'skip';
 
+export type CareerGoalPref =
+  | 'research_phd'
+  | 'tech_data'
+  | 'engineering'
+  | 'finance_policy'
+  | 'exploring'
+  | 'none'
+  | 'skip'
+  | '';
+
+export type BtechBranchChoice =
+  | 'dse'
+  | 'eecs'
+  | 'chem'
+  | 'any'
+  | 'not_interested'
+  | 'none'
+  | 'skip'
+  | '';
+
+export type BtechBranchStrictPref = 'only_this' | 'other_fine' | 'skip' | '';
+
+export type ScienceVsBranchPref = 'subject' | 'branch' | '';
+
 export type EconomicsInterestPref =
+  | 'want'
+  | 'open'
+  | 'not_interested'
+  // Legacy enum values kept accepted for backward-compatible migration
   | 'first_priority'
   | 'interested_with_subjects'
   | 'backup_only'
@@ -18,7 +48,15 @@ export type EconomicsInterestPref =
   | 'skip'
   | '';
 
-export type CdsPreference = 'yes_prefer' | 'open_mix' | 'no_pure_science' | 'skip' | '';
+export type CdsPreference =
+  | 'open_cds'
+  | 'only_pure_bsms'
+  // Legacy enum values kept accepted for backward-compatible migration
+  | 'yes_prefer'
+  | 'open_mix'
+  | 'no_pure_science'
+  | 'skip'
+  | '';
 
 export type BtechFallbackPref =
   | 'take_btech_any'
@@ -61,6 +99,12 @@ export interface ProgramPremiumCard {
   campusTip: string;
 }
 
+export interface SubjectStrengthNudgeConfig {
+  enabled: boolean;
+  /** Optional 0–5 strength rating per programme ID (1–13) and subject tag. Unset or 3 = neutral. */
+  scores: Record<number, Partial<Record<TagKey, number>>>;
+}
+
 export interface CounsellingHelperContent {
   floatGuide: string;
   freezeGuide: string;
@@ -70,6 +114,16 @@ export interface CounsellingHelperContent {
   documentChecklist: string[];
   deadlines: { label: string; dateText: string }[];
   roundTips: string[];
+  safGeneral?: number;
+  safReserved?: number;
+  minMarksGeneral?: number;
+  minMarksReserved?: number;
+  eligibilityUrl?: string;
+  admissionsUrl?: string;
+  telegramUrl?: string;
+  counsellingNoticeLine?: string;
+  otherInstitutesNote?: string;
+  subjectStrengthNudge?: SubjectStrengthNudgeConfig;
 }
 
 export interface PremiumDeciderContent {
@@ -86,21 +140,31 @@ export interface PremiumDeciderContent {
 export interface ModeAAnswers {
   hasClass12Maths: 'yes' | 'no' | '';
   primarySubject: TagKey | 'none' | 'skip' | '';
-  secondarySubjects: TagKey[]; // up to 2
+  secondarySubjects: TagKey[]; // Question C (excluding B)
+  careerGoal: CareerGoalPref;
+  btechBranch: BtechBranchChoice; // Question E
+  btechBranchStrict: BtechBranchStrictPref; // Question F
+  scienceVsBranchChoice: ScienceVsBranchPref; // Conflict question
+  firstPriorityStrength: number | 'skip' | ''; // Question G (1..5, default 3)
+  instituteImportance: number | 'skip' | ''; // Question H (1..5, default 3)
+  nearHomeImportance: number | 'skip' | ''; // Question I (1..5, default 3)
+  economicsInterest: EconomicsInterestPref; // Question J
+  cdsPreference: CdsPreference; // Question K
+  explicitPicks?: number[]; // Question L (up to 2 programme IDs)
+  // Kept for BS-MS only check & legacy non-ordering PDF context
   degreeTrack: TrackPreference | '';
-  economicsInterest: EconomicsInterestPref;
-  cdsPreference: CdsPreference;
   btechFallback: BtechFallbackPref;
   expectedMarksBeforeExam: string; // 0..240 reported by student in Before Exam
-  careerGoal: 'research_phd' | 'tech_data' | 'finance_policy' | 'exploring' | 'none' | 'skip' | '';
   codingComfort: 'love' | 'learn' | 'basic' | 'lab' | 'none' | 'skip' | '';
   campusSetting: CampusSettingPref | '';
   preferredRegion: RegionName | 'Anywhere' | 'none' | 'skip' | '';
   homeState: string;
   distancePref: 'same_state' | 'nearby_state' | 'anywhere' | 'none' | 'skip' | '';
   weatherPref: 'cool_winter' | 'coastal_humid' | 'warm_dry' | 'adjust' | 'none' | 'skip' | '';
-  nirfImportance: number | 'none' | 'skip' | ''; // 1..5
+  nirfImportance: number | 'none' | 'skip' | ''; // 1..5 (context only)
   campusAgePref: 'settled' | 'balanced' | 'newer' | 'none' | 'skip' | '';
+  /** Explicit 1–5 interest ratings entered by the student (absent for legacy records — never invented). */
+  subjectInterestRatings?: Partial<Record<'bio' | 'che' | 'phy' | 'mat' | 'cs', number>>;
   mattersMore: MattersMoreOption | 'none' | 'skip' | '';
 }
 
@@ -110,7 +174,7 @@ export interface ModeBAnswers {
   marks: string; // 0..240 exact marks scored in exam
   crlRank: string;
   categoryRank: string;
-  ratings: Record<TagKey, number>; // 1..5
+  ratings: Record<TagKey, number>; // 1..5 (default 3)
   notes: string;
 }
 
@@ -119,12 +183,14 @@ export interface DeciderSessionState {
   modeA: ModeAAnswers;
   modeB: ModeBAnswers;
   customOrderIds: number[] | null;
+  customOrderRulesVersion?: number | null;
   saveToCloudAgreed: boolean | null;
   helpfulFeedback: 'yes' | 'partly' | 'no' | '';
+  counsellingCode?: string;
   updatedAtIso: string;
 }
 
-export type ChanceLabel = 'Likely' | 'Borderline' | 'Unlikely' | 'Not estimated';
+export type ChanceLabel = 'Likely' | 'Borderline' | 'Less likely, but possible' | 'Not estimated';
 
 export interface ScoredProgramResult {
   program: ProgramMeta;
@@ -132,19 +198,34 @@ export interface ScoredProgramResult {
   confidencePct: number;
   eligibleMaths: boolean;
   reasons: string[];
+  ruleMoved?: boolean;
+  defaultRank?: number;
   chanceLabel: ChanceLabel | null;
   chanceDetail: string | null;
   closingRankText: string | null;
   targetMarksText: string | null;
 }
 
+export interface CappedPickNotice {
+  programId: number;
+  programName: string;
+  keptPosition: number;
+  message: string;
+}
+
 export interface DeciderEvaluationResult {
+  track: DeciderTrack;
   ordered: ScoredProgramResult[];
   suggestedOrderIds: number[];
   activeOrderIds: number[];
   notices: string[];
+  nearHomeNote: string | null;
   nirfReminder: boolean;
   mathsExcludedCount: number;
+  cappedPickNotices?: CappedPickNotice[];
+  marksLockApplied?: boolean;
+  repLockApplied?: boolean;
+  ratingContradictionNote?: string | null;
 }
 
 export interface DeciderSubmissionRecord {
@@ -165,5 +246,16 @@ export interface DeciderSubmissionRecord {
   notes: string;
   modeASummary: Record<string, string>;
   ratings: Record<TagKey, number>;
+  counsellingCode?: string;
   updatedAt?: unknown;
+}
+
+export interface DeciderUsageRecord {
+  userId: string;
+  studentName: string;
+  email: string;
+  usedCollegeDecider: boolean;
+  pdfDownloaded: boolean;
+  adminSeen: boolean;
+  lastUsedAt?: unknown;
 }

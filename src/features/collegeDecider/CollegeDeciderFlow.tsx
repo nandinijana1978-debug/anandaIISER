@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -10,7 +10,6 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  Download,
   Eye,
   FileText,
   Info,
@@ -25,11 +24,28 @@ import { calculateApproximateOverallRank } from '../../data/rankPredictorData';
 import { trackEvent } from '../../services/analytics';
 import { useFirebase } from '../../components/FirebaseProvider';
 import {
+  CURRENT_DECIDER_RULES_VERSION,
   DECIDER_PROGRAMS,
   INDIAN_STATES_AND_UTS,
   TAG_LABELS,
 } from './programs';
-import { evaluateCollegeDecider } from './scoring';
+import {
+  buildDisplayRows,
+  moveDisplayRow,
+} from './displayRows';
+import { evaluateCollegeDecider, LOWER_PICK_NOTE } from './scoring';
+import { PdfA4Preview } from './PdfA4Preview';
+import { generateCounsellingCode } from './reportNarratives';
+import { buildDeciderReportModel } from './reportModel';
+import {
+  buildPriorityLegend,
+  getRowSubjectBadges,
+} from './subjectBadges';
+import {
+  formatMinMarksLine,
+  formatScheduleLine,
+  resolveCounsellingSettings,
+} from './settings';
 import {
   canAccessCollegeDecider,
   createInitialSessionState,
@@ -38,18 +54,19 @@ import {
   loadDeciderAccessConfig,
   loadLocalDeciderDraft,
   loadMyDeciderSubmission,
-  loadPremiumDeciderContent,
+  recordDeciderUsage,
   saveLocalDeciderDraft,
   saveMyDeciderSubmission,
+  subscribePremiumDeciderContent,
 } from './storage';
 import type {
-  BtechFallbackPref,
+  BtechBranchChoice,
+  CareerGoalPref,
   CdsPreference,
   DeciderAccessConfig,
   DeciderMode,
   DeciderSessionState,
   EconomicsInterestPref,
-  MattersMoreOption,
   ModeAAnswers,
   ModeBAnswers,
   PremiumDeciderContent,
@@ -75,22 +92,33 @@ const TOTAL_MODE_A_STEPS = 18;
 const TOTAL_MODE_B_STEPS = 18;
 
 function summarizeModeAForCloud(modeA: ModeAAnswers): Record<string, string> {
+  const ratings = modeA.subjectInterestRatings;
+  const ratingSummary = ratings
+    ? (['bio', 'che', 'phy', 'mat', 'cs'] as const)
+        .filter((k) => typeof ratings[k] === 'number')
+        .map((k) => `${k}:${ratings[k]}`)
+        .join(',') || 'none'
+    : 'none';
   return {
     maths: modeA.hasClass12Maths || 'yes',
     primary: String(modeA.primarySubject || 'skip'),
     secondary: modeA.secondarySubjects.join(',') || 'none',
+    goal: String(modeA.careerGoal || 'exploring'),
     track: String(modeA.degreeTrack || 'all'),
+    btechBranch: String(modeA.btechBranch || 'skip'),
+    btechStrict: String(modeA.btechBranchStrict || 'skip'),
+    conflict: String(modeA.scienceVsBranchChoice || 'none'),
+    gStrength: String(modeA.firstPriorityStrength || 3),
+    hInstitute: String(modeA.instituteImportance || 3),
+    iNearHome: String(modeA.nearHomeImportance || 3),
     economics: String(modeA.economicsInterest || 'skip'),
     cds: String(modeA.cdsPreference || 'skip'),
-    btechFallback: String(modeA.btechFallback || 'skip'),
+    explicitPicks: (modeA.explicitPicks ?? []).join(',') || 'none',
+    subjectRatings: ratingSummary,
     expectedMarks: modeA.expectedMarksBeforeExam.trim() || 'none',
-    goal: String(modeA.careerGoal || 'exploring'),
     coding: String(modeA.codingComfort || 'skip'),
     region: String(modeA.preferredRegion || 'Anywhere'),
     homeState: modeA.homeState || '',
-    distance: String(modeA.distancePref || 'skip'),
-    nirf: String(modeA.nirfImportance || 'skip'),
-    mattersMore: String(modeA.mattersMore || 'Equal'),
   };
 }
 
@@ -162,7 +190,7 @@ export function CollegeDeciderFlow({
   const [modeAStep, setModeAStep] = useState(0); // 0..17
   const [modeBStep, setModeBStep] = useState(0); // 0..17
   const [stateFilter, setStateFilter] = useState('');
-  const [showRatingsEditor, setShowRatingsEditor] = useState(false);
+  const [noMathsAckByStep, setNoMathsAckByStep] = useState<Record<number, boolean>>({});
 
   const [content, setContent] = useState<PremiumDeciderContent | null>(null);
   const [contentLoading, setContentLoading] = useState(false);
@@ -177,9 +205,14 @@ export function CollegeDeciderFlow({
   const [offeredProgramId, setOfferedProgramId] = useState<number>(0);
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({});
   const [pdfGenerating, setPdfGenerating] = useState(false);
-  const [pdfPreview, setPdfPreview] = useState<{ blobUrl: string; filename: string } | null>(null);
+  const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const quizCardRef = useRef<HTMLElement | null>(null);
   const quizBodyRef = useRef<HTMLDivElement | null>(null);
+  const savedCloudCodeRef = useRef<string | null>(null);
+  const contentRef = useRef<PremiumDeciderContent | null>(null);
+  contentRef.current = content;
+  const resolvedSettings = useMemo(() => resolveCounsellingSettings(content), [content]);
 
   // Pre-fill name if empty
   useEffect(() => {
@@ -201,57 +234,75 @@ export function CollegeDeciderFlow({
   // Scroll page to top only when switching top-level stages or opening PDF preview
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [stage, pdfPreview]);
+  }, [stage, pdfPreviewOpen]);
 
   // Keep mobile & desktop anchored cleanly inside the active question container without yanking the page
   useEffect(() => {
     quizBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
   }, [modeAStep, modeBStep]);
 
-  // Clean up blob URLs on change / unmount
-  useEffect(() => {
-    return () => {
-      if (pdfPreview?.blobUrl) {
-        URL.revokeObjectURL(pdfPreview.blobUrl);
-      }
-    };
-  }, [pdfPreview]);
-
   // Exit PDF preview on Escape key
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pdfPreview) {
-        setPdfPreview(null);
+      if (e.key === 'Escape' && pdfPreviewOpen) {
+        setPdfPreviewOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pdfPreview]);
+  }, [pdfPreviewOpen]);
 
-  // Load Firestore premium content & check if user already has a saved cloud submission
+  // Subscribe to live Firestore settings/content (single onSnapshot listener) & load user's cloud submission once
   useEffect(() => {
     if (!isEligible || !uid) {
       setContent(null);
       setHasCloudRecord(false);
       setCloudStatusMsg(null);
+      setContentLoading(false);
       return;
     }
     let active = true;
     setContentLoading(true);
-    void Promise.all([
-      loadPremiumDeciderContent(true),
-      loadMyDeciderSubmission(uid).catch(() => null),
-    ])
-      .then(([loadedContent, existingSub]) => {
+
+    const unsubscribeContent = subscribePremiumDeciderContent(
+      (liveContent) => {
         if (!active) return;
-        setContent(loadedContent);
-        setHasCloudRecord(Boolean(existingSub));
-      })
-      .finally(() => {
-        if (active) setContentLoading(false);
+        setContent(liveContent);
+        contentRef.current = liveContent;
+        setContentLoading(false);
+      },
+      () => {
+        if (!active) return;
+        setContentLoading(false);
+      }
+    );
+
+    void loadMyDeciderSubmission(uid)
+      .catch(() => null)
+      .then((existingSub) => {
+        if (!active) return;
+        const exists = Boolean(existingSub);
+        setHasCloudRecord(exists);
+        if (existingSub?.counsellingCode) {
+          savedCloudCodeRef.current = existingSub.counsellingCode;
+          setSession((prev) => ({
+            ...prev,
+            counsellingCode: existingSub.counsellingCode,
+          }));
+        } else {
+          savedCloudCodeRef.current = null;
+        }
+        // Prevent an old browser draft from staying marked for auto-upload after admin deletion
+        if (!exists) {
+          setSession((prev) =>
+            prev.saveToCloudAgreed === true ? { ...prev, saveToCloudAgreed: null } : prev
+          );
+        }
       });
+
     return () => {
       active = false;
+      unsubscribeContent();
     };
   }, [isEligible, uid]);
 
@@ -263,8 +314,26 @@ export function CollegeDeciderFlow({
         modeB: session.modeB,
         tagMatrix: content?.tagMatrix,
         customOrderIds: session.customOrderIds,
+        customOrderRulesVersion: session.customOrderRulesVersion,
       }),
-    [session.mode, session.modeA, session.modeB, content?.tagMatrix, session.customOrderIds]
+    [
+      session.mode,
+      session.modeA,
+      session.modeB,
+      content?.tagMatrix,
+      session.customOrderIds,
+      session.customOrderRulesVersion,
+    ]
+  );
+
+  const displayRows = useMemo(
+    () => buildDisplayRows(evaluation.ordered, session.modeA),
+    [evaluation.ordered, session.modeA]
+  );
+
+  const reportModel = useMemo(
+    () => (pdfPreviewOpen ? buildDeciderReportModel({ session, evaluation, content }) : null),
+    [pdfPreviewOpen, session, evaluation, content]
   );
 
   // --- Offer Helper Message (must stay unconditionally above early returns) ---
@@ -272,12 +341,17 @@ export function CollegeDeciderFlow({
     if (!offeredProgramId) return null;
     const offeredIdx = evaluation.activeOrderIds.indexOf(offeredProgramId);
     if (offeredIdx === -1) return null;
-    const offeredProg = DECIDER_PROGRAMS.find((p) => p.id === offeredProgramId);
+    const offeredItem = evaluation.ordered[offeredIdx];
+    const offeredProg = offeredItem?.program ?? DECIDER_PROGRAMS.find((p) => p.id === offeredProgramId);
     if (!offeredProg) return null;
+    const ineligibleMaths = offeredItem ? !offeredItem.eligibleMaths : false;
     if (offeredIdx === 0) {
       return {
         tone: 'emerald' as const,
-        heading: `You got your #1 choice (${offeredProg.name})!`,
+        ineligibleMaths,
+        programName: offeredProg.name,
+        headingPrefix: 'You got your #1 choice (',
+        headingSuffix: ')!',
         detail:
           'You can choose FREEZE after verifying 2027 dates and paying the Seat Acceptance Fee (SAF), because no preference sits higher than #1.',
       };
@@ -285,10 +359,13 @@ export function CollegeDeciderFlow({
     const higherCount = offeredIdx;
     return {
       tone: 'blue' as const,
-      heading: `Offered preference #${offeredIdx + 1}: ${offeredProg.name}`,
+      ineligibleMaths,
+      programName: offeredProg.name,
+      headingPrefix: `Offered preference #${offeredIdx + 1}: `,
+      headingSuffix: '',
       detail: `You have ${higherCount} choice${higherCount > 1 ? 's' : ''} ranked above this in your list. Paying SAF and choosing FLOAT keeps this seat safe while trying for #1–#${offeredIdx} in later rounds.`,
     };
-  }, [offeredProgramId, evaluation.activeOrderIds]);
+  }, [offeredProgramId, evaluation.activeOrderIds, evaluation.ordered]);
 
   const persistSubmissionIfAgreed = async (nextSession: DeciderSessionState) => {
     if (!uid || !nextSession.saveToCloudAgreed) return;
@@ -298,6 +375,7 @@ export function CollegeDeciderFlow({
       modeB: nextSession.modeB,
       tagMatrix: content?.tagMatrix,
       customOrderIds: nextSession.customOrderIds,
+      customOrderRulesVersion: nextSession.customOrderRulesVersion,
     });
     const parsedMarks =
       nextSession.modeB.marks.trim() !== '' && Number.isFinite(Number(nextSession.modeB.marks))
@@ -310,6 +388,11 @@ export function CollegeDeciderFlow({
         : null;
 
     setCloudBusy(true);
+    const code = nextSession.counsellingCode || generateCounsellingCode(nextSession);
+    if (!nextSession.counsellingCode) {
+      nextSession = { ...nextSession, counsellingCode: code };
+      setSession((prev) => ({ ...prev, counsellingCode: code }));
+    }
     try {
       await saveMyDeciderSubmission(uid, {
         studentName: nextSession.modeB.studentName || user?.displayName || 'Aspirant',
@@ -328,9 +411,19 @@ export function CollegeDeciderFlow({
         notes: nextSession.modeB.notes,
         modeASummary: summarizeModeAForCloud(nextSession.modeA),
         ratings: nextSession.modeB.ratings,
+        counsellingCode: code,
       });
+      savedCloudCodeRef.current = code;
       setHasCloudRecord(true);
       setCloudStatusMsg('Saved securely to your account.');
+      if (user?.email) {
+        void recordDeciderUsage({
+          uid,
+          studentName: nextSession.modeB.studentName || user.displayName || 'Aspirant',
+          email: user.email,
+          pdfDownloaded: false,
+        });
+      }
     } catch {
       setCloudStatusMsg('Could not sync to cloud right now; your local copy is safe.');
     } finally {
@@ -356,16 +449,74 @@ export function CollegeDeciderFlow({
   };
 
   const handleModeAUpdate = <K extends keyof ModeAAnswers>(key: K, val: ModeAAnswers[K]) => {
-    setSession((prev) => ({
-      ...prev,
-      customOrderIds: null, // Recompute suggested order when answers change
-      modeA: { ...prev.modeA, [key]: val },
-    }));
+    setSession((prev) => {
+      const nextModeA: ModeAAnswers = { ...prev.modeA, [key]: val };
+
+      // Clear science-vs-branch conflict answer whenever B, E, or Maths changes
+      if (key === 'hasClass12Maths' || key === 'primarySubject' || key === 'btechBranch') {
+        nextModeA.scienceVsBranchChoice = '';
+      }
+
+      if (key === 'primarySubject') {
+        const chosenB = val as ModeAAnswers['primarySubject'];
+        nextModeA.secondarySubjects = nextModeA.secondarySubjects.filter(
+          (s) => s !== chosenB
+        );
+        if (chosenB === 'eco' && nextModeA.economicsInterest === 'not_interested') {
+          nextModeA.economicsInterest = '';
+        }
+        if (chosenB === 'eng' && nextModeA.btechBranch === 'not_interested') {
+          nextModeA.btechBranch = '';
+        }
+      }
+
+      if (key === 'btechBranch') {
+        const branchVal = val as BtechBranchChoice;
+        if (branchVal !== 'dse' && branchVal !== 'eecs' && branchVal !== 'chem') {
+          nextModeA.btechBranchStrict = '';
+        }
+        if (
+          branchVal === 'dse' ||
+          branchVal === 'eecs' ||
+          branchVal === 'chem' ||
+          branchVal === 'any'
+        ) {
+          nextModeA.btechFallback = '';
+          if (nextModeA.degreeTrack === 'bs_ms') {
+            nextModeA.degreeTrack = 'all';
+          }
+        }
+      }
+
+      if (key === 'degreeTrack' && val === 'all') {
+        nextModeA.btechFallback = '';
+      }
+
+      if (key === 'degreeTrack' && val === 'bs_ms') {
+        nextModeA.btechBranch = 'not_interested';
+        nextModeA.btechBranchStrict = '';
+        nextModeA.scienceVsBranchChoice = '';
+      }
+
+      return {
+        ...prev,
+        customOrderIds: null, // Clear manual order when an ordering answer changes
+        customOrderRulesVersion: CURRENT_DECIDER_RULES_VERSION,
+        modeA: nextModeA,
+      };
+    });
   };
 
   const handleModeBUpdate = <K extends keyof ModeBAnswers>(key: K, val: ModeBAnswers[K]) => {
+    const affectsOrder = key === 'marks' || key === 'ratings';
     setSession((prev) => ({
       ...prev,
+      ...(affectsOrder
+        ? {
+            customOrderIds: null,
+            customOrderRulesVersion: CURRENT_DECIDER_RULES_VERSION,
+          }
+        : {}),
       modeB: { ...prev.modeB, [key]: val },
     }));
   };
@@ -388,17 +539,15 @@ export function CollegeDeciderFlow({
     await persistSubmissionIfAgreed(session);
   };
 
-  const handleMovePreference = (index: number, direction: -1 | 1) => {
-    const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= evaluation.activeOrderIds.length) return;
-    const nextOrder = [...evaluation.activeOrderIds];
-    const tmp = nextOrder[index];
-    nextOrder[index] = nextOrder[targetIdx];
-    nextOrder[targetIdx] = tmp;
+  const handleMovePreference = (rowIndex: number, direction: -1 | 1) => {
+    const targetIdx = rowIndex + direction;
+    if (targetIdx < 0 || targetIdx >= displayRows.length) return;
+    const nextOrder = moveDisplayRow(displayRows, rowIndex, direction);
 
     const nextSession: DeciderSessionState = {
       ...session,
       customOrderIds: nextOrder,
+      customOrderRulesVersion: CURRENT_DECIDER_RULES_VERSION,
     };
     setSession(nextSession);
     if (nextSession.saveToCloudAgreed) {
@@ -410,6 +559,7 @@ export function CollegeDeciderFlow({
     const nextSession: DeciderSessionState = {
       ...session,
       customOrderIds: null,
+      customOrderRulesVersion: CURRENT_DECIDER_RULES_VERSION,
     };
     setSession(nextSession);
     if (nextSession.saveToCloudAgreed) {
@@ -433,13 +583,16 @@ export function CollegeDeciderFlow({
   };
 
   const handleCopyOrder = async () => {
-    const lines = evaluation.ordered.map((item, idx) => {
-      const suffix = !item.eligibleMaths
-        ? ' [Needs Class 12 Maths]'
-        : item.chanceLabel
-          ? ` (${item.chanceLabel})`
-          : '';
-      return `${idx + 1}. ${item.program.name}${suffix}`;
+    const lines = displayRows.map((row) => {
+      const suffix = !row.eligibleMaths
+        ? ' [Not eligible: needs Class 12 Maths]'
+        : row.chanceSummary
+          ? ` (${row.chanceSummary})`
+          : row.chanceLabel
+            ? ` (${row.chanceLabel})`
+            : '';
+      const portalExtra = row.portalNote && row.eligibleMaths ? ` — ${row.portalNote}` : '';
+      return `${row.displayRank}. ${row.displayName}${suffix}${portalExtra}`;
     });
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
@@ -450,23 +603,69 @@ export function CollegeDeciderFlow({
     }
   };
 
-  const handlePreviewPdf = async () => {
-    setPdfGenerating(true);
-    try {
-      const { createDeciderPdfBlobUrl } = await import('./reportGenerator');
-      const result = await createDeciderPdfBlobUrl({ session, evaluation, content });
-      setPdfPreview(result);
-    } finally {
-      setPdfGenerating(false);
+  const handlePreviewPdf = () => {
+    setPdfError(null);
+    const activeSession = session.counsellingCode
+      ? session
+      : { ...session, counsellingCode: generateCounsellingCode(session) };
+    if (!session.counsellingCode) {
+      setSession(activeSession);
     }
+    if (
+      uid &&
+      !savedCloudCodeRef.current &&
+      (hasCloudRecord || activeSession.saveToCloudAgreed === true)
+    ) {
+      void persistSubmissionIfAgreed(
+        hasCloudRecord && !activeSession.saveToCloudAgreed
+          ? { ...activeSession, saveToCloudAgreed: true }
+          : activeSession
+      );
+    }
+    setPdfPreviewOpen(true);
+  };
+
+  const handlePrintReport = () => {
+    setPdfError(null);
+    window.print();
   };
 
   const handleDownloadPdf = async () => {
     setPdfGenerating(true);
+    setPdfError(null);
+    const activeSession = session.counsellingCode
+      ? session
+      : { ...session, counsellingCode: generateCounsellingCode(session) };
+    if (!session.counsellingCode) {
+      setSession(activeSession);
+    }
+    if (
+      uid &&
+      !savedCloudCodeRef.current &&
+      (hasCloudRecord || activeSession.saveToCloudAgreed === true)
+    ) {
+      void persistSubmissionIfAgreed(
+        hasCloudRecord && !activeSession.saveToCloudAgreed
+          ? { ...activeSession, saveToCloudAgreed: true }
+          : activeSession
+      );
+    }
     try {
-      void trackEvent('college_decider_report_downloaded', { format: 'pdf', mode: session.mode });
+      void trackEvent('college_decider_report_downloaded', { format: 'pdf', mode: activeSession.mode });
       const { downloadDeciderPdf } = await import('./reportGenerator');
-      await downloadDeciderPdf({ session, evaluation, content });
+      await downloadDeciderPdf({ session: activeSession, evaluation, content: contentRef.current });
+      if (uid && user?.email) {
+        void recordDeciderUsage({
+          uid,
+          studentName: activeSession.modeB.studentName || user.displayName || 'Aspirant',
+          email: user.email,
+          pdfDownloaded: true,
+        });
+      }
+    } catch {
+      setPdfError(
+        'Could not generate the PDF file automatically in this browser. Open "Preview PDF" and use "Print / Save PDF" to save it directly.'
+      );
     } finally {
       setPdfGenerating(false);
     }
@@ -478,14 +677,14 @@ export function CollegeDeciderFlow({
   };
 
   const isQuizStage =
-    !pdfPreview &&
+    !pdfPreviewOpen &&
     (stage === 'confirm_session' ||
       stage === 'mode_a_quiz' ||
       stage === 'privacy_gate' ||
       stage === 'mode_b_quiz');
 
   const topNavBar = (
-    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+    <div className="decider-no-print flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <button
           type="button"
@@ -515,10 +714,10 @@ export function CollegeDeciderFlow({
 
       {isEligible && (
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {pdfPreview ? (
+          {pdfPreviewOpen ? (
             <button
               type="button"
-              onClick={() => setPdfPreview(null)}
+              onClick={() => setPdfPreviewOpen(false)}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
@@ -681,19 +880,141 @@ export function CollegeDeciderFlow({
     const liveRank =
       liveMarksNum !== null ? calculateApproximateOverallRank(liveMarksNum) : null;
 
-    let questionTitle = '';
-    let body: React.ReactNode = null;
-    let onNone: (() => void) | null = null;
-    let onSkip: (() => void) | null = () => {
-      if (isLast) void finishQuiz();
-      else setStep((s) => Math.min(totalSteps - 1, s + 1));
+    const conflictScienceLabel =
+      TAG_LABELS.find((t) => t.key === session.modeA.primarySubject)?.label ?? '';
+    const conflictBranchLabel =
+      session.modeA.btechBranch === 'dse'
+        ? 'Data Science'
+        : session.modeA.btechBranch === 'eecs'
+          ? 'Electrical and Computer Science'
+          : session.modeA.btechBranch === 'chem'
+            ? 'Chemical Engineering'
+            : '';
+    const needsConflictQuestion =
+      session.modeA.hasClass12Maths === 'yes' &&
+      ['bio', 'che', 'phy', 'env'].includes(session.modeA.primarySubject) &&
+      ['dse', 'eecs', 'chem'].includes(session.modeA.btechBranch);
+
+    const renderConflictPrompt = () =>
+      needsConflictQuestion ? (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 space-y-2 mt-2">
+          <p className="text-xs sm:text-sm font-bold text-[#0F171E]">
+            Which matters more to you: {conflictScienceLabel} or B.Tech {conflictBranchLabel}?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleModeAUpdate('scienceVsBranchChoice', 'subject')}
+              className={chipClass(session.modeA.scienceVsBranchChoice === 'subject')}
+            >
+              {conflictScienceLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleModeAUpdate('scienceVsBranchChoice', 'branch')}
+              className={chipClass(session.modeA.scienceVsBranchChoice === 'branch')}
+            >
+              B.Tech {conflictBranchLabel}
+            </button>
+          </div>
+          <p className="text-[11px] text-zinc-600">
+            If unanswered, {conflictScienceLabel} (Science/Default track) is used.
+          </p>
+        </div>
+      ) : null;
+
+    const hasNoMathsTriggerForStep = (stepIdx: number): boolean => {
+      if (session.modeA.hasClass12Maths !== 'no') return false;
+      if (stepIdx === 1) {
+        return ['cs', 'eng', 'eco'].includes(session.modeA.primarySubject);
+      }
+      if (stepIdx === 2) {
+        return session.modeA.secondarySubjects.some(
+          (s) => s === 'cs' || s === 'eng' || s === 'eco'
+        );
+      }
+      if (stepIdx === 3) {
+        return ['tech_data', 'engineering', 'finance_policy'].includes(
+          session.modeA.careerGoal
+        );
+      }
+      if (stepIdx === 5) {
+        return ['dse', 'eecs', 'chem', 'any'].includes(session.modeA.btechBranch);
+      }
+      if (stepIdx === 6) {
+        return [
+          'want',
+          'open',
+          'first_priority',
+          'interested_with_subjects',
+          'backup_only',
+        ].includes(session.modeA.economicsInterest);
+      }
+      return false;
     };
+
+    const handleChangeAnswerFromNoMathsWarn = (stepIdx: number) => {
+      if (stepIdx === 1) {
+        handleModeAUpdate('primarySubject', '');
+      } else if (stepIdx === 2) {
+        handleModeAUpdate(
+          'secondarySubjects',
+          session.modeA.secondarySubjects.filter(
+            (s) => s !== 'cs' && s !== 'eng' && s !== 'eco'
+          )
+        );
+      } else if (stepIdx === 3) {
+        handleModeAUpdate('careerGoal', '');
+      } else if (stepIdx === 5) {
+        handleModeAUpdate('btechBranch', '');
+      } else if (stepIdx === 6) {
+        handleModeAUpdate('economicsInterest', '');
+      }
+      setNoMathsAckByStep((prev) => ({ ...prev, [stepIdx]: false }));
+    };
+
+    const renderNoMathsWarning = (stepIdx: number) => {
+      if (!hasNoMathsTriggerForStep(stepIdx) || noMathsAckByStep[stepIdx]) {
+        return null;
+      }
+      return (
+        <div className="rounded-xl bg-red-50 border border-red-200 p-3 space-y-2 mt-2">
+          <p className="text-xs sm:text-sm font-semibold text-red-800">
+            This needs Class 12 Maths, so you are not eligible for those programmes.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleChangeAnswerFromNoMathsWarn(stepIdx)}
+              className="px-3.5 py-1.5 rounded-full bg-white border border-red-300 hover:bg-red-100 text-xs font-semibold text-red-800 cursor-pointer"
+            >
+              Change my answer
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNoMathsAckByStep((prev) => ({ ...prev, [stepIdx]: true }));
+                goNext();
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-xs font-semibold text-white cursor-pointer"
+            >
+              Continue
+            </button>
+          </div>
+        </div>
+      );
+    };
+
+    const ratingOptions = [1, 2, 3, 4, 5] as const;
+
+    let questionTitle = '';
+    let body: ReactNode = null;
+    let onSkip: (() => void) | null = goNext;
+    let onNone: (() => void) | null = null;
 
     switch (q) {
       case 0:
-        questionTitle = isAfterExam
-          ? 'Did you have Maths in Class 12? (Eligibility Check)'
-          : 'Did you take Maths in Class 12?';
+        questionTitle = 'A. Did you have Mathematics in Class 12?';
         onSkip = null;
         onNone = null;
         body = (
@@ -701,54 +1022,74 @@ export function CollegeDeciderFlow({
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
               <button
                 type="button"
-                onClick={() => handleModeAUpdate('hasClass12Maths', 'yes')}
+                onClick={() => {
+                  setNoMathsAckByStep({});
+                  handleModeAUpdate('hasClass12Maths', 'yes');
+                }}
                 className={chipClass(session.modeA.hasClass12Maths === 'yes')}
               >
                 Yes, I have Maths
               </button>
               <button
                 type="button"
-                onClick={() => handleModeAUpdate('hasClass12Maths', 'no')}
+                onClick={() => {
+                  setNoMathsAckByStep({});
+                  handleModeAUpdate('hasClass12Maths', 'no');
+                }}
                 className={chipClass(session.modeA.hasClass12Maths === 'no')}
               >
                 No Maths
               </button>
             </div>
             <p className="text-xs text-zinc-500">
-              Required: 6 of the 13 IISER options require Class 12 Mathematics.
+              6 of the 13 IISER options require Class 12 Mathematics (CDS, Bhopal B.Tech &amp; BS Economics tracks).
             </p>
           </div>
         );
         break;
 
       case 1:
-        questionTitle = isAfterExam
-          ? 'For your counselling list, which subject is your #1 priority?'
-          : 'Which subject excites you most?';
+        questionTitle = 'B. What is your first subject priority?';
         onNone = () => {
           handleModeAUpdate('primarySubject', 'none');
           goNext();
         };
         body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {TAG_LABELS.map((t) => (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              {TAG_LABELS.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setNoMathsAckByStep((prev) => ({ ...prev, 1: false }));
+                    handleModeAUpdate('primarySubject', t.key);
+                  }}
+                  className={chipClass(session.modeA.primarySubject === t.key)}
+                >
+                  {t.label}
+                </button>
+              ))}
               <button
-                key={t.key}
                 type="button"
-                onClick={() => handleModeAUpdate('primarySubject', t.key)}
-                className={chipClass(session.modeA.primarySubject === t.key)}
+                onClick={() => {
+                  setNoMathsAckByStep((prev) => ({ ...prev, 1: false }));
+                  handleModeAUpdate('primarySubject', 'none');
+                }}
+                className={chipClass(session.modeA.primarySubject === 'none')}
               >
-                {t.label}
+                Not sure
               </button>
-            ))}
+            </div>
+            {renderConflictPrompt()}
+            {renderNoMathsWarning(1)}
           </div>
         );
         break;
 
       case 2:
-        questionTitle = isAfterExam
-          ? 'Which backup subjects should also boost matching IISERs? (Pick up to 2)'
-          : 'Any backup subjects you enjoy? (Pick up to 2)';
+        questionTitle =
+          'C. Second subject priority (excluding first) & optional 1–5 ratings';
         onNone = () => {
           handleModeAUpdate('secondarySubjects', []);
           goNext();
@@ -756,23 +1097,18 @@ export function CollegeDeciderFlow({
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-              {TAG_LABELS.map((t) => {
+              {TAG_LABELS.filter((t) => t.key !== session.modeA.primarySubject).map((t) => {
                 const selected = session.modeA.secondarySubjects.includes(t.key);
                 return (
                   <button
                     key={t.key}
                     type="button"
                     onClick={() => {
+                      setNoMathsAckByStep((prev) => ({ ...prev, 2: false }));
                       if (selected) {
-                        handleModeAUpdate(
-                          'secondarySubjects',
-                          session.modeA.secondarySubjects.filter((x) => x !== t.key)
-                        );
-                      } else if (session.modeA.secondarySubjects.length < 2) {
-                        handleModeAUpdate('secondarySubjects', [
-                          ...session.modeA.secondarySubjects,
-                          t.key,
-                        ]);
+                        handleModeAUpdate('secondarySubjects', []);
+                      } else {
+                        handleModeAUpdate('secondarySubjects', [t.key]);
                       }
                     }}
                     className={chipClass(selected)}
@@ -781,108 +1117,129 @@ export function CollegeDeciderFlow({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setNoMathsAckByStep((prev) => ({ ...prev, 2: false }));
+                  handleModeAUpdate('secondarySubjects', []);
+                }}
+                className={chipClass(session.modeA.secondarySubjects.length === 0)}
+              >
+                Not sure
+              </button>
             </div>
 
-            {isAfterExam && (
-              <div className="space-y-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowRatingsEditor((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-600 hover:text-[#0F171E] cursor-pointer"
-                >
-                  {showRatingsEditor ? (
-                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {showRatingsEditor
-                      ? 'Hide 1–5 subject strength ratings'
-                      : 'Optional: fine-tune 1–5 subject ratings for counselling'}
-                  </span>
-                </button>
+            {renderNoMathsWarning(2)}
 
-                {showRatingsEditor && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                    {TAG_LABELS.map(({ key, label }) => {
-                      const val = session.modeB.ratings[key] ?? 3;
-                      return (
-                        <div
-                          key={key}
-                          className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-2.5 py-1.5 flex items-center justify-between gap-2"
-                        >
-                          <span className="text-xs font-semibold text-[#0F171E] min-w-0 truncate">
-                            {label}
-                          </span>
-                          <div className="flex items-center gap-1 shrink-0">
-                            {[1, 2, 3, 4, 5].map((num) => (
-                              <button
-                                key={num}
-                                type="button"
-                                onClick={() =>
-                                  handleModeBUpdate('ratings', {
-                                    ...session.modeB.ratings,
-                                    [key]: num,
-                                  } as Record<TagKey, number>)
-                                }
-                                className={`w-6 h-7 rounded-md text-xs font-bold cursor-pointer transition-colors ${
-                                  val === num
-                                    ? 'bg-[#0F171E] text-white'
-                                    : 'bg-white text-zinc-700 border border-[#DFE3E8]'
-                                }`}
-                              >
-                                {num}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+            <div className="space-y-2 pt-1.5">
+              <div>
+                <p className="text-xs font-bold text-[#0F171E]">
+                  Subject interest ratings (1–5, optional)
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  Used in your explanations and advice without overriding your suggested list. Leave blank if you prefer not to rate.
+                </p>
               </div>
-            )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { key: 'bio', label: 'Biology' },
+                    { key: 'che', label: 'Chemistry' },
+                    { key: 'phy', label: 'Physics' },
+                    { key: 'mat', label: 'Mathematics' },
+                    { key: 'cs', label: 'Data Science / CS' },
+                  ] as const
+                ).map(({ key, label }) => {
+                  const explicitVal = session.modeA.subjectInterestRatings?.[key];
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-2.5 py-1.5 flex items-center justify-between gap-2"
+                    >
+                      <span className="text-xs font-semibold text-[#0F171E] min-w-0 truncate">
+                        {label}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {ratingOptions.map((num) => (
+                          <button
+                            key={num}
+                            type="button"
+                            aria-pressed={explicitVal === num}
+                            onClick={() => {
+                              const nextExplicit = { ...(session.modeA.subjectInterestRatings ?? {}) };
+                              if (explicitVal === num) {
+                                delete nextExplicit[key];
+                              } else {
+                                nextExplicit[key] = num;
+                              }
+                              handleModeAUpdate('subjectInterestRatings', nextExplicit);
+                              if (explicitVal !== num) {
+                                handleModeBUpdate('ratings', {
+                                  ...session.modeB.ratings,
+                                  [key]: num,
+                                } as Record<TagKey, number>);
+                              }
+                            }}
+                            className={`w-6 h-7 rounded-md text-xs font-bold cursor-pointer transition-colors ${
+                              explicitVal === num
+                                ? 'bg-[#0F171E] text-white'
+                                : 'bg-white text-zinc-700 border border-[#DFE3E8]'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         );
         break;
 
       case 3:
-        questionTitle = isAfterExam
-          ? 'Which IISER degree path should top your counselling choices?'
-          : 'Which degree path fits you best?';
+        questionTitle = 'D. What is your main career goal?';
         onNone = () => {
-          handleModeAUpdate('degreeTrack', 'none');
+          handleModeAUpdate('careerGoal', 'exploring');
           goNext();
         };
         body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'bs_ms', label: '5-yr BS-MS' },
-                { id: 'btech', label: '4-yr B.Tech' },
-                { id: 'bs_econ', label: '4-yr BS Econ' },
-                { id: 'all', label: 'Open to all' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('degreeTrack', opt.id)}
-                className={chipClass(session.modeA.degreeTrack === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              {(
+                [
+                  { id: 'research_phd', label: 'Research' },
+                  { id: 'tech_data', label: 'Data Science / AI' },
+                  { id: 'engineering', label: 'Engineering' },
+                  { id: 'finance_policy', label: 'Economics / Finance' },
+                  { id: 'exploring', label: 'Mixed or not sure' },
+                ] as { id: CareerGoalPref; label: string }[]
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setNoMathsAckByStep((prev) => ({ ...prev, 3: false }));
+                    handleModeAUpdate('careerGoal', opt.id);
+                  }}
+                  className={chipClass(session.modeA.careerGoal === opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {renderNoMathsWarning(3)}
           </div>
         );
         break;
 
       case 4:
-        questionTitle = isAfterExam
-          ? 'If offered Economics alongside your core subjects in counselling, how keen are you?'
-          : 'If offered Economics with your core subjects, how keen are you?';
+        questionTitle = 'Degree focus: Do you want 5-year BS-MS only, or stay open to B.Tech / BS Econ?';
         onNone = () => {
-          handleModeAUpdate('economicsInterest', 'no_economics');
+          handleModeAUpdate('degreeTrack', 'all');
           goNext();
         };
         body = (
@@ -890,65 +1247,134 @@ export function CollegeDeciderFlow({
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               {(
                 [
-                  { id: 'first_priority', label: 'Economics is my first priority' },
-                  { id: 'interested_with_subjects', label: 'Interested alongside science' },
-                  { id: 'backup_only', label: 'Keep Economics as backup' },
-                  { id: 'no_economics', label: 'Not interested in Economics' },
-                ] as { id: EconomicsInterestPref; label: string }[]
+                  { id: 'bs_ms', label: '5-yr BS-MS only (move B.Tech to end)' },
+                  { id: 'all', label: 'Open to BS-MS, B.Tech & BS Econ' },
+                ] as const
               ).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => handleModeAUpdate('economicsInterest', opt.id)}
+                  onClick={() => handleModeAUpdate('degreeTrack', opt.id)}
+                  className={chipClass(session.modeA.degreeTrack === opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              Choosing BS-MS only moves the three IISER Bhopal B.Tech programmes to the bottom.
+            </p>
+          </div>
+        );
+        break;
+
+      case 5: {
+        questionTitle = 'E. Which IISER Bhopal B.Tech branch interests you?';
+        const showNotInterestedBtech = session.modeA.primarySubject !== 'eng';
+        const eOptions: { id: BtechBranchChoice; label: string }[] = [
+          { id: 'dse', label: 'Data Science (DSE)' },
+          { id: 'eecs', label: 'Electrical & Computer Science (EECS)' },
+          { id: 'chem', label: 'Chemical Engineering' },
+          { id: 'any', label: 'Open to any branch' },
+          ...(showNotInterestedBtech
+            ? ([{ id: 'not_interested', label: 'Not interested in B.Tech' }] as const)
+            : []),
+        ];
+        const showF = ['dse', 'eecs', 'chem'].includes(session.modeA.btechBranch);
+        onNone = () => {
+          handleModeAUpdate('btechBranch', 'skip');
+          goNext();
+        };
+        body = (
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+              {eOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setNoMathsAckByStep((prev) => ({ ...prev, 5: false }));
+                    handleModeAUpdate('btechBranch', opt.id);
+                  }}
+                  className={chipClass(session.modeA.btechBranch === opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {showF && (
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2">
+                <span className="block text-xs sm:text-sm font-bold text-[#0F171E]">
+                  F. Since you chose a specific branch:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleModeAUpdate('btechBranchStrict', 'only_this')}
+                    className={chipClass(session.modeA.btechBranchStrict === 'only_this')}
+                  >
+                    Only this branch
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleModeAUpdate('btechBranchStrict', 'other_fine')}
+                    className={chipClass(session.modeA.btechBranchStrict === 'other_fine')}
+                  >
+                    Other branches are fine
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {renderConflictPrompt()}
+            {renderNoMathsWarning(5)}
+          </div>
+        );
+        break;
+      }
+
+      case 6: {
+        questionTitle = 'J. How keen are you on Economics (Bhopal BS Econ / Tirupati BS Econ & Stat)?';
+        const hideNoEcon = session.modeA.primarySubject === 'eco';
+        const jOptions: { id: EconomicsInterestPref; label: string }[] = [
+          { id: 'want', label: 'Want it' },
+          { id: 'open', label: 'Open to it' },
+          ...(hideNoEcon
+            ? []
+            : ([{ id: 'not_interested', label: 'Not interested' }] as const)),
+        ];
+        onNone = () => {
+          handleModeAUpdate('economicsInterest', 'skip');
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+              {jOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setNoMathsAckByStep((prev) => ({ ...prev, 6: false }));
+                    handleModeAUpdate('economicsInterest', opt.id);
+                  }}
                   className={chipClass(session.modeA.economicsInterest === opt.id)}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            <p className="text-xs text-zinc-500">
-              Directly shapes where Bhopal BS Economic Sciences &amp; Tirupati BS Econ &amp; Stat sit in your predicted list.
-            </p>
+            {renderNoMathsWarning(6)}
           </div>
         );
         break;
+      }
 
-      case 5:
-        questionTitle = isAfterExam
-          ? 'In counselling, would you prioritize Computational & Data Sciences (CDS) tracks?'
-          : 'Would you prefer Computational & Data Sciences (CDS) tracks?';
+      case 7:
+        questionTitle = 'K. Data Science course preference (IISER Kolkata CDS)';
         onNone = () => {
           handleModeAUpdate('cdsPreference', 'skip');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'yes_prefer', label: 'Prefer CDS / Data' },
-                { id: 'open_mix', label: 'Open to CDS & Pure Science' },
-                { id: 'no_pure_science', label: 'Prefer pure BS-MS' },
-              ] as { id: CdsPreference; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('cdsPreference', opt.id)}
-                className={chipClass(session.modeA.cdsPreference === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 6:
-        questionTitle = isAfterExam
-          ? 'If allotted IISER Bhopal B.Tech in a branch you did NOT want, what would you do?'
-          : 'If you get IISER Bhopal B.Tech in a branch you did NOT want, what would you do?';
-        onNone = () => {
-          handleModeAUpdate('btechFallback', 'skip');
           goNext();
         };
         body = (
@@ -956,29 +1382,198 @@ export function CollegeDeciderFlow({
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               {(
                 [
-                  { id: 'take_btech_any', label: 'Still take Bhopal B.Tech' },
-                  { id: 'prefer_bsms_instead', label: 'Take BS-MS instead' },
-                  { id: 'only_desired_branch', label: 'Only want my exact branch' },
-                ] as { id: BtechFallbackPref; label: string }[]
+                  { id: 'open_cds', label: 'Open to Kolkata CDS' },
+                  { id: 'only_pure_bsms', label: 'Only pure BS-MS' },
+                ] as { id: CdsPreference; label: string }[]
               ).map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
-                  onClick={() => handleModeAUpdate('btechFallback', opt.id)}
-                  className={chipClass(session.modeA.btechFallback === opt.id)}
+                  onClick={() => handleModeAUpdate('cdsPreference', opt.id)}
+                  className={chipClass(session.modeA.cdsPreference === opt.id)}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
             <p className="text-xs text-zinc-500">
-              Decides how high Bhopal B.Tech (EECS / DSE / Chemical Engg) ranks against 5-year BS-MS options.
+              Selecting &ldquo;Only pure BS-MS&rdquo; moves Kolkata BS-MS Computational and Data Sciences to the end.
             </p>
           </div>
         );
         break;
 
-      case 7:
+      case 8:
+        questionTitle = 'G. How much do you want your first subject or branch? (1–5)';
+        onNone = () => {
+          handleModeAUpdate('firstPriorityStrength', 'skip');
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-5 gap-2 max-w-md">
+              {ratingOptions.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => handleModeAUpdate('firstPriorityStrength', v)}
+                  className={chipClass(session.modeA.firstPriorityStrength === v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              1 = low, 5 = absolute must (G = 5 blocks institute lock on DS/Engineering). Skipped counts as 3.
+            </p>
+          </div>
+        );
+        break;
+
+      case 9:
+        questionTitle = 'H. How much does institute reputation matter to you? (1–5)';
+        onNone = () => {
+          handleModeAUpdate('instituteImportance', 'skip');
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-5 gap-2 max-w-md">
+              {ratingOptions.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => handleModeAUpdate('instituteImportance', v)}
+                  className={chipClass(session.modeA.instituteImportance === v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              On Data Science and Engineering tracks, H &gt; G (unless G = 5) locks Pune, Kolkata, Mohali &amp; Bhopal BS-MS on top. Skipped counts as 3.
+            </p>
+          </div>
+        );
+        break;
+
+      case 10:
+        questionTitle = 'Home State / UT (for near-home FREEZE advisory)';
+        onNone = () => {
+          handleModeAUpdate('homeState', '');
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <input
+              type="text"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              placeholder="Search your state or UT..."
+              className="w-full sm:max-w-sm min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
+            />
+            <div className="flex flex-wrap gap-1.5 max-h-[140px] sm:max-h-[205px] overflow-y-auto overscroll-contain pr-1">
+              {filteredStates.map((st) => (
+                <button
+                  key={st.name}
+                  type="button"
+                  onClick={() => handleModeAUpdate('homeState', st.name)}
+                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                    session.modeA.homeState === st.name
+                      ? 'bg-[#0F171E] text-white'
+                      : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA] hover:border-zinc-400'
+                  }`}
+                >
+                  {st.name}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] sm:text-xs text-zinc-500">
+              Near-home preference never changes the preference order. Living in a state gives no admission advantage.
+            </p>
+          </div>
+        );
+        break;
+
+      case 11:
+        questionTitle = 'I. How much does studying near home matter to you? (1–5)';
+        onNone = () => {
+          handleModeAUpdate('nearHomeImportance', 'skip');
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-5 gap-2 max-w-md">
+              {ratingOptions.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => handleModeAUpdate('nearHomeImportance', v)}
+                  className={chipClass(session.modeA.nearHomeImportance === v)}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              Never changes your 1–13 order. If 4 or 5 and your state has an IISER, a red FREEZE reminder is added below your list.
+            </p>
+          </div>
+        );
+        break;
+
+      case 12: {
+        questionTitle = 'L. Any college you definitely want first? (Optional, up to 2)';
+        const pickedIds = session.modeA.explicitPicks ?? [];
+        onNone = () => {
+          handleModeAUpdate('explicitPicks', []);
+          goNext();
+        };
+        body = (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[240px] overflow-y-auto overscroll-contain pr-1">
+              {DECIDER_PROGRAMS.map((prog) => {
+                const pickIdx = pickedIds.indexOf(prog.id);
+                const selected = pickIdx !== -1;
+                const isRedIneligible = session.modeA.hasClass12Maths === 'no' && prog.mathsRequired;
+                return (
+                  <button
+                    key={prog.id}
+                    type="button"
+                    onClick={() => {
+                      if (selected) {
+                        handleModeAUpdate(
+                          'explicitPicks',
+                          pickedIds.filter((id) => id !== prog.id)
+                        );
+                      } else if (pickedIds.length < 2) {
+                        handleModeAUpdate('explicitPicks', [...pickedIds, prog.id]);
+                      }
+                    }}
+                    className={`${chipClass(selected)} flex items-center justify-between gap-2`}
+                  >
+                    <span className={`truncate ${isRedIneligible && !selected ? 'text-red-600' : ''}`}>
+                      {prog.name}
+                      {isRedIneligible ? ' (Not eligible: needs Class 12 Maths)' : ''}
+                    </span>
+                    {selected && (
+                      <span className="px-2 py-0.5 rounded-full bg-white text-[#0F171E] text-[11px] font-bold shrink-0">
+                        #{pickIdx + 1}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-zinc-500">
+              {LOWER_PICK_NOTE} Maths eligibility still keeps Maths-required options at the bottom when Maths is No.
+            </p>
+          </div>
+        );
+        break;
+      }
+
+      case 13:
         questionTitle = isAfterExam
           ? 'Your Name, Category & Exact Exam Marks / Rank (After Exam)'
           : 'Your Name & Expected Marks out of 240 (Before Exam)';
@@ -1124,72 +1719,42 @@ export function CollegeDeciderFlow({
         );
         break;
 
-      case 8:
-        questionTitle = isAfterExam
-          ? 'Which post-IISER career path should guide your preference list?'
-          : 'After graduation, what sounds most exciting?';
-        onNone = () => {
-          handleModeAUpdate('careerGoal', 'none');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'research_phd', label: 'Research & PhD' },
-                { id: 'tech_data', label: 'Tech & Data' },
-                { id: 'finance_policy', label: 'Finance & Policy' },
-                { id: 'exploring', label: 'Still exploring' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('careerGoal', opt.id)}
-                className={chipClass(session.modeA.careerGoal === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 9:
-        questionTitle = isAfterExam
-          ? 'How comfortable are you with coding-heavy coursework at IISER?'
-          : 'How do you feel about coding & programming?';
+      case 14:
+        questionTitle = 'How do you feel about coding & programming?';
         onNone = () => {
           handleModeAUpdate('codingComfort', 'none');
           goNext();
         };
         body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'love', label: 'Love coding' },
-                { id: 'learn', label: 'Want to learn' },
-                { id: 'basic', label: 'Basic only' },
-                { id: 'lab', label: 'Prefer lab work' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('codingComfort', opt.id)}
-                className={chipClass(session.modeA.codingComfort === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              {(
+                [
+                  { id: 'love', label: 'Love heavy coding' },
+                  { id: 'learn', label: 'Want to learn' },
+                  { id: 'basic', label: 'Basic only' },
+                  { id: 'lab', label: 'Prefer lab work' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => handleModeAUpdate('codingComfort', opt.id)}
+                  className={chipClass(session.modeA.codingComfort === opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-zinc-500">
+              On the Science/Default track, loving heavy coding boosts Kolkata CDS, Bhopal DSE, and EECS right after IISER TVM.
+            </p>
           </div>
         );
         break;
 
-      case 10:
-        questionTitle = isAfterExam
-          ? 'Which campus vibe fits you best for the next 4–5 years?'
-          : 'Which campus vibe feels most like you?';
+      case 15:
+        questionTitle = 'Campus vibe preference (context only; never changes order)';
         onNone = () => {
           handleModeAUpdate('campusSetting', 'none');
           goNext();
@@ -1217,222 +1782,116 @@ export function CollegeDeciderFlow({
         );
         break;
 
-      case 11:
-        questionTitle = isAfterExam
-          ? 'Which region of India do you prefer when locking preferences?'
-          : 'Which region of India do you lean toward?';
+      case 16:
+        questionTitle = 'Preferred region & climate (context only; never changes order)';
         onNone = () => {
           handleModeAUpdate('preferredRegion', 'none');
           goNext();
         };
         body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'North', label: 'North India' },
-                { id: 'East', label: 'East India' },
-                { id: 'West', label: 'West India' },
-                { id: 'Central', label: 'Central India' },
-                { id: 'South', label: 'South India' },
-                { id: 'Anywhere', label: 'Anywhere' },
-              ] as { id: RegionName | 'Anywhere'; label: string }[]
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('preferredRegion', opt.id)}
-                className={chipClass(session.modeA.preferredRegion === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 12:
-        questionTitle = isAfterExam
-          ? 'Which Indian state or UT are you joining counselling from?'
-          : 'Which Indian state or UT are you from?';
-        onNone = () => {
-          handleModeAUpdate('homeState', '');
-          goNext();
-        };
-        body = (
-          <div className="space-y-2.5">
-            <input
-              type="text"
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              placeholder="Search your state or UT..."
-              className="w-full sm:max-w-sm min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
-            />
-            <div className="flex flex-wrap gap-1.5 max-h-[140px] sm:max-h-[205px] overflow-y-auto overscroll-contain pr-1">
-              {filteredStates.map((st) => (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+              {(
+                [
+                  { id: 'North', label: 'North India' },
+                  { id: 'East', label: 'East India' },
+                  { id: 'West', label: 'West India' },
+                  { id: 'Central', label: 'Central India' },
+                  { id: 'South', label: 'South India' },
+                  { id: 'Anywhere', label: 'Anywhere' },
+                ] as { id: RegionName | 'Anywhere'; label: string }[]
+              ).map((opt) => (
                 <button
-                  key={st.name}
+                  key={opt.id}
                   type="button"
-                  onClick={() => handleModeAUpdate('homeState', st.name)}
-                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
-                    session.modeA.homeState === st.name
-                      ? 'bg-[#0F171E] text-white'
-                      : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA] hover:border-zinc-400'
-                  }`}
+                  onClick={() => handleModeAUpdate('preferredRegion', opt.id)}
+                  className={chipClass(session.modeA.preferredRegion === opt.id)}
                 >
-                  {st.name}
+                  {opt.label}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] sm:text-xs text-zinc-500">
-              Used only for travel proximity fit. Living in a state gives no admission advantage.
-            </p>
-          </div>
-        );
-        break;
 
-      case 13:
-        questionTitle = isAfterExam
-          ? 'For your allotted campus, how close to home do you want to be?'
-          : 'How close to home would you like to study?';
-        onNone = () => {
-          handleModeAUpdate('distancePref', 'none');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'same_state', label: 'Same state' },
-                { id: 'nearby_state', label: 'Nearby state' },
-                { id: 'anywhere', label: 'Anywhere India' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('distancePref', opt.id)}
-                className={chipClass(session.modeA.distancePref === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 14:
-        questionTitle = isAfterExam
-          ? 'What campus climate feels most comfortable for 4–5 years?'
-          : 'What climate suits you best?';
-        onNone = () => {
-          handleModeAUpdate('weatherPref', 'none');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'cool_winter', label: 'Cool winters' },
-                { id: 'coastal_humid', label: 'Coastal & humid' },
-                { id: 'warm_dry', label: 'Warm & dry' },
-                { id: 'adjust', label: 'Adjust anywhere' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('weatherPref', opt.id)}
-                className={chipClass(session.modeA.weatherPref === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 15:
-        questionTitle = isAfterExam
-          ? 'How much should NIRF rankings influence your counselling order?'
-          : 'How important are NIRF rankings for you?';
-        onNone = () => {
-          handleModeAUpdate('nirfImportance', 'none');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-            {[
-              { v: 1, label: '1 · Not important' },
-              { v: 2, label: '2 · Slightly' },
-              { v: 3, label: '3 · Moderate' },
-              { v: 4, label: '4 · Important' },
-              { v: 5, label: '5 · Very high' },
-            ].map((opt) => (
-              <button
-                key={opt.v}
-                type="button"
-                onClick={() => handleModeAUpdate('nirfImportance', opt.v)}
-                className={chipClass(session.modeA.nirfImportance === opt.v)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        );
-        break;
-
-      case 16:
-        questionTitle = isAfterExam
-          ? 'In counselling, do you lean toward older campuses or newer agile ones?'
-          : 'Do you prefer older campuses or fast-growing newer ones?';
-        onNone = () => {
-          handleModeAUpdate('campusAgePref', 'none');
-          goNext();
-        };
-        body = (
-          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
-            {(
-              [
-                { id: 'settled', label: 'Settled legacy' },
-                { id: 'balanced', label: 'Balanced mix' },
-                { id: 'newer', label: 'Newer & agile' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleModeAUpdate('campusAgePref', opt.id)}
-                className={chipClass(session.modeA.campusAgePref === opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-zinc-600">Climate comfort (optional)</span>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                {(
+                  [
+                    { id: 'cool_winter', label: 'Cool winters' },
+                    { id: 'coastal_humid', label: 'Coastal & humid' },
+                    { id: 'warm_dry', label: 'Warm & dry' },
+                    { id: 'adjust', label: 'Adjust anywhere' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleModeAUpdate('weatherPref', opt.id)}
+                    className={chipClass(session.modeA.weatherPref === opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         );
         break;
 
       case 17:
       default:
-        questionTitle = isAfterExam
-          ? 'When finalizing your counselling order, what matters most?'
-          : 'When choosing, what matters more to you?';
+        questionTitle = 'NIRF / campus maturity context & optional notes';
         onNone = () => {
-          handleModeAUpdate('mattersMore', 'Equal');
           void finishQuiz();
         };
         body = (
           <div className="space-y-3">
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
-              {(['Branch', 'Institute', 'Home', 'Equal'] as MattersMoreOption[]).map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onClick={() => handleModeAUpdate('mattersMore', opt)}
-                  className={chipClass(session.modeA.mattersMore === opt)}
-                >
-                  {opt}
-                </button>
-              ))}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-zinc-600">
+                How much do NIRF rankings matter? (context reminder only; never changes order)
+              </span>
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+                {[
+                  { v: 1, label: '1 · Not important' },
+                  { v: 2, label: '2 · Slightly' },
+                  { v: 3, label: '3 · Moderate' },
+                  { v: 4, label: '4 · Important' },
+                  { v: 5, label: '5 · Very high' },
+                ].map((opt) => (
+                  <button
+                    key={opt.v}
+                    type="button"
+                    onClick={() => handleModeAUpdate('nirfImportance', opt.v)}
+                    className={chipClass(session.modeA.nirfImportance === opt.v)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-zinc-600">
+                Campus maturity preference (context only)
+              </span>
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+                {(
+                  [
+                    { id: 'settled', label: 'Settled legacy' },
+                    { id: 'balanced', label: 'Balanced mix' },
+                    { id: 'newer', label: 'Newer & agile' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => handleModeAUpdate('campusAgePref', opt.id)}
+                    className={chipClass(session.modeA.campusAgePref === opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {isAfterExam && (
@@ -1445,7 +1904,7 @@ export function CollegeDeciderFlow({
                   maxLength={600}
                   value={session.modeB.notes}
                   onChange={(e) => handleModeBUpdate('notes', e.target.value)}
-                  placeholder="e.g. Confused between Kolkata CDS and Bhopal B.Tech DSE..."
+                  placeholder="e.g. Any doubt about hostel, fees, placements, or counselling rounds..."
                   className="w-full rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 py-2 text-xs sm:text-sm text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
                 />
               </div>
@@ -1540,23 +1999,23 @@ export function CollegeDeciderFlow({
     <div
       className={`relative bg-[#F4F5F7] text-[#0F171E] overflow-x-clip ${
         isQuizStage ? 'min-h-[calc(100dvh-64px)] pb-3 sm:pb-6' : 'min-h-screen pb-16 sm:pb-24'
-      }`}
+      } print:min-h-0 print:bg-white print:pb-0`}
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
+        className="decider-no-print pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
       />
       <div
         className={`relative z-10 w-full max-w-[920px] mx-auto px-2.5 sm:px-6 lg:px-8 ${
           isQuizStage ? 'pt-2 sm:pt-3.5 space-y-2 sm:space-y-3' : 'pt-5 sm:pt-10 space-y-5 sm:space-y-6'
-        }`}
+        } print:max-w-none print:px-0 print:pt-0 print:space-y-0`}
       >
         {/* Top-left Home & Rank Predictor navigation buttons */}
         {topNavBar}
 
         {/* Standalone Header (hidden once the quiz starts so desktop & mobile fit on one screen) */}
         {!isQuizStage && (
-          <header className="space-y-1.5">
+          <header className="decider-no-print space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3 py-1 rounded-full bg-[#0F171E] text-white text-xs font-bold">
                 IATX Edge
@@ -1566,7 +2025,7 @@ export function CollegeDeciderFlow({
               </span>
             </div>
             <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-              {pdfPreview ? 'PDF Report Preview' : 'College Decider & Counselling'}
+              {pdfPreviewOpen ? 'PDF Report Preview' : 'College Decider & Counselling'}
             </h1>
             <p className="text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
               Predict your 1–13 IISER preference order purely from your academic interests and exam marks, with official guidance and a downloadable PDF report.
@@ -1581,41 +2040,18 @@ export function CollegeDeciderFlow({
             isQuizStage
               ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 lg:p-6 max-h-[calc(100dvh-114px)] sm:max-h-[calc(100dvh-136px)] flex flex-col overflow-hidden'
               : 'rounded-[24px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 sm:space-y-6'
-          }`}
+          } print:border-0 print:shadow-none print:rounded-none print:p-0 print:bg-white`}
         >
-          {/* PDF PREVIEW FULL-PAGE STATE */}
-          {pdfPreview ? (
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs sm:text-sm text-zinc-600">
-                  Previewing <strong>{pdfPreview.filename}</strong>. Ready to download or go back to edit.
-                </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPdfPreview(null)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs sm:text-sm font-semibold text-[#0F171E] cursor-pointer"
-                  >
-                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                    <span>Back to Results</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pdfGenerating}
-                    onClick={() => void handleDownloadPdf()}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-xs sm:text-sm font-semibold cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" aria-hidden="true" />
-                    <span>Download PDF</span>
-                  </button>
-                </div>
-              </div>
-              <iframe
-                src={pdfPreview.blobUrl}
-                title="College Decider PDF Preview"
-                className="w-full h-[68vh] sm:h-[76vh] min-h-[400px] sm:min-h-[540px] rounded-2xl border border-[#DFE3E8] bg-zinc-100"
-              />
-            </div>
+          {/* PDF PREVIEW FULL-PAGE A4 DOCUMENT STATE */}
+          {pdfPreviewOpen && reportModel ? (
+            <PdfA4Preview
+              model={reportModel}
+              pdfGenerating={pdfGenerating}
+              pdfError={pdfError}
+              onBackToResults={() => setPdfPreviewOpen(false)}
+              onPrint={handlePrintReport}
+              onDownloadPdf={() => void handleDownloadPdf()}
+            />
           ) : (
             <>
               {/* STAGE 1: MODE PICKER */}
@@ -1627,6 +2063,9 @@ export function CollegeDeciderFlow({
                     </h2>
                     <p className="text-sm text-zinc-600">
                       We predict all 13 IISER options purely from your answers — no college picks required. Marks only add separate chance labels.
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      When you save answers or download your PDF, the admin can see your name, login email, and that you used College Decider (including PDF download status). Your PDF file itself is not stored.
                     </p>
                   </div>
 
@@ -1724,7 +2163,7 @@ export function CollegeDeciderFlow({
                   </h2>
 
                   <p className="text-base text-zinc-700 leading-relaxed bg-[#F4F5F7] border border-[#E2E5EA] rounded-2xl p-5">
-                    We do save your answers to prepare your guidance. Only you and the admin can see them. If you are under 18, ask a parent before continuing.
+                    We do save your answers to prepare your guidance. Only you and the admin can see them. When you save answers or download your PDF, the admin can also see your name, login email, and that you used College Decider (your PDF itself is not stored). If you are under 18, ask a parent before continuing.
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3">
@@ -1830,15 +2269,20 @@ export function CollegeDeciderFlow({
                       What we noticed
                     </h3>
                     <ul className="space-y-2 text-sm text-zinc-700">
-                      {evaluation.notices.map((line, i) => (
-                        <li key={i} className="flex items-start gap-2">
-                          <CheckCircle2
-                            className="w-4 h-4 text-[#0F171E] shrink-0 mt-0.5"
-                            aria-hidden="true"
-                          />
-                          <span>{line}</span>
-                        </li>
-                      ))}
+                      {evaluation.notices.map((line, i) => {
+                        const displayLine = /minimum of \d+%.*General \/ OBC-NCL \/ EWS/i.test(line)
+                          ? formatMinMarksLine(resolvedSettings)
+                          : line;
+                        return (
+                          <li key={i} className="flex items-start gap-2">
+                            <CheckCircle2
+                              className="w-4 h-4 text-[#0F171E] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span>{displayLine}</span>
+                          </li>
+                        );
+                      })}
                       {evaluation.nirfReminder && (
                         <li className="flex items-start gap-2 text-blue-900 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
                           <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
@@ -1859,12 +2303,12 @@ export function CollegeDeciderFlow({
                     </ul>
                   </div>
 
-                  {/* 3. Predicted Preference Order 1-13 + Expandable College Cards */}
+                  {/* 3. Predicted Preference Order + Expandable College Cards */}
                   <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <h3 className="font-display text-xl font-bold text-[#0F171E]">
-                          Predicted Preference Order (1–13)
+                          Predicted Preference Order (1–{displayRows.length})
                         </h3>
                         <p className="text-xs text-zinc-500">
                           Predicted automatically from your choices. Use Up / Down to fine-tune or expand any card for full details.
@@ -1890,30 +2334,31 @@ export function CollegeDeciderFlow({
 
                     {!contentLoading && !content && (
                       <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs sm:text-sm text-amber-900">
-                        Mentor card notes have not been published yet. Your predicted preference ranking and fit scores still work below.
+                        Mentor card notes have not been published yet. Your rule-based preference ranking still works below.
                       </div>
                     )}
 
                     <div className="space-y-2.5">
-                      {evaluation.ordered.map((item, idx) => {
-                        const isExpanded = Boolean(expandedCardIds[item.program.id]);
-                        const cardDetails = content?.programCards?.[item.program.id];
+                      {displayRows.map((row, idx) => {
+                        const primaryProgId = row.programIds[0];
+                        const isExpanded = Boolean(expandedCardIds[primaryProgId]);
 
+                        const badgeLabel = row.chanceSummary ?? row.chanceLabel;
                         const chanceBadgeClass =
-                          item.chanceLabel === 'Likely'
+                          row.chanceLabel === 'Likely'
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                            : item.chanceLabel === 'Borderline'
+                            : row.chanceLabel === 'Borderline'
                               ? 'bg-amber-50 border-amber-200 text-amber-800'
-                              : item.chanceLabel === 'Unlikely'
-                                ? 'bg-zinc-100 border-zinc-300 text-zinc-700'
+                              : row.chanceLabel === 'Less likely, but possible'
+                                ? 'bg-red-50 border-red-200 text-red-700'
                                 : 'bg-slate-100 border-slate-300 text-slate-700';
 
                         return (
                           <div
-                            key={item.program.id}
+                            key={row.key}
                             className={`rounded-2xl border overflow-hidden transition-colors ${
-                              !item.eligibleMaths
-                                ? 'bg-amber-50/40 border-amber-200'
+                              !row.eligibleMaths
+                                ? 'bg-red-50/40 border-red-200'
                                 : 'bg-white border-[#E5E7EB]'
                             }`}
                           >
@@ -1924,36 +2369,68 @@ export function CollegeDeciderFlow({
                                 onClick={() =>
                                   setExpandedCardIds((prev) => ({
                                     ...prev,
-                                    [item.program.id]: !prev[item.program.id],
+                                    [primaryProgId]: !prev[primaryProgId],
                                   }))
                                 }
                                 className="flex-1 min-w-[200px] text-left flex items-center gap-3 cursor-pointer"
                               >
                                 <span className="w-8 h-8 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
-                                  {idx + 1}
+                                  {row.displayRank}
                                 </span>
                                 <div className="min-w-0">
-                                  <span className="font-display text-sm sm:text-base font-bold text-[#0F171E] block">
-                                    {item.program.name}
+                                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`font-display text-sm sm:text-base font-bold ${
+                                        !row.eligibleMaths ? 'text-red-600' : 'text-[#0F171E]'
+                                      }`}
+                                    >
+                                      {row.displayName}
+                                    </span>
+                                    {getRowSubjectBadges(
+                                      row.programIds,
+                                      row.eligibleMaths,
+                                      session.modeA,
+                                      content
+                                    ).map((badge) => (
+                                      <span
+                                        key={badge.key}
+                                        title={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
+                                        aria-label={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
+                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[10px] uppercase tracking-wide shrink-0 leading-none ${
+                                          badge.tone === 'primary' ? 'bg-[#0F172A]' : 'bg-[#CA8A04]'
+                                        }`}
+                                      >
+                                        {badge.code}
+                                      </span>
+                                    ))}
                                   </span>
                                   <span className="text-xs text-zinc-500 block">
-                                    {item.program.state} · {item.program.region} India
-                                    {item.eligibleMaths ? ` · ${item.confidencePct}% fit` : ''}
+                                    {row.state} · {row.region} India
+                                    {row.eligibleMaths
+                                      ? row.ruleMoved
+                                        ? ' · Moved by rule'
+                                        : ' · Track order'
+                                      : ' · Not eligible: needs Class 12 Maths'}
                                   </span>
+                                  {row.portalNote && row.eligibleMaths && (
+                                    <span className="text-[11px] italic text-zinc-600 block mt-0.5">
+                                      {row.portalNote}
+                                    </span>
+                                  )}
                                 </div>
                               </button>
 
                               <div className="flex items-center gap-2 shrink-0">
-                                {!item.eligibleMaths ? (
-                                  <span className="px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900">
-                                    Needs Class 12 Maths
+                                {!row.eligibleMaths ? (
+                                  <span className="px-2.5 py-1 rounded-full bg-red-100 border border-red-300 text-[11px] font-bold text-red-700">
+                                    Not eligible: needs Class 12 Maths
                                   </span>
                                 ) : (
-                                  item.chanceLabel && (
+                                  badgeLabel && (
                                     <span
                                       className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${chanceBadgeClass}`}
                                     >
-                                      {item.chanceLabel}
+                                      {badgeLabel}
                                     </span>
                                   )
                                 )}
@@ -1963,16 +2440,16 @@ export function CollegeDeciderFlow({
                                     type="button"
                                     disabled={idx === 0}
                                     onClick={() => handleMovePreference(idx, -1)}
-                                    aria-label={`Move ${item.program.name} up`}
+                                    aria-label={`Move ${row.displayName} up`}
                                     className="w-8 h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
                                     <ArrowUp className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={idx === evaluation.ordered.length - 1}
+                                    disabled={idx === displayRows.length - 1}
                                     onClick={() => handleMovePreference(idx, 1)}
-                                    aria-label={`Move ${item.program.name} down`}
+                                    aria-label={`Move ${row.displayName} down`}
                                     className="w-8 h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
                                     <ArrowDown className="w-4 h-4" />
@@ -1984,7 +2461,7 @@ export function CollegeDeciderFlow({
                                   onClick={() =>
                                     setExpandedCardIds((prev) => ({
                                       ...prev,
-                                      [item.program.id]: !prev[item.program.id],
+                                      [primaryProgId]: !prev[primaryProgId],
                                     }))
                                   }
                                   aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
@@ -2000,79 +2477,183 @@ export function CollegeDeciderFlow({
                             </div>
 
                             {isExpanded && (
-                              <div className="px-4 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-3 text-xs sm:text-sm">
+                              <div className="px-4 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-4 text-xs sm:text-sm">
                                 <div className="space-y-1">
                                   <span className="font-bold text-[#0F171E] block">Why this rank</span>
                                   <ul className="space-y-1 text-zinc-700 list-disc pl-4">
-                                    {item.reasons.map((r, rIdx) => (
+                                    {row.reasons.map((r, rIdx) => (
                                       <li key={rIdx}>{r}</li>
                                     ))}
                                   </ul>
                                 </div>
 
-                                {item.chanceDetail && (
-                                  <div className="rounded-xl bg-white border border-[#E2E5EA] p-3 text-xs text-zinc-700 space-y-1">
-                                    <div>
-                                      <strong className="text-[#0F171E]">Chance note:</strong>{' '}
-                                      {item.chanceDetail}
-                                    </div>
-                                    <div className="text-zinc-500">
-                                      Living in a state gives no admission advantage.
-                                    </div>
-                                  </div>
-                                )}
+                                {row.items.map((subItem) => {
+                                  const cardDetails = content?.programCards?.[subItem.program.id];
+                                  return (
+                                    <div
+                                      key={subItem.program.id}
+                                      className={
+                                        row.isGroupedBtech
+                                          ? 'space-y-2.5 pt-3 border-t border-[#E2E5EA]'
+                                          : 'space-y-2.5'
+                                      }
+                                    >
+                                      {row.isGroupedBtech && (
+                                        <p className="font-display font-bold text-[#0F171E]">
+                                          {subItem.program.name}
+                                          {subItem.eligibleMaths && subItem.chanceLabel
+                                            ? ` · ${subItem.chanceLabel}`
+                                            : ''}
+                                        </p>
+                                      )}
 
-                                {cardDetails ? (
-                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                                    <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
-                                      <span className="font-bold text-[#0F171E] block">
-                                        What it offers
-                                      </span>
-                                      <p className="text-zinc-700 leading-relaxed">
-                                        {cardDetails.whatItOffers}
-                                      </p>
-                                    </div>
-                                    <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
-                                      <span className="font-bold text-[#0F171E] block">
-                                        Research areas
-                                      </span>
-                                      <ul className="list-disc pl-4 text-zinc-700 space-y-0.5">
-                                        {cardDetails.researchAreas.map((area, aIdx) => (
-                                          <li key={aIdx}>{area}</li>
-                                        ))}
-                                      </ul>
-                                    </div>
-                                    <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
-                                      <span className="font-bold text-[#0F171E] block">
-                                        Good for
-                                      </span>
-                                      <p className="text-zinc-700 leading-relaxed">
-                                        {cardDetails.goodFor}
-                                      </p>
-                                    </div>
-                                    <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
-                                      <span className="font-bold text-[#0F171E] block">
-                                        Check before choosing
-                                      </span>
-                                      <p className="text-zinc-700 leading-relaxed">
-                                        {cardDetails.checkBeforeChoosing}
-                                      </p>
-                                      {cardDetails.campusTip && (
-                                        <p className="text-zinc-500 pt-1">{cardDetails.campusTip}</p>
+                                      {subItem.eligibleMaths && subItem.chanceDetail && (
+                                        <div className="rounded-xl bg-white border border-[#E2E5EA] p-3 text-xs text-zinc-700 space-y-1">
+                                          <div>
+                                            <strong className="text-[#0F171E]">Chance note:</strong>{' '}
+                                            {subItem.chanceDetail}
+                                          </div>
+                                          <div className="text-zinc-500">
+                                            Living in a state gives no admission advantage.
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {cardDetails ? (
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                            <span className="font-bold text-[#0F171E] block">
+                                              What it offers
+                                            </span>
+                                            <p className="text-zinc-700 leading-relaxed">
+                                              {cardDetails.whatItOffers}
+                                            </p>
+                                          </div>
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                            <span className="font-bold text-[#0F171E] block">
+                                              Research areas
+                                            </span>
+                                            <ul className="list-disc pl-4 text-zinc-700 space-y-0.5">
+                                              {cardDetails.researchAreas.map((area, aIdx) => (
+                                                <li key={aIdx}>{area}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                            <span className="font-bold text-[#0F171E] block">
+                                              Good for
+                                            </span>
+                                            <p className="text-zinc-700 leading-relaxed">
+                                              {cardDetails.goodFor}
+                                            </p>
+                                          </div>
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                            <span className="font-bold text-[#0F171E] block">
+                                              Check before choosing
+                                            </span>
+                                            <p className="text-zinc-700 leading-relaxed">
+                                              {cardDetails.checkBeforeChoosing}
+                                            </p>
+                                            {cardDetails.campusTip && (
+                                              <p className="text-zinc-500 pt-1">{cardDetails.campusTip}</p>
+                                            )}
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <p className="text-xs text-zinc-500">
+                                          Detailed college card prose will appear once published by the admin.
+                                        </p>
                                       )}
                                     </div>
-                                  </div>
-                                ) : (
-                                  <p className="text-xs text-zinc-500">
-                                    Detailed college card prose will appear once published by the admin.
-                                  </p>
-                                )}
+                                  );
+                                })}
                               </div>
                             )}
                           </div>
                         );
                       })}
                     </div>
+
+                    {(() => {
+                      const legend = buildPriorityLegend(session.modeA);
+                      if (!legend.primary && !legend.secondary) return null;
+                      return (
+                        <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5 text-xs text-zinc-700 space-y-1">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                            {legend.primary && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex items-center justify-center rounded-md px-1.5 py-0.5 bg-[#0F172A] text-white font-bold text-[9px] uppercase tracking-wide shrink-0 leading-none"
+                                >
+                                  {legend.primary.code}
+                                </span>
+                                <span>
+                                  <strong className="text-[#0F171E]">Navy Blue ({legend.primary.code}):</strong>{' '}
+                                  1st priority ({legend.primary.label})
+                                </span>
+                              </span>
+                            )}
+                            {legend.secondary && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex items-center justify-center rounded-md px-1.5 py-0.5 bg-[#CA8A04] text-white font-bold text-[9px] uppercase tracking-wide shrink-0 leading-none"
+                                >
+                                  {legend.secondary.code}
+                                </span>
+                                <span>
+                                  <strong className="text-[#0F171E]">Deep Yellow ({legend.secondary.code}):</strong>{' '}
+                                  2nd priority ({legend.secondary.label})
+                                </span>
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-zinc-500 leading-snug">
+                            Both circles appear only when an institute is strong in both subjects. These indicators do not change your preference order.
+                          </p>
+                        </div>
+                      );
+                    })()}
+
+                    {evaluation.cappedPickNotices && evaluation.cappedPickNotices.length > 0 && (
+                      <div className="space-y-2">
+                        {Array.from(
+                          new Set(evaluation.cappedPickNotices.map((capNotice) => capNotice.message))
+                        ).map((msg, mIdx) => (
+                          <div
+                            key={mIdx}
+                            className="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm font-semibold text-amber-900 leading-relaxed"
+                          >
+                            {msg}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {(() => {
+                      const firstPickId = session.modeA.explicitPicks?.[0];
+                      if (typeof firstPickId !== 'number') return null;
+                      if (evaluation.cappedPickNotices?.some((n) => n.programId === firstPickId)) {
+                        return null;
+                      }
+                      const topPickProg = DECIDER_PROGRAMS.find((p) => p.id === firstPickId);
+                      if (!topPickProg) return null;
+                      const mainRank =
+                        displayRows.findIndex((r) => r.programIds.includes(firstPickId)) + 1;
+                      if (mainRank <= 1) return null;
+                      return (
+                        <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm font-semibold text-amber-900 leading-relaxed">
+                          {LOWER_PICK_NOTE}
+                        </div>
+                      );
+                    })()}
+
+                    {evaluation.nearHomeNote && (
+                      <div className="rounded-2xl bg-red-50 border border-red-300 p-4 text-xs sm:text-sm font-semibold text-red-700 leading-relaxed">
+                        {evaluation.nearHomeNote}
+                      </div>
+                    )}
                   </div>
 
                   {/* 4. Next Steps + Mode B After-Exam Counselling Helper */}
@@ -2094,7 +2675,7 @@ export function CollegeDeciderFlow({
                         {copiedOrder ? (
                           <>
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Copied 1–13 Order</span>
+                            <span>Copied 1–{displayRows.length} Order</span>
                           </>
                         ) : (
                           <>
@@ -2114,12 +2695,8 @@ export function CollegeDeciderFlow({
                               aria-hidden="true"
                             />
                             <div className="space-y-1">
-                              <span className="text-sm font-bold text-amber-900 block">
-                                2027 rules not yet confirmed
-                              </span>
-                              <p className="text-xs sm:text-sm text-amber-800 leading-relaxed">
-                                {content?.unverifiedBannerText ||
-                                  '2027 official round rules, Seat Acceptance Fee figures, and round dates have not been verified yet. Action verdicts are hidden until confirmed on iiseradmission.in.'}
+                              <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                                {resolvedSettings.counsellingNoticeLine}
                               </p>
                             </div>
                           </div>
@@ -2158,6 +2735,12 @@ export function CollegeDeciderFlow({
                                 {roundTab === 'reject' && content.counselling.rejectGuide}
                                 {roundTab === 'withdraw' && content.counselling.withdrawGuide}
                               </p>
+                              {roundTab === 'float' &&
+                                !/every\s+.*round|re-?select/i.test(content.counselling.floatGuide) && (
+                                  <p className="text-xs text-red-700 font-semibold leading-relaxed">
+                                    Important: FLOAT is not a one-time choice — log in and actively re-select FLOAT (or FREEZE) in every subsequent round after each allotment to avoid automatic withdrawal.
+                                  </p>
+                                )}
                             </div>
 
                             <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 space-y-3">
@@ -2177,6 +2760,7 @@ export function CollegeDeciderFlow({
                                 {evaluation.ordered.map((item, idx) => (
                                   <option key={item.program.id} value={item.program.id}>
                                     #{idx + 1} · {item.program.name}
+                                    {!item.eligibleMaths ? ' — Not eligible: needs Class 12 Maths' : ''}
                                   </option>
                                 ))}
                               </select>
@@ -2189,7 +2773,16 @@ export function CollegeDeciderFlow({
                                       : 'bg-blue-50 border-blue-200 text-blue-900'
                                   }`}
                                 >
-                                  <strong className="block mb-1">{offerHelperResult.heading}</strong>
+                                  <strong className="block mb-1">
+                                    {offerHelperResult.headingPrefix}
+                                    <span className={offerHelperResult.ineligibleMaths ? 'text-red-600' : ''}>
+                                      {offerHelperResult.programName}
+                                    </span>
+                                    {offerHelperResult.headingSuffix}
+                                    {offerHelperResult.ineligibleMaths && (
+                                      <span className="text-red-600"> — Not eligible: needs Class 12 Maths</span>
+                                    )}
+                                  </strong>
                                   <span>{offerHelperResult.detail}</span>
                                 </div>
                               )}
@@ -2203,8 +2796,20 @@ export function CollegeDeciderFlow({
                               <span className="text-sm font-bold text-[#0F171E] block">
                                 Document Checklist
                               </span>
-                              <div className="space-y-1.5">
-                                {content.counselling.documentChecklist.map((docText, i) => (
+                                <div className="space-y-1.5">
+                                {(() => {
+                                  const docs = [...content.counselling.documentChecklist];
+                                  const marksLine = formatMinMarksLine(resolvedSettings);
+                                  if (!docs.some((d) => /60%|55%|minimum of \d+%/i.test(d))) {
+                                    docs.push(marksLine);
+                                    return docs;
+                                  }
+                                  return docs.map((d) =>
+                                    /Class 10 & Class 12 Marksheets and Passing Certificates/i.test(d) && /60%|55%|minimum of \d+%/i.test(d)
+                                      ? `Class 10 & Class 12 Marksheets and Passing Certificates (${marksLine})`
+                                      : d
+                                  );
+                                })().map((docText, i) => (
                                   <label
                                     key={i}
                                     className="flex items-start gap-2 text-xs text-zinc-700 cursor-pointer"
@@ -2235,6 +2840,9 @@ export function CollegeDeciderFlow({
                                 <p className="text-xs text-zinc-700 leading-relaxed">
                                   {content.counselling.seatAcceptanceFeeNote}
                                 </p>
+                                <p className="text-xs text-zinc-700 leading-relaxed font-medium">
+                                  ₹{resolvedSettings.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM · ₹{resolvedSettings.safReserved.toLocaleString('en-IN')} for SC / ST
+                                </p>
                               </div>
 
                               {content.counselling.deadlines.length > 0 && (
@@ -2249,7 +2857,7 @@ export function CollegeDeciderFlow({
                                     >
                                       <span className="text-zinc-600">{dl.label}</span>
                                       <span className="font-semibold text-[#0F171E]">
-                                        {dl.dateText}
+                                        {dl.dateText.replace(/Check iiseradmission\.in\s*\(TBD for 2027\)|TBD for 2027/i, formatScheduleLine(resolvedSettings))}
                                       </span>
                                     </div>
                                   ))}
@@ -2270,26 +2878,39 @@ export function CollegeDeciderFlow({
                   </div>
 
                   {/* 5. PDF Actions ONLY: [Preview PDF] & [Download PDF] */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      disabled={pdfGenerating}
-                      onClick={() => void handlePreviewPdf()}
-                      className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-white border border-[#0F171E] hover:bg-[#F4F5F7] text-[#0F171E] text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <Eye className="w-4 h-4" aria-hidden="true" />
-                      <span>{pdfGenerating ? 'Preparing...' : 'Preview PDF'}</span>
-                    </button>
+                  <div className="space-y-2.5">
+                    {pdfError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-red-800"
+                      >
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{pdfError}</span>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handlePreviewPdf}
+                        className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-white border border-[#0F171E] hover:bg-[#F4F5F7] text-[#0F171E] text-sm font-semibold cursor-pointer transition-colors"
+                      >
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                        <span>Preview PDF</span>
+                      </button>
 
-                    <button
-                      type="button"
-                      disabled={pdfGenerating}
-                      onClick={() => void handleDownloadPdf()}
-                      className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <FileText className="w-4 h-4" aria-hidden="true" />
-                      <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
-                    </button>
+                      <button
+                        type="button"
+                        disabled={pdfGenerating}
+                        onClick={() => void handleDownloadPdf()}
+                        className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        <FileText className="w-4 h-4" aria-hidden="true" />
+                        <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
+                      </button>
+                    </div>
+                    <p className="text-xs text-zinc-500">
+                      Saving answers or downloading your PDF lets the admin see your name, login email, and use of College Decider. Your PDF file is never uploaded.
+                    </p>
                   </div>
 
                   {/* 6. Helpfulness Feedback ("Did this help you decide?") */}

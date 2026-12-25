@@ -1853,3 +1853,48 @@
     0 6px 20px -10px rgba(37, 99, 235, 0.44);
 }
 
+/* Scoped A4 Print Rules for College Decider Report Preview */
+@page {
+  size: A4 portrait;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(.decider-a4-print-root) header,
+  body:has(.decider-a4-print-root) footer,
+  body:has(.decider-a4-print-root) .decider-no-print,
+  body:has(.decider-a4-print-root) .fixed {
+    display: none !important;
+  }
+
+  body:has(.decider-a4-print-root) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .decider-a4-sheet {
+    max-width: none !important;
+    width: 100% !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .decider-a4-sheet section,
+  .decider-a4-sheet li {
+    break-inside: avoid;
+  }
+}
+

@@ -252,16 +252,61 @@ export const STATE_NEIGHBOURS: Record<string, string[]> = {
   Odisha: ['West Bengal', 'Jharkhand', 'Chhattisgarh', 'Andhra Pradesh'],
 };
 
+export const CURRENT_DECIDER_RULES_VERSION = 3;
+
+/**
+ * Fixed Science/Default preference order:
+ * 1 Pune, 2 Kolkata, 3 Mohali, 4 Bhopal, 5 TVM, 6 Tirupati BS-MS, 7 Berhampur BS-MS,
+ * 8 Kolkata CDS, 9 Bhopal DSE, 10 Bhopal EECS, 11 Bhopal ChemE,
+ * 12 Bhopal BS Econ, 13 Tirupati BS Econ & Stat.
+ */
+export const DEFAULT_PREFERENCE_ORDER_IDS: readonly number[] = [
+  1, 2, 4, 5, 6, 7, 8, 3, 10, 9, 11, 12, 13,
+];
+
+/**
+ * Maps a state directly to its in-state BS-MS IISER campus (neighbouring states excluded).
+ */
+export const HOME_STATE_BSMS_ID: Record<string, number> = {
+  Maharashtra: 1,
+  'West Bengal': 2,
+  Punjab: 4,
+  'Madhya Pradesh': 5,
+  Kerala: 6,
+  'Andhra Pradesh': 7,
+  Odisha: 8,
+};
+
+/**
+ * Maps a state directly to its IISER display name for the near-home FREEZE advisory.
+ */
+export const HOME_STATE_IISER_NAME: Record<string, string> = {
+  Maharashtra: 'IISER Pune',
+  'West Bengal': 'IISER Kolkata',
+  Punjab: 'IISER Mohali',
+  'Madhya Pradesh': 'IISER Bhopal',
+  Kerala: 'IISER Thiruvananthapuram',
+  'Andhra Pradesh': 'IISER Tirupati',
+  Odisha: 'IISER Berhampur',
+};
+
 export const EMPTY_MODE_A: ModeAAnswers = {
   hasClass12Maths: '',
   primarySubject: '',
   secondarySubjects: [],
-  degreeTrack: '',
+  careerGoal: '',
+  btechBranch: '',
+  btechBranchStrict: '',
+  scienceVsBranchChoice: '',
+  firstPriorityStrength: '',
+  instituteImportance: '',
+  nearHomeImportance: '',
   economicsInterest: '',
   cdsPreference: '',
+  explicitPicks: [],
+  degreeTrack: '',
   btechFallback: '',
   expectedMarksBeforeExam: '',
-  careerGoal: '',
   codingComfort: '',
   campusSetting: '',
   preferredRegion: '',

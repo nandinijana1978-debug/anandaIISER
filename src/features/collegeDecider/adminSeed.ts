@@ -9,7 +9,7 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
   version: 1,
   verified2027: false,
   unverifiedBannerText:
-    '2027 IISER admission rules & exact round dates are not yet confirmed. Counselling steps shown are prior-cycle reference only — check iiseradmission.in before taking action.',
+    'Generally, counselling rules, fees and dates can change from year to year. For more information, check the 2027 counselling details here: https://iiseradmission.in',
   tagMatrix: DEFAULT_TAG_MATRIX,
   programCards: {
     1: {
@@ -26,8 +26,8 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
       goodFor:
         'Students wanting a mature research peer cohort, urban Pune connectivity, and flexibility to explore across pure sciences before choosing a major.',
       checkBeforeChoosing:
-        'In a recent graduating cohort of 167 students, those entering campus placements saw a median package around Rs 11.95 LPA (12 students placed; most others pursue PhD/higher studies). Confirm latest curriculum details on iiserpune.ac.in.',
-      campusTip: 'Strong urban research neighbourhood (NCL, IUCAA, TIFR-NCRA nearby).',
+        'For the latest curriculum, placements, and higher-studies details, check the official IISER Pune website: https://www.iiserpune.ac.in.',
+      campusTip: 'Urban research neighbourhood (NCL, IUCAA, TIFR-NCRA nearby).',
     },
     2: {
       id: 2,
@@ -105,13 +105,13 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
         'Chemistry',
         'Physics',
         'Mathematics',
-        'Data & Interdisciplinary i² tracks',
+        'i² Data Sciences & i² Earth, Environmental & Sustainability Sciences',
       ],
       goodFor:
         'Students comfortable in a serene, green campus environment who value interdisciplinary i² options alongside pure sciences.',
       checkBeforeChoosing:
-        'Located at Vithura (~45 km from Thiruvananthapuram city) with warm, humid monsoon weather. Check iisertvm.ac.in for i² track structures.',
-      campusTip: 'Hill-foot green campus; expect tropical coastal-humid monsoons.',
+        'Located at Vithura (about 40 km from Thiruvananthapuram city). Check https://www.iisertvm.ac.in for current i² track structures and degree rules (note: i² students do not have a minor option).',
+      campusTip: 'Hill-foot green campus in the Western Ghats.',
     },
     7: {
       id: 7,
@@ -125,9 +125,9 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
         'Earth & Climate electives',
       ],
       goodFor:
-        'Students preferring South India, close faculty interaction on a growing campus, and traditional 5-year pure science training.',
+        'Students preferring South India and traditional 5-year pure science training on a permanent campus.',
       checkBeforeChoosing:
-        'Confirm permanent campus facilities and latest major availability on iisertirupati.ac.in.',
+        'Confirm permanent campus facilities and latest major availability on https://www.iisertirupati.ac.in.',
       campusTip: 'Distinct from IISER Tirupati BS Econ & Stat Sci (which requires Maths).',
     },
     8: {
@@ -139,12 +139,12 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
         'Chemical Sciences',
         'Physical Sciences',
         'Mathematical Sciences',
-        'Marine & Coastal electives',
+        'Earth & Environmental Sciences',
       ],
       goodFor:
-        'Students seeking an eastern coastal campus who prioritise getting into the 5-year BS-MS IISER ecosystem.',
+        'Students seeking an eastern campus with growing research labs in the 5-year BS-MS IISER ecosystem.',
       checkBeforeChoosing:
-        'Check latest permanent campus infrastructure updates on iiserbpr.ac.in before locking.',
+        'Check latest permanent campus departments and infrastructure updates on https://www.iiserbpr.ac.in before locking.',
       campusTip: 'Note: All IISER seats are strictly national; there is no home-state quota.',
     },
     9: {
@@ -159,7 +159,7 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
       goodFor:
         'Students with Class 12 Maths aiming for a 4-year engineering/tech degree and industry or MS/PhD pathways.',
       checkBeforeChoosing:
-        'Requires Class 12 Maths. Check fee structure and 4-year B.Tech exit/placement guidelines on iiserb.ac.in.',
+        'Requires Class 12 Maths. Check fee structure and 4-year B.Tech curriculum/exit guidelines on https://www.iiserb.ac.in.',
       campusTip: 'Maths mandatory; focuses on engineering rather than 5-year pure science.',
     },
     10: {
@@ -174,7 +174,7 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
       goodFor:
         'Students with Class 12 Maths targeting software, data science, ML roles, or computational research after 4 years.',
       checkBeforeChoosing:
-        'Requires Class 12 Maths. Compare curriculum overlap with Kolkata CDS (5-year BS-MS) vs Bhopal DSE (4-year B.Tech).',
+        'Requires Class 12 Maths. Review the 4-year B.Tech curriculum, exit rules, and fee structure on iiserb.ac.in before locking.',
       campusTip: '4-year B.Tech structure oriented toward computing & data careers.',
     },
     11: {
@@ -210,7 +210,7 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
     13: {
       id: 13,
       whatItOffers:
-        '4-year BS in Economic & Statistical Sciences combining economic theory with modern statistical inference and data analysis.',
+        '4-year BS in Economic & Statistical Sciences (started in August 2025) combining economic theory with modern statistical inference and data analysis.',
       researchAreas: [
         'Statistical Theory & Inference',
         'Economic Modelling & Econometrics',
@@ -225,7 +225,7 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
   },
   counselling: {
     floatGuide:
-      'Choose FLOAT when you receive a seat at preference #N, accept it provisionally by paying the Seat Acceptance Fee (SAF), and want to remain eligible for preferences #1 to #(N-1) in later rounds. Your #N seat stays safe while you wait for an upgrade.',
+      'Choose FLOAT when you receive a seat at preference #N, accept it provisionally by paying the Seat Acceptance Fee (SAF), and want to remain eligible for preferences #1 to #(N-1) in later rounds. Important: FLOAT is not a one-time setting — you must log in and actively re-select FLOAT (or FREEZE) in every subsequent round after each allotment to avoid automatic withdrawal.',
     freezeGuide:
       'Choose FREEZE when you are completely happy with the allotted preference #N and want to lock that exact IISER programme permanently. Choosing Freeze stops all future upward upgrades in subsequent rounds.',
     rejectGuide:
@@ -233,10 +233,10 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
     withdrawGuide:
       'Use WITHDRAW only if you paid SAF earlier and later decide to leave IISER counselling completely (for example, after joining another institute). Check refund deduction rules and withdrawal cutoff dates on the official portal.',
     seatAcceptanceFeeNote:
-      'Seat Acceptance Fee (SAF) must be paid online before the round deadline after your first allotment (typically lower for SC/ST/PwD than General/OBC-NCL/EWS — verify exact 2027 amounts on iiseradmission.in).',
+      'Seat Acceptance Fee (SAF) must be paid online before the round deadline after your first allotment: ₹35,000 for General / EWS / OBC-NCL / PwD / KM and ₹17,500 for SC / ST (verify on official portal for any updates).',
     documentChecklist: [
       'IAT 2027 Admit Card & Score / Rank Card',
-      'Class 10 & Class 12 Marksheets and Passing Certificates (confirm Maths if choosing Maths-only tracks)',
+      'Class 10 & Class 12 Marksheets and Passing Certificates (Generally, a minimum of 60% (General / OBC-NCL / EWS) or 55% (SC / ST / PwD) in Class 12 is required. For more information, check the 2027 eligibility criteria here: https://www.iiseradmission.in/eligibility)',
       'Valid Government Photo ID (Aadhaar / Passport / Voter ID)',
       'Recent Passport-Size Photographs',
       'Category Certificate (EWS / OBC-NCL / SC / ST) in central government format & valid issue date if applicable',
@@ -244,14 +244,26 @@ export const INITIAL_PREMIUM_DECIDER_CONTENT: PremiumDeciderContent = {
       'Transfer / Migration Certificate & Medical Fitness Form (required during physical reporting)',
     ],
     deadlines: [
-      { label: 'Preference Form Locking', dateText: 'Check iiseradmission.in (TBD for 2027)' },
+      { label: 'Preference Form Locking', dateText: 'For the latest dates, check the 2027 schedule here: https://iiseradmission.in' },
       { label: 'Round 1 Seat Allotment & SAF', dateText: 'Usually ~4–5 days window after declaration' },
       { label: 'Last Date to Freeze / Withdraw', dateText: 'Announced round-wise on official portal' },
     ],
     roundTips: [
-      'Order your preferences strictly by genuine choice (#1 best desired down to #13), never by fear of missing a higher cutoff.',
-      'Even if your marks make a top option look Borderline or Unlikely, keeping it above a lower-wanted seat protects your upgrade chance via Float.',
-      'Verify every rule, fee figure, and round closing timestamp directly at iiseradmission.in before clicking Freeze or Withdraw.',
+      'Order your preferences strictly by genuine choice (#1 best desired down to your last choice), never by fear of missing a higher cutoff.',
+      'You must log in and actively re-select FLOAT or FREEZE in EVERY subsequent round after each allotment — missing a round deadline risks automatic withdrawal.',
+      'Even if your marks make a top option look Borderline or Less likely, but possible, keeping it above a lower-wanted seat protects your upgrade chance via Float.',
+      'Verify every rule, Class 12 aggregate cutoff, fee figure, and round closing timestamp directly at iiseradmission.in before clicking Freeze or Withdraw.',
     ],
+    safGeneral: 35000,
+    safReserved: 17500,
+    minMarksGeneral: 60,
+    minMarksReserved: 55,
+    eligibilityUrl: 'https://www.iiseradmission.in/eligibility',
+    admissionsUrl: 'https://iiseradmission.in',
+    telegramUrl: 'https://t.me/+ot0Ak3JrX0liMDhl',
+    counsellingNoticeLine:
+      'Generally, counselling rules, fees and dates can change from year to year. For more information, check the 2027 counselling details here: https://iiseradmission.in',
+    otherInstitutesNote:
+      'Students who wish to seek admission through the IISER Aptitude Test (IAT) score to other participating institutions such as the Indian Association for the Cultivation of Science (IACS), Kolkata, the Indian Institute of Engineering Science and Technology (IIEST), Shibpur, the Indian Institute of Technology (IIT) Madras, the Indian Institute of Technology (IIT) Guwahati, or any other institution accepting IAT scores must ensure that they have separately completed the application and registration process required by the respective institution within the prescribed deadlines.',
   },
 };

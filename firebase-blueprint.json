@@ -389,6 +389,21 @@
         "cdsPreference", "btechFallback", "finalOrderIds", "notes", "modeASummary",
         "ratings", "updatedAt"
       ]
+    },
+    "CollegeDeciderUsage": {
+      "title": "College Decider Usage Record",
+      "description": "Lightweight per-student record of College Decider usage and PDF download status for the admin list.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "usedCollegeDecider": { "type": "boolean" },
+        "pdfDownloaded": { "type": "boolean" },
+        "adminSeen": { "type": "boolean" },
+        "lastUsedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentName", "email", "usedCollegeDecider", "pdfDownloaded", "adminSeen", "lastUsedAt"]
     }
   },
   "firestore": {
@@ -407,6 +422,7 @@
     "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, collegeDeciderAccess)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private opt-in student counselling questionnaire answers." },
+    "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }

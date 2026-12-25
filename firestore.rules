@@ -588,7 +588,7 @@ service cloud.firestore {
           'ownerId', 'studentName', 'mode', 'homeState', 'hasClass12Maths', 'category',
           'marks', 'expectedMarks', 'crlRank', 'mattersMore', 'economicsInterest',
           'cdsPreference', 'btechFallback', 'finalOrderIds', 'notes', 'modeASummary',
-          'ratings', 'updatedAt'
+          'ratings', 'updatedAt', 'counsellingCode'
         ])
         && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
         && data.studentName is string && data.studentName.size() <= 120
@@ -607,7 +607,24 @@ service cloud.firestore {
         && data.notes is string && data.notes.size() <= 600
         && data.modeASummary is map
         && data.ratings is map
+        && (!('counsellingCode' in data) || (data.counsellingCode is string && data.counsellingCode.size() <= 40))
         && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderUsage(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'studentName', 'email', 'usedCollegeDecider', 'pdfDownloaded', 'adminSeen', 'lastUsedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'studentName', 'email', 'usedCollegeDecider', 'pdfDownloaded', 'adminSeen', 'lastUsedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.studentName is string && data.studentName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.usedCollegeDecider is bool
+        && data.pdfDownloaded is bool
+        && data.adminSeen is bool
+        && data.lastUsedAt is timestamp;
     }
 
     function isValidOrganizationLogo(data) {
@@ -999,6 +1016,43 @@ service cloud.firestore {
         && isValidCollegeDeciderSubmission(incoming(), userId)
         && isValidTimestamp(incoming().updatedAt);
       allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Usage Tracking (Owner read/upsert, Admin list/mark-seen/delete)
+    // ---------------------------------------------------------
+    match /collegeDeciderUsage/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderUsage(incoming(), userId)
+        && incoming().userId == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().usedCollegeDecider == true
+        && incoming().adminSeen == false
+        && isValidTimestamp(incoming().lastUsedAt);
+      allow update: if isValidId(userId) && (
+        (
+          isAdmin()
+          && isValidCollegeDeciderUsage(incoming(), userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['adminSeen'])
+          && incoming().adminSeen is bool
+        )
+        || (
+          isOwner(userId)
+          && (isAdmin() || hasCollegeDeciderAccess())
+          && isValidCollegeDeciderUsage(incoming(), userId)
+          && incoming().userId == request.auth.uid
+          && incoming().email == request.auth.token.email
+          && incoming().usedCollegeDecider == true
+          && incoming().adminSeen == false
+          && (existing().pdfDownloaded == false || incoming().pdfDownloaded == true)
+          && isValidTimestamp(incoming().lastUsedAt)
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
     }
 
     // ---------------------------------------------------------

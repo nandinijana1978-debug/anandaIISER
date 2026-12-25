@@ -5,16 +5,23 @@ import {
   PREDICTOR_PROGRAMS,
 } from '../../data/rankPredictorData';
 import {
+  CURRENT_DECIDER_RULES_VERSION,
   DECIDER_PROGRAMS,
-  DEFAULT_TAG_MATRIX,
+  DEFAULT_PREFERENCE_ORDER_IDS,
+  HOME_STATE_IISER_NAME,
   INDIAN_STATES_AND_UTS,
   STATE_NEIGHBOURS,
-  TAG_LABELS,
 } from './programs';
+import { buildDisplayRows, getIneligibleDisplayRange } from './displayRows';
 import type {
+  BtechBranchChoice,
+  CappedPickNotice,
+  CdsPreference,
   ChanceLabel,
   DeciderEvaluationResult,
   DeciderMode,
+  DeciderTrack,
+  EconomicsInterestPref,
   ModeAAnswers,
   ModeBAnswers,
   ProgramMeta,
@@ -25,6 +32,44 @@ import type {
 } from './types';
 
 type SupportedRankCategory = 'General' | 'OBC-NCL' | 'SC' | 'ST' | 'EWS';
+
+const BTECH_IDS = [10, 9, 11] as const;
+const TOP_FIVE_CAPPED_IDS = [7, 8] as const; // Tirupati BS-MS (7), Berhampur BS-MS (8)
+
+export const LOWER_PICK_NOTE =
+  'Your chosen college may appear lower in this suggested list than you expected. This can happen with newer BS-MS campuses (for example, IISER Tirupati or IISER Berhampur). You may list it higher on the official portal if you truly prefer it. If you genuinely want a specific college, keep it as high as possible in your priority list and freeze it once you get it, if you are happy to stop further upgrades.';
+
+const RATING_SUBJECT_LABELS: Record<'bio' | 'che' | 'phy' | 'mat' | 'cs', string> = {
+  bio: 'Biology',
+  che: 'Chemistry',
+  phy: 'Physics',
+  mat: 'Mathematics',
+  cs: 'Data Science / CS',
+};
+
+const TRACK_LABELS: Record<DeciderTrack, string> = {
+  science_default: 'Science / Default',
+  data_science: 'Data Science',
+  engineering: 'Engineering',
+  economics: 'Economics',
+};
+
+const SUBJECT_REFERENCE_LISTS: Partial<Record<TagKey, number[]>> = {
+  // PUN, MOH, KOL, TVM, BHO, BPR, TIR, CDS, BT(DSE,EECS,Chem), TEco, BEco
+  bio: [1, 4, 2, 6, 5, 8, 7, 3, 10, 9, 11, 13, 12],
+  // KOL, PUN, MOH, BHO, TVM, BPR, TIR, CDS, BT(DSE,EECS,Chem), TEco, BEco
+  che: [2, 1, 4, 5, 6, 8, 7, 3, 10, 9, 11, 13, 12],
+  // PUN, KOL, MOH, BHO, TVM, CDS, BT(DSE,EECS,Chem), TIR, BPR, TEco, BEco
+  phy: [1, 2, 4, 5, 6, 3, 10, 9, 11, 7, 8, 13, 12],
+};
+
+const TRACK_STARTING_LISTS: Record<DeciderTrack, number[]> = {
+  science_default: [1, 2, 4, 5, 6, 7, 8, 3, 10, 9, 11, 12, 13],
+  // BT(DSE,EECS,Chem), CDS, PUN, KOL, MOH, BHO, TVM, TIR, BPR, TEco, BEco
+  data_science: [10, 9, 11, 3, 1, 2, 4, 5, 6, 7, 8, 13, 12],
+  engineering: [10, 9, 11, 6, 3, 1, 2, 4, 5, 7, 8, 13, 12],
+  economics: [13, 12, 3, 10, 9, 11, 1, 2, 4, 5, 6, 7, 8],
+};
 
 function getStateRegion(stateName: string): RegionName | null {
   const found = INDIAN_STATES_AND_UTS.find(
@@ -43,10 +88,6 @@ function isNeighbourState(homeState: string, campusState: string): boolean {
   return listB.some((s) => s.toLowerCase() === normCampus.toLowerCase());
 }
 
-/**
- * Exact Home Closeness:
- * 1.0 = same state, 0.6 = neighbour, 0.3 = same region, 0 = otherwise.
- */
 export function computeHomeCloseness(homeState: string, program: ProgramMeta): number {
   const cleanHome = homeState.trim();
   if (!cleanHome) return 0;
@@ -57,264 +98,83 @@ export function computeHomeCloseness(homeState: string, program: ProgramMeta): n
   return 0;
 }
 
-function getDynamicWeights(mattersMore: ModeAAnswers['mattersMore']): {
-  branch: number;
-  institute: number;
-  home: number;
-} {
-  switch (mattersMore) {
-    case 'Branch':
-      return { branch: 0.62, institute: 0.25, home: 0.13 };
-    case 'Institute':
-      return { branch: 0.34, institute: 0.52, home: 0.14 };
-    case 'Home':
-      return { branch: 0.32, institute: 0.24, home: 0.44 };
-    case 'Equal':
-    default:
-      return { branch: 0.45, institute: 0.35, home: 0.20 };
-  }
+export function getHomeStateIiserName(homeState: string): string | null {
+  const clean = homeState.trim().toLowerCase();
+  if (!clean) return null;
+  const key = Object.keys(HOME_STATE_IISER_NAME).find(
+    (st) => st.toLowerCase() === clean
+  );
+  return key ? HOME_STATE_IISER_NAME[key] : null;
 }
 
-function computeTagAffinityVector(
+export function getNearHomeAdvisory(modeA: ModeAAnswers): string | null {
+  const nearHome =
+    typeof modeA.nearHomeImportance === 'number' ? modeA.nearHomeImportance : 3;
+  if (nearHome < 4) return null;
+  const homeIiser = getHomeStateIiserName(modeA.homeState);
+  if (!homeIiser) return null;
+  return `Near-home note: If studying near home is truly your priority, choose FREEZE when you are allotted ${homeIiser}. FREEZE ends all further upgrades, including to colleges ranked higher in your list.`;
+}
+
+export function resolveChosenBtechBranchId(branch: BtechBranchChoice): number | null {
+  if (branch === 'dse') return 10;
+  if (branch === 'eecs') return 9;
+  if (branch === 'chem') return 11;
+  return null;
+}
+
+export function normalizeEconomicsPref(
+  val: EconomicsInterestPref
+): 'want' | 'open' | 'not_interested' | '' {
+  if (val === 'want' || val === 'first_priority' || val === 'interested_with_subjects') {
+    return 'want';
+  }
+  if (val === 'open' || val === 'backup_only') {
+    return 'open';
+  }
+  if (val === 'not_interested' || val === 'no_economics') {
+    return 'not_interested';
+  }
+  return '';
+}
+
+export function normalizeCdsPreference(
+  val: CdsPreference
+): 'open_cds' | 'only_pure_bsms' | '' {
+  if (val === 'only_pure_bsms' || val === 'no_pure_science') {
+    return 'only_pure_bsms';
+  }
+  if (val === 'open_cds' || val === 'yes_prefer' || val === 'open_mix') {
+    return 'open_cds';
+  }
+  return '';
+}
+
+function getReportedNumericMarks(
   mode: DeciderMode,
   modeA: ModeAAnswers,
   modeB: ModeBAnswers
-): Record<TagKey, number> {
-  const vec: Record<TagKey, number> = {
-    bio: 0.4,
-    che: 0.4,
-    phy: 0.4,
-    mat: 0.4,
-    env: 0.35,
-    cs: 0.35,
-    eng: 0.35,
-    eco: 0.35,
-  };
-
-  if (modeA.primarySubject && modeA.primarySubject !== 'none' && modeA.primarySubject !== 'skip') {
-    vec[modeA.primarySubject] = 1.0;
-  }
-
-  for (const sec of modeA.secondarySubjects) {
-    vec[sec] = Math.max(vec[sec], 0.78);
-  }
-
-  if (modeA.codingComfort === 'love') {
-    vec.cs = Math.min(1.0, vec.cs + 0.35);
-    vec.eng = Math.min(1.0, vec.eng + 0.2);
-  } else if (modeA.codingComfort === 'learn') {
-    vec.cs = Math.min(1.0, vec.cs + 0.18);
-  } else if (modeA.codingComfort === 'lab') {
-    vec.bio = Math.min(1.0, vec.bio + 0.22);
-    vec.che = Math.min(1.0, vec.che + 0.22);
-    vec.cs = Math.max(0.1, vec.cs - 0.18);
-  }
-
-  if (modeA.careerGoal === 'research_phd') {
-    vec.bio = Math.min(1.0, vec.bio + 0.16);
-    vec.che = Math.min(1.0, vec.che + 0.16);
-    vec.phy = Math.min(1.0, vec.phy + 0.16);
-    vec.mat = Math.min(1.0, vec.mat + 0.12);
-  } else if (modeA.careerGoal === 'tech_data') {
-    vec.cs = Math.min(1.0, vec.cs + 0.3);
-    vec.eng = Math.min(1.0, vec.eng + 0.25);
-    vec.mat = Math.min(1.0, vec.mat + 0.15);
-  } else if (modeA.careerGoal === 'finance_policy') {
-    vec.eco = Math.min(1.0, vec.eco + 0.38);
-    vec.mat = Math.min(1.0, vec.mat + 0.16);
-    vec.cs = Math.min(1.0, vec.cs + 0.12);
-  }
-
-  // Special Course Economics preference (applies in BOTH modes)
-  if (modeA.economicsInterest === 'first_priority') {
-    vec.eco = 1.0;
-    vec.mat = Math.max(vec.mat, 0.72);
-  } else if (modeA.economicsInterest === 'interested_with_subjects') {
-    vec.eco = Math.max(vec.eco, 0.8);
-  } else if (modeA.economicsInterest === 'no_economics') {
-    vec.eco = 0.05;
-  }
-
-  // Special Course CDS / Data preference (applies in BOTH modes)
-  if (modeA.cdsPreference === 'yes_prefer') {
-    vec.cs = Math.min(1.0, vec.cs + 0.28);
-    vec.mat = Math.min(1.0, vec.mat + 0.15);
-  } else if (modeA.cdsPreference === 'no_pure_science') {
-    vec.bio = Math.min(1.0, vec.bio + 0.12);
-    vec.che = Math.min(1.0, vec.che + 0.12);
-    vec.phy = Math.min(1.0, vec.phy + 0.12);
-  }
-
-  if (mode === 'after_exam') {
-    // Blend Mode B 1-5 explicit ratings strongly (normalized 0..1)
-    for (const { key } of TAG_LABELS) {
-      const rating = modeB.ratings[key] ?? 3;
-      const normalized = Math.max(0, Math.min(1, (rating - 1) / 4));
-      vec[key] = vec[key] * 0.38 + normalized * 0.62;
-    }
-  }
-
-  return vec;
-}
-
-function computeBranchScore(
-  program: ProgramMeta,
-  matrix: TagScoreMatrix,
-  userVec: Record<TagKey, number>,
-  modeA: ModeAAnswers
-): number {
-  const row = matrix[program.id] ?? DEFAULT_TAG_MATRIX[program.id];
-  let weightedSum = 0;
-  let maxPossible = 0;
-
-  for (const { key } of TAG_LABELS) {
-    const tagStrength = row[key] ?? 0; // 0..3
-    const userAff = userVec[key] ?? 0.35; // 0..1
-    weightedSum += (tagStrength / 3) * userAff;
-    maxPossible += tagStrength / 3;
-  }
-
-  let base = maxPossible > 0 ? weightedSum / maxPossible : 0.45;
-
-  // Degree track alignment
-  if (modeA.degreeTrack && modeA.degreeTrack !== 'all' && modeA.degreeTrack !== 'none' && modeA.degreeTrack !== 'skip') {
-    if (modeA.degreeTrack === program.degreeGroup) {
-      base = Math.min(1.0, base + 0.22);
-    } else {
-      base = Math.max(0.05, base - 0.14);
-    }
-  }
-
-  // Dedicated Economics decision adjustment
-  if (program.degreeGroup === 'bs_econ') {
-    if (modeA.economicsInterest === 'first_priority') {
-      base = Math.min(1.0, base + 0.32);
-    } else if (modeA.economicsInterest === 'interested_with_subjects') {
-      base = Math.min(1.0, base + 0.14);
-    } else if (modeA.economicsInterest === 'backup_only') {
-      base = Math.max(0.08, base - 0.12);
-    } else if (modeA.economicsInterest === 'no_economics') {
-      base = Math.max(0.02, base - 0.35);
-    }
-  }
-
-  // Dedicated CDS / Data specialization adjustment (Kolkata CDS #3, Bhopal DSE #10)
-  if (program.id === 3 || program.id === 10) {
-    if (modeA.cdsPreference === 'yes_prefer') {
-      base = Math.min(1.0, base + 0.2);
-    } else if (modeA.cdsPreference === 'no_pure_science') {
-      base = Math.max(0.05, base - 0.16);
-    }
-  }
-
-  // IISER Bhopal B.Tech non-desired branch decision adjustment (#9 EECS, #10 DSE, #11 Chemical Engg)
-  if (program.degreeGroup === 'btech') {
-    const wantsEngOrChem =
-      modeA.primarySubject === 'eng' ||
-      modeA.primarySubject === 'cs' ||
-      (program.id === 11 && modeA.primarySubject === 'che');
-
-    if (modeA.btechFallback === 'take_btech_any') {
-      // Student accepts Bhopal B.Tech even in an off-choice branch over lower BS-MS options
-      base = Math.min(1.0, base + (program.id === 11 ? 0.2 : 0.14));
-    } else if (modeA.btechFallback === 'prefer_bsms_instead') {
-      // If branch isn't exact target, keep BS-MS pure sciences ahead
-      if (!wantsEngOrChem || program.id === 11) {
-        base = Math.max(0.04, base - 0.26);
-      }
-    } else if (modeA.btechFallback === 'only_desired_branch') {
-      if (program.id === 11 && modeA.primarySubject !== 'che' && modeA.primarySubject !== 'eng') {
-        base = Math.max(0.03, base - 0.34);
-      } else if (!wantsEngOrChem) {
-        base = Math.max(0.04, base - 0.22);
-      }
-    }
-  }
-
-  // Dedicated primary subject boost
-  if (modeA.primarySubject === 'cs' && (program.id === 3 || program.id === 10 || program.id === 9)) {
-    base = Math.min(1.0, base + 0.12);
-  }
-  if (modeA.primarySubject === 'eng' && (program.id === 9 || program.id === 10 || program.id === 11)) {
-    base = Math.min(1.0, base + 0.14);
-  }
-  if (modeA.primarySubject === 'eco' && (program.id === 12 || program.id === 13)) {
-    base = Math.min(1.0, base + 0.16);
-  }
-  if (modeA.primarySubject === 'env' && (program.id === 2 || program.id === 4)) {
-    base = Math.min(1.0, base + 0.1);
-  }
-
-  return Math.max(0, Math.min(1, base));
-}
-
-function computeInstituteScore(
-  program: ProgramMeta,
-  modeA: ModeAAnswers
-): number {
-  let score = 0.55;
-
-  if (modeA.campusAgePref === 'settled') {
-    if (program.legacyTier === 'settled') score += 0.22;
-    else if (program.legacyTier === 'mid') score += 0.08;
-    else score -= 0.08;
-  } else if (modeA.campusAgePref === 'newer') {
-    if (program.legacyTier === 'newer') score += 0.2;
-    else if (program.legacyTier === 'mid') score += 0.1;
-  } else {
-    if (program.legacyTier === 'settled') score += 0.08;
-    else if (program.legacyTier === 'mid') score += 0.04;
-  }
-
-  if (modeA.campusSetting && modeA.campusSetting !== 'no_pref' && modeA.campusSetting !== 'none' && modeA.campusSetting !== 'skip') {
-    if (modeA.campusSetting === program.campusStyle) score += 0.16;
-    else score -= 0.04;
-  }
-
-  if (modeA.weatherPref && modeA.weatherPref !== 'adjust' && modeA.weatherPref !== 'none' && modeA.weatherPref !== 'skip') {
-    if (modeA.weatherPref === program.climateTag) score += 0.1;
-    else score -= 0.05;
-  }
-
-  if (modeA.cdsPreference === 'yes_prefer' && [3, 10, 12, 13].includes(program.id)) {
-    score += 0.08;
-  }
-
-  return Math.max(0.05, Math.min(1, score));
-}
-
-function computeHomeAndRegionScore(program: ProgramMeta, modeA: ModeAAnswers): number {
-  const closeness = modeA.homeState ? computeHomeCloseness(modeA.homeState, program) : 0.3;
-
-  let regionMatch = 0.4;
-  if (modeA.preferredRegion && modeA.preferredRegion !== 'Anywhere' && modeA.preferredRegion !== 'none' && modeA.preferredRegion !== 'skip') {
-    regionMatch = program.region === modeA.preferredRegion ? 1.0 : 0.15;
-  }
-
-  let distFactor = 0.5;
-  if (modeA.distancePref === 'same_state') {
-    distFactor = closeness >= 1.0 ? 1.0 : closeness >= 0.6 ? 0.45 : 0.1;
-  } else if (modeA.distancePref === 'nearby_state') {
-    distFactor = closeness >= 0.6 ? 0.95 : closeness >= 0.3 ? 0.55 : 0.2;
-  } else if (modeA.distancePref === 'anywhere') {
-    distFactor = 0.6;
-  }
-
-  const combined = closeness * 0.45 + regionMatch * 0.25 + distFactor * 0.3;
-  return Math.max(0, Math.min(1, combined));
+): number | null {
+  const primaryStr =
+    mode === 'after_exam' ? modeB.marks.trim() : modeA.expectedMarksBeforeExam.trim();
+  const rawStr = primaryStr || (mode === 'after_exam' ? modeA.expectedMarksBeforeExam.trim() : '');
+  if (!rawStr) return null;
+  const val = Number(rawStr);
+  return Number.isFinite(val) && val >= 0 && val <= 240 ? val : null;
 }
 
 function evaluateChanceForProgram(
   programId: number,
   mode: DeciderMode,
-  modeB: ModeBAnswers
+  modeB: ModeBAnswers,
+  eligibleMaths: boolean
 ): {
   chanceLabel: ChanceLabel | null;
   chanceDetail: string | null;
   closingRankText: string | null;
   targetMarksText: string | null;
 } {
-  if (mode !== 'after_exam') {
+  if (!eligibleMaths || mode !== 'after_exam') {
     return { chanceLabel: null, chanceDetail: null, closingRankText: null, targetMarksText: null };
   }
 
@@ -346,14 +206,18 @@ function evaluateChanceForProgram(
   const closingRangeStr = predProg.closingRank[supportedCat];
 
   const marksVal = modeB.marks.trim() === '' ? null : Number(modeB.marks);
-  const validMarks = marksVal !== null && Number.isFinite(marksVal) && marksVal >= 0 && marksVal <= 240 ? marksVal : null;
+  const validMarks =
+    marksVal !== null && Number.isFinite(marksVal) && marksVal >= 0 && marksVal <= 240
+      ? marksVal
+      : null;
   const crlVal = modeB.crlRank.trim() === '' ? null : Number(modeB.crlRank.replace(/,/g, ''));
   const validCrl = crlVal !== null && Number.isFinite(crlVal) && crlVal > 0 ? crlVal : null;
 
   if (validMarks === null && validCrl === null) {
     return {
       chanceLabel: 'Not estimated',
-      chanceDetail: 'Enter your exact marks or overall CRL rank to view an estimate. Estimate, not a guarantee.',
+      chanceDetail:
+        'Enter your exact marks or overall CRL rank to view an estimate. Estimate, not a guarantee.',
       closingRankText: closingRangeStr,
       targetMarksText: targetRangeStr,
     };
@@ -380,8 +244,8 @@ function evaluateChanceForProgram(
         };
       }
       return {
-        chanceLabel: 'Unlikely',
-        chanceDetail: `CRL ${validCrl.toLocaleString('en-IN')} is above the ${supportedCat} closing CRL estimate (${closingRangeStr}). Still keep it above options you want less. Estimate, not a guarantee.`,
+        chanceLabel: 'Less likely, but possible',
+        chanceDetail: `CRL ${validCrl.toLocaleString('en-IN')} sits beyond the ${supportedCat} closing CRL estimate (${closingRangeStr}). Later rounds can still shift—keep it above options you want less. Estimate, not a guarantee.`,
         closingRankText: closingRangeStr,
         targetMarksText: targetRangeStr,
       };
@@ -408,9 +272,17 @@ function evaluateChanceForProgram(
       };
     }
     if (standing.status === 'below') {
+      if (standing.diffFromLower !== undefined && standing.diffFromLower <= 5) {
+        return {
+          chanceLabel: 'Borderline',
+          chanceDetail: `${validMarks} marks is ${standing.diffFromLower} mark${standing.diffFromLower === 1 ? '' : 's'} below the ${supportedCat} target band (${targetRangeStr}), within the 5-mark late-round borderline window. Estimate, not a guarantee.`,
+          closingRankText: closingRangeStr,
+          targetMarksText: targetRangeStr,
+        };
+      }
       return {
-        chanceLabel: 'Unlikely',
-        chanceDetail: `${validMarks} marks is ${standing.diffFromLower ?? ''} marks below ${supportedCat} target (${targetRangeStr}). Keep higher if you truly want it. Estimate, not a guarantee.`,
+        chanceLabel: 'Less likely, but possible',
+        chanceDetail: `${validMarks} marks is ${standing.diffFromLower ?? ''} marks below ${supportedCat} target (${targetRangeStr}). Still keep it above options you want less in case later rounds drop. Estimate, not a guarantee.`,
         closingRankText: closingRangeStr,
         targetMarksText: targetRangeStr,
       };
@@ -425,91 +297,66 @@ function evaluateChanceForProgram(
   };
 }
 
-function buildReasonsForProgram(
-  program: ProgramMeta,
-  eligibleMaths: boolean,
-  matrix: TagScoreMatrix,
-  modeA: ModeAAnswers,
-  mode: DeciderMode,
-  modeB: ModeBAnswers
-): string[] {
-  if (!eligibleMaths) {
-    return [
-      'Needs Class 12 Mathematics for eligibility.',
-      'Placed below your eligible options automatically.',
-    ];
-  }
-
-  const reasons: string[] = [];
-  const row = matrix[program.id] ?? DEFAULT_TAG_MATRIX[program.id];
-
-  if (modeA.primarySubject && modeA.primarySubject !== 'none' && modeA.primarySubject !== 'skip') {
-    const label = TAG_LABELS.find((t) => t.key === modeA.primarySubject)?.label ?? modeA.primarySubject;
-    const strength = row[modeA.primarySubject] ?? 0;
-    if (strength >= 3) {
-      reasons.push(`Strong match for your main interest in ${label}.`);
-    } else if (strength === 2) {
-      reasons.push(`Offers solid exposure to ${label}.`);
+function normalizeCompleteOrder(ids: number[]): number[] {
+  const validSet = new Set<number>(DEFAULT_PREFERENCE_ORDER_IDS);
+  const seen = new Set<number>();
+  const clean: number[] = [];
+  for (const id of ids) {
+    if (validSet.has(id) && !seen.has(id)) {
+      seen.add(id);
+      clean.push(id);
     }
   }
-
-  if (program.degreeGroup === 'bs_econ') {
-    if (modeA.economicsInterest === 'first_priority') {
-      reasons.push('Prioritised because you placed Economics as a first-priority track.');
-    } else if (modeA.economicsInterest === 'interested_with_subjects') {
-      reasons.push('Included higher as you are open to Economics alongside your core subjects.');
-    } else if (modeA.economicsInterest === 'no_economics') {
-      reasons.push('Ranked lower since you opted against Economics tracks.');
+  for (const fallbackId of DEFAULT_PREFERENCE_ORDER_IDS) {
+    if (!seen.has(fallbackId)) {
+      seen.add(fallbackId);
+      clean.push(fallbackId);
     }
   }
+  return clean;
+}
 
-  if (program.degreeGroup === 'btech') {
-    if (modeA.btechFallback === 'take_btech_any') {
-      reasons.push('Boosted as you are open to IISER Bhopal B.Tech even outside your first branch.');
-    } else if (modeA.btechFallback === 'prefer_bsms_instead' || modeA.btechFallback === 'only_desired_branch') {
-      reasons.push('Adjusted based on your strict B.Tech branch vs BS-MS preference.');
-    } else {
-      reasons.push('4-year B.Tech engineering pathway at IISER Bhopal.');
+/**
+ * STEP 1: Choose exactly ONE track in strict order:
+ * Economics -> Data Science -> Engineering -> Science/Default.
+ */
+export function chooseDeciderTrack(modeA: ModeAAnswers): DeciderTrack {
+  const b = modeA.primarySubject;
+  const bEmpty = !b || b === 'none' || b === 'skip';
+  const d = modeA.careerGoal;
+  const hasMaths = modeA.hasClass12Maths !== 'no';
+  const chosenBranchId = resolveChosenBtechBranchId(modeA.btechBranch);
+  const gRating =
+    typeof modeA.firstPriorityStrength === 'number' ? modeA.firstPriorityStrength : 3;
+
+  // 1. ECONOMICS
+  if (b === 'eco' || (bEmpty && d === 'finance_policy')) {
+    return 'economics';
+  }
+
+  // 2. DATA SCIENCE
+  if (b === 'cs' || (bEmpty && d === 'tech_data')) {
+    return 'data_science';
+  }
+
+  // 3. ENGINEERING
+  if (b === 'eng' || (bEmpty && d === 'engineering')) {
+    return 'engineering';
+  }
+
+  const isCoreScienceB = b === 'bio' || b === 'che' || b === 'phy' || b === 'env';
+  if (isCoreScienceB) {
+    // A branch may override a science subject ONLY through the conflict question answer.
+    if (chosenBranchId !== null && hasMaths && modeA.scienceVsBranchChoice === 'branch') {
+      return 'engineering';
     }
-  } else if (program.id === 3) {
-    reasons.push(
-      modeA.cdsPreference === 'yes_prefer'
-        ? 'Boosted for Computational & Data Sciences preference inside a 5-yr BS-MS.'
-        : 'Focused Computational & Data Sciences BS-MS pathway.'
-    );
-  } else if (modeA.careerGoal === 'research_phd' && program.degreeGroup === 'bs_ms') {
-    reasons.push('5-year BS-MS structure well suited for research and PhD readiness.');
+  } else if (chosenBranchId !== null && gRating >= 4) {
+    // B is empty/Not sure (or Maths), E picked a specific branch, and G is 4 or 5
+    return 'engineering';
   }
 
-  if (modeA.homeState) {
-    const closeness = computeHomeCloseness(modeA.homeState, program);
-    if (closeness >= 1.0) {
-      reasons.push(`Located in your home state (${program.state}).`);
-    } else if (closeness >= 0.6) {
-      reasons.push(`In ${program.state}, neighbouring ${modeA.homeState}.`);
-    } else if (closeness >= 0.3) {
-      reasons.push(`Within your home region (${program.region} India).`);
-    }
-  }
-
-  if (reasons.length < 2 && mode === 'after_exam') {
-    const topRated = TAG_LABELS.slice()
-      .sort((a, b) => (modeB.ratings[b.key] ?? 3) - (modeB.ratings[a.key] ?? 3))
-      .find((t) => (row[t.key] ?? 0) >= 2 && (modeB.ratings[t.key] ?? 3) >= 4);
-    if (topRated) {
-      reasons.push(`Aligns with your high rating (${modeB.ratings[topRated.key]}/5) for ${topRated.label}.`);
-    }
-  }
-
-  if (reasons.length < 2) {
-    reasons.push(
-      program.legacyTier === 'settled'
-        ? `Established campus in ${program.state} (${program.region} India).`
-        : `Growing campus in ${program.state} (${program.region} India) with flexible academic pathways.`
-    );
-  }
-
-  return reasons.slice(0, 3);
+  // 4. SCIENCE/DEFAULT
+  return 'science_default';
 }
 
 export function evaluateCollegeDecider(params: {
@@ -518,110 +365,518 @@ export function evaluateCollegeDecider(params: {
   modeB: ModeBAnswers;
   tagMatrix?: TagScoreMatrix;
   customOrderIds?: number[] | null;
+  customOrderRulesVersion?: number | null;
 }): DeciderEvaluationResult {
-  const { mode, modeA, modeB, tagMatrix = DEFAULT_TAG_MATRIX, customOrderIds } = params;
+  const { mode, modeA, modeB, customOrderIds, customOrderRulesVersion } = params;
+  const programById = new Map<number, ProgramMeta>(DECIDER_PROGRAMS.map((p) => [p.id, p]));
+  const validIdSet = new Set<number>(DEFAULT_PREFERENCE_ORDER_IDS);
+  const defaultIndexById = new Map<number, number>(
+    DEFAULT_PREFERENCE_ORDER_IDS.map((id, idx) => [id, idx])
+  );
   const hasMaths = modeA.hasClass12Maths !== 'no';
-  const weights = getDynamicWeights(modeA.mattersMore);
-  const userVec = computeTagAffinityVector(mode, modeA, modeB);
 
-  const scored = DECIDER_PROGRAMS.map((program) => {
+  const ruleReasonsById = new Map<number, string[]>();
+  const recordReason = (id: number, text: string) => {
+    const existing = ruleReasonsById.get(id) ?? [];
+    if (!existing.includes(text)) {
+      existing.push(text);
+      ruleReasonsById.set(id, existing);
+    }
+  };
+
+function computeRatingContradictionNote(modeA: ModeAAnswers): string | null {
+  const ratings = modeA.subjectInterestRatings;
+  if (!ratings) return null;
+  const primary = modeA.primarySubject;
+  if (
+    primary !== 'bio' &&
+    primary !== 'che' &&
+    primary !== 'phy' &&
+    primary !== 'mat' &&
+    primary !== 'cs'
+  ) {
+    return null;
+  }
+  const primaryVal = ratings[primary];
+  if (typeof primaryVal !== 'number') return null;
+
+  const higherOthers = (Object.keys(RATING_SUBJECT_LABELS) as ('bio' | 'che' | 'phy' | 'mat' | 'cs')[])
+    .filter((key) => key !== primary)
+    .map((key) => ({ key, val: ratings[key] }))
+    .filter(
+      (entry): entry is { key: 'bio' | 'che' | 'phy' | 'mat' | 'cs'; val: number } =>
+        typeof entry.val === 'number' &&
+        ((primaryVal <= 2 && entry.val >= 4) || entry.val - primaryVal >= 2)
+    )
+    .sort((a, b) => b.val - a.val);
+
+  if (higherOthers.length === 0) return null;
+
+  const primaryLabel = RATING_SUBJECT_LABELS[primary];
+  const higherList = higherOthers
+    .map((entry) => `${RATING_SUBJECT_LABELS[entry.key]} (${entry.val}/5)`)
+    .join(', ');
+
+  return `Interest rating check: You selected ${primaryLabel} as your first subject priority, but rated it ${primaryVal}/5 while rating ${higherList}. Your preference order still follows your stated first subject (${primaryLabel}) — review your priority choice if your ratings better reflect what you want to study.`;
+}
+
+function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
+  list: number[];
+  label: string;
+} {
+  if (track === 'science_default') {
+    const subjList = SUBJECT_REFERENCE_LISTS[modeA.primarySubject as TagKey];
+    if (subjList) {
+      const subjLabel =
+        modeA.primarySubject === 'bio'
+          ? 'Biology'
+          : modeA.primarySubject === 'che'
+            ? 'Chemistry'
+            : modeA.primarySubject === 'phy'
+              ? 'Physics'
+              : TRACK_LABELS[track];
+      return { list: [...subjList], label: `${subjLabel} reference` };
+    }
+  }
+  return { list: [...TRACK_STARTING_LISTS[track]], label: TRACK_LABELS[track] };
+}
+
+  // STEP 1 & STEP 2: Track & Starting List
+  const track = chooseDeciderTrack(modeA);
+  const startingOrderInfo = getStartingOrderForEval(track, modeA);
+  let order: number[] = startingOrderInfo.list;
+  const notices: string[] = [`Order built using the ${startingOrderInfo.label} list.`];
+
+  const b = modeA.primarySubject;
+  const chosenBranchId = resolveChosenBtechBranchId(modeA.btechBranch);
+  const econPref = normalizeEconomicsPref(modeA.economicsInterest);
+  const cdsPref = normalizeCdsPreference(modeA.cdsPreference);
+  const gRating =
+    typeof modeA.firstPriorityStrength === 'number' ? modeA.firstPriorityStrength : 3;
+  const hRating =
+    typeof modeA.instituteImportance === 'number' ? modeA.instituteImportance : 3;
+  // Never invent a default Maths rating for legacy records without explicit ratings
+  const mathsRating =
+    typeof modeA.subjectInterestRatings?.mat === 'number'
+      ? modeA.subjectInterestRatings.mat
+      : null;
+
+  // STEP 3.1: Branch — put the chosen branch first among the B.Tech slots, without moving other programmes.
+  if (chosenBranchId !== null) {
+    const btechSlotIndices: number[] = [];
+    const currentBtechInSlots: number[] = [];
+    for (let idx = 0; idx < order.length; idx++) {
+      const id = order[idx];
+      if ((BTECH_IDS as readonly number[]).includes(id)) {
+        btechSlotIndices.push(idx);
+        currentBtechInSlots.push(id);
+      }
+    }
+    if (btechSlotIndices.length > 0 && currentBtechInSlots.includes(chosenBranchId)) {
+      const reorderedBtech = [
+        chosenBranchId,
+        ...currentBtechInSlots.filter((id) => id !== chosenBranchId),
+      ];
+      for (let k = 0; k < btechSlotIndices.length; k++) {
+        order[btechSlotIndices[k]] = reorderedBtech[k];
+      }
+      const chosenProg = programById.get(chosenBranchId);
+      recordReason(
+        chosenBranchId,
+        `Placed first among IISER Bhopal B.Tech slots based on your chosen branch (${chosenProg?.shortName ?? chosenBranchId}).`
+      );
+    }
+  }
+
+  // STEP 3.2: Coding boost (Science/Default only): if C is Coding/Data or heavy coding, move 3, 10, 9 directly after 6.
+  if (
+    track === 'science_default' &&
+    (modeA.secondarySubjects.includes('cs') || modeA.codingComfort === 'love')
+  ) {
+    const boostIds = [3, 10, 9];
+    order = order.filter((id) => !boostIds.includes(id));
+    const tvmIdx = order.indexOf(6);
+    if (tvmIdx !== -1) {
+      order.splice(tvmIdx + 1, 0, ...boostIds);
+    } else {
+      order.splice(4, 0, ...boostIds);
+    }
+    for (const id of boostIds) {
+      recordReason(
+        id,
+        'Moved directly after IISER TVM because Coding/Data is your second priority or you enjoy heavy coding.'
+      );
+    }
+    notices.push('Boosted Kolkata CDS, Bhopal DSE, and EECS right after IISER TVM for coding focus.');
+  }
+
+  // STEP 3.3: Economics when it is not B (keep 13 before 12)
+  if (b !== 'eco' && track !== 'economics') {
+    const econWant = modeA.secondarySubjects.includes('eco') || econPref === 'want';
+    const econOpenTriggered =
+      !econWant &&
+      econPref === 'open' &&
+      (track === 'data_science' || b === 'mat' || mathsRating === 5);
+
+    if (econWant) {
+      const ecoIds = [13, 12];
+      order = order.filter((id) => !ecoIds.includes(id));
+      const targetIdx = track === 'data_science' ? 4 : 7; // 5-6 for DS, 8-9 otherwise
+      order.splice(targetIdx, 0, ...ecoIds);
+      for (const id of ecoIds) {
+        recordReason(
+          id,
+          track === 'data_science'
+            ? 'Placed at positions 5–6 because Economics is your second priority / wanted track alongside Data Science.'
+            : 'Placed at positions 8–9 because Economics is your second priority / wanted track.'
+        );
+      }
+      notices.push(
+        track === 'data_science'
+          ? 'Placed Tirupati & Bhopal Economics at positions 5–6 for Economics interest.'
+          : 'Placed Tirupati & Bhopal Economics at positions 8–9 for Economics interest.'
+      );
+    } else if (econOpenTriggered) {
+      const ecoIds = [13, 12];
+      order = order.filter((id) => !ecoIds.includes(id));
+      order.splice(7, 0, ...ecoIds); // positions 8-9
+      for (const id of ecoIds) {
+        recordReason(
+          id,
+          'Placed at positions 8–9 because you are open to Economics with a quantitative/Data Science profile.'
+        );
+      }
+      notices.push('Placed Tirupati & Bhopal Economics at positions 8–9 (open to Economics + quantitative profile).');
+    }
+  }
+
+  // STEP 3.4: Institute lock (Data Science and Engineering tracks only)
+  // If marks are 150+ OR H > G, put 1, 2, 4, 5 at top in that order. Never apply when G is 5.
+  const reportedMarks = getReportedNumericMarks(mode, modeA, modeB);
+  const marksLock = reportedMarks !== null && reportedMarks >= 150;
+  const repLock = hRating > gRating;
+  let marksLockApplied = false;
+  let repLockApplied = false;
+  if (
+    (track === 'data_science' || track === 'engineering') &&
+    gRating !== 5 &&
+    (marksLock || repLock)
+  ) {
+    marksLockApplied = marksLock;
+    repLockApplied = repLock;
+    const topFour = [1, 2, 4, 5];
+    order = order.filter((id) => !topFour.includes(id));
+    order.splice(0, 0, ...topFour);
+    const reasonText = marksLock
+      ? 'Moved to the top four (Pune, Kolkata, Mohali, Bhopal BS-MS) for 150+ marks institute lock.'
+      : 'Moved to the top four (Pune, Kolkata, Mohali, Bhopal BS-MS) because institute reputation outweighs first-subject/branch weight (H > G).';
+    for (const id of topFour) {
+      recordReason(id, reasonText);
+    }
+    notices.push(
+      marksLock
+        ? 'Applied 150+ marks institute lock (Pune, Kolkata, Mohali, Bhopal BS-MS on top).'
+        : 'Applied institute reputation lock (H > G) placing Pune, Kolkata, Mohali, Bhopal BS-MS on top.'
+    );
+  }
+
+  // STEP 3.5: Rejections — move rejected programmes to the end, keeping their current relative order.
+  const rejectedReasons = new Map<number, string>();
+  const isBsmsOnly =
+    modeA.degreeTrack === 'bs_ms' ||
+    modeA.btechFallback === 'prefer_bsms_instead' ||
+    modeA.btechBranch === 'not_interested';
+
+  if (isBsmsOnly) {
+    for (const id of BTECH_IDS) {
+      rejectedReasons.set(
+        id,
+        'Moved to the end because you selected BS-MS only or not interested in B.Tech.'
+      );
+    }
+  }
+
+  const onlyChosenBranch =
+    modeA.btechBranchStrict === 'only_this' || modeA.btechFallback === 'only_desired_branch';
+  if (chosenBranchId !== null && onlyChosenBranch) {
+    const chosenShort = programById.get(chosenBranchId)?.shortName ?? 'your chosen branch';
+    for (const id of BTECH_IDS) {
+      if (id !== chosenBranchId && !rejectedReasons.has(id)) {
+        rejectedReasons.set(
+          id,
+          `Moved to the end because you specified "Only this branch" (${chosenShort}).`
+        );
+      }
+    }
+  }
+
+  if (cdsPref === 'only_pure_bsms') {
+    rejectedReasons.set(
+      3,
+      'Moved to the end because you selected "Only pure BS-MS" over Kolkata CDS.'
+    );
+  }
+
+  if (econPref === 'not_interested') {
+    for (const id of [12, 13]) {
+      rejectedReasons.set(
+        id,
+        'Moved to the end because you selected "Not interested" in Economics.'
+      );
+    }
+  }
+
+  if (rejectedReasons.size > 0) {
+    const accepted = order.filter((id) => !rejectedReasons.has(id));
+    const rejectedInRelativeOrder = order.filter((id) => rejectedReasons.has(id));
+    order = [...accepted, ...rejectedInRelativeOrder];
+    for (const id of rejectedInRelativeOrder) {
+      const msg = rejectedReasons.get(id);
+      if (msg) recordReason(id, msg);
+    }
+  }
+
+  // STEP 3.6: Explicit picks from L go to the top in the order picked.
+  // EXCEPTION: IISER Berhampur (8) and IISER Tirupati BS-MS (7) are NEVER moved into the top 5
+  // (display positions 1–5, including Your Top 3), even if G = 5.
+  const cappedPickIds: number[] = [];
+  if (Array.isArray(modeA.explicitPicks) && modeA.explicitPicks.length > 0) {
+    const picks: number[] = [];
+    for (const rawId of modeA.explicitPicks) {
+      if (validIdSet.has(rawId) && !picks.includes(rawId)) {
+        picks.push(rawId);
+        if (picks.length >= 2) break;
+      }
+    }
+    const normalPicks = picks.filter(
+      (id) => !(TOP_FIVE_CAPPED_IDS as readonly number[]).includes(id)
+    );
+    const pickedCapped = picks.filter((id) =>
+      (TOP_FIVE_CAPPED_IDS as readonly number[]).includes(id)
+    );
+
+    if (normalPicks.length > 0) {
+      order = [...normalPicks, ...order.filter((id) => !normalPicks.includes(id))];
+      normalPicks.forEach((id, idx) => {
+        const subjLabel =
+          modeA.primarySubject === 'bio'
+            ? 'Biology'
+            : modeA.primarySubject === 'che'
+              ? 'Chemistry'
+              : modeA.primarySubject === 'phy'
+                ? 'Physics'
+                : modeA.primarySubject === 'mat'
+                  ? 'Maths'
+                  : modeA.primarySubject === 'env'
+                    ? 'Earth & Climate'
+                    : modeA.primarySubject === 'cs'
+                      ? 'Coding & Data'
+                      : modeA.primarySubject === 'eng'
+                        ? 'Engineering'
+                        : modeA.primarySubject === 'eco'
+                          ? 'Economics'
+                          : 'science';
+        recordReason(id, `Placed at #${idx + 1} by the ${subjLabel} reference list.`);
+      });
+    }
+
+    for (const cappedId of pickedCapped) {
+      cappedPickIds.push(cappedId);
+      // Guarantee this ID sits at display row >= 6 even after accounting for grouped B.Tech rows
+      const checkDisplayRank = (ids: number[]): number => {
+        const tempResults: ScoredProgramResult[] = ids.map((id) => {
+          const program = programById.get(id)!;
+          return {
+            program,
+            fitScore: 0,
+            confidencePct: 0,
+            eligibleMaths: hasMaths || !program.mathsRequired,
+            reasons: [],
+            chanceLabel: null,
+            chanceDetail: null,
+            closingRankText: null,
+            targetMarksText: null,
+          };
+        });
+        const rows = buildDisplayRows(tempResults, modeA);
+        const found = rows.find((r) => r.programIds.includes(cappedId));
+        return found ? found.displayRank : 99;
+      };
+      while (checkDisplayRank(order) < 6) {
+        const idx = order.indexOf(cappedId);
+        if (idx === -1 || idx >= order.length - 1) break;
+        const nextId = order[idx + 1];
+        order[idx] = nextId;
+        order[idx + 1] = cappedId;
+      }
+    }
+  }
+
+  // STEP 3.7: No Maths — programmes requiring Maths go to the bottom keeping relative order.
+  if (!hasMaths) {
+    const eligibleIds = order.filter((id) => !programById.get(id)?.mathsRequired);
+    const ineligibleIds = order.filter((id) => Boolean(programById.get(id)?.mathsRequired));
+    order = [...eligibleIds, ...ineligibleIds];
+  }
+
+  const suggestedOrderIds = normalizeCompleteOrder(order);
+  const suggestedIndexById = new Map<number, number>(
+    suggestedOrderIds.map((id, idx) => [id, idx])
+  );
+
+  const preDisplayItems: ScoredProgramResult[] = suggestedOrderIds.map((id) => {
+    const program = programById.get(id)!;
+    return {
+      program,
+      fitScore: 0,
+      confidencePct: 0,
+      eligibleMaths: hasMaths || !program.mathsRequired,
+      reasons: [],
+      chanceLabel: null,
+      chanceDetail: null,
+      closingRankText: null,
+      targetMarksText: null,
+    };
+  });
+  const suggestedDisplayRows = buildDisplayRows(preDisplayItems, modeA);
+  const displayRankById = new Map<number, number>();
+  for (const row of suggestedDisplayRows) {
+    for (const pid of row.programIds) {
+      displayRankById.set(pid, row.displayRank);
+    }
+  }
+
+  const cappedPickNotices: CappedPickNotice[] = [];
+  for (const cappedId of cappedPickIds) {
+    const program = programById.get(cappedId);
+    if (!program) continue;
+    const keptPos = displayRankById.get(cappedId) ?? (suggestedIndexById.get(cappedId) ?? 5) + 1;
+    cappedPickNotices.push({
+      programId: cappedId,
+      programName: program.name,
+      keptPosition: keptPos,
+      message: LOWER_PICK_NOTE,
+    });
+    recordReason(cappedId, LOWER_PICK_NOTE);
+    if (!notices.includes(LOWER_PICK_NOTE)) {
+      notices.push(LOWER_PICK_NOTE);
+    }
+  }
+
+  if (!hasMaths) {
+    const ineligRange = getIneligibleDisplayRange(suggestedDisplayRows);
+    if (ineligRange) {
+      const rangeText =
+        ineligRange.start === ineligRange.end
+          ? `position ${ineligRange.start}`
+          : `positions ${ineligRange.start}–${ineligRange.end}`;
+      notices.unshift(
+        `Without Class 12 Maths, programmes at ${rangeText} are ineligible and placed at the bottom.`
+      );
+    }
+  }
+
+  const ratingContradictionNote = computeRatingContradictionNote(modeA);
+  if (ratingContradictionNote) {
+    notices.push(ratingContradictionNote);
+  }
+
+  const suggestedItems: ScoredProgramResult[] = suggestedOrderIds.map((id) => {
+    const program = programById.get(id)!;
     const eligibleMaths = hasMaths || !program.mathsRequired;
+    const recorded = ruleReasonsById.get(id) ?? [];
+    const defaultIdx = defaultIndexById.get(id) ?? 0;
+    const suggestedIdx = suggestedIndexById.get(id) ?? 0;
+    const displayPos = displayRankById.get(id) ?? suggestedIdx + 1;
+    const ruleMoved = recorded.length > 0;
 
-    const branchScore = computeBranchScore(program, tagMatrix, userVec, modeA);
-    const instituteScore = computeInstituteScore(program, modeA);
-    const homeScore = computeHomeAndRegionScore(program, modeA);
+    let reasons: string[];
+    if (!eligibleMaths) {
+      reasons = ['Not eligible: needs Class 12 Maths. Moved to the bottom under Maths eligibility rules.'];
+    } else if (recorded.length > 0) {
+      reasons = [...recorded];
+    } else {
+      reasons = [
+        `Placed at #${displayPos} by the ${startingOrderInfo.label} list.`,
+      ];
+    }
 
-    const rawFit =
-      branchScore * weights.branch +
-      instituteScore * weights.institute +
-      homeScore * weights.home;
+    // For Data Science track students, include TVM third-semester note
+    if (id === 6 && track === 'data_science') {
+      reasons.push(
+        'i² Data Science can be taken only after the third semester. It is not direct admission to data science.'
+      );
+    }
 
-    const confidencePct = eligibleMaths
-      ? Math.max(50, Math.min(79, Math.round(48 + rawFit * 31)))
-      : 50;
-
-    const chance = evaluateChanceForProgram(program.id, mode, modeB);
-    const reasons = buildReasonsForProgram(program, eligibleMaths, tagMatrix, modeA, mode, modeB);
+    const chance = evaluateChanceForProgram(program.id, mode, modeB, eligibleMaths);
 
     return {
       program,
-      fitScore: eligibleMaths ? rawFit : -1,
-      confidencePct,
+      fitScore: eligibleMaths ? suggestedOrderIds.length - suggestedIdx : -1,
+      confidencePct: 0,
       eligibleMaths,
       reasons,
+      ruleMoved,
+      defaultRank: defaultIdx + 1,
       chanceLabel: chance.chanceLabel,
       chanceDetail: chance.chanceDetail,
       closingRankText: chance.closingRankText,
       targetMarksText: chance.targetMarksText,
-    } satisfies ScoredProgramResult;
+    };
   });
 
-  const suggestedSorted = [...scored].sort((a, b) => {
-    if (a.eligibleMaths !== b.eligibleMaths) return a.eligibleMaths ? -1 : 1;
-    if (b.fitScore !== a.fitScore) return b.fitScore - a.fitScore;
-    return a.program.id - b.program.id;
-  });
+  // Only honour manual reorders created under current rule version (or unsupplied in live calls after migration)
+  const canUseCustomOrder =
+    (customOrderRulesVersion === undefined ||
+      customOrderRulesVersion === null ||
+      customOrderRulesVersion === CURRENT_DECIDER_RULES_VERSION) &&
+    Array.isArray(customOrderIds) &&
+    customOrderIds.length === DECIDER_PROGRAMS.length;
 
-  const suggestedOrderIds = suggestedSorted.map((s) => s.program.id);
-
-  let finalOrdered = suggestedSorted;
-  if (customOrderIds && customOrderIds.length === DECIDER_PROGRAMS.length) {
-    const byId = new Map(suggestedSorted.map((item) => [item.program.id, item]));
-    const customList = customOrderIds
-      .map((id) => byId.get(id))
-      .filter((item): item is ScoredProgramResult => Boolean(item));
-    if (customList.length === DECIDER_PROGRAMS.length) {
-      finalOrdered = customList;
+  let finalOrdered: ScoredProgramResult[] = suggestedItems;
+  if (canUseCustomOrder && customOrderIds) {
+    const uniqueCustom = new Set(customOrderIds);
+    if (uniqueCustom.size === DECIDER_PROGRAMS.length) {
+      const byId = new Map(suggestedItems.map((item) => [item.program.id, item]));
+      const customList = customOrderIds
+        .map((id) => byId.get(id))
+        .filter((item): item is ScoredProgramResult => Boolean(item));
+      if (customList.length === DECIDER_PROGRAMS.length) {
+        finalOrdered = customList.map((item, idx) => {
+          const suggestedIdx = suggestedIndexById.get(item.program.id) ?? idx;
+          if (idx !== suggestedIdx) {
+            return {
+              ...item,
+              reasons: ['Manually reordered by you using arrows.', ...item.reasons],
+            };
+          }
+          return item;
+        });
+      }
     }
   }
 
   const activeOrderIds = finalOrdered.map((s) => s.program.id);
-
-  const notices: string[] = [];
-  if (!hasMaths) {
-    notices.push(
-      'Without Class 12 Maths, 6 Maths-required options (CDS, B.Tech & BS Econ) are moved to the bottom.'
-    );
-  } else {
-    notices.push('All 13 IISER BS-MS, B.Tech & BS Economics options are predicted purely from your answers.');
-  }
-
-  if (modeA.economicsInterest === 'first_priority') {
-    notices.push('Economics BS tracks are ranked strongly as you marked Economics as a first priority.');
-  } else if (modeA.btechFallback === 'prefer_bsms_instead' && hasMaths) {
-    notices.push('BS-MS science campuses stay prioritised over an unwanted IISER Bhopal B.Tech branch.');
-  } else if (modeA.btechFallback === 'take_btech_any' && hasMaths) {
-    notices.push('IISER Bhopal B.Tech tracks stay competitive even outside your first branch choice.');
-  } else if (modeA.mattersMore === 'Home' && modeA.homeState) {
-    notices.push(
-      `Home proximity (${modeA.homeState}) carries strong weight — remember living in a state gives no admission advantage.`
-    );
-  } else if (modeA.primarySubject && modeA.primarySubject !== 'none' && modeA.primarySubject !== 'skip') {
-    const subjLabel = TAG_LABELS.find((t) => t.key === modeA.primarySubject)?.label ?? modeA.primarySubject;
-    notices.push(`Your strongest academic pull is ${subjLabel}; predicted order reflects that fit.`);
-  } else {
-    notices.push('Your predicted order balances subject fit, campus setting, and regional comfort.');
-  }
-
-  if (mode === 'after_exam') {
-    notices.push(
-      'Preference order stays based on what you want — chance labels never push a college down.'
-    );
-  } else {
-    notices.push(
-      'Before-exam marks entered are recorded on your report; they do not restrict your preference order.'
-    );
-  }
-
+  const nearHomeNote = getNearHomeAdvisory(modeA);
   const nirfReminder =
     typeof modeA.nirfImportance === 'number' && modeA.nirfImportance >= 4;
 
+  notices.push(
+    'Generally, a minimum of 60% (General / OBC-NCL / EWS) or 55% (SC / ST / PwD) in Class 12 is required. For more information, check the 2027 eligibility criteria here: https://www.iiseradmission.in/eligibility'
+  );
+
   return {
+    track,
     ordered: finalOrdered,
     suggestedOrderIds,
     activeOrderIds,
-    notices: notices.slice(0, 3),
+    notices: notices.slice(0, 8),
+    nearHomeNote,
     nirfReminder,
     mathsExcludedCount: hasMaths ? 0 : 6,
+    cappedPickNotices,
+    marksLockApplied,
+    repLockApplied,
+    ratingContradictionNote,
   };
 }
