@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Bell, CalendarClock, ExternalLink, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { PageId } from '../data/iatxPortalData';
+import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
 import {
   formatFirestoreDate,
   loadActiveNotices,
@@ -189,6 +190,9 @@ export function NoticeBoardPage({
               <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed">
                 Very recent IISER dates, counselling announcements, and official updates. Notices automatically disappear after their validity expires.
               </p>
+              <div className="pt-2">
+                <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="compact" />
+              </div>
             </div>
             <button
               type="button"

@@ -9,6 +9,7 @@ import {
   PageId,
 } from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
 
 interface InstitutesPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -105,6 +106,9 @@ export function InstitutesPage({ onNavigatePage }: InstitutesPageProps) {
               <p className="text-[14px] sm:text-[16.5px] text-zinc-400 leading-relaxed">
                 Free directory exploring <strong className="text-emerald-400 font-bold">12</strong> premier science and research campuses — IISc, all 7 IISERs, CMI, IACS Kolkata, IIT Madras, and IIT Guwahati.
               </p>
+              <div className="pt-2">
+                <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="compact" />
+              </div>
             </div>
 
             <button

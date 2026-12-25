@@ -52,6 +52,7 @@ import {
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { CgpaCalculator } from './CgpaCalculator';
 import { IatxLogo } from './Logo';
+import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
 
 interface CollegeSpacePageProps {
   onNavigatePage: (page: PageId) => void;
@@ -1763,6 +1764,9 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                           <p className="text-[13px] sm:text-[14px] text-zinc-400 leading-relaxed">
                             Practice platforms, structured roadmaps, lab tools, career boards, and the built-in CGPA/SGPA calculator — open without payment or signup.
                           </p>
+                          <div className="pt-2">
+                            <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="compact" />
+                          </div>
                         </div>
 
                         <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08] sm:flex sm:flex-wrap sm:gap-2.5 sm:p-0 sm:bg-transparent sm:border-0">

@@ -42,6 +42,7 @@ import {
 import { NsicgpTermsAccordion } from './NsicgpTermsAccordion';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { YouTubeLogo } from './YouTubeIcons';
+import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
 
 interface CounsellingHelpPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -743,7 +744,9 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
       {/* Preserved 9 Counselling Resource Cards (Dark Smoked Glassmorphic + 2 Blue Hot Cards) */}
       <section id="counselling-cards" className="bg-obsidian-grid scroll-mt-24">
-        <div className={`${THEME_CLASSES.container} py-12 sm:py-16`}>
+        <div className={`${THEME_CLASSES.container} py-12 sm:py-16 space-y-8`}>
+          <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
+
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">

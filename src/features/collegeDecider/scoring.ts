@@ -523,30 +523,61 @@ function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
       order = order.filter((id) => !ecoIds.includes(id));
       const targetIdx = track === 'data_science' ? 4 : 7; // 5-6 for DS, 8-9 otherwise
       order.splice(targetIdx, 0, ...ecoIds);
+
+      // Check computed rank relative to core BS-MS options (IDs 1, 2, 4, 5, 6, 7, 8)
+      const bsmsIds = [1, 2, 4, 5, 6, 7, 8];
+      const minBsmsIdx = Math.min(...bsmsIds.map((id) => order.indexOf(id)).filter((i) => i >= 0));
+      const maxEcoIdx = Math.max(...ecoIds.map((id) => order.indexOf(id)));
+      const genuinelyLower = maxEcoIdx > minBsmsIdx;
+
       for (const id of ecoIds) {
-        recordReason(
-          id,
-          track === 'data_science'
-            ? 'Placed at positions 5–6 because Economics is your second priority / wanted track alongside Data Science.'
-            : 'Placed at positions 8–9 because Economics is your second priority / wanted track.'
+        if (track === 'data_science') {
+          recordReason(
+            id,
+            genuinelyLower
+              ? 'Placed higher in the list because Economics is your second priority / wanted track alongside Data Science.'
+              : 'Placed by the Data Science reference list.'
+          );
+        } else if (genuinelyLower) {
+          recordReason(id, 'Placed lower in the list because Economics is your second priority / wanted track.');
+        }
+      }
+      if (track === 'data_science') {
+        notices.push(
+          genuinelyLower
+            ? 'Placed Tirupati & Bhopal Economics higher in the list for Economics interest.'
+            : 'Placed Tirupati & Bhopal Economics by the Data Science reference list.'
+        );
+      } else {
+        notices.push(
+          genuinelyLower
+            ? 'Placed Tirupati & Bhopal Economics lower in the list for Economics interest.'
+            : 'You are interested in Economics tracks alongside your core BS-MS options.'
         );
       }
-      notices.push(
-        track === 'data_science'
-          ? 'Placed Tirupati & Bhopal Economics at positions 5–6 for Economics interest.'
-          : 'Placed Tirupati & Bhopal Economics at positions 8–9 for Economics interest.'
-      );
     } else if (econOpenTriggered) {
       const ecoIds = [13, 12];
       order = order.filter((id) => !ecoIds.includes(id));
       order.splice(7, 0, ...ecoIds); // positions 8-9
+
+      const bsmsIds = [1, 2, 4, 5, 6, 7, 8];
+      const minBsmsIdx = Math.min(...bsmsIds.map((id) => order.indexOf(id)).filter((i) => i >= 0));
+      const maxEcoIdx = Math.max(...ecoIds.map((id) => order.indexOf(id)));
+      const genuinelyLower = maxEcoIdx > minBsmsIdx;
+
       for (const id of ecoIds) {
-        recordReason(
-          id,
-          'Placed at positions 8–9 because you are open to Economics with a quantitative/Data Science profile.'
-        );
+        if (genuinelyLower) {
+          recordReason(
+            id,
+            'Placed lower in the list because you are open to Economics with a quantitative/Data Science profile.'
+          );
+        }
       }
-      notices.push('Placed Tirupati & Bhopal Economics at positions 8–9 (open to Economics + quantitative profile).');
+      if (genuinelyLower) {
+        notices.push('Placed Tirupati & Bhopal Economics lower in the list, after the eligible BS-MS programmes, reflecting your openness to Economics + quantitative profile.');
+      } else {
+        notices.push("You're open to Economics tracks alongside your core BS-MS options.");
+      }
     }
   }
 

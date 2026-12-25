@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { CHANNEL } from '../data/channelData';
 import { BRAND_INFO, PageId } from '../data/iatxPortalData';
+import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
 import {
   ACADEMIC_DOMAINS,
   computeAvailabilityStatus,
@@ -1061,6 +1062,9 @@ export function InternshipHuntPage({ onNavigatePage }: InternshipHuntPageProps) 
                 <p className="font-mono text-[10.5px] sm:text-[11px] tracking-[0.06em] text-indigo-100/75">
                   IITs, IISERs, IISc &amp; Leading Tech Internships
                 </p>
+                <div className="pt-3">
+                  <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="compact" />
+                </div>
               </div>
             </div>
           </div>
