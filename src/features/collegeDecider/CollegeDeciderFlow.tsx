@@ -191,6 +191,8 @@ export function CollegeDeciderFlow({
   const [modeBStep, setModeBStep] = useState(0); // 0..17
   const [stateFilter, setStateFilter] = useState('');
   const [noMathsAckByStep, setNoMathsAckByStep] = useState<Record<number, boolean>>({});
+  const [secondaryNotSureSelected, setSecondaryNotSureSelected] = useState(false);
+  const [explicitPicksNoneSelected, setExplicitPicksNoneSelected] = useState(false);
 
   const [content, setContent] = useState<PremiumDeciderContent | null>(null);
   const [contentLoading, setContentLoading] = useState(false);
@@ -439,6 +441,8 @@ export function CollegeDeciderFlow({
   const handleConfirmSessionStart = () => {
     if (!pendingMode) return;
     void trackEvent('college_decider_started', { mode: pendingMode });
+    setSecondaryNotSureSelected(false);
+    setExplicitPicksNoneSelected(false);
     setSession((prev) => ({ ...prev, mode: pendingMode }));
     if (pendingMode === 'before_exam') {
       setModeAStep(0);
@@ -449,6 +453,9 @@ export function CollegeDeciderFlow({
   };
 
   const handleModeAUpdate = <K extends keyof ModeAAnswers>(key: K, val: ModeAAnswers[K]) => {
+    if (key === 'primarySubject') {
+      setSecondaryNotSureSelected(false);
+    }
     setSession((prev) => {
       const nextModeA: ModeAAnswers = { ...prev.modeA, [key]: val };
 
@@ -845,8 +852,80 @@ export function CollegeDeciderFlow({
     const progressPct = Math.round(((q + 1) / totalSteps) * 100);
     const isLast = q === totalSteps - 1;
 
+    const isStepAnswered = (() => {
+      const mA = session.modeA;
+      const mB = session.modeB;
+      switch (q) {
+        case 0:
+          return mA.hasClass12Maths === 'yes' || mA.hasClass12Maths === 'no';
+        case 1:
+          return Boolean(mA.primarySubject) && mA.primarySubject !== 'skip';
+        case 2:
+          return mA.secondarySubjects.length > 0 || secondaryNotSureSelected;
+        case 3:
+          return Boolean(mA.careerGoal) && mA.careerGoal !== 'skip';
+        case 4:
+          return Boolean(mA.degreeTrack) && mA.degreeTrack !== 'skip';
+        case 5: {
+          const hasBranch = Boolean(mA.btechBranch) && mA.btechBranch !== 'skip';
+          const needsStrict = ['dse', 'eecs', 'chem'].includes(mA.btechBranch);
+          const hasStrict =
+            !needsStrict ||
+            (Boolean(mA.btechBranchStrict) && mA.btechBranchStrict !== 'skip');
+          return hasBranch && hasStrict;
+        }
+        case 6:
+          return Boolean(mA.economicsInterest) && mA.economicsInterest !== 'skip';
+        case 7:
+          return Boolean(mA.cdsPreference) && mA.cdsPreference !== 'skip';
+        case 8:
+          return typeof mA.firstPriorityStrength === 'number';
+        case 9:
+          return typeof mA.instituteImportance === 'number';
+        case 10:
+          return mA.homeState.trim().length > 0;
+        case 11:
+          return typeof mA.nearHomeImportance === 'number';
+        case 12:
+          return (mA.explicitPicks?.length ?? 0) > 0 || explicitPicksNoneSelected;
+        case 13: {
+          const hasName = mB.studentName.trim().length > 0;
+          if (isAfterExam) {
+            const marksTrimmed = mB.marks.trim();
+            const marksNum = Number(marksTrimmed);
+            const hasMarks =
+              marksTrimmed !== '' &&
+              Number.isFinite(marksNum) &&
+              marksNum >= 0 &&
+              marksNum <= 240;
+            return hasName && hasMarks && Boolean(mB.category);
+          }
+          const expTrimmed = mA.expectedMarksBeforeExam.trim();
+          const expValid =
+            expTrimmed === '' ||
+            (Number.isFinite(Number(expTrimmed)) &&
+              Number(expTrimmed) >= 0 &&
+              Number(expTrimmed) <= 240);
+          return hasName && expValid;
+        }
+        case 14:
+          return Boolean(mA.codingComfort) && mA.codingComfort !== 'skip';
+        case 15:
+          return Boolean(mA.campusSetting) && mA.campusSetting !== 'skip';
+        case 16:
+          return Boolean(mA.preferredRegion) && mA.preferredRegion !== 'skip';
+        case 17:
+        default:
+          return (
+            typeof mA.nirfImportance === 'number' &&
+            Boolean(mA.campusAgePref) &&
+            mA.campusAgePref !== 'skip'
+          );
+      }
+    })();
+
     const goNext = () => {
-      if (q === 0 && !session.modeA.hasClass12Maths) return;
+      if (!isStepAnswered) return;
       if (isLast) {
         void finishQuiz();
       } else {
@@ -1009,14 +1088,10 @@ export function CollegeDeciderFlow({
 
     let questionTitle = '';
     let body: ReactNode = null;
-    let onSkip: (() => void) | null = goNext;
-    let onNone: (() => void) | null = null;
 
     switch (q) {
       case 0:
         questionTitle = 'A. Did you have Mathematics in Class 12?';
-        onSkip = null;
-        onNone = null;
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5">
@@ -1050,10 +1125,6 @@ export function CollegeDeciderFlow({
 
       case 1:
         questionTitle = 'B. What is your first subject priority?';
-        onNone = () => {
-          handleModeAUpdate('primarySubject', 'none');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -1090,10 +1161,6 @@ export function CollegeDeciderFlow({
       case 2:
         questionTitle =
           'C. Second subject priority (excluding first) & optional 1–5 ratings';
-        onNone = () => {
-          handleModeAUpdate('secondarySubjects', []);
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -1105,6 +1172,7 @@ export function CollegeDeciderFlow({
                     type="button"
                     onClick={() => {
                       setNoMathsAckByStep((prev) => ({ ...prev, 2: false }));
+                      setSecondaryNotSureSelected(false);
                       if (selected) {
                         handleModeAUpdate('secondarySubjects', []);
                       } else {
@@ -1121,9 +1189,12 @@ export function CollegeDeciderFlow({
                 type="button"
                 onClick={() => {
                   setNoMathsAckByStep((prev) => ({ ...prev, 2: false }));
+                  setSecondaryNotSureSelected(true);
                   handleModeAUpdate('secondarySubjects', []);
                 }}
-                className={chipClass(session.modeA.secondarySubjects.length === 0)}
+                className={chipClass(
+                  secondaryNotSureSelected && session.modeA.secondarySubjects.length === 0
+                )}
               >
                 Not sure
               </button>
@@ -1202,10 +1273,6 @@ export function CollegeDeciderFlow({
 
       case 3:
         questionTitle = 'D. What is your main career goal?';
-        onNone = () => {
-          handleModeAUpdate('careerGoal', 'exploring');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -1238,10 +1305,6 @@ export function CollegeDeciderFlow({
 
       case 4:
         questionTitle = 'Degree focus: Do you want 5-year BS-MS only, or stay open to B.Tech / BS Econ?';
-        onNone = () => {
-          handleModeAUpdate('degreeTrack', 'all');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
@@ -1281,10 +1344,6 @@ export function CollegeDeciderFlow({
             : []),
         ];
         const showF = ['dse', 'eecs', 'chem'].includes(session.modeA.btechBranch);
-        onNone = () => {
-          handleModeAUpdate('btechBranch', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
@@ -1306,7 +1365,7 @@ export function CollegeDeciderFlow({
             {showF && (
               <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2">
                 <span className="block text-xs sm:text-sm font-bold text-[#0F171E]">
-                  F. Since you chose a specific branch:
+                  F. Since you chose a specific branch: <span className="text-red-600">*</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -1344,10 +1403,6 @@ export function CollegeDeciderFlow({
             ? []
             : ([{ id: 'not_interested', label: 'Not interested' }] as const)),
         ];
-        onNone = () => {
-          handleModeAUpdate('economicsInterest', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
@@ -1373,10 +1428,6 @@ export function CollegeDeciderFlow({
 
       case 7:
         questionTitle = 'K. Data Science course preference (IISER Kolkata CDS)';
-        onNone = () => {
-          handleModeAUpdate('cdsPreference', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
@@ -1405,10 +1456,6 @@ export function CollegeDeciderFlow({
 
       case 8:
         questionTitle = 'G. How much do you want your first subject or branch? (1–5)';
-        onNone = () => {
-          handleModeAUpdate('firstPriorityStrength', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-5 gap-2 max-w-md">
@@ -1424,7 +1471,7 @@ export function CollegeDeciderFlow({
               ))}
             </div>
             <p className="text-xs text-zinc-500">
-              1 = low, 5 = absolute must (G = 5 blocks institute lock on DS/Engineering). Skipped counts as 3.
+              1 = low, 5 = absolute must (G = 5 blocks institute lock on DS/Engineering).
             </p>
           </div>
         );
@@ -1432,10 +1479,6 @@ export function CollegeDeciderFlow({
 
       case 9:
         questionTitle = 'H. How much does institute reputation matter to you? (1–5)';
-        onNone = () => {
-          handleModeAUpdate('instituteImportance', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-5 gap-2 max-w-md">
@@ -1451,7 +1494,7 @@ export function CollegeDeciderFlow({
               ))}
             </div>
             <p className="text-xs text-zinc-500">
-              On Data Science and Engineering tracks, H &gt; G (unless G = 5) locks Pune, Kolkata, Mohali &amp; Bhopal BS-MS on top. Skipped counts as 3.
+              On Data Science and Engineering tracks, H &gt; G (unless G = 5) locks Pune, Kolkata, Mohali &amp; Bhopal BS-MS on top.
             </p>
           </div>
         );
@@ -1459,10 +1502,6 @@ export function CollegeDeciderFlow({
 
       case 10:
         questionTitle = 'Home State / UT (for near-home FREEZE advisory)';
-        onNone = () => {
-          handleModeAUpdate('homeState', '');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <input
@@ -1497,10 +1536,6 @@ export function CollegeDeciderFlow({
 
       case 11:
         questionTitle = 'I. How much does studying near home matter to you? (1–5)';
-        onNone = () => {
-          handleModeAUpdate('nearHomeImportance', 'skip');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-5 gap-2 max-w-md">
@@ -1523,15 +1558,21 @@ export function CollegeDeciderFlow({
         break;
 
       case 12: {
-        questionTitle = 'L. Any college you definitely want first? (Optional, up to 2)';
+        questionTitle = 'L. Any college you definitely want first? (Pick up to 2, or No specific preference)';
         const pickedIds = session.modeA.explicitPicks ?? [];
-        onNone = () => {
-          handleModeAUpdate('explicitPicks', []);
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[240px] overflow-y-auto overscroll-contain pr-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setExplicitPicksNoneSelected(true);
+                  handleModeAUpdate('explicitPicks', []);
+                }}
+                className={`${chipClass(explicitPicksNoneSelected && pickedIds.length === 0)} sm:col-span-2`}
+              >
+                No specific preference (let my quiz answers decide)
+              </button>
               {DECIDER_PROGRAMS.map((prog) => {
                 const pickIdx = pickedIds.indexOf(prog.id);
                 const selected = pickIdx !== -1;
@@ -1541,6 +1582,7 @@ export function CollegeDeciderFlow({
                     key={prog.id}
                     type="button"
                     onClick={() => {
+                      setExplicitPicksNoneSelected(false);
                       if (selected) {
                         handleModeAUpdate(
                           'explicitPicks',
@@ -1577,13 +1619,12 @@ export function CollegeDeciderFlow({
         questionTitle = isAfterExam
           ? 'Your Name, Category & Exact Exam Marks / Rank (After Exam)'
           : 'Your Name & Expected Marks out of 240 (Before Exam)';
-        onNone = null;
         body = isAfterExam ? (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-zinc-700">
-                  Student Name (printed big on PDF)
+                  Student Name (printed big on PDF) <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -1597,7 +1638,7 @@ export function CollegeDeciderFlow({
 
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-zinc-700">
-                  Exact Marks Scored (0–240)
+                  Exact Marks Scored (0–240) <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="number"
@@ -1628,7 +1669,9 @@ export function CollegeDeciderFlow({
 
             <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-2.5 items-end">
               <div className="space-y-1">
-                <span className="block text-xs font-semibold text-zinc-700">Category</span>
+                <span className="block text-xs font-semibold text-zinc-700">
+                  Category <span className="text-red-600">*</span>
+                </span>
                 <div className="flex flex-wrap gap-1.5">
                   {(['General', 'OBC-NCL', 'SC', 'ST', 'EWS', 'PwD', 'KM'] as const).map((cat) => (
                     <button
@@ -1677,7 +1720,7 @@ export function CollegeDeciderFlow({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="block text-xs font-semibold text-zinc-700">
-                  Student Name (printed big on PDF report)
+                  Student Name (printed big on PDF report) <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -1721,10 +1764,6 @@ export function CollegeDeciderFlow({
 
       case 14:
         questionTitle = 'How do you feel about coding & programming?';
-        onNone = () => {
-          handleModeAUpdate('codingComfort', 'none');
-          goNext();
-        };
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -1755,10 +1794,6 @@ export function CollegeDeciderFlow({
 
       case 15:
         questionTitle = 'Campus vibe preference (context only; never changes order)';
-        onNone = () => {
-          handleModeAUpdate('campusSetting', 'none');
-          goNext();
-        };
         body = (
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
             {(
@@ -1784,10 +1819,6 @@ export function CollegeDeciderFlow({
 
       case 16:
         questionTitle = 'Preferred region & climate (context only; never changes order)';
-        onNone = () => {
-          handleModeAUpdate('preferredRegion', 'none');
-          goNext();
-        };
         body = (
           <div className="space-y-3">
             <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
@@ -1841,14 +1872,11 @@ export function CollegeDeciderFlow({
       case 17:
       default:
         questionTitle = 'NIRF / campus maturity context & optional notes';
-        onNone = () => {
-          void finishQuiz();
-        };
         body = (
           <div className="space-y-3">
             <div className="space-y-1.5">
               <span className="block text-xs font-semibold text-zinc-600">
-                How much do NIRF rankings matter? (context reminder only; never changes order)
+                How much do NIRF rankings matter? (context reminder only; never changes order) <span className="text-red-600">*</span>
               </span>
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
                 {[
@@ -1872,7 +1900,7 @@ export function CollegeDeciderFlow({
 
             <div className="space-y-1.5">
               <span className="block text-xs font-semibold text-zinc-600">
-                Campus maturity preference (context only)
+                Campus maturity preference (context only) <span className="text-red-600">*</span>
               </span>
               <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                 {(
@@ -1919,10 +1947,16 @@ export function CollegeDeciderFlow({
         <div className="shrink-0 space-y-2 sm:space-y-2.5">
           <div className="space-y-1 sm:space-y-1.5">
             <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-zinc-500">
-              <span>
-                {isAfterExam ? 'Mode B · After-Exam' : 'Mode A · Before-Exam'} · Question {q + 1} of{' '}
-                {totalSteps}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  {isAfterExam ? 'Mode B · After-Exam' : 'Mode A · Before-Exam'} · Question {q + 1} of{' '}
+                  {totalSteps}
+                </span>
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[10px] font-bold text-red-700">
+                  <span aria-hidden="true">*</span>
+                  <span>Required</span>
+                </span>
+              </div>
               <span className="tabular-nums">{progressPct}%</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
@@ -1934,7 +1968,7 @@ export function CollegeDeciderFlow({
           </div>
 
           <h2 className="font-display text-[17px] sm:text-[22px] font-bold text-[#0F171E] leading-snug">
-            {questionTitle}
+            {questionTitle} <span className="text-red-600" aria-hidden="true">*</span>
           </h2>
         </div>
 
@@ -1942,31 +1976,14 @@ export function CollegeDeciderFlow({
           {body}
         </div>
 
-        <div className="shrink-0 pt-2.5 sm:pt-3 border-t border-[#ECEEF1] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-2.5">
-          {(onNone || onSkip) && (
-            <div className="flex flex-wrap items-center gap-1.5 sm:order-2">
-              {onNone && (
-                <button
-                  type="button"
-                  onClick={onNone}
-                  className="px-3 sm:px-3.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs sm:text-sm font-semibold text-zinc-700 cursor-pointer"
-                >
-                  None of these
-                </button>
-              )}
-              {onSkip && (
-                <button
-                  type="button"
-                  onClick={onSkip}
-                  className="px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold text-zinc-500 hover:text-[#0F171E] cursor-pointer"
-                >
-                  Skip
-                </button>
-              )}
-            </div>
+        <div className="shrink-0 pt-2.5 sm:pt-3 border-t border-[#ECEEF1] flex flex-col gap-2">
+          {!isStepAnswered && (
+            <p className="text-[11px] sm:text-xs font-medium text-red-700">
+              This question is required — please select or fill an answer above to proceed.
+            </p>
           )}
 
-          <div className="flex items-center justify-between gap-2 w-full sm:w-auto sm:flex-1 sm:order-1">
+          <div className="flex items-center justify-between gap-2 w-full">
             <button
               type="button"
               onClick={() => {
@@ -1980,7 +1997,7 @@ export function CollegeDeciderFlow({
 
             <button
               type="button"
-              disabled={q === 0 && !session.modeA.hasClass12Maths}
+              disabled={!isStepAnswered}
               onClick={goNext}
               className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors"
             >
@@ -2170,6 +2187,8 @@ export function CollegeDeciderFlow({
                     <button
                       type="button"
                       onClick={() => {
+                        setSecondaryNotSureSelected(false);
+                        setExplicitPicksNoneSelected(false);
                         setSession((prev) => ({ ...prev, saveToCloudAgreed: true }));
                         setModeBStep(0);
                         setStage('mode_b_quiz');
@@ -2182,6 +2201,8 @@ export function CollegeDeciderFlow({
                     <button
                       type="button"
                       onClick={() => {
+                        setSecondaryNotSureSelected(false);
+                        setExplicitPicksNoneSelected(false);
                         setSession((prev) => ({ ...prev, saveToCloudAgreed: false }));
                         setModeBStep(0);
                         setStage('mode_b_quiz');

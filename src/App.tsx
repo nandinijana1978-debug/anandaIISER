@@ -65,19 +65,8 @@ const CollegeDeciderFlow = lazyWithRetry(() =>
 );
 
 function readPageFromHash(): PageId {
-  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
-  if (path === '/admin' || path.endsWith('/admin')) return 'admin';
-  if (path === '/my-account' || path.endsWith('/my-account')) return 'my-account';
-  if (path === '/notice-board' || path.endsWith('/notice-board')) return 'notice-board';
-  if (path === '/internship-hunt' || path.endsWith('/internship-hunt')) return 'internship-hunt';
-  if (path === '/counselling' || path.endsWith('/counselling')) return 'counselling';
-  if (path === '/institutes' || path.endsWith('/institutes')) return 'institutes';
-  if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
-  if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
-  if (path === '/rank-predictor' || path.endsWith('/rank-predictor')) return 'rank-predictor';
-  if (path === '/college-decider' || path.endsWith('/college-decider')) return 'college-decider';
-
   const hash = window.location.hash.replace('#', '').toLowerCase();
+  if (hash === 'home' || hash === 'top') return 'home';
   if (hash === 'admin') return 'admin';
   if (hash === 'my-account' || hash === 'account') return 'my-account';
   if (hash === 'notice-board' || hash === 'notices') return 'notice-board';
@@ -104,12 +93,38 @@ function readPageFromHash(): PageId {
   if (hash === 'college-decider' || hash === 'decider') {
     return 'college-decider';
   }
+
+  const isGitHubPages = window.location.hostname.endsWith('.github.io');
+  if (!isGitHubPages) {
+    const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+    if (path === '/admin' || path.endsWith('/admin')) return 'admin';
+    if (path === '/my-account' || path.endsWith('/my-account')) return 'my-account';
+    if (path === '/notice-board' || path.endsWith('/notice-board')) return 'notice-board';
+    if (path === '/internship-hunt' || path.endsWith('/internship-hunt')) return 'internship-hunt';
+    if (path === '/counselling' || path.endsWith('/counselling')) return 'counselling';
+    if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
+    if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
+    if (path === '/rank-predictor' || path.endsWith('/rank-predictor')) return 'rank-predictor';
+    if (path === '/college-decider' || path.endsWith('/college-decider')) return 'college-decider';
+  }
+
   return 'home';
 }
 
 export default function App() {
   const { user, authReady, hasActiveSubscription, refreshSubscriptions } = useFirebase();
-  const [activePage, setActivePage] = useState<PageId>(() => readPageFromHash());
+  const [activePage, setActivePage] = useState<PageId>(() => {
+    const initial = readPageFromHash();
+    if (initial === 'institutes') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#home`
+      );
+      return 'home';
+    }
+    return initial;
+  });
   const [videoFilter, setVideoFilter] = useState<PillarId>('all');
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [noticeCount, setNoticeCount] = useState(0);
