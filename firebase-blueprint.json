@@ -542,6 +542,26 @@
       },
       "required": ["tilesShape", "tile1", "tile2", "bottom", "updatedBy", "updatedAt"]
     }
+    "PeakCounsellingConfig": {
+      "title": "Peak Counselling Site Config",
+      "description": "Public-read configuration controlling the Peak Counselling view, IST scheduling, dynamic copy, tools placement, card priority, and floating enroll popup on the Counselling Help page.",
+      "type": "object",
+      "properties": {
+        "activeView": { "type": "string", "enum": ["default", "peak"] },
+        "schedule": { "type": "object" },
+        "announcementBar": { "type": "object" },
+        "hero": { "type": "object" },
+        "toolsBanner": { "type": "object" },
+        "heroRight": { "type": "object" },
+        "programDropdown": { "type": "object" },
+        "cardsPriority": { "type": "object" },
+        "examTabs": { "type": "array" },
+        "enrollPopup": { "type": "object" },
+        "publishedBy": { "type": "string" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activeView", "publishedBy", "publishedAt"]
+    }
   },
   "firestore": {
     "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles." },
@@ -556,7 +576,7 @@
     "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, snapshotQuickAccess, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, snapshotQuickAccess, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },

@@ -672,6 +672,22 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPeakCounsellingConfig(data) {
+      return data.keys().hasAll(['activeView', 'publishedBy', 'publishedAt'])
+        && data.activeView is string && data.activeView in ['default', 'peak']
+        && (!('schedule' in data) || data.schedule is map)
+        && (!('announcementBar' in data) || data.announcementBar is map)
+        && (!('hero' in data) || data.hero is map)
+        && (!('toolsBanner' in data) || data.toolsBanner is map)
+        && (!('heroRight' in data) || data.heroRight is map)
+        && (!('programDropdown' in data) || data.programDropdown is map)
+        && (!('cardsPriority' in data) || data.cardsPriority is map)
+        && (!('examTabs' in data) || data.examTabs is list)
+        && (!('enrollPopup' in data) || data.enrollPopup is map)
+        && data.publishedBy is string && data.publishedBy == request.auth.uid
+        && data.publishedAt is timestamp;
+    }
+
     function isValidCollegeDeciderConsent(data, userId) {
       return data.keys().hasAll(['userId', 'consentVersion', 'under18ParentAgreed', 'acceptedAt'])
         && data.keys().hasOnly(['userId', 'consentVersion', 'under18ParentAgreed', 'acceptedAt'])
@@ -1215,23 +1231,33 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'snapshotQuickAccess', 'collegeDeciderAccess', 'navbarConfig']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'snapshotQuickAccess', 'collegeDeciderAccess', 'navbarConfig', 'peakCounselling']
+        || (configId == 'peakCounsellingDraft' && isAdmin())
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
-        && isValidTimestamp(incoming().updatedAt)
         && (
-          (configId == 'nsicgp' && isValidNsicgpSiteConfig(incoming()))
-          || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
-          || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
-          || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
-          || (configId == 'snapshotQuickAccess' && isValidSnapshotQuickAccessConfig(incoming()))
-          || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
-          || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
-          || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
-          || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
+          (configId == 'peakCounsellingDraft')
+          || (
+            (
+              (configId == 'peakCounselling' && isValidPeakCounsellingConfig(incoming()))
+              || (configId == 'nsicgp' && isValidNsicgpSiteConfig(incoming()))
+              || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
+              || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
+              || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
+              || (configId == 'snapshotQuickAccess' && isValidSnapshotQuickAccessConfig(incoming()))
+              || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
+              || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
+              || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
+              || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
+            )
+            && (
+              ('updatedAt' in incoming() && isValidTimestamp(incoming().updatedAt))
+              || ('publishedAt' in incoming() && isValidTimestamp(incoming().publishedAt))
+            )
+          )
         );
       allow delete: if false;
     }

@@ -29,6 +29,7 @@ import {
   Trash2,
   Users,
   X,
+  Zap,
 } from 'lucide-react';
 import { PAYMENT_CONFIG } from '../config/paymentConfig';
 import { PageId } from '../data/iatxPortalData';
@@ -96,6 +97,12 @@ import {
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
 } from '../services/heroButtonsTheme';
+import {
+  DEFAULT_PEAK_COUNSELLING_CONFIG,
+  loadPeakCounsellingDraft,
+  type PeakCounsellingConfig,
+} from '../services/peakCounselling';
+import { AdminPeakCounsellingSection } from './AdminPeakCounsellingSection';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 import { RedCountBadge } from './RedCountBadge';
@@ -154,6 +161,7 @@ type AdminTab =
   | 'ads'
   | 'card-design'
   | 'hero-buttons'
+  | 'peak-counselling'
   | 'claims'
   | 'subscriptions'
   | 'resources'
@@ -204,6 +212,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     useState<SnapshotQuickAccessConfig>(DEFAULT_SNAPSHOT_QUICK_ACCESS);
   const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
+  const [peakCounsellingConfig, setPeakCounsellingConfig] =
+    useState<PeakCounsellingConfig>(DEFAULT_PEAK_COUNSELLING_CONFIG);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [counsellingRequests, setCounsellingRequests] = useState<CounsellingRequestRecord[]>([]);
   const [archiveFailures, setArchiveFailures] = useState<ArchiveFailureRecord[]>([]);
@@ -338,6 +348,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         cardThemeConfig,
         quickAccessConfig,
         heroThemeConfig,
+        peakConfig,
         reqRows,
         failureRows,
         usageRows,
@@ -349,6 +360,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
         loadSnapshotQuickAccessConfig().catch(() => DEFAULT_SNAPSHOT_QUICK_ACCESS),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
+        loadPeakCounsellingDraft().catch(() => DEFAULT_PEAK_COUNSELLING_CONFIG),
         adminListCounsellingRequests(300).catch(() => []),
         adminLoadArchiveFailures().catch(() => []),
         adminLoadDeciderUsage().catch(() => []),
@@ -368,6 +380,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setSnapshotThemeConfig(cardThemeConfig);
       setSnapshotQuickAccessConfig(quickAccessConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
+      setPeakCounsellingConfig(peakConfig);
       setCounsellingRequests(reqRows);
       setArchiveFailures(failureRows);
       setDeciderUsage(usageRows);
@@ -651,6 +664,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     { id: 'ads', group: 'design', label: 'Advertisement', shortLabel: 'Ads', icon: Megaphone },
     { id: 'card-design', group: 'design', label: 'Card Design', shortLabel: 'Card Design', icon: Gift },
     { id: 'hero-buttons', group: 'design', label: 'Hero Buttons', shortLabel: 'Hero', icon: LayoutGrid },
+    { id: 'peak-counselling', group: 'counselling', label: 'Peak Counselling Control', shortLabel: 'Peak Mode', icon: Zap },
   ];
 
   const activeMobileItem =
@@ -1149,6 +1163,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       ? 'Glow Pills'
                       : 'Classic'
                 })`,
+              },
+              {
+                id: 'peak-counselling',
+                label: `Peak Counselling (${peakCounsellingConfig.activeView === 'peak' ? 'Live' : 'Default'})`,
               },
               { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
               { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
@@ -2215,6 +2233,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             adminUid={user.uid}
             initialConfig={heroButtonsThemeConfig}
             onConfigSaved={(saved) => setHeroButtonsThemeConfig(saved)}
+            onNotify={notify}
+          />
+        )}
+        {/* PEAK COUNSELLING DYNAMIC CONTROLS */}
+        {tab === 'peak-counselling' && (
+          <AdminPeakCounsellingSection
+            adminUid={user.uid}
+            initialConfig={peakCounsellingConfig}
+            onConfigSaved={(saved) => setPeakCounsellingConfig(saved)}
             onNotify={notify}
           />
         )}

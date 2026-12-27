@@ -19,6 +19,7 @@ import {
   Mail,
   Maximize2,
   PhoneCall,
+  Sparkles,
   Target,
   X,
 } from 'lucide-react';
@@ -43,6 +44,16 @@ import { NsicgpTermsAccordion } from './NsicgpTermsAccordion';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { YouTubeLogo } from './YouTubeIcons';
 import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
+import {
+  type PeakCounsellingConfig,
+  DEFAULT_PEAK_COUNSELLING_CONFIG,
+  loadPeakCounsellingConfig,
+  isPeakViewActive,
+  isAnnouncementBarActive,
+  resolveNestEoiStatus,
+  resolvePlaceholders,
+} from '../services/peakCounselling';
+import { PeakEnrollModal } from './PeakEnrollModal';
 
 interface CounsellingHelpPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -273,26 +284,63 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
   const [mentorImgError, setMentorImgError] = useState(false);
   const [showAllMobileGuides, setShowAllMobileGuides] = useState(false);
   const [programDetailsOpen, setProgramDetailsOpen] = useState(false);
-  const { priceLabel } = useNsicgpConfig();
+  const [peakConfig, setPeakConfig] = useState<PeakCounsellingConfig>(DEFAULT_PEAK_COUNSELLING_CONFIG);
+  const [enrollModalOpen, setEnrollModalOpen] = useState(false);
+  const [importantDatesModalOpen, setImportantDatesModalOpen] = useState(false);
+  const { config: nsicgpConfig, priceLabel } = useNsicgpConfig();
+
+  const isPeak = isPeakViewActive(peakConfig);
+  const showAnnouncement = isAnnouncementBarActive(peakConfig);
+
+  useEffect(() => {
+    loadPeakCounsellingConfig()
+      .then((cfg) => {
+        setPeakConfig(cfg);
+        if (isPeakViewActive(cfg)) {
+          setProgramDetailsOpen(cfg.programDropdown?.defaultOpen ?? false);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const activeTab = EXAM_UPDATE_TABS[activeTabIndex];
 
+  const handleRouteSubscription = () => {
+    if (isPeak || peakConfig.enrollPopup.enabledInDefault) {
+      setEnrollModalOpen(true);
+    } else {
+      onNavigatePage('subscription');
+    }
+  };
+
   useEffect(() => {
-    if (!selectedGuide && !selectedProof && !season2ModalOpen) return;
+    if (!selectedGuide && !selectedProof && !season2ModalOpen && !enrollModalOpen && !importantDatesModalOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setSelectedGuide(null);
         setSelectedProof(null);
         setSeason2ModalOpen(false);
+        setEnrollModalOpen(false);
+        setImportantDatesModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedGuide, selectedProof, season2ModalOpen]);
+  }, [selectedGuide, selectedProof, season2ModalOpen, enrollModalOpen, importantDatesModalOpen]);
 
   const handleCardClick = (resource: CounsellingResource) => {
+    if (isPeak || peakConfig.enrollPopup.enabledInDefault) {
+      if (resource.actionType === 'subscription' || resource.id === 'paid-support') {
+        setEnrollModalOpen(true);
+        return;
+      }
+    }
     if (resource.actionType === 'subscription') {
-      onNavigatePage('subscription');
+      handleRouteSubscription();
+      return;
+    }
+    if (resource.id === 'important-dates' && isPeak && peakConfig.cardsPriority.importantDates?.rounds?.length) {
+      setImportantDatesModalOpen(true);
       return;
     }
     if (resource.actionType === 'modal') {
@@ -310,8 +358,44 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
   return (
     <div className="min-h-screen bg-[#09090B]">
+      {/* Optional Urgent Announcement Bar in Peak Mode */}
+      {showAnnouncement && (
+        <aside
+          aria-label="Urgent counselling announcement"
+          className={`w-full py-2.5 px-4 text-center text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+            peakConfig.announcementBar.colorScheme === 'amber'
+              ? 'bg-amber-500/20 text-amber-200 border-b border-amber-400/30'
+              : peakConfig.announcementBar.colorScheme === 'crimson'
+                ? 'bg-red-500/20 text-red-200 border-b border-red-400/30'
+                : peakConfig.announcementBar.colorScheme === 'blue'
+                  ? 'bg-blue-500/20 text-blue-200 border-b border-blue-400/30'
+                  : 'bg-emerald-500/20 text-emerald-200 border-b border-emerald-400/30'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+          <span>{peakConfig.announcementBar.text}</span>
+          {peakConfig.announcementBar.linkUrl && (
+            <a
+              href={peakConfig.announcementBar.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 ml-1 hover:text-white inline-flex items-center gap-0.5"
+            >
+              <span>Details</span>
+              <ArrowUpRight className="w-3 h-3" />
+            </a>
+          )}
+        </aside>
+      )}
+
       {/* Hero: Clean Editorial Product Pitch + Pure CSS/SVG ₹139 Price Artwork Card */}
-      <section className="bg-obsidian-grid border-b border-white/[0.06]">
+      <section className={`bg-obsidian-grid border-b border-white/[0.06] ${isPeak ? 'relative' : ''}`}>
+        {isPeak && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-500/[0.08] via-transparent to-transparent"
+          />
+        )}
         <div className={`${THEME_CLASSES.container} pt-5 pb-8 sm:pt-8 sm:pb-12 lg:pt-[38px] lg:pb-14`}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 items-center lg:items-start">
             {/* Left: Clear Product Explanation & Action Buttons */}
@@ -329,62 +413,177 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
               <div className="space-y-6">
                 <div className="space-y-4">
+                  {isPeak && (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 text-xs font-bold shadow-sm">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>Live Counselling Season Active</span>
+                    </div>
+                  )}
+
                   <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white leading-[1.06] [text-wrap:balance]">
-                    NSICGP Counselling Help Program
+                    {isPeak ? (peakConfig.hero.headline || 'NSICGP Counselling Help Program') : 'NSICGP Counselling Help Program'}
                   </h1>
                   <p className="text-[15.5px] sm:text-[17px] text-zinc-300 leading-relaxed max-w-[54ch]">
-                    Free IAT &amp; NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027.
+                    {isPeak
+                      ? resolvePlaceholders(peakConfig.hero.subtitle, nsicgpConfig)
+                      : `Free IAT & NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at ${priceLabel}. Counselling begins 7 June 2027.`}
                   </p>
                 </div>
 
-              <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm text-zinc-400">
-                <span>
-                  <strong className="font-display text-2xl font-bold tabular-nums mr-1.5">
-                    <AnimatedPriceCounter
-                      duration={1250}
-                      sessionKey="nsicgp_hero_price_139"
-                    />
-                  </strong>
-                  paid guide (one-time)
-                </span>
-                <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
-                <span>Season 2 advance booking is open at {priceLabel}</span>
-                <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
-                <span>Counselling begins 7 June 2027</span>
-              </div>
+                {isPeak ? (
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm text-zinc-400">
+                    <span>
+                      <strong className="font-display text-2xl font-bold tabular-nums mr-1.5 text-white">
+                        <AnimatedPriceCounter
+                          duration={1250}
+                          sessionKey="nsicgp_hero_price_139"
+                        />
+                      </strong>
+                      {resolvePlaceholders(peakConfig.hero.priceTimingStrip.priceLabelText || '{price} paid guide (one-time)', nsicgpConfig)}
+                    </span>
+                    <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
+                    <span>{resolvePlaceholders(peakConfig.hero.priceTimingStrip.badge1, nsicgpConfig)}</span>
+                    <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
+                    <span>{resolvePlaceholders(peakConfig.hero.priceTimingStrip.badge2, nsicgpConfig)}</span>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm text-zinc-400">
+                    <span>
+                      <strong className="font-display text-2xl font-bold tabular-nums mr-1.5">
+                        <AnimatedPriceCounter
+                          duration={1250}
+                          sessionKey="nsicgp_hero_price_139"
+                        />
+                      </strong>
+                      paid guide (one-time)
+                    </span>
+                    <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
+                    <span>Season 2 advance booking is open at {priceLabel}</span>
+                    <span aria-hidden="true" className="hidden sm:inline text-zinc-700">·</span>
+                    <span>Counselling begins 7 June 2027</span>
+                  </div>
+                )}
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    document
-                      .getElementById('counselling-cards')
-                      ?.scrollIntoView({ behavior: 'smooth' })
-                  }
-                  className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px] cursor-pointer group border-emerald-400/35"
-                >
-                  <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Free Guides &amp; Checklists</span>
-                </button>
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
+                  {isPeak ? (
+                    peakConfig.hero.buttons
+                      .filter((btn) => btn.visible)
+                      .sort((a, b) => a.order - b.order)
+                      .map((btn) => {
+                        const isPrimaryGreen = btn.style === 'primary-green';
+                        const isMutedOutline = btn.style === 'muted-outline';
+                        const isCompactSubtle = btn.style === 'compact-subtle';
+                        const isAmberGlass = btn.style === 'amber-glass';
+                        const isCyanGlass = btn.style === 'cyan-glass';
+                        const isShimmerEmerald = btn.style === 'shimmer-emerald';
+                        const isShimmerWhite = btn.style === 'shimmer-white';
 
-                <button
-                  type="button"
-                  onClick={() => setSeason2ModalOpen(true)}
-                  className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px] cursor-pointer group"
-                >
-                  <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Season 2 Booking</span>
-                </button>
+                        const btnCls = isPrimaryGreen
+                          ? 'bg-emerald-400 hover:bg-emerald-300 text-zinc-950 font-display font-black px-7 py-3.5 rounded-full shadow-[0_0_24px_rgba(52,211,153,0.45)] hover:shadow-[0_0_32px_rgba(52,211,153,0.65)] min-h-[50px] transition-all'
+                          : isMutedOutline
+                            ? 'border border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 opacity-75 hover:opacity-100 px-5 py-3 rounded-xl text-[14px] font-semibold min-h-[50px] transition-all'
+                            : isCompactSubtle
+                              ? 'border border-white/10 bg-black/40 hover:bg-white/5 text-zinc-400 hover:text-white px-3.5 py-2 rounded-lg text-xs font-medium transition-all'
+                              : isAmberGlass
+                                ? 'border border-amber-400/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 px-5 py-3 rounded-xl text-[14px] font-semibold min-h-[50px] transition-all'
+                                : isCyanGlass
+                                  ? 'border border-cyan-400/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-200 px-5 py-3 rounded-xl text-[14px] font-semibold min-h-[50px] transition-all'
+                                  : isShimmerEmerald
+                                    ? 'btn-shimmer-action border-emerald-400/35 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px]'
+                                    : isShimmerWhite
+                                      ? 'btn-shimmer-action px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px]'
+                                      : 'border border-white/20 bg-white/5 hover:bg-white/10 text-white px-5 py-3 rounded-xl text-[14px] font-semibold min-h-[50px]';
 
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('subscription')}
-                  className="btn-quick-green-pill inline-flex items-center justify-center gap-2 px-6 py-3.5 text-[14.5px] font-semibold min-h-[50px] cursor-pointer group"
-                >
-                  <span>Free vs. Paid Guide</span>
-                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                </button>
-              </div>
+                        const handleClick = () => {
+                          switch (btn.action) {
+                            case 'enroll_popup':
+                              setEnrollModalOpen(true);
+                              break;
+                            case 'scroll_cards':
+                              document
+                                .getElementById('counselling-cards')
+                                ?.scrollIntoView({ behavior: 'smooth' });
+                              break;
+                            case 'subscription':
+                              handleRouteSubscription();
+                              break;
+                            case 'booking_modal':
+                              setSeason2ModalOpen(true);
+                              break;
+                            case 'external':
+                              if (btn.externalUrl) window.open(btn.externalUrl, '_blank');
+                              break;
+                            default:
+                              break;
+                          }
+                        };
+
+                        return (
+                          <button
+                            key={btn.id}
+                            type="button"
+                            onClick={handleClick}
+                            className={`${btnCls} inline-flex items-center justify-center gap-2 cursor-pointer group whitespace-nowrap active:scale-95`}
+                          >
+                            {btn.action === 'enroll_popup' ? (
+                              <Sparkles
+                                className={`w-4 h-4 shrink-0 ${isPrimaryGreen ? 'text-zinc-950' : 'text-emerald-400'}`}
+                                aria-hidden="true"
+                              />
+                            ) : btn.action === 'scroll_cards' ? (
+                              <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            ) : (
+                              <Bell className={`${isCompactSubtle ? 'w-3.5 h-3.5' : 'w-4 h-4'} shrink-0`} aria-hidden="true" />
+                            )}
+                            <span>{resolvePlaceholders(btn.label, nsicgpConfig)}</span>
+                            {isPrimaryGreen && (
+                              <ArrowRight className="w-4 h-4 shrink-0 text-zinc-950 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        );
+                      })
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          document
+                            .getElementById('counselling-cards')
+                            ?.scrollIntoView({ behavior: 'smooth' })
+                        }
+                        className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px] cursor-pointer group border-emerald-400/35"
+                      >
+                        <ClipboardList className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Free Guides &amp; Checklists</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSeason2ModalOpen(true)}
+                        className="btn-shimmer-action inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-[14.5px] font-semibold min-h-[50px] cursor-pointer group"
+                      >
+                        <Bell className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Season 2 Booking</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleRouteSubscription}
+                        className="btn-quick-green-pill inline-flex items-center justify-center gap-2 px-6 py-3.5 text-[14.5px] font-semibold min-h-[50px] cursor-pointer group"
+                      >
+                        <span>Free vs. Paid Guide</span>
+                        <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                      </button>
+                    </>
+                  )}
+                </div>
+
+                {/* Peak Elevated Tools Banner placed prominently below hero actions */}
+                {isPeak && peakConfig.toolsBanner.position === 'hero' && peakConfig.toolsBanner.visible && (
+                  <div className="pt-2">
+                    <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -407,15 +606,25 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
                 <button
                   type="button"
-                  onClick={() => setSeason2ModalOpen(true)}
+                  onClick={() => {
+                    if (isPeak) {
+                      setEnrollModalOpen(true);
+                    } else {
+                      setSeason2ModalOpen(true);
+                    }
+                  }}
                   className="rounded-xl bg-[#141418] hover:bg-[#1a1a20] border border-white/[0.14] hover:border-white/[0.28] px-4 py-3 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer group"
                 >
                   <div>
                     <p className="font-display text-sm font-semibold text-white">
-                      Season 2 · 2027
+                      {isPeak
+                        ? (peakConfig.heroRight.statusCardRight.heading || 'Counselling Live Now')
+                        : 'Season 2 · 2027'}
                     </p>
                     <p className="text-xs text-zinc-400 mt-0.5">
-                      Advance booking open · 7 June
+                      {isPeak
+                        ? (peakConfig.heroRight.statusCardRight.subtext || 'Join Active Batch · Immediate Access')
+                        : 'Advance booking open · 7 June'}
                     </p>
                   </div>
                   <ArrowUpRight className="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
@@ -758,7 +967,9 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
       {/* Preserved 9 Counselling Resource Cards (Dark Smoked Glassmorphic + 2 Blue Hot Cards) */}
       <section id="counselling-cards" className="bg-obsidian-grid scroll-mt-24">
         <div className={`${THEME_CLASSES.container} py-12 sm:py-16 space-y-8`}>
-          <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
+          {(!isPeak || peakConfig.toolsBanner.position !== 'hero') && (
+            <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
+          )}
 
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
             <div>
@@ -773,10 +984,15 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-            {COUNSELLING_RESOURCES.map((item, idx) => {
+            {COUNSELLING_RESOURCES.slice().sort((a, b) => {
+              if (!isPeak || !peakConfig.cardsPriority.order?.length) return 0;
+              const aIdx = peakConfig.cardsPriority.order.indexOf(a.id);
+              const bIdx = peakConfig.cardsPriority.order.indexOf(b.id);
+              return (aIdx === -1 ? 99 : aIdx) - (bIdx === -1 ? 99 : bIdx);
+            }).map((item, idx) => {
               const isBlueHotCard = HOT_CARD_IDS.has(item.id);
               const hiddenOnMobile = !showAllMobileGuides && !isBlueHotCard && idx > 2;
-              const meta = CARD_META_MAP[item.id] ?? {
+              const rawMeta = CARD_META_MAP[item.id] ?? {
                 kicker: 'Resource',
                 meta: item.status,
                 chips: ['IAT', 'NEST'] as [string, string],
@@ -784,6 +1000,27 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 highlightSub: 'Checklist guide',
                 ctaLabel: 'Open Guide',
                 saveLabel: 'Save',
+              };
+
+              const nestStatus = item.id === 'nest-eoi' ? resolveNestEoiStatus(peakConfig.cardsPriority.nestEoiWindow) : null;
+
+              const meta = {
+                ...rawMeta,
+                kicker: isPeak && item.id === 'paid-support'
+                  ? (peakConfig.cardsPriority.cardOverrides['paid-support']?.kicker || 'Live Program · Active Now')
+                  : rawMeta.kicker,
+                meta: isPeak && nestStatus
+                  ? nestStatus.label
+                  : rawMeta.meta,
+                highlight: isPeak && item.id === 'paid-support'
+                  ? priceLabel
+                  : rawMeta.highlight.replace(/₹139/g, priceLabel),
+                highlightSub: isPeak && item.id === 'paid-support'
+                  ? (peakConfig.cardsPriority.cardOverrides['paid-support']?.highlightSub || 'Counselling live · Immediate onboarding')
+                  : rawMeta.highlightSub,
+                ctaLabel: isPeak && item.id === 'paid-support'
+                  ? (peakConfig.cardsPriority.cardOverrides['paid-support']?.ctaLabel || 'Enroll Now')
+                  : rawMeta.ctaLabel,
               };
 
               const cardClass = isBlueHotCard
@@ -1281,12 +1518,87 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 type="button"
                 onClick={() => {
                   setSelectedProof(null);
-                  setSeason2ModalOpen(true);
+                  if (isPeak) {
+                    setEnrollModalOpen(true);
+                  } else {
+                    setSeason2ModalOpen(true);
+                  }
                 }}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-white text-[#09090B] text-xs font-semibold hover:bg-zinc-200 transition-colors cursor-pointer shrink-0"
               >
-                <span>Season 2 Booking</span>
+                <span>{isPeak ? `Enroll in NSICGP (${priceLabel})` : 'Season 2 Booking'}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Perk-Card Peak Enroll Modal */}
+      <PeakEnrollModal
+        isOpen={enrollModalOpen}
+        onClose={() => setEnrollModalOpen(false)}
+        onNavigatePage={onNavigatePage}
+        config={peakConfig}
+        resolvedPrice={priceLabel}
+      />
+
+      {/* Important Dates Schedule Modal */}
+      {importantDatesModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setImportantDatesModalOpen(false)}
+        >
+          <div
+            className="rounded-2xl bg-[#121217] border border-white/20 max-w-lg w-full p-6 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <h3 className="font-display text-xl font-bold text-white flex items-center gap-2">
+                <Calendar className="w-5 h-5 text-emerald-400" />
+                <span>IISER Counselling Rounds Schedule</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setImportantDatesModalOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto">
+              {peakConfig.cardsPriority.importantDates?.rounds?.map((rnd) => (
+                <div key={rnd.id} className="p-3.5 rounded-xl bg-black/50 border border-white/10 space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-white">{rnd.name}</span>
+                  </div>
+                  <p className="text-xs text-zinc-300">{rnd.note}</p>
+                  <p className="text-[11px] font-mono text-zinc-500 pt-1">
+                    Window: {rnd.startIsoIst ? rnd.startIsoIst.slice(0, 10) : ''} to {rnd.endIsoIst ? rnd.endIsoIst.slice(0, 10) : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between pt-2 border-t border-white/10">
+              <a
+                href="https://www.iiseradmission.in"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-zinc-300 hover:text-white"
+              >
+                <span>Official Portal</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
+              <button
+                type="button"
+                onClick={() => setImportantDatesModalOpen(false)}
+                className="px-4 py-2 rounded-lg bg-white text-zinc-950 text-xs font-bold cursor-pointer"
+              >
+                Close
               </button>
             </div>
           </div>
