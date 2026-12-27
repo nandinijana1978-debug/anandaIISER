@@ -5,6 +5,8 @@ import {
   BookOpen,
   Briefcase,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Copy,
   CreditCard,
@@ -151,6 +153,16 @@ type AdminTab =
   | 'resources'
   | 'inbox';
 
+type MobileNavGroupId = 'core' | 'counselling' | 'billing' | 'content' | 'design';
+
+const MOBILE_NAV_GROUPS: { id: MobileNavGroupId; label: string; shortLabel: string }[] = [
+  { id: 'core', label: 'Core & Users', shortLabel: 'Core' },
+  { id: 'counselling', label: 'Counselling', shortLabel: 'Counselling' },
+  { id: 'billing', label: 'Claims & Subs', shortLabel: 'Billing' },
+  { id: 'content', label: 'Portal Content', shortLabel: 'Content' },
+  { id: 'design', label: 'Site & Design', shortLabel: 'Design' },
+];
+
 interface AdminDashboardPageProps {
   onNavigatePage: (page: PageId) => void;
 }
@@ -160,6 +172,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const { config: nsicgpConfig, applyLocalConfig } = useNsicgpConfig();
 
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileNavGroupFilter, setMobileNavGroupFilter] = useState<'all' | MobileNavGroupId>('all');
   const [loading, setLoading] = useState(false);
   const [accessState, setAccessState] = useState<'checking' | 'granted' | 'denied'>('checking');
   const [copiedUid, setCopiedUid] = useState(false);
@@ -453,6 +467,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const handleSelectTab = useCallback(
     (nextTab: AdminTab) => {
       setTab(nextTab);
+      setMobileNavOpen(false);
       if (!user) return;
       if (nextTab === 'counselling-requests') {
         markChannelEventsSeen(
@@ -491,6 +506,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     [user, counsellingRequests, claims, enquiries, feedback, users, archiveFailures, deciderUsage]
   );
 
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileNavOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen]);
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     if (!q) return users;
@@ -516,6 +540,128 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       totalEnquiries: enquiries.length,
     };
   }, [users, subs, claims, enquiries]);
+
+  const mobileNavItems: {
+    id: AdminTab;
+    group: MobileNavGroupId;
+    label: string;
+    shortLabel: string;
+    count?: number;
+    icon: typeof Users;
+  }[] = [
+    { id: 'overview', group: 'core', label: 'Overview', shortLabel: 'Overview', icon: LayoutGrid },
+    { id: 'users', group: 'core', label: 'Users', shortLabel: 'Users', count: users.length, icon: Users },
+    {
+      id: 'inbox',
+      group: 'core',
+      label: 'Enquiries & Logs',
+      shortLabel: 'Inbox',
+      count: enquiries.length + feedback.length,
+      icon: Inbox,
+    },
+    {
+      id: 'counselling-requests',
+      group: 'counselling',
+      label: 'Counselling Requests',
+      shortLabel: 'Requests',
+      count: pendingRequestsCount,
+      icon: Inbox,
+    },
+    {
+      id: 'college-decider',
+      group: 'counselling',
+      label: 'College Decider',
+      shortLabel: 'Decider',
+      icon: ShieldCheck,
+    },
+    {
+      id: 'counselling-archive',
+      group: 'counselling',
+      label: 'Counselling Archive',
+      shortLabel: 'Archive',
+      icon: FileText,
+    },
+    {
+      id: 'claims',
+      group: 'billing',
+      label: 'Payment Claims',
+      shortLabel: 'Claims',
+      count: metrics.pendingClaims,
+      icon: CreditCard,
+    },
+    {
+      id: 'subscriptions',
+      group: 'billing',
+      label: 'Subscriptions',
+      shortLabel: 'Subs',
+      count: subs.length,
+      icon: Sparkles,
+    },
+    {
+      id: 'resource-cards',
+      group: 'content',
+      label: 'Resource Cards',
+      shortLabel: 'Cards',
+      icon: FolderKanban,
+    },
+    {
+      id: 'resources',
+      group: 'content',
+      label: 'Resources & Ann.',
+      shortLabel: 'Resources',
+      count: resources.length,
+      icon: BookOpen,
+    },
+    {
+      id: 'notices',
+      group: 'content',
+      label: 'Notice Board',
+      shortLabel: 'Notices',
+      count: notices.length,
+      icon: Bell,
+    },
+    {
+      id: 'internships',
+      group: 'content',
+      label: 'Internship Hunt',
+      shortLabel: 'Internships',
+      count: internships.length,
+      icon: Briefcase,
+    },
+    {
+      id: 'logos',
+      group: 'content',
+      label: 'Logo Inventory',
+      shortLabel: 'Logos',
+      count: orgLogos.length,
+      icon: ImageIcon,
+    },
+    { id: 'navbar', group: 'design', label: 'Navbar Settings', shortLabel: 'Navbar', icon: Compass },
+    { id: 'ads', group: 'design', label: 'Advertisement', shortLabel: 'Ads', icon: Megaphone },
+    { id: 'card-design', group: 'design', label: 'Card Design', shortLabel: 'Card Design', icon: Gift },
+    { id: 'hero-buttons', group: 'design', label: 'Hero Buttons', shortLabel: 'Hero', icon: LayoutGrid },
+  ];
+
+  const activeMobileItem =
+    mobileNavItems.find((item) => item.id === tab) ?? mobileNavItems[0];
+  const activeMobileGroup =
+    MOBILE_NAV_GROUPS.find((g) => g.id === activeMobileItem.group) ?? MOBILE_NAV_GROUPS[0];
+  const activeGroupSiblings = mobileNavItems.filter(
+    (item) => item.group === activeMobileItem.group
+  );
+  const unreadByGroup = MOBILE_NAV_GROUPS.reduce(
+    (acc, grp) => {
+      acc[grp.id] = mobileNavItems
+        .filter((item) => item.group === grp.id)
+        .reduce((sum, item) => sum + (unreadByTab[item.id] ?? 0), 0);
+      return acc;
+    },
+    {} as Record<MobileNavGroupId, number>
+  );
+  const otherTabsUnreadTotal = mobileNavItems.reduce(
+    (sum, item) => (item.id === tab ? sum : sum + (unreadByTab[item.id] ?? 0)),
+    0
+  );
 
   const handleCopyUid = async () => {
     if (!user) return;
@@ -768,63 +914,200 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
           </div>
         )}
 
-        {/* Dedicated Mobile Sub-Navigation Bar (sticky horizontal pills, mobile-only) */}
+        {/* Dedicated Mobile Sub-Navigation System (grouped two-tier switcher, zero horizontal scrolling) */}
+        {mobileNavOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileNavOpen(false)}
+            className="md:hidden fixed inset-0 z-20 bg-black/60 backdrop-blur-[2px]"
+          />
+        )}
         <nav
           aria-label="Admin sections mobile navigation"
-          className="md:hidden sticky top-0 z-30 -mx-5 px-5 py-3 bg-[#09090B]/95 backdrop-blur-xl border-y border-white/[0.09]"
+          className="md:hidden sticky top-0 z-30 -mx-5 px-4 py-2.5 bg-[#09090B]/95 backdrop-blur-xl border-y border-white/[0.1] space-y-2.5"
         >
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x py-1 pr-2">
-            {(
-              [
-                { id: 'overview', label: 'Overview', icon: LayoutGrid },
-                { id: 'users', label: `Users`, count: users.length, icon: Users },
-                { id: 'resource-cards', label: 'Resource Cards', icon: FolderKanban },
-                { id: 'college-decider', label: 'College Decider', icon: ShieldCheck },
-                { id: 'counselling-requests', label: 'Requests', count: pendingRequestsCount, icon: Inbox },
-                { id: 'counselling-archive', label: 'Counselling Archive', icon: FileText },
-                { id: 'navbar', label: 'Navbar', icon: Compass },
-                { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
-                { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
-                { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
-                { id: 'ads', label: 'Ads', icon: Megaphone },
-                { id: 'card-design', label: 'Card Design', icon: Gift },
-                { id: 'hero-buttons', label: 'Hero Buttons', icon: LayoutGrid },
-                { id: 'claims', label: `Claims`, count: metrics.pendingClaims, icon: CreditCard },
-                { id: 'subscriptions', label: `Subs`, count: subs.length, icon: Sparkles },
-                { id: 'resources', label: `Resources`, count: resources.length, icon: BookOpen },
-                { id: 'inbox', label: `Inbox`, count: enquiries.length + feedback.length, icon: Inbox },
-              ] as { id: AdminTab; label: string; count?: number; icon: typeof Users }[]
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              const unread = unreadByTab[item.id] ?? 0;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleSelectTab(item.id)}
-                  className={`relative snap-start inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11.5px] font-semibold whitespace-nowrap shrink-0 min-h-[38px] border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-white/[0.05] text-zinc-300 border-white/[0.1] active:bg-white/[0.12]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{item.label}</span>
-                  {typeof item.count === 'number' && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono leading-none tabular-nums ${
-                        active ? 'bg-zinc-900 text-white' : 'bg-black/40 text-zinc-300'
-                      }`}
-                    >
-                      {item.count}
+          {/* Tier 1: Active Section Header + All-17 Directory Trigger */}
+          <div className="flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="admin-mobile-subnav-drawer"
+              className="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-xl bg-white/[0.04] border border-white/[0.1] px-3 py-2 min-h-[46px] active:bg-white/[0.09] transition-colors cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center shrink-0">
+                <activeMobileItem.icon className="w-4 h-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400 leading-none">
+                  {activeMobileGroup.label}
+                </span>
+                <span className="flex items-center gap-1.5 text-[13px] font-bold text-white leading-tight mt-0.5 truncate">
+                  <span className="truncate">{activeMobileItem.label}</span>
+                  {typeof activeMobileItem.count === 'number' && (
+                    <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
+                      ({activeMobileItem.count})
                     </span>
                   )}
-                  <RedCountBadge count={unread} ring="dark" />
-                </button>
-              );
-            })}
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="admin-mobile-subnav-drawer"
+              className={`relative shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[46px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                mobileNavOpen
+                  ? 'bg-white text-zinc-950 border-white'
+                  : 'bg-white/[0.07] text-white border-white/[0.14] active:bg-white/[0.14]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Sections</span>
+              {mobileNavOpen ? (
+                <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <RedCountBadge count={otherTabsUnreadTotal} ring="dark" />
+            </button>
           </div>
+
+          {/* Tier 2: Wrapped Sibling Quick-Switch Sub-Nav for the Current Category (2-5 items, zero horizontal scroll) */}
+          {!mobileNavOpen && (
+            <div className="flex flex-wrap gap-1.5">
+              {activeGroupSiblings.map((item) => {
+                const Icon = item.icon;
+                const active = tab === item.id;
+                const unread = unreadByTab[item.id] ?? 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectTab(item.id)}
+                    className={`relative flex-1 min-w-[calc(33.333%-0.25rem)] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-white text-zinc-950 border-white shadow-sm'
+                        : 'bg-white/[0.04] text-zinc-300 border-white/[0.09] active:bg-white/[0.1]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.shortLabel}</span>
+                    {typeof item.count === 'number' && (
+                      <span
+                        className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                          active ? 'text-zinc-600' : 'text-zinc-400'
+                        }`}
+                      >
+                        {item.count}
+                      </span>
+                    )}
+                    <RedCountBadge count={unread} ring="dark" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Expandable Full 17-Section Categorized Directory Drawer */}
+          {mobileNavOpen && (
+            <div
+              id="admin-mobile-subnav-drawer"
+              className="rounded-2xl bg-[#111115] border border-white/[0.12] p-3 space-y-3 max-h-[68dvh] overflow-y-auto shadow-2xl"
+            >
+              {/* Category Group Filter Grid (No horizontal scrolling) */}
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileNavGroupFilter('all')}
+                  className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    mobileNavGroupFilter === 'all'
+                      ? 'bg-white text-zinc-950 border-white'
+                      : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
+                  }`}
+                >
+                  All (17)
+                </button>
+                {MOBILE_NAV_GROUPS.map((grp) => {
+                  const selected = mobileNavGroupFilter === grp.id;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => setMobileNavGroupFilter(grp.id)}
+                      className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        selected
+                          ? 'bg-white text-zinc-950 border-white'
+                          : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
+                      }`}
+                    >
+                      <span className="block truncate">{grp.shortLabel}</span>
+                      <RedCountBadge count={unreadByGroup[grp.id] ?? 0} ring="dark" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Grouped 2-Column Section Grid */}
+              <div className="space-y-3 pt-1">
+                {MOBILE_NAV_GROUPS.filter(
+                  (grp) => mobileNavGroupFilter === 'all' || mobileNavGroupFilter === grp.id
+                ).map((grp) => {
+                  const grpItems = mobileNavItems.filter((item) => item.group === grp.id);
+                  return (
+                    <div key={grp.id} className="space-y-1.5">
+                      <p className="text-[10.5px] font-semibold text-zinc-400 px-0.5">
+                        {grp.label}
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {grpItems.map((item) => {
+                          const Icon = item.icon;
+                          const active = tab === item.id;
+                          const unread = unreadByTab[item.id] ?? 0;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => handleSelectTab(item.id)}
+                              className={`relative flex items-center gap-2 text-left rounded-xl p-2.5 min-h-[48px] border transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white text-zinc-950 border-white shadow-sm'
+                                  : 'bg-white/[0.04] text-zinc-200 border-white/[0.09] active:bg-white/[0.1]'
+                              }`}
+                            >
+                              <Icon
+                                className={`w-4 h-4 shrink-0 ${
+                                  active ? 'text-zinc-900' : 'text-zinc-400'
+                                }`}
+                                aria-hidden="true"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[12px] font-semibold leading-tight truncate">
+                                  {item.label}
+                                </span>
+                                {typeof item.count === 'number' && (
+                                  <span
+                                    className={`block text-[10px] font-mono tabular-nums mt-0.5 ${
+                                      active ? 'text-zinc-600' : 'text-zinc-400'
+                                    }`}
+                                  >
+                                    {item.count} records
+                                  </span>
+                                )}
+                              </span>
+                              <RedCountBadge count={unread} ring="dark" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Desktop Tab Bar */}

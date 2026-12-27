@@ -37,13 +37,13 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
                 Whether you are preparing for IAT/NEST counselling or already studying in college, the website gives you structured tools, roadmaps, and verified checklists beyond our videos.
               </p>
             </div>
-            <div className="w-52 sm:w-64 aspect-[16/10] shrink-0 self-start md:self-end rounded-2xl overflow-hidden border border-white/[0.12] bg-[#14151A] shadow-[0_14px_32px_-16px_rgba(0,0,0,0.85)]">
+            <div className="w-52 sm:w-64 aspect-[3/2] shrink-0 self-start md:self-end flex items-center justify-center">
               <img
-                src="/assets/aistudio/image_a5d2bf59.png"
-                alt="College students celebrating their academic journey"
+                src="/assets/aistudio/Golden_Star_Award_Badge_Sticker__1__8d1b4f4a.png"
+                alt="Golden star award badge celebrating student journeys"
                 loading="lazy"
                 decoding="async"
-                className="w-full h-full object-cover object-top"
+                className="w-full h-full object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)]"
               />
             </div>
           </div>

@@ -704,24 +704,58 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-              IAT 2027 Marks &amp; Rank Predictor
-            </h1>
-            <p className="text-sm sm:text-[15px] text-zinc-600 max-w-xl leading-relaxed">
-              Check your score, explore category targets, or get simple study suggestions.
-            </p>
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+            <div className="space-y-1.5">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
+                IAT 2027 Marks &amp; Rank Predictor
+              </h1>
+              <p className="text-sm sm:text-[15px] text-zinc-600 max-w-xl leading-relaxed">
+                Check your score, explore category targets, or get simple study suggestions.
+              </p>
+            </div>
+
+            <div className="hidden md:flex shrink-0 w-52 lg:w-60 aspect-[3/2] items-center justify-center">
+              <img
+                src="/assets/aistudio/Cheering_Graduate_with_Diploma__1__5dff88d1.png"
+                alt="Cheering graduate holding a diploma"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,23,42,0.12)]"
+              />
+            </div>
           </div>
 
-          {/* Pill-Shaped Tabs */}
+          {/* Pill-Shaped Tabs + Highlighted College Decider CTA */}
           <div
-            role="tablist"
             aria-label="Rank predictor sections"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-1"
+            className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-1 px-0.5"
           >
+            <button
+              type="button"
+              aria-pressed={activeTab === 'score'}
+              onClick={() => setActiveTab('score')}
+              className={`px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeTab === 'score'
+                  ? 'bg-[#0F171E] text-white'
+                  : 'bg-white text-zinc-700 border border-[#DFE3E8] hover:border-zinc-400'
+              }`}
+            >
+              Check My Score
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigatePage('college-decider')}
+              aria-label="Open College Decider"
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-[#065F46] hover:bg-[#044E3A] text-white border border-[#047857] ring-2 ring-emerald-500/35 shadow-[0_6px_18px_-4px_rgba(6,95,70,0.48)] text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>College Decider</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+
             {(
               [
-                { id: 'score', label: 'Check My Score' },
                 { id: 'explore', label: 'Explore Targets' },
                 { id: 'guidance', label: 'My Guidance' },
               ] as { id: TabId; label: string }[]
@@ -731,8 +765,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 <button
                   key={tab.id}
                   type="button"
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
@@ -746,107 +779,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             })}
           </div>
         </header>
-
-        {/* IATX EDGE: COLLEGE DECIDER + AFTER-EXAM COUNSELLING ENTRY CARD */}
-        <section className="bg-white rounded-[28px] border border-[#DFE3E8] p-5 sm:p-6 shadow-[0_12px_30px_-20px_rgba(15,23,42,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-zinc-500">
-                Confused which college to choose?
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                  isEligibleForDecider
-                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-                    : 'bg-[#0F171E] text-white'
-                }`}
-              >
-                {isEligibleForDecider ? (
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                )}
-                <span>
-                  {isEligibleForDecider
-                    ? 'Unlocked for your account'
-                    : deciderAccessConfig.accessMode === 'all_verified'
-                      ? 'Verified users'
-                      : 'Subscriber only'}
-                </span>
-              </span>
-            </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
-              College Decider
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-600">
-              {isEligibleForDecider ? (
-                'Answer simple questions. Get your predicted 1–13 IISER order & downloadable PDF.'
-              ) : !user ? (
-                <>
-                  Locked for non-subscribers.{' '}
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('login', 'Sign in to check your subscriber access.')}
-                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
-                  >
-                    Sign in
-                  </button>{' '}
-                  or{' '}
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('subscription')}
-                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
-                  >
-                    get NSICGP subscription
-                  </button>
-                  .
-                </>
-              ) : !user.emailVerified ? (
-                'Verify your email to check subscriber access.'
-              ) : (
-                <>
-                  Locked until admin promotes your account to active subscriber.{' '}
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('subscription')}
-                    className="font-semibold text-[#0F171E] underline underline-offset-2 cursor-pointer"
-                  >
-                    View subscription plans
-                  </button>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={!isEligibleForDecider}
-            onClick={handleOpenDecider}
-            aria-label={
-              isEligibleForDecider
-                ? 'Open College Decider'
-                : 'College Decider locked for non-subscribers'
-            }
-            className={`inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
-              isEligibleForDecider
-                ? 'bg-[#0F171E] hover:bg-zinc-800 text-white cursor-pointer'
-                : 'bg-[#0F171E]/35 text-white/90 border border-zinc-300 opacity-55 cursor-not-allowed'
-            }`}
-          >
-            {isEligibleForDecider ? (
-              <>
-                <span>Open</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            ) : (
-              <>
-                <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Locked</span>
-              </>
-            )}
-          </button>
-        </section>
 
         {/* TAB 1: Two Separate Features (Left: Target Marks & Closing Rank | Right: Marks to Rank) */}
         {activeTab === 'score' && (
@@ -1978,6 +1910,126 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             )}
           </div>
         )}
+
+        {/* IATX EDGE: COLLEGE DECIDER + AFTER-EXAM COUNSELLING ENTRY CARD (Positioned below predictor cards & above footer) */}
+        <section
+          onClick={isEligibleForDecider ? handleOpenDecider : undefined}
+          className={`bg-gradient-to-br from-[#ECFDF5] via-[#E3FAE9] to-[#D1FAE5] rounded-[28px] border-[2.5px] border-[#065F46] p-5 sm:p-6 shadow-[0_14px_34px_-16px_rgba(6,95,70,0.32)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+            isEligibleForDecider
+              ? 'cursor-pointer hover:shadow-[0_18px_38px_-14px_rgba(6,95,70,0.44)] hover:border-[#044E3A]'
+              : ''
+          }`}
+        >
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-emerald-900/80">
+                Confused which college to choose?
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  isEligibleForDecider
+                    ? 'bg-white/90 border border-emerald-300 text-[#065F46]'
+                    : 'bg-[#065F46] text-white'
+                }`}
+              >
+                {isEligibleForDecider ? (
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span>
+                  {isEligibleForDecider
+                    ? 'Unlocked for your account'
+                    : deciderAccessConfig.accessMode === 'all_verified'
+                      ? 'Verified users'
+                      : 'Subscriber only'}
+                </span>
+              </span>
+            </div>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
+              College Decider
+            </h2>
+            <p className="text-xs sm:text-sm text-emerald-950/80">
+              {isEligibleForDecider ? (
+                'Answer simple questions. Get your predicted 1–13 IISER order & downloadable PDF.'
+              ) : !user ? (
+                <>
+                  Locked for non-subscribers.{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAuthModal('login', 'Sign in to check your subscriber access.');
+                    }}
+                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
+                  >
+                    Sign in
+                  </button>{' '}
+                  or{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigatePage('subscription');
+                    }}
+                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
+                  >
+                    get NSICGP subscription
+                  </button>
+                  .
+                </>
+              ) : !user.emailVerified ? (
+                'Verify your email to check subscriber access.'
+              ) : (
+                <>
+                  Locked until admin promotes your account to active subscriber.{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onNavigatePage('subscription');
+                    }}
+                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
+                  >
+                    View subscription plans
+                  </button>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            disabled={!isEligibleForDecider}
+            onClick={(e) => {
+              e.stopPropagation();
+              handleOpenDecider();
+            }}
+            aria-label={
+              isEligibleForDecider
+                ? 'Open College Decider'
+                : 'College Decider locked for non-subscribers'
+            }
+            className={`inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
+              isEligibleForDecider
+                ? 'bg-[#065F46] hover:bg-[#044E3A] text-white shadow-sm cursor-pointer'
+                : 'bg-[#065F46]/45 text-white/95 border border-emerald-700/30 opacity-65 cursor-not-allowed'
+            }`}
+          >
+            {isEligibleForDecider ? (
+              <>
+                <span>Open</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                <span>Locked</span>
+              </>
+            )}
+          </button>
+        </section>
       </div>
     </div>
   );
