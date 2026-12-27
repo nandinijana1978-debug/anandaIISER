@@ -116,8 +116,8 @@ export function PeakEnrollModal({
       }}
     >
       {/* Top Floating Header & Close Button (No solid container box) */}
-      <div className="w-full max-w-5xl flex items-center justify-between gap-4 pt-2 sm:pt-4 pb-4">
-        <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-semibold backdrop-blur-md shadow-sm">
+      <div className="w-full max-w-5xl flex items-center justify-between gap-3 pt-1 sm:pt-4 pb-2 sm:pb-4">
+        <div className="flex items-center gap-2 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[11px] sm:text-xs font-semibold backdrop-blur-md shadow-sm">
           <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>Complete IISER Counselling Guidance · {resolvedPrice}</span>
         </div>
@@ -126,30 +126,30 @@ export function PeakEnrollModal({
           type="button"
           onClick={onClose}
           aria-label="Close dialog"
-          className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md shadow-lg"
+          className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/10 hover:bg-white/20 active:scale-95 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md shadow-lg shrink-0"
         >
-          <X className="w-5 h-5" />
+          <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
 
       {/* Main Content: Floating Heading + Free-Floating Staggered Perk Cards */}
-      <div className="w-full max-w-5xl my-auto py-4 space-y-6 sm:space-y-8 flex flex-col items-center">
+      <div className="w-full max-w-5xl my-auto py-1 sm:py-4 space-y-3 sm:space-y-8 flex flex-col items-center">
         {/* Floating Heading */}
-        <div className="text-center space-y-2 max-w-2xl px-2">
+        <div className="text-center space-y-1 sm:space-y-2 max-w-2xl px-2">
           <h2
             id="peak-enroll-title"
-            className="font-display text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] [text-wrap:balance]"
+            className="font-display text-xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] [text-wrap:balance]"
           >
             {enrollConfig.heading || 'Join NSICGP Live Counselling'}
           </h2>
-          <p className="text-sm sm:text-base text-zinc-300 drop-shadow max-w-xl mx-auto leading-relaxed">
+          <p className="text-xs sm:text-base text-zinc-300 drop-shadow max-w-xl mx-auto leading-snug sm:leading-relaxed">
             {enrollConfig.subheading ||
               'Get personalized choice-filling orders, verified documents review, and private community access across all admission rounds.'}
           </p>
         </div>
 
-        {/* Floating Perk Cards: Direct on blur with subtle floating glass backing, zero outer panel */}
-        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4.5 pt-2">
+        {/* Floating Perk Cards: Compact horizontal full-width strips on mobile (< sm), original grid cards on sm+ desktop */}
+        <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-4.5 pt-1 sm:pt-2">
           {perks.map((perk: PeakPerkItem, idx: number) => {
             const assetUrl = resolvePerkAssetUrl(perk.imagePath);
             const animDelayMs = idx * staggerDelay;
@@ -161,10 +161,10 @@ export function PeakEnrollModal({
                   animationDelay: `${animDelayMs}ms`,
                   animationFillMode: 'both',
                 }}
-                className="group relative flex flex-col justify-between rounded-2xl bg-[#0e0e13]/85 hover:bg-[#13131a]/95 border border-white/15 hover:border-emerald-400/40 p-3.5 sm:p-4 text-left transition-all duration-300 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(16,185,129,0.25)] animate-in fade-in slide-in-from-bottom-4 duration-300 backdrop-blur-xl"
+                className="group relative flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-0 rounded-xl sm:rounded-2xl bg-[#0e0e13]/85 hover:bg-[#13131a]/95 border border-white/15 hover:border-emerald-400/40 p-2.5 sm:p-4 text-left transition-all duration-300 shadow-[0_12px_32px_-12px_rgba(0,0,0,0.9)] hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(16,185,129,0.25)] animate-in fade-in slide-in-from-bottom-4 duration-300 backdrop-blur-xl"
               >
-                {/* Floating sticker/image thumbnail */}
-                <div className="w-full aspect-[4/3] rounded-xl overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center p-2 mb-3">
+                {/* Floating sticker/image thumbnail: compact square left icon on mobile, full aspect-[4/3] top box on desktop */}
+                <div className="w-12 h-12 shrink-0 sm:w-full sm:h-auto sm:aspect-[4/3] rounded-lg sm:rounded-xl overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center p-1 sm:p-2 sm:mb-3">
                   {assetUrl ? (
                     <img
                       src={assetUrl}
@@ -173,19 +173,19 @@ export function PeakEnrollModal({
                       className="w-full h-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)] transition-transform duration-300 group-hover:scale-105"
                     />
                   ) : (
-                    <Sparkles className="w-8 h-8 text-emerald-400" />
+                    <Sparkles className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-400" />
                   )}
                 </div>
 
-                {/* Perk Text */}
-                <div className="space-y-1 flex-1 flex flex-col justify-end">
-                  <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-emerald-400 uppercase tracking-wider">
+                {/* Perk Text: horizontal row detail on mobile, stacked bottom on desktop */}
+                <div className="space-y-0.5 sm:space-y-1 flex-1 min-w-0 flex flex-col justify-center sm:justify-end">
+                  <div className="flex items-center gap-1.5 font-mono text-[9.5px] sm:text-[10.5px] font-semibold text-emerald-400 uppercase tracking-wider leading-none sm:leading-normal">
                     <span>Perk 0{idx + 1}</span>
                   </div>
-                  <h3 className="font-display text-[15px] sm:text-base font-bold text-white leading-snug">
+                  <h3 className="font-display text-[13.5px] sm:text-base font-bold text-white leading-tight sm:leading-snug truncate sm:whitespace-normal">
                     {perk.title}
                   </h3>
-                  <p className="text-[12px] sm:text-[12.5px] text-zinc-300/85 leading-relaxed pt-0.5 line-clamp-3">
+                  <p className="text-[11px] sm:text-[12.5px] text-zinc-300/85 leading-snug sm:leading-relaxed sm:pt-0.5 line-clamp-2 sm:line-clamp-3">
                     {perk.description}
                   </p>
                 </div>
@@ -196,18 +196,18 @@ export function PeakEnrollModal({
       </div>
 
       {/* Floating Bottom Primary CTA: Large White ENROLL NOW Button */}
-      <div className="w-full max-w-md pt-6 pb-4 sm:pb-6 flex flex-col items-center gap-2">
+      <div className="w-full max-w-md pt-3 pb-2 sm:pt-6 sm:pb-6 flex flex-col items-center gap-1.5 sm:gap-2">
         <button
           id="peak-enroll-primary-btn"
           type="button"
           onClick={handleEnrollClick}
-          className="group w-full py-4 sm:py-4.5 px-8 rounded-full bg-white hover:bg-zinc-100 active:scale-[0.99] text-[#09090B] font-display text-base sm:text-lg font-black tracking-tight shadow-[0_16px_40px_-10px_rgba(255,255,255,0.4)] flex items-center justify-center gap-3 transition-all cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
+          className="group w-full py-3.5 sm:py-4.5 px-6 sm:px-8 rounded-full bg-white hover:bg-zinc-100 active:scale-[0.99] text-[#09090B] font-display text-sm sm:text-lg font-black tracking-tight shadow-[0_16px_40px_-10px_rgba(255,255,255,0.4)] flex items-center justify-center gap-2.5 sm:gap-3 transition-all cursor-pointer focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-emerald-400"
         >
           <span>{enrollConfig.buttonLabel || 'ENROLL NOW'}</span>
-          <span className="text-zinc-600 font-bold text-sm">({resolvedPrice})</span>
-          <ArrowRight className="w-5 h-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
+          <span className="text-zinc-600 font-bold text-xs sm:text-sm">({resolvedPrice})</span>
+          <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
         </button>
-        <p className="text-[11.5px] font-mono text-zinc-400 text-center">
+        <p className="text-[10.5px] sm:text-[11.5px] font-mono text-zinc-400 text-center">
           One-time payment · Instant receipt &amp; batch onboarding instructions
         </p>
       </div>
