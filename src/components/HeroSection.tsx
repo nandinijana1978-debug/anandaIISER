@@ -917,10 +917,10 @@ export function HeroSection({
       id="top"
       className={`${THEME_CLASSES.heroSectionBg} border-b border-white/[0.06]`}
     >
-      <div className={`${THEME_CLASSES.container} pt-6 pb-10 sm:pt-10 sm:pb-14 lg:pt-0 lg:pb-0`}>
-        {/* Desktop viewport-fitted opening frame */}
-        <div className="lg:min-h-[calc(100svh-74px)] lg:flex lg:items-center lg:py-6 xl:py-8">
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-10 xl:gap-12 items-stretch lg:items-center">
+      <div className={`${THEME_CLASSES.container} pt-6 pb-10 sm:pt-10 sm:pb-14 lg:pt-8 lg:pb-10 xl:pt-9 xl:pb-12`}>
+        {/* Desktop compact top-aligned opening frame */}
+        <div>
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-10 xl:gap-12 items-stretch lg:items-start">
             {/* Mobile-Only Glassmorphic Channel Snapshot Card */}
             <div
               className="order-2 lg:hidden relative mobile-glass-card p-4 space-y-3.5"
@@ -986,7 +986,7 @@ export function HeroSection({
             </div>
 
             {/* Left Column: Hero Headline, Proof Stats & Pushed-Down Button Dock with IISER Sticker */}
-            <div className="order-1 lg:order-none lg:col-span-7 flex flex-col justify-center gap-4 sm:gap-5 lg:gap-5">
+            <div className="order-1 lg:order-none lg:col-span-7 flex flex-col justify-start gap-4 sm:gap-5 lg:gap-5">
               <div className="space-y-3 sm:space-y-4 lg:space-y-4">
                 {/* Quiet unboxed eyebrow line */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-medium text-zinc-400">
@@ -1498,7 +1498,7 @@ export function HeroSection({
             </div>
 
             {/* Desktop Right Column: Smoked Glassmorphic Platform & YouTube Card */}
-            <div className="hidden lg:flex lg:col-span-5">
+            <div className="hidden lg:flex lg:col-span-5 lg:items-start">
               <div
                 className="relative glass-profile-card w-full p-5 flex flex-col justify-between gap-3.5"
                 style={festiveStyle}
