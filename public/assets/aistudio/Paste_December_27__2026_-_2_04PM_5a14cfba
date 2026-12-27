@@ -1,0 +1,196 @@
+Revised Plan: Automatic Counselling PDF Archival, Mandatory Consent, Deletion & Admin Controls
+A minimal-change, zero-cost archival system that adds mandatory single-notice consent (zero opt-out) before both Before Exam and After Exam modes, captures the exact PDF Blob on Download PDF only, validates and stores real PDFs (≤ 2 MB, max 5/user/day) privately in Google Drive with an 8-column Google Sheet index, enforces 12-month auto-deletion and full student/admin deletion, and gives the admin a dedicated Counselling Archive sidebar tab (Archive Viewer + Link Settings) without touching ranking, quiz questions, or PDF design.
+User Review & Critical Decisions
+Revisions Applied — Planning Gate Still Active
+All requested overrides (including student-facing "our database" wording, Drive PDF verified-UID tagging, folder/sheet ID history, permanent Drive API v3 deletion, and pending-deletion auto-retry) have been folded into this revised plan. No application code, Firestore rules, or .gs files have been modified yet. Code writing begins only after you approve this revised plan.
+Admin Email Note (Carried Forward): Live firestore.rules (isAdmin()) authorizes ajana2006@gmail.com (verified), while session metadata shows nandinijana1978@gmail.com. Apps Script reuses firestore.rules's live isAdmin() check (no duplicated admin list). Deploy the Apps Script from the Google account that owns your Drive folders and Spreadsheet.
+Exact Defaults Retained:
+Before Exam Drive Folder ID: 1vDSKnfKcc243SKcgZY9JK41ylDPWcVIR
+After Exam Drive Folder ID: 1B3JfoZ31iECAuBL6ubBZS5C8Z9QLfRtw
+Spreadsheet ID: 1KYiQ_2E-rrtWdz7B2w2ctpYdXmDZZaH8plI6lkXmp5g
+Confirmed Choices: Trigger on Download PDF only (exact Blob reuse); dedicated sidebar tab (Counselling Archive) with Archive Viewer + Link Settings; Web App URL stored in restricted Firestore siteConfig/archiveConfig (plus optional VITE_ARCHIVE_WEBHOOK_URL fallback); archived PDFs streamed as bytes through secured Apps Script (get_pdf).
+1. Summary of Mandatory Overrides (Revisions 1–11)
+Mandatory Unified Consent Notice (Zero Opt-Out):
+Route both Before Exam and After Exam through one mandatory privacy notice screen before starting the quiz.
+Display one required tick box (unchecked by default) and only two buttons: "I agree and continue" (disabled until checked) and "Back". Remove "Continue without saving" and every opt-out path.
+Notice copy reads verbatim:
+"Your answers, report and PDF are saved in our database and can be seen by the admin. They are deleted after 12 months or when you ask. If you are under 18, your parent or guardian must agree."
+Student-Facing Wording Rule: Never mention Google Drive, Google Sheets, folders, or Trash in any student-facing notice, button, caption, error, or deletion message — always say "our database". (The Admin Panel and backend code may still name Drive and Sheets.)
+Replace all three legacy "PDF is not stored" / "never uploaded" / "without saving" texts currently in the College Decider flow (mode picker subtitle, privacy gate notice, and results PDF caption) using this "our database" wording.
+Resetting/deleting data clears consent so the student must re-agree before starting again.
+Existing Users & No Retroactive Uploads:
+Existing users must accept the new versioned consent notice (consentVersion: "v2_database_12m") before anything new is archived.
+Never upload old answers, old submissions, or old reports created before acceptance.
+Enforced on both client and server: Apps Script verifies the caller's consent document (collegeDeciderConsents/{verifiedUid}) via Firestore REST before accepting any archive upload.
+Full Permanent Deletion (Student & Admin), Pending-Deletion Retry & 12-Month Auto-Deletion:
+Drive PDF Tagging: Every uploaded PDF is tagged via Drive API appProperties with the verified user ID (iatxUid), iatxMode, iatxCode, iatxCreatedAt, and iatxSha256. Deletion and the 12-month purge search Drive files directly by this tag across every active and historical folder ID, so files are always found even if the Sheet row failed to write.
+Permanent Deletion (Not Trash): Uses the Drive API v3 Advanced Service (Drive.Files.remove(fileId)) to permanently delete PDFs — never setTrashed(true).
+Student-triggered ("Delete my data"): Deletes the student's Firestore records (collegeDeciderSubmissions/{uid}, collegeDeciderUsage/{uid}, collegeDeciderConsents/{uid}) and invokes secured Apps Script action delete_my_archives to permanently delete all matching PDFs (found by iatxUid tag across active + historical folders) and all matching rows (across active + historical spreadsheets).
+Admin-triggered: Deletes the student's Firestore Decider records and invokes delete_user_archives (isAdmin() verified) across all active + historical folders and spreadsheets.
+Pending-Deletion Queue & Automatic Retry: If any file or row deletion fails, keep a minimal pending-deletion record (PENDING_DELETIONS in Script Properties), show it to the admin, and retry automatically via the daily Apps Script trigger (retryPendingDeletions_()) until every item is permanently deleted (then clear it).
+Exact Student-Facing Status Messages: If any part of deletion fails or remains pending, tell the student "Your deletion is still being processed" until everything is deleted — never claim completion early, and never mention Drive, Sheets, folders, or Trash. Admin receives full per-layer results (Firestore, Drive, Sheets, failed IDs, errors).
+Folder & Sheet ID History: When destination links change via save_links, old IDs are appended to BEFORE_FOLDER_HISTORY, AFTER_FOLDER_HISTORY, and SHEET_HISTORY in Script Properties. View (list_archive, get_pdf), delete, and purge cover active + all historical IDs.
+Automatic 12-Month Retention Purge: Daily Apps Script time-driven trigger (purgeExpiredArchives_, installed by installRetentionTrigger()) permanently deletes via Drive.Files.remove() every PDF found by iatxUid / iatxCreatedAt tag (across active + historical folders) and removes every Sheet row (across active + historical spreadsheets) older than 365 days.
+Strict 8-Column Google Sheet Schema:
+Both BEFORE_EXAM_ARCHIVE and AFTER_EXAM_ARCHIVE contain ONLY these 8 columns:
+date | mode | counselling_code | name | email | user_id | file_id | status
+Trade-off: Because quiz answers, preference orders, and justifications are no longer stored in Sheet columns, the Admin Archive Viewer inspects metadata via these 8 columns and opens the original streamed PDF to inspect full answers, orders, and justifications (keeping Sheets lean, private, and compliant with data minimization).
+Plain-Text Formula Injection Protection:
+Every user-controlled text value written to Sheets (name, email, counselling_code, user_id, status) is written after range.setNumberFormat('@') (forcing plain text) and escaped with a leading apostrophe ' whenever it starts with =, +, -, @, \t, or \r so Sheets never evaluates formulas.
+Strict Server-Side PDF Validation & Rate Limit (Apps Script):
+Real PDF check: Validate decoded bytes begin with ASCII %PDF- (0x25 0x50 0x44 0x46 0x2D) and contain %%EOF in the trailing bytes. Client MIME type/filename are never trusted.
+2 MB cap: Reject payloads exceeding 2,097,152 bytes (2 MB) — fast-fail by base64 length before decoding and re-verify exact decoded byte length.
+Rate limit: Maximum 5 uploads per verified user_id per UTC day, enforced inside LockService.getScriptLock() via a daily server-side counter in Script Properties (so even deleting a row cannot bypass the daily cap) combined with checking Sheet rows for that day.
+Duplicate Checks Scoped by Verified User ID:
+Compute the SHA-256 hash of the decoded PDF bytes server-side (Utilities.computeDigest).
+Deduplicate using the composite tuple (verifiedUid, mode, counsellingCode, pdfSha256) — one user's upload can never collide with or suppress another user's archive.
+Provenance Label & No Broken PDF Retry:
+Every record in the Admin Archive Viewer is explicitly labeled "copy submitted by the student's browser".
+No retry_archive endpoint and no retry button that relies on a missing server-side PDF.
+Missing Content Doc Never Blocks Eligible Users:
+verifyDeciderAccess_(idToken) calls GET .../documents/collegeDeciderContent/main with Authorization: Bearer <idToken>.
+Because Firestore evaluates isAdmin() || hasCollegeDeciderAccess() before checking existence:
+HTTP 200 → Allowed (eligible user/admin, doc exists)
+HTTP 404 → Allowed (eligible user/admin, doc simply missing)
+HTTP 401 / 403 → Denied (unverified, suspended, or non-subscriber)
+Any other error → Fail-closed.
+Non-Blocking Failures + Admin Visibility Where Recorded:
+Archival failures (offline, timeout, 2 MB rejected, rate limit, auth error, Drive/Sheet failure) never block or delay the student's PDF download.
+When Apps Script is reached and Drive fails (or Sheet fails), the failure is recorded cleanly in the matching Sheet row (status = concise failure state, blank file_id if Drive failed).
+When the endpoint itself is unreachable or Sheets write fails completely, the client submits a tiny failure-only log record (no PDF, no answers — only userId, mode, counsellingCode, reason, timestamp) to collegeDeciderArchiveFailures (owner-create, admin-read/delete) so the admin can still inspect recorded failures inside Counselling Archive.
+Minimal Edits Only:
+Strictly untouched: Ranking/scoring algorithms, hardcoded/priority lists, all quiz questions & options, reportModel calculation logic, buildDeciderPdf layout/design/fonts/content, PdfA4Preview, print flow, and counselling code generation.
+2. User Experience & Visual Design
+Student Flow
+Mode Picker → Start Confirmation → Mandatory Privacy & Archival Notice (for both Before Exam and After Exam) with:
+Verbatim disclosure: "Your answers, report and PDF are saved in our database and can be seen by the admin. They are deleted after 12 months or when you ask. If you are under 18, your parent or guardian must agree."
+One required checkbox (unchecked by default).
+"I agree and continue" (disabled until checked) and "Back" only. No opt-out button.
+Existing Users: If they open a previously saved session without accepting v2_database_12m, no old data is uploaded and no new download is archived until they accept the notice.
+Results / Download PDF: Updated caption says answers, report, and PDF are saved in our database for the admin (deleted after 12 months or when you ask). Clicking Download PDF downloads the exact single Blob immediately; archival runs silently in the background.
+Student Deletion ("Delete my data"): Never mentions Drive, Sheets, folders, or Trash. If any deletion step fails or stays pending, shows "Your deletion is still being processed" until automatic retry completes everything; only then confirms deletion is complete.
+Admin Panel — Dedicated Counselling Archive Sidebar Tab
+Follows the existing Admin Panel dark glass styling (dark surfaces, subtle hairline borders, emerald/amber/rose status tags, Lucide icons):
+Sub-Section A — Counselling Output Archive
+Toggle: Before Exam (BEFORE_EXAM_ARCHIVE) | After Exam (AFTER_EXAM_ARCHIVE) | Recorded Failures & Pending Deletions (archive failures + pending-deletion queue).
+Prominent provenance badge on every record: copy submitted by the student's browser.
+Search by counselling code, name, email, or user ID; filter by date range and status (All, Saved, Failed); Refresh button.
+Displays strictly the 8 Sheet fields (date, mode, counselling_code, name, email, user_id, file_id, status).
+Actions: View/Download PDF (streams real bytes through get_pdf into an in-memory Blob URL, revoked on close) and Delete Record / User Archives (with explicit confirmation and per-layer failure report). No Retry button.
+Sub-Section B — Archive Link Settings
+Apps Script Web App Endpoint URL (https://script.google.com/macros/s/.../exec), saved to Firestore siteConfig/archiveConfig (allow get: if isAdmin() || hasCollegeDeciderAccess()).
+Three destination inputs accepting bare ID or full URL: Before Exam Drive Folder, After Exam Drive Folder, Archive Google Spreadsheet.
+Verify button (read/write probe via verify_link, showing parsed ID & resource name) and Save Links button (confirmation modal showing old vs. newly parsed IDs, updates Script Properties with zero redeploy).
+3. Key Product Decisions & Trade-Offs
+Single-Pass Exact Blob Reuse: pdf.output('blob') runs once; the same bytes are downloaded by the student and sent to Apps Script (byte-for-byte identical, zero double generation).
+Google-Server Token & Rule Verification (Zero Hand-Rolled Crypto): identitytoolkit accounts:lookup verifies Firebase ID token signature, issuer, audience, expiry, and revocation on Google's servers; Firestore REST probes enforce live isAdmin() and hasCollegeDeciderAccess() (200 OR 404 allowed for collegeDeciderContent/main) and live consent (collegeDeciderConsents/{verifiedUid}). Zero separate admin list, zero Blaze/Cloud Functions.
+CORS Preflight-Safe Transport: fetch() posts Content-Type: text/plain;charset=utf-8 with JSON body (action, idToken, payload), avoiding browser OPTIONS preflight failures on Apps Script Web Apps while keeping idToken inside the HTTPS body (never in URLs).
+8-Column Data Minimization: Eliminates large JSON blobs from Sheets (zero 50,000-char cell-limit issues, faster reads/deletes, cleaner privacy posture). Full report inspection uses the streamed original PDF.
+Dual-Layer Deletion & Failure Reporting: Neither student nor admin ever gets a silent fake-success when Drive or Sheets deletion fails.
+4. Technical Architecture & Data Strategy
+System Architecture Diagram
+Text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                    REACT SPA (MINIMAL CHANGES ONLY)                     │
+│                                                                         │
+│  [Mandatory Consent Gate — Both Modes]                                  │
+│   └─ Checkbox + "I agree and continue" / "Back" (NO opt-out)            │
+│      Saves collegeDeciderConsents/{uid} (version: v2_database_12m)      │
+│                                                                         │
+│  [Student: Download PDF]           [Admin Tab: Counselling Archive]     │
+│   ├─ buildDeciderPdf() (unchanged)  ├─ Before / After / Failures tabs   │
+│   ├─ pdf.output('blob') ONCE        ├─ "copy submitted by student's     │
+│   ├─ Download exact Blob first      │   browser" provenance badge       │
+│   ├─ Only if v2 consent accepted    ├─ Stream PDF via get_pdf (Blob)    │
+│   └─ Detached POST (≤ 2 MB) ────┐   ├─ Delete user archives (+ report)  │
+│      Failure -> non-blocking    │   └─ Link Settings (Verify / Save) ─┐ │
+│      + optional failure log     │                                     │ │
+└─────────────────────────────────┼─────────────────────────────────────┼─┘
+                                  ▼                                     ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│         GOOGLE APPS SCRIPT WEB APP (SINGLE FILE: Code.gs)               │
+│     Deploy: Execute as Me | Access: Anyone | Daily Purge Trigger        │
+│                                                                         │
+│  doPost(e) ──► parse JSON (text/plain) ──► Google-Server Auth Gate      │
+│    1. accounts:lookup (verifies signature, expiry, true uid/email)      │
+│    2. Admin actions: GET /adminLogs?pageSize=1  (HTTP 200 only)         │
+│    3. Student upload: GET /collegeDeciderContent/main (200 OR 404 OK)   │
+│                       + GET /collegeDeciderConsents/{uid} (v2 required) │
+│                                                                         │
+│  Action Router (ScriptLock + Isolated Drive/Sheets Try-Catch):          │
+│    • archive_before        (Eligible + v2 consent; %PDF-, ≤2MB, ≤5/day) │
+│    • archive_after         (Eligible + v2 consent; %PDF-, ≤2MB, ≤5/day) │
+│    • delete_my_archives    (Verified student uid only)                  │
+│    • delete_user_archives  (Admin only; per-layer result report)        │
+│    • list_archive          (Admin only; 8-column Sheet rows)            │
+│    • get_pdf               (Admin only; folder-confined base64 stream)  │
+│    • verify_link           (Admin only; bare ID / URL read+write probe) │
+│    • save_links            (Admin only; ScriptProps + setupSheets_())   │
+│    • purgeExpiredArchives_ (Daily trigger: Drive.Files.remove > 365d    │
+│                             + retryPendingDeletions_() across history)  │
+└───────────────────┬─────────────────────────────────┬───────────────────┘
+                    ▼                                 ▼
+┌───────────────────────────────┐     ┌───────────────────────────────────┐
+│   PRIVATE GOOGLE DRIVE        │     │   PRIVATE GOOGLE SPREADSHEET      │
+│  • Before Folder              │     │  • Tab: BEFORE_EXAM_ARCHIVE       │
+│  • After Folder               │     │  • Tab: AFTER_EXAM_ARCHIVE        │
+│  (Auto-purged after 365 days) │     │  STRICTLY 8 plain-text columns    │
+└───────────────────────────────┘     └───────────────────────────────────┘
+Step 1(a) — Apps Script Project Structure (Single File Code.gs)
+Config & Script Properties: PROJECT_ID (iatx-edge), FIRESTORE_DB_ID (ai-studio-anandiiser-bf5b9992-7139-48a7-9300-621490033d16), REQUIRED_CONSENT_VERSION (v2_database_12m), MAX_PDF_BYTES (2097152), MAX_UPLOADS_PER_DAY (5), RETENTION_DAYS (365), active IDs (BEFORE_FOLDER_ID, AFTER_FOLDER_ID, SHEET_ID), ID histories (BEFORE_FOLDER_HISTORY, AFTER_FOLDER_HISTORY, SHEET_HISTORY), PENDING_DELETIONS, and FIREBASE_WEB_API_KEY. One-time helpers: initializeDefaultProperties(), setupSheets_(), installRetentionTrigger().
+Entry Points: doGet(e) (minimal health JSON only), doPost(e) (strict JSON parsing, auth, routing).
+Auth & Policy Helpers: verifyFirebaseIdToken_, verifyIsAdmin_, verifyDeciderAccess_ (200 or 404 allowed, 401/403 denied), verifyConsentAccepted_.
+Validation & Security Helpers: validatePdfBytes_ (%PDF- + %%EOF + <= 2 MB), checkAndConsumeDailyQuota_ (max 5/user/UTC day under ScriptLock), computePdfSha256_, sanitizeSheetCell_ (leading ' for = + - @ \t \r), parseGoogleResourceId_, getAllDestinationIds_ (active + history).
+Action Handlers: archiveBeforeExam_, archiveAfterExam_, deleteMyArchives_, deleteUserArchives_, listArchive_, listPendingDeletions_, getPdf_, verifyLink_, saveLinks_, purgeExpiredArchives_, retryPendingDeletions_.
+Isolated Drive API v3 & Sheets Primitives: Uploads tag files with appProperties.iatxUid; deletions search by appProperties tag across active + historical folders and permanently delete via Drive.Files.remove(fileId) (not Trash). Separate try/catch around every Drive and Sheets call so failures never cascade.
+Step 1(b) — Exact doPost(e) Action Contract
+All requests: POST, Content-Type: text/plain;charset=utf-8, body { action, idToken, payload }.
+Action	Auth Gate	Request payload	Response data
+archive_before / archive_after	Token + Decider (200 or 404) + v2 Consent	{ counsellingCode, studentName, pdfFilename, pdfBase64 } (uid & email come strictly from verified token)	{ duplicate, fileId, status, pdfStatus, sheetStatus, provenance: "copy submitted by the student's browser", date, mode, error? }
+delete_my_archives	Verified Token (own uid only)	{}	{ status: "completed" | "pending", message, pendingCount, drive: { deletedCount, failedIds, errors }, sheets: { deletedBeforeRows, deletedAfterRows, errors } }
+delete_user_archives	Admin Only	{ targetUserId }	{ status: "completed" | "pending", pendingCount, drive: { deletedCount, failedIds, errors }, sheets: { deletedBeforeRows, deletedAfterRows, errors } }
+list_archive	Admin Only	{ category, search?, statusFilter?, fromIso?, toIso?, limit?, offset? }	{ items: ArchiveRow8Col[], pendingDeletions: PendingDeletion[], totalCount, provenance: "copy submitted by the student's browser" }
+get_pdf	Admin Only	{ category, driveFileId } (verified inside active OR historical folder)	{ filename, mimeType: "application/pdf", pdfBase64, sizeBytes }
+verify_link	Admin Only	{ targetType: "before_folder" | "after_folder" | "spreadsheet", value }	{ parsedId, reachable, writable, name, message }
+save_links	Admin Only	{ beforeFolderInput, afterFolderInput, sheetInput } (archives previous IDs into history arrays)	{ saved: { beforeFolderId, afterFolderId, sheetId }, historyCounts, sheetSetupResult }
+(Removed: retry_archive — no retry that relies on a missing PDF.)
+Step 1(c) & 1(d) — Token, Admin, Eligibility & Consent Verification
+Token Verification: POST https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${FIREBASE_WEB_API_KEY} with { idToken }. Rejects invalid, forged, expired, wrong-project, or disabled accounts; returns true uid, email, emailVerified.
+Admin Check: GET .../documents/adminLogs?pageSize=1 with Authorization: Bearer ${idToken}. Allowed only on HTTP 200.
+Student Eligibility Check: GET .../documents/collegeDeciderContent/main with Authorization: Bearer ${idToken}. Allowed on HTTP 200 OR 404; denied on 401/403 (missing content doc never blocks an eligible user).
+Consent Check: GET .../documents/collegeDeciderConsents/${verifiedUid} with Authorization: Bearer ${idToken}. Allowed only if HTTP 200 and consentVersion === "v2_database_12m".
+Firestore Additions (Minimal, Spark-Only)
+siteConfig/archiveConfig — { appsScriptUrl, updatedBy, updatedAt }; allow get: if isAdmin() || hasCollegeDeciderAccess(); allow list: if false; allow create, update: if isAdmin() (strict URL regex for script.google.com/macros/s/.../exec); allow delete: if false.
+collegeDeciderConsents/{userId} — { userId, consentVersion, acceptedAt, under18ParentAgreed }; owner get/create/update/delete (verified user + consentVersion == 'v2_database_12m'), admin get/list/delete.
+collegeDeciderArchiveFailures/{failureId} — { userId, mode, counsellingCode, reason, createdAt }; owner create (bounded strings only, zero PDF/answers), admin get/list/delete, no updates.
+collegeDeciderUsage/{userId} — add isOwner(userId) to allow delete so student-triggered "Delete my data" can remove all of their own Firestore Decider records cleanly.
+Exact Sheet Columns & Deduplication Strategy
+Tabs: BEFORE_EXAM_ARCHIVE, AFTER_EXAM_ARCHIVE (created idempotently by setupSheets_()).
+Exact 8 Columns: date | mode | counselling_code | name | email | user_id | file_id | status
+All cells formatted as plain text (@) and prefixed with ' when starting with =, +, -, @, \t, or \r.
+Duplicate Check: Server computes sha256 of the decoded PDF bytes and checks (verifiedUid, mode, counsellingCode, sha256) under ScriptLock before uploading (metadata tag in Drive file description + compact Sheet/Properties lookup).
+Retention Check: Daily trigger runs purgeExpiredArchives_() (searches by iatxUid / iatxCreatedAt tag across active + historical folders, permanently deleting via Drive.Files.remove() — not Trash — and removing rows > 365 days old across active + historical spreadsheets) and retryPendingDeletions_() (retries any failed deletions until fully cleared).
+Planned Test Matrix (Reported as pass, fail, or not tested)
+After implementation and deployment, each case below will be verified and reported explicitly as pass, fail, or not tested:
+Declined / unchecked notice: Quiz cannot start in Before Exam or After Exam without checking the box; no opt-out button exists.
+Accepted notice: Checking the box and clicking "I agree and continue" records v2_database_12m consent and opens the quiz in both modes.
+Existing user: Pre-existing answers/reports are never uploaded retroactively; new archival stays blocked until v2 notice is accepted.
+Both modes: Before Exam archives strictly to Before folder + BEFORE_EXAM_ARCHIVE; After Exam archives strictly to After folder + AFTER_EXAM_ARCHIVE.
+Non-subscriber: Rejected by Apps Script eligibility check (403 from Firestore rule probe).
+Oversized file (> 2 MB) & fake non-PDF: Rejected by Apps Script size & %PDF- magic-byte checks (plus 6th upload same UTC day rejected by 5/day limit).
+Name starting with =: Stored in Sheets strictly as literal plain text (prefixed/formatted as text, never evaluated as a formula).
+Deletion: Student deletion and admin deletion permanently remove Firestore docs, Drive PDFs (via Drive.Files.remove()), and Sheet rows, and accurately report any partial failure.
+Offline download: Student PDF download still succeeds immediately when offline or endpoint unreachable; recorded failure appears for admin where captured.
+Byte-for-byte PDF check & zero core logic changes: Output PDF bytes match student download identically; ranking, quiz questions, and PDF design remain untouched.
+Failed Sheet write followed by deletion: Drive PDF (tagged with appProperties.iatxUid) is still found and permanently deleted even when no Sheet row was written.
+Deletion after changing folders: Changing folder/sheet links keeps old IDs in history; deletion (and view/purge) still finds and permanently removes files and rows in old destinations.
+Failed deletion that later succeeds on retry: Pending-deletion record is stored and shown to admin; student sees "Your deletion is still being processed" until retryPendingDeletions_() succeeds, then deletion completion is confirmed.
+Student-facing wording audit: No student-facing notice, button, caption, error, or deletion message mentions Google Drive, Google Sheets, folders, or Trash (always says "our database").
+Post-Approval Execution Steps
+Deliver complete, single-block copy-pasteable Code.gs + setup instructions:
+In Apps Script editor: Services → + → Drive API → v3 → Add (required for permanent deletion via Drive.Files.remove()), then re-authorize scopes on first run.
+Run initializeDefaultProperties(), setupSheets_(), and installRetentionTrigger() (schedules daily purgeExpiredArchives_() + retryPendingDeletions_()).
+Deploy Web App (Execute as: Me, Who has access: Anyone).
+Apply minimal Firestore rules/blueprint additions (archiveConfig, collegeDeciderConsents, collegeDeciderArchiveFailures, owner delete on collegeDeciderUsage).
+Add minimal consent-gate update (both modes, zero opt-out, verbatim "our database" wording across all 3 legacy texts), single-Blob archival hook (download only, gated on v2_database_12m), client archive service, deletion wiring (student + admin with pending-deletion message), and dedicated Counselling Archive Admin sidebar tab.
+Run build/lint checks, execute the 14-case test matrix, and deliver a change report stating pass / fail / not tested for every case and confirming zero core logic changes.

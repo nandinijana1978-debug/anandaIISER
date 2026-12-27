@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Ban,
   CheckCircle2,
   ChevronDown,
   Database,
@@ -51,9 +52,16 @@ import {
   loadDeciderAccessConfig,
   subscribePremiumDeciderContent,
 } from './storage';
+import {
+  adminLoadDeciderCodeRecords,
+  adminLoadDeciderModeCounters,
+} from './counsellingCode';
+import { adminDeleteUserRemoteArchives } from './archiveService';
 import type {
   DeciderAccessConfig,
   DeciderAccessMode,
+  DeciderCodeRecord,
+  DeciderModeCounters,
   DeciderSubmissionRecord,
   DeciderUsageRecord,
   PremiumDeciderContent,
@@ -64,6 +72,8 @@ interface AdminCollegeDeciderSectionProps {
   adminUid: string;
   users: AdminUserRow[];
   onNotify: (msg: string) => void;
+  pendingRequestsCount?: number;
+  onOpenRequests?: () => void;
 }
 
 function formatContentErrorMessage(err: unknown): string {
@@ -123,6 +133,8 @@ export function AdminCollegeDeciderSection({
   adminUid,
   users,
   onNotify,
+  pendingRequestsCount = 0,
+  onOpenRequests,
 }: AdminCollegeDeciderSectionProps) {
   const [loading, setLoading] = useState(true);
   const [savingAccess, setSavingAccess] = useState(false);
@@ -168,20 +180,29 @@ export function AdminCollegeDeciderSection({
 
   const [usageRecords, setUsageRecords] = useState<DeciderUsageRecord[]>([]);
   const [usageSearch, setUsageSearch] = useState('');
+  const [codeRecords, setCodeRecords] = useState<DeciderCodeRecord[]>([]);
+  const [modeCounters, setModeCounters] = useState<DeciderModeCounters>({
+    beforeExamIssued: 0,
+    afterExamIssued: 0,
+  });
   const [confirmDeleteUid, setConfirmDeleteUid] = useState<string | null>(null);
   const [usageBusyUid, setUsageBusyUid] = useState<string | null>(null);
 
   const loadAllDeciderAdmin = useCallback(async () => {
     setLoading(true);
     try {
-      const [cfg, subsList, usageList] = await Promise.all([
+      const [cfg, subsList, usageList, codesList, counters] = await Promise.all([
         loadDeciderAccessConfig(true),
         adminLoadDeciderSubmissions(),
         adminLoadDeciderUsage(),
+        adminLoadDeciderCodeRecords(),
+        adminLoadDeciderModeCounters(),
       ]);
       setAccessConfig(cfg);
       setSubmissions(subsList);
       setUsageRecords(usageList);
+      setCodeRecords(codesList);
+      setModeCounters(counters);
     } catch (err) {
       onNotify(
         err instanceof Error ? err.message : 'Failed to load College Decider admin data.'
@@ -228,7 +249,7 @@ export function AdminCollegeDeciderSection({
 
   const updateSettingsField = <K extends keyof EditableCounsellingSettingsDraft>(
     key: K,
-    value: string
+    value: EditableCounsellingSettingsDraft[K]
   ) => {
     setSettingsDraft((prev) => ({ ...prev, [key]: value }));
     if (settingsSaveState === 'saved' || settingsSaveState === 'error') {
@@ -275,6 +296,7 @@ export function AdminCollegeDeciderSection({
                 telegramUrl: saved.counselling.telegramUrl,
                 counsellingNoticeLine: saved.counselling.counsellingNoticeLine,
                 otherInstitutesNote: saved.counselling.otherInstitutesNote,
+                disableBeforeExam: saved.counselling.disableBeforeExam,
               },
             }
           : structuredClone(saved)
@@ -349,6 +371,7 @@ export function AdminCollegeDeciderSection({
           'telegramUrl',
           'counsellingNoticeLine',
           'otherInstitutesNote',
+          'disableBeforeExam',
         ] as const;
         for (const k of keys) {
           if (s[k] === undefined) {
@@ -408,29 +431,49 @@ export function AdminCollegeDeciderSection({
       .slice(0, 40);
   }, [users, userFilter]);
 
+  const codeRecordByUid = useMemo(() => {
+    const map = new Map<string, DeciderCodeRecord>();
+    for (const rec of codeRecords) {
+      map.set(rec.userId, rec);
+    }
+    return map;
+  }, [codeRecords]);
+
   const filteredSubmissions = useMemo(() => {
     const q = subSearch.trim().toLowerCase();
     if (!q) return submissions;
-    return submissions.filter(
-      (s) =>
+    return submissions.filter((s) => {
+      const rec = codeRecordByUid.get(s.ownerId);
+      return (
         s.studentName.toLowerCase().includes(q) ||
         (s.counsellingCode && s.counsellingCode.toLowerCase().includes(q)) ||
+        (s.beforeExamCode && s.beforeExamCode.toLowerCase().includes(q)) ||
+        (s.afterExamCode && s.afterExamCode.toLowerCase().includes(q)) ||
+        (rec?.beforeExamLatestCode && rec.beforeExamLatestCode.toLowerCase().includes(q)) ||
+        (rec?.afterExamLatestCode && rec.afterExamLatestCode.toLowerCase().includes(q)) ||
+        (rec?.legacyCode && rec.legacyCode.toLowerCase().includes(q)) ||
         s.homeState.toLowerCase().includes(q) ||
         s.category.toLowerCase().includes(q) ||
         s.notes.toLowerCase().includes(q)
-    );
-  }, [submissions, subSearch]);
+      );
+    });
+  }, [submissions, subSearch, codeRecordByUid]);
 
   const filteredUsage = useMemo(() => {
     const q = usageSearch.trim().toLowerCase();
     if (!q) return usageRecords;
-    return usageRecords.filter(
-      (u) =>
+    return usageRecords.filter((u) => {
+      const rec = codeRecordByUid.get(u.userId);
+      return (
         u.studentName.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
-        u.userId.toLowerCase().includes(q)
-    );
-  }, [usageRecords, usageSearch]);
+        u.userId.toLowerCase().includes(q) ||
+        (rec?.beforeExamLatestCode && rec.beforeExamLatestCode.toLowerCase().includes(q)) ||
+        (rec?.afterExamLatestCode && rec.afterExamLatestCode.toLowerCase().includes(q)) ||
+        (rec?.legacyCode && rec.legacyCode.toLowerCase().includes(q))
+      );
+    });
+  }, [usageRecords, usageSearch, codeRecordByUid]);
 
   const unreadUsageCount = useMemo(
     () => usageRecords.filter((u) => !u.adminSeen).length,
@@ -485,15 +528,29 @@ export function AdminCollegeDeciderSection({
   const handleConfirmDeleteDeciderData = async (record: DeciderUsageRecord) => {
     setUsageBusyUid(record.userId);
     try {
-      await adminDeleteStudentDeciderData(record.userId);
-      setUsageRecords((prev) => prev.filter((u) => u.userId !== record.userId));
-      setSubmissions((prev) => prev.filter((s) => s.ownerId !== record.userId));
+      let firestoreOk = true;
+      let firestoreErr = '';
+      try {
+        await adminDeleteStudentDeciderData(record.userId);
+      } catch (err) {
+        firestoreOk = false;
+        firestoreErr = err instanceof Error ? err.message : 'Firestore delete failed.';
+      }
+      const remoteRes = await adminDeleteUserRemoteArchives(record.userId);
+      if (firestoreOk) {
+        setUsageRecords((prev) => prev.filter((u) => u.userId !== record.userId));
+        setSubmissions((prev) => prev.filter((s) => s.ownerId !== record.userId));
+      }
       setConfirmDeleteUid(null);
+      const parts = [
+        firestoreOk ? 'Firestore: deleted' : `Firestore: failed (${firestoreErr})`,
+        remoteRes.status === 'deleted'
+          ? `Drive/Sheets: permanently deleted (${remoteRes.deletedFileCount} file(s), ${remoteRes.deletedRowCount} row(s))`
+          : `Drive/Sheets: ${remoteRes.status} (${remoteRes.pendingFileCount} file(s) / ${remoteRes.pendingRowCount} row(s) pending${remoteRes.message ? ` — ${remoteRes.message}` : ''})`,
+      ];
       onNotify(
-        `Deleted College Decider data for ${record.studentName || record.email}. Account, subscription, and payments were kept intact.`
+        `Delete report for ${record.studentName || record.email} — ${parts.join(' | ')}. Account, subscription, and payments were kept intact.`
       );
-    } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not delete College Decider data.');
     } finally {
       setUsageBusyUid(null);
     }
@@ -550,6 +607,24 @@ export function AdminCollegeDeciderSection({
           ]}
         />
       </div>
+
+      {pendingRequestsCount > 0 && onOpenRequests && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-xs text-amber-100">
+            <AlertCircle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong>{pendingRequestsCount}</strong> pending Counselling Guide Request{pendingRequestsCount === 1 ? '' : 's'} waiting for manual review &amp; PDF generation.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenRequests}
+            className="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 text-xs font-bold cursor-pointer shrink-0"
+          >
+            Open Counselling Requests
+          </button>
+        </div>
+      )}
 
       {/* 0. EDITABLE SETTINGS (ALWAYS VISIBLE, OPEN BY DEFAULT, AT TOP) */}
       <section
@@ -1070,6 +1145,151 @@ export function AdminCollegeDeciderSection({
             },
           ]}
         />
+      </section>
+
+      {/* 0.5 MODE AVAILABILITY CONTROL (DISTINCT AMBER ACCENT THEME) */}
+      <section
+        aria-labelledby="decider-mode-control-heading"
+        className="rounded-2xl bg-gradient-to-br from-[#1C160C] via-[#14120F] to-[#111114] border border-amber-500/40 p-4 sm:p-5 space-y-4 shadow-[0_18px_40px_-20px_rgba(245,158,11,0.2)]"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-500/20 pb-3.5">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3
+                id="decider-mode-control-heading"
+                className="font-display text-base sm:text-lg font-bold text-amber-100 flex items-center gap-2"
+              >
+                <SlidersHorizontal className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Student Mode Availability Control</span>
+              </h3>
+              {settingsDraft.disableBeforeExam ? (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold">
+                  Before Exam Disabled
+                </span>
+              ) : (
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-bold">
+                  All Modes Active (Default)
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-amber-200/75">
+              Control which quiz modes students can open on the College Decider entry screen (<code className="text-amber-100">&ldquo;Choose where you are right now&rdquo;</code>).
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleSaveEditableSettings()}
+              disabled={
+                settingsSaveState === 'saving' ||
+                hasSettingsErrors ||
+                contentLoadState === 'error' ||
+                (!settingsDirty && contentLoadState === 'loaded')
+              }
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-bold hover:bg-amber-300 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>{settingsSaveState === 'saving' ? 'Saving...' : 'Save Mode Settings'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+          {/* Before Exam Mode Control Card */}
+          <div
+            className={`rounded-xl border p-4 flex flex-col justify-between gap-3.5 transition-colors ${
+              settingsDraft.disableBeforeExam
+                ? 'bg-amber-950/20 border-amber-500/40'
+                : 'bg-black/40 border-white/[0.08]'
+            }`}
+          >
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold text-amber-300">
+                  Mode A · Interest Quiz
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold ${
+                    settingsDraft.disableBeforeExam
+                      ? 'bg-amber-500/20 border border-amber-400/40 text-amber-200'
+                      : 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200'
+                  }`}
+                >
+                  {settingsDraft.disableBeforeExam ? 'Disabled by Admin' : 'Enabled (Default)'}
+                </span>
+              </div>
+              <h4 className="font-display text-base font-bold text-white">
+                Before Exam Mode
+              </h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                18 interest questions predicting the student&apos;s IISER preference order. When disabled, the Before Exam card appears dimmed with a &ldquo;Temporarily Closed by Admin&rdquo; badge, and student clicks are blocked.
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
+              <span className="text-xs text-zinc-300 font-medium">
+                Student access:
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSettingsField('disableBeforeExam', !settingsDraft.disableBeforeExam)
+                }
+                className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  settingsDraft.disableBeforeExam
+                    ? 'bg-emerald-400 text-zinc-950 hover:bg-emerald-300'
+                    : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50'
+                }`}
+              >
+                {settingsDraft.disableBeforeExam ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Re-enable Before Exam</span>
+                  </>
+                ) : (
+                  <>
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Disable Before Exam</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* After Exam Mode Status Card (Permanently Enabled) */}
+          <div className="rounded-xl bg-black/40 border border-white/[0.08] p-4 flex flex-col justify-between gap-3.5">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-xs font-semibold text-blue-300">
+                  Mode B · Counselling
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-blue-200 text-[10.5px] font-bold inline-flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  <span>Always Enabled (Protected)</span>
+                </span>
+              </div>
+              <h4 className="font-display text-base font-bold text-white">
+                After Exam Mode
+              </h4>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Flagship after-exam counselling, exact marks, category ranking, chance labels, and downloadable PDF report. As specified, After Exam mode cannot be disabled by admin.
+              </p>
+            </div>
+
+            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3 text-xs text-zinc-400">
+              <span className="font-medium text-zinc-300">Protected Status:</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold font-mono text-[11px]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Permanently Active</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-[11.5px] text-amber-200/80">
+          Note: Click <strong>Save Mode Settings</strong> to publish this change to Firestore live.
+        </p>
       </section>
 
       {/* 1. ACCESS CONTROL (DEFAULT: SUBSCRIBERS ONLY) */}
@@ -1840,9 +2060,34 @@ export function AdminCollegeDeciderSection({
               type="text"
               value={usageSearch}
               onChange={(e) => setUsageSearch(e.target.value)}
-              placeholder="Search student name or email..."
+              placeholder="Search name, email, or BE/AE code..."
               className="w-full rounded-lg bg-black/40 border border-white/[0.12] pl-8 pr-3 py-1.5 text-xs text-white"
             />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="rounded-xl bg-amber-500/[0.08] border border-amber-400/25 px-4 py-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-200/90">
+                Before-Exam Codes Issued
+              </p>
+              <p className="text-[10.5px] font-mono text-zinc-400">Format: NSI27-BE-001</p>
+            </div>
+            <span className="text-2xl font-bold font-mono text-amber-200 tabular-nums">
+              {modeCounters.beforeExamIssued}
+            </span>
+          </div>
+          <div className="rounded-xl bg-purple-500/[0.08] border border-purple-400/25 px-4 py-3 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-purple-200/90">
+                After-Exam Codes Issued
+              </p>
+              <p className="text-[10.5px] font-mono text-zinc-400">Format: NSI27-AE-0001</p>
+            </div>
+            <span className="text-2xl font-bold font-mono text-purple-200 tabular-nums">
+              {modeCounters.afterExamIssued}
+            </span>
           </div>
         </div>
 
@@ -1884,6 +2129,28 @@ export function AdminCollegeDeciderSection({
                       >
                         PDF: {u.pdfDownloaded ? 'Downloaded' : 'Not yet'}
                       </span>
+                      {(() => {
+                        const codeRec = codeRecordByUid.get(u.userId);
+                        return (
+                          <>
+                            {codeRec?.beforeExamLatestCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-[10.5px] font-mono text-amber-200">
+                                BE: {codeRec.beforeExamLatestCode}
+                              </span>
+                            )}
+                            {codeRec?.afterExamLatestCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-[10.5px] font-mono text-purple-200">
+                                AE: {codeRec.afterExamLatestCode}
+                              </span>
+                            )}
+                            {codeRec?.legacyCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-mono text-zinc-300">
+                                Legacy: {codeRec.legacyCode}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                     <div className="text-[11px] text-zinc-400 break-all">
                       {u.email} · Last used: {formatUsageDate(u.lastUsedAt)}
@@ -1993,9 +2260,44 @@ export function AdminCollegeDeciderSection({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-bold text-white">{sub.studentName || 'Unnamed'}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-[10.5px] font-mono text-purple-200">
-                        Code: {sub.counsellingCode || 'Not recorded'}
-                      </span>
+                      {(() => {
+                        const codeRec = codeRecordByUid.get(sub.ownerId);
+                        const beCode = codeRec?.beforeExamLatestCode || sub.beforeExamCode;
+                        const aeCode = codeRec?.afterExamLatestCode || sub.afterExamCode;
+                        const legacyCode =
+                          codeRec?.legacyCode ||
+                          (sub.counsellingCode &&
+                          sub.counsellingCode !== beCode &&
+                          sub.counsellingCode !== aeCode
+                            ? sub.counsellingCode
+                            : undefined);
+                        if (!beCode && !aeCode && !legacyCode) {
+                          return (
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-[10.5px] font-mono text-purple-200">
+                              Code: Not recorded
+                            </span>
+                          );
+                        }
+                        return (
+                          <>
+                            {beCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-[10.5px] font-mono text-amber-200">
+                                BE: {beCode}
+                              </span>
+                            )}
+                            {aeCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-[10.5px] font-mono text-purple-200">
+                                AE: {aeCode}
+                              </span>
+                            )}
+                            {legacyCode && (
+                              <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] font-mono text-zinc-300">
+                                Code: {legacyCode}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()}
                       <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10.5px] text-zinc-200">
                         {sub.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
                       </span>

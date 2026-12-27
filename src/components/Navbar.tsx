@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, BadgeCheck, Check, LogIn, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { CHANNEL } from '../data/channelData';
 import { BRAND_INFO, PageId } from '../data/iatxPortalData';
+import {
+  getCachedNavbarConfig,
+  NavbarConfig,
+  subscribeNavbarConfig,
+} from '../services/navbarConfig';
 import { useFirebase } from './FirebaseProvider';
 import { IatxLogo } from './Logo';
 
@@ -26,8 +31,16 @@ export function Navbar({
   const [scrollProgress, setScrollProgress] = useState(0);
   const [isScrolled, setIsScrolled] = useState(false);
   const [userImgError, setUserImgError] = useState(false);
+  const [navbarConfig, setNavbarConfig] = useState<NavbarConfig>(() => getCachedNavbarConfig());
   const { user, authReady, isAdmin, authBusy, authError, openAuthModal, signOutUser, clearAuthError } =
     useFirebase();
+
+  useEffect(() => {
+    const unsubscribe = subscribeNavbarConfig((nextConfig) => {
+      setNavbarConfig(nextConfig);
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     let rafId = 0;
@@ -61,52 +74,18 @@ export function Navbar({
     isActive: boolean;
     badgeCount?: number;
     onClick: () => void;
-  }[] = [
-    {
-      id: 'home',
-      label: 'Home',
-      isActive: activePage === 'home',
-      onClick: () => onNavigatePage('home'),
-    },
-    {
-      id: 'counselling',
-      label: 'IISER Counselling',
-      isActive: activePage === 'counselling',
-      onClick: () => onNavigatePage('counselling'),
-    },
-    {
-      id: 'institutes',
-      label: 'Institutes',
-      isActive: activePage === 'institutes',
-      onClick: () => onNavigatePage('institutes'),
-    },
-    {
-      id: 'internship-hunt',
-      label: 'Internship Hunt',
-      isActive: activePage === 'internship-hunt',
-      badgeCount: internshipCount,
-      onClick: () => onNavigatePage('internship-hunt'),
-    },
-    {
-      id: 'notice-board',
-      label: 'Notice Board',
-      isActive: activePage === 'notice-board',
-      badgeCount: noticeCount,
-      onClick: () => onNavigatePage('notice-board'),
-    },
-    {
-      id: 'college-space',
-      label: 'College Space',
-      isActive: activePage === 'college-space',
-      onClick: () => onNavigatePage('college-space'),
-    },
-    {
-      id: 'subscription',
-      label: 'Subscription',
-      isActive: activePage === 'subscription',
-      onClick: () => onNavigatePage('subscription'),
-    },
-  ];
+  }[] = navbarConfig.items.map((item) => ({
+    id: item.slotId,
+    label: item.label,
+    isActive: activePage === item.targetPage,
+    badgeCount:
+      item.targetPage === 'internship-hunt'
+        ? internshipCount
+        : item.targetPage === 'notice-board'
+          ? noticeCount
+          : undefined,
+    onClick: () => onNavigatePage(item.targetPage),
+  }));
 
   const hideMobileChrome = isScrolled && !mobileOpen;
   const isLight = activePage === 'rank-predictor' || activePage === 'college-decider';

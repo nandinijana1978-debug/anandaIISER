@@ -1,6 +1,14 @@
 import type { jsPDF as JsPdfType } from 'jspdf';
 import { CHANNEL, publicAsset } from '../../data/channelData';
-import { buildDeciderReportModel } from './reportModel';
+import {
+  DARK_BLUE_FIRST_PICK_RGB,
+  FIRST_PICK_LEGEND_TEXT,
+} from './explicitPickRules';
+import {
+  BEFORE_EXAM_NOTICE_BODY,
+  BEFORE_EXAM_NOTICE_HEADING,
+  buildDeciderReportModel,
+} from './reportModel';
 import type {
   DeciderEvaluationResult,
   DeciderSessionState,
@@ -28,6 +36,7 @@ const COLOR_MUTED: [number, number, number] = [88, 92, 99];
 const COLOR_LINK: [number, number, number] = [29, 78, 216];
 const COLOR_BADGE_NAVY: [number, number, number] = [15, 23, 42]; // #0F172A (1st priority navy blue)
 const COLOR_BADGE_YELLOW: [number, number, number] = [202, 138, 4]; // #CA8A04 (2nd priority deep yellow)
+const COLOR_DARK_BLUE_FIRST_PICK: [number, number, number] = DARK_BLUE_FIRST_PICK_RGB; // #1E3A8A
 
 interface PdfTextRun {
   text: string;
@@ -183,6 +192,7 @@ export async function buildDeciderPdf(params: {
   content: PremiumDeciderContent | null;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
   const model = buildDeciderReportModel(params);
+  const isBeforeExam = model.mode === 'before_exam';
   const [{ jsPDF }, brandSquareDataUrl] = await Promise.all([
     import('jspdf'),
     loadSquareBrandDataUrl(),
@@ -489,22 +499,22 @@ export async function buildDeciderPdf(params: {
     programName: string,
     suffix: string,
     badges: { code: string; tone: 'primary' | 'secondary' }[],
-    spaceAfter = 3
+    spaceAfter = 3,
+    nameColor: [number, number, number] = COLOR_BLACK,
+    nameStyle: ArimoWeight = 'normal'
   ) => {
     const indentX = MARGIN_X + 18;
     const textX = indentX + 22;
     const maxW = PAGE_W - MARGIN_X - textX;
     const fontSize = 11;
     const lineHeight = 15.4;
-    const r = 5.1;
-    const badgeStep = r * 2 + 2.6;
-    const badgesW = badges.length > 0 ? 4 + badges.length * badgeStep : 0;
 
-    pdf.setFont(fontFamily, 'normal');
+    pdf.setFont(fontFamily, nameStyle);
     pdf.setFontSize(fontSize);
 
     // Build simple single-line fast path if everything fits
     const nameW = pdf.getTextWidth(programName);
+    pdf.setFont(fontFamily, 'normal');
     const suffixW = suffix ? pdf.getTextWidth(suffix) : 0;
     const computedBadgesW = badges.reduce((acc, b) => acc + pdf.getTextWidth(b.code.toUpperCase()) + 10, 0);
 
@@ -514,6 +524,8 @@ export async function buildDeciderPdf(params: {
       pdf.setFontSize(fontSize);
       pdf.setTextColor(...COLOR_BLACK);
       pdf.text(numLabel, indentX, y);
+      pdf.setFont(fontFamily, nameStyle);
+      pdf.setTextColor(...nameColor);
       pdf.text(programName, textX, y);
       let cursorX = textX + nameW;
       if (badges.length > 0) {
@@ -535,6 +547,8 @@ export async function buildDeciderPdf(params: {
     }
 
     // Wrapped path: draw name lines, place badges right after the name, then suffix
+    pdf.setFont(fontFamily, nameStyle);
+    pdf.setFontSize(fontSize);
     const nameLines = pdf.splitTextToSize(programName, maxW) as string[];
     const needLines = Math.min(2, nameLines.length + (suffix ? 1 : 0));
     ensureSpace(needLines * lineHeight + 2);
@@ -548,10 +562,10 @@ export async function buildDeciderPdf(params: {
     for (let li = 0; li < nameLines.length; li++) {
       if (li > 0 && y + lineHeight > MAX_Y) {
         addNewPage();
-        pdf.setFont(fontFamily, 'normal');
-        pdf.setFontSize(fontSize);
-        pdf.setTextColor(...COLOR_BLACK);
       }
+      pdf.setFont(fontFamily, nameStyle);
+      pdf.setFontSize(fontSize);
+      pdf.setTextColor(...nameColor);
       pdf.text(nameLines[li], textX, y);
       lastLineW = pdf.getTextWidth(nameLines[li]);
       if (li < nameLines.length - 1) {
@@ -664,6 +678,41 @@ export async function buildDeciderPdf(params: {
     y += boxH + 6;
   };
 
+  const writeFirstPickLegendLine = () => {
+    ensureSpace(16);
+    pdf.setFillColor(...COLOR_DARK_BLUE_FIRST_PICK);
+    pdf.roundedRect(MARGIN_X, y - 7.5, 8.5, 8.5, 1.5, 1.5, 'F');
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(...COLOR_DARK_BLUE_FIRST_PICK);
+    pdf.text(FIRST_PICK_LEGEND_TEXT, MARGIN_X + 13, y);
+    y += 12;
+  };
+
+  const writeQuizAnswersBlock = () => {
+    for (const [label, value] of model.quizRows) {
+      if (label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0) {
+        const runs: PdfTextRun[] = [{ text: `${label}: `, color: COLOR_BLACK, style: 'bold' }];
+        model.explicitPickEntries.forEach((p, idx) => {
+          if (idx > 0) runs.push({ text: ' > ', color: COLOR_BLACK, style: 'normal' });
+          const ratingSuffix = p.ratingText ? ` (${p.ratingText})` : '';
+          if (p.ineligibleMaths) {
+            runs.push({
+              text: `${p.name}${ratingSuffix} (Not eligible: needs Class 12 Maths)`,
+              color: COLOR_RED,
+              style: 'normal',
+            });
+          } else {
+            runs.push({ text: `${p.name}${ratingSuffix}`, color: COLOR_BLACK, style: 'normal' });
+          }
+        });
+        writeWrappedRuns(runs, MARGIN_X, CONTENT_W, 11, 15.6, 3.5);
+      } else {
+        writeMixedBoldLeadParagraph(`${label}:`, value, 3.5);
+      }
+    }
+  };
+
   const writeNumberedItem = (numLabel: string, text: string, spaceAfter = 5) => {
     const indentX = MARGIN_X + 18;
     const textX = indentX + 22;
@@ -732,6 +781,60 @@ export async function buildDeciderPdf(params: {
       y += 15.4;
     }
     y += spaceAfter;
+  };
+
+  const writeBeforeExamOfficialNoticeBox = () => {
+    const padX = 14;
+    const padY = 12;
+    const innerW = CONTENT_W - padX * 2;
+    const headFontSize = 13.5;
+    const headLineH = 17.5;
+    const bodyFontSize = 11.5;
+    const bodyLineH = 15.5;
+    const gapBetween = 6;
+
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(headFontSize);
+    const headLines = pdf.splitTextToSize(BEFORE_EXAM_NOTICE_HEADING, innerW) as string[];
+
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(bodyFontSize);
+    const bodyLines = pdf.splitTextToSize(BEFORE_EXAM_NOTICE_BODY, innerW) as string[];
+
+    const boxH =
+      padY +
+      headLines.length * headLineH +
+      gapBetween +
+      bodyLines.length * bodyLineH +
+      padY -
+      3;
+
+    ensureSpace(boxH + 10);
+
+    pdf.setFillColor(254, 242, 242); // #FEF2F2
+    pdf.setDrawColor(...COLOR_DARK_RED); // #8B0000
+    pdf.setLineWidth(1.8);
+    pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 5, 5, 'FD');
+
+    let ty = y + padY + headFontSize - 2;
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(headFontSize);
+    pdf.setTextColor(...COLOR_DARK_RED);
+    for (const hl of headLines) {
+      pdf.text(hl, MARGIN_X + padX, ty);
+      ty += headLineH;
+    }
+
+    ty += gapBetween - 2;
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(bodyFontSize);
+    pdf.setTextColor(...COLOR_DARK_RED);
+    for (const bl of bodyLines) {
+      pdf.text(bl, MARGIN_X + padX, ty);
+      ty += bodyLineH;
+    }
+
+    y += boxH + 10;
   };
 
   // =====================================================================
@@ -849,6 +952,10 @@ export async function buildDeciderPdf(params: {
   // =====================================================================
   writeSectionHeading(model.mainOrderTitle, 70);
 
+  if (isBeforeExam) {
+    writeBeforeExamOfficialNoticeBox();
+  }
+
   if (model.isCustomOrder) {
     writeWrappedParagraph(
       'Note: Shows your saved preference order including manual adjustments made in the app. Preference order stays independent of admission chance labels.',
@@ -877,12 +984,20 @@ export async function buildDeciderPdf(params: {
         tags.push(`Chance: ${item.chanceLabel}`);
       }
       const suffix = tags.length > 0 ? ` [${tags.join(' | ')}]` : '';
+      const activeFirstPickId = model.firstPickDisplay.activeFirstPickId;
+      const isFirstPick =
+        activeFirstPickId !== null &&
+        (item.programIds
+          ? item.programIds.includes(activeFirstPickId)
+          : item.programId === activeFirstPickId);
       writeNumberedItemWithBadges(
         `${item.rank}.`,
         item.programName,
         suffix,
         item.subjectBadges,
-        item.portalNote ? 1.5 : 3
+        item.portalNote ? 1.5 : 3,
+        isFirstPick ? COLOR_DARK_BLUE_FIRST_PICK : COLOR_BLACK,
+        isFirstPick ? 'bold' : 'normal'
       );
       if (item.portalNote) {
         writeWrappedParagraph(item.portalNote, {
@@ -897,7 +1012,22 @@ export async function buildDeciderPdf(params: {
     }
   }
 
+  if (model.firstPickDisplay.showDarkBlueLegend) {
+    y += 2;
+    writeFirstPickLegendLine();
+  }
+
   writePriorityColorLegend(false);
+
+  if (model.firstPickDisplay.freezeNote) {
+    y += 3;
+    writeWrappedParagraph(model.firstPickDisplay.freezeNote, {
+      fontSize: 10.5,
+      style: 'bold',
+      color: COLOR_DARK_BLUE_FIRST_PICK,
+      spaceAfter: 6,
+    });
+  }
 
   if (model.topPickDisplacedNote) {
     y += 2;
@@ -929,6 +1059,9 @@ export async function buildDeciderPdf(params: {
 
   if (model.alternativeView) {
     writeSectionHeading(`Alternative view: according to ${model.alternativeView.subjectLabel}`, 70);
+    if (isBeforeExam) {
+      writeBeforeExamOfficialNoticeBox();
+    }
     writeWrappedParagraph(
       `Reference ranking computed with ${model.alternativeView.subjectLabel} as the first subject (Maths eligibility kept intact). Your saved preference order above remains unchanged.`,
       { fontSize: 10, style: 'italic', color: COLOR_MUTED, spaceAfter: 6 }
@@ -955,12 +1088,20 @@ export async function buildDeciderPdf(params: {
           tags.push(`Chance: ${item.chanceLabel}`);
         }
         const suffix = tags.length > 0 ? ` [${tags.join(' | ')}]` : '';
+        const altFirstPickId = model.altFirstPickDisplay?.activeFirstPickId ?? null;
+        const isFirstPick =
+          altFirstPickId !== null &&
+          (item.programIds
+            ? item.programIds.includes(altFirstPickId)
+            : item.programId === altFirstPickId);
         writeNumberedItemWithBadges(
           `${item.rank}.`,
           item.programName,
           suffix,
           item.subjectBadges,
-          item.portalNote ? 1.5 : 3
+          item.portalNote ? 1.5 : 3,
+          isFirstPick ? COLOR_DARK_BLUE_FIRST_PICK : COLOR_BLACK,
+          isFirstPick ? 'bold' : 'normal'
         );
         if (item.portalNote) {
           writeWrappedParagraph(item.portalNote, {
@@ -975,7 +1116,22 @@ export async function buildDeciderPdf(params: {
       }
     }
 
+    if (model.altFirstPickDisplay?.showDarkBlueLegend) {
+      y += 2;
+      writeFirstPickLegendLine();
+    }
+
     writePriorityColorLegend(true);
+
+    if (model.altFirstPickDisplay?.freezeNote) {
+      y += 3;
+      writeWrappedParagraph(model.altFirstPickDisplay.freezeNote, {
+        fontSize: 10.5,
+        style: 'bold',
+        color: COLOR_DARK_BLUE_FIRST_PICK,
+        spaceAfter: 6,
+      });
+    }
 
     if (model.altTopPickDisplacedNote) {
       y += 2;
@@ -996,6 +1152,7 @@ export async function buildDeciderPdf(params: {
     y += 10;
   }
 
+  if (!isBeforeExam) {
   // =====================================================================
   // 3. WHEN TO FREEZE OR FLOAT (STANDARD COUNSELLING GUIDE)
   // =====================================================================
@@ -1203,26 +1360,7 @@ export async function buildDeciderPdf(params: {
 
   ensureSpace(50);
   writeWrappedParagraph('Your Quiz Answers', { fontSize: 12, style: 'bold', spaceAfter: 5 });
-  for (const [label, value] of model.quizRows) {
-    if (label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0) {
-      const runs: PdfTextRun[] = [{ text: `${label}: `, color: COLOR_BLACK, style: 'bold' }];
-      model.explicitPickEntries.forEach((p, idx) => {
-        if (idx > 0) runs.push({ text: ' > ', color: COLOR_BLACK, style: 'normal' });
-        if (p.ineligibleMaths) {
-          runs.push({
-            text: `${p.name} (Not eligible: needs Class 12 Maths)`,
-            color: COLOR_RED,
-            style: 'normal',
-          });
-        } else {
-          runs.push({ text: p.name, color: COLOR_BLACK, style: 'normal' });
-        }
-      });
-      writeWrappedRuns(runs, MARGIN_X, CONTENT_W, 11, 15.6, 3.5);
-    } else {
-      writeMixedBoldLeadParagraph(`${label}:`, value, 3.5);
-    }
-  }
+  writeQuizAnswersBlock();
 
   if (model.studentNotes) {
     y += 4;
@@ -1266,6 +1404,13 @@ export async function buildDeciderPdf(params: {
   }
 
   y += 10;
+  }
+
+  if (isBeforeExam) {
+    writeSectionHeading('YOUR QUIZ ANSWERS', 65);
+    writeQuizAnswersBlock();
+    y += 10;
+  }
 
   // =====================================================================
   // 9. TERMS & CONDITIONS AND DISCLAIMER
@@ -1390,3 +1535,29 @@ export async function downloadDeciderPdf(params: {
   const { pdf, filename } = await buildDeciderPdf(params);
   pdf.save(filename);
 }
+
+/**
+ * Builds the PDF once, triggers browser download from that exact Blob,
+ * and returns the Blob so archival reuses the byte-identical generated PDF.
+ */
+export async function downloadAndReturnDeciderPdfBlob(params: {
+  session: DeciderSessionState;
+  evaluation: DeciderEvaluationResult;
+  content: PremiumDeciderContent | null;
+}): Promise<{ blob: Blob; filename: string }> {
+  const { pdf, filename } = await buildDeciderPdf(params);
+  const blob = pdf.output('blob');
+  const blobUrl = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+  }
+  return { blob, filename };
+}
+

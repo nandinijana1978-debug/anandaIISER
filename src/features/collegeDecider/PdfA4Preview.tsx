@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { AlertCircle, ArrowLeft, Download, Printer } from 'lucide-react';
 import { CHANNEL, publicAsset } from '../../data/channelData';
-import type { DeciderReportModel, ReportOrderEntry } from './reportModel';
+import {
+  DARK_BLUE_FIRST_PICK_HEX,
+  FIRST_PICK_LEGEND_TEXT,
+} from './explicitPickRules';
+import {
+  BEFORE_EXAM_NOTICE_BODY,
+  BEFORE_EXAM_NOTICE_HEADING,
+  type DeciderReportModel,
+  type ReportOrderEntry,
+} from './reportModel';
 
 interface PdfA4PreviewProps {
   model: DeciderReportModel;
@@ -93,6 +102,48 @@ function PriorityColorLegend({
   );
 }
 
+function renderQuizAnswersBlock(model: DeciderReportModel) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-bold text-black">Your Quiz Answers</p>
+      <div className="space-y-1 text-xs sm:text-[13.5px] text-black">
+        {model.quizRows.map(([label, value]) => (
+          <p key={label}>
+            <strong>{label}:</strong>{' '}
+            {label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0 ? (
+              model.explicitPickEntries.map((pick, pIdx) => (
+                <span key={pick.name}>
+                  {pIdx > 0 ? ' > ' : ''}
+                  {pick.ineligibleMaths ? (
+                    <span className="text-[#DC2626]">
+                      {pick.name}
+                      {pick.ratingText ? ` (${pick.ratingText})` : ''} (Not eligible: needs Class 12 Maths)
+                    </span>
+                  ) : (
+                    <span>
+                      {pick.name}
+                      {pick.ratingText ? ` (${pick.ratingText})` : ''}
+                    </span>
+                  )}
+                </span>
+              ))
+            ) : (
+              value
+            )}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function isFirstPickMatch(item: ReportOrderEntry, activeFirstPickId: number | null): boolean {
+  if (activeFirstPickId === null || !item.eligibleMaths) return false;
+  return item.programIds
+    ? item.programIds.includes(activeFirstPickId)
+    : item.programId === activeFirstPickId;
+}
+
 function renderLinkedText(text: string, linkColor = '#1D4ED8') {
   const urlRegex = /(https?:\/\/[^\s)]+)/g;
   const parts = text.split(urlRegex);
@@ -115,6 +166,22 @@ function renderLinkedText(text: string, linkColor = '#1D4ED8') {
   });
 }
 
+function BeforeExamOfficialBanner() {
+  return (
+    <div
+      role="note"
+      className="rounded-lg border-2 border-[#8B0000] bg-[#FEF2F2] px-4 py-3.5 text-[#8B0000] space-y-1.5"
+    >
+      <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-snug">
+        {BEFORE_EXAM_NOTICE_HEADING}
+      </p>
+      <p className="text-xs sm:text-[14px] font-bold leading-snug">
+        {BEFORE_EXAM_NOTICE_BODY}
+      </p>
+    </div>
+  );
+}
+
 export function PdfA4Preview({
   model,
   pdfGenerating,
@@ -124,6 +191,7 @@ export function PdfA4Preview({
   onDownloadPdf,
 }: PdfA4PreviewProps) {
   const [brandImgFailed, setBrandImgFailed] = useState(false);
+  const isBeforeExam = model.mode === 'before_exam';
 
   return (
     <div className="decider-a4-print-root flex flex-col gap-4">
@@ -134,7 +202,9 @@ export function PdfA4Preview({
             A4 Document Preview · <strong className="text-[#0F171E]">{model.filename}</strong>
           </p>
           <p className="text-[11px] sm:text-xs text-zinc-500">
-            Generated locally on your device. Review your complete 10-section report below before downloading or printing.
+            {isBeforeExam
+              ? 'Generated locally on your device. Review your Before-Exam projected preference order report below before downloading or printing.'
+              : 'Generated locally on your device. Review your complete 10-section report below before downloading or printing.'}
           </p>
         </div>
 
@@ -269,6 +339,8 @@ export function PdfA4Preview({
               {model.mainOrderTitle}
             </h3>
 
+            {isBeforeExam && <BeforeExamOfficialBanner />}
+
             {model.isCustomOrder && (
               <p className="text-xs italic text-[#585C63]">
                 Note: Shows your saved preference order including manual adjustments made in the app. Preference order stays independent of admission chance labels.
@@ -276,39 +348,70 @@ export function PdfA4Preview({
             )}
 
             <ol className="space-y-1.5 pl-2 sm:pl-4">
-              {model.mainOrderItems.map((item) => (
-                <li
-                  key={item.isGroupedBtech ? `btech-group-${item.rank}` : `prog-${item.programId}`}
-                  className="flex items-baseline gap-2.5 text-xs sm:text-[13.5px] leading-relaxed"
-                >
-                  <span className="w-6 shrink-0 font-normal text-black tabular-nums text-right">
-                    {item.rank}.
-                  </span>
-                  <div className="min-w-0 space-y-0.5">
-                    {!item.eligibleMaths ? (
-                      <span>
-                        <span className="font-bold text-[#DC2626]">{item.programName}</span>
-                        <span className="text-[#DC2626]">
-                          {' '}
-                          — Not eligible: needs Class 12 Maths
+              {model.mainOrderItems.map((item) => {
+                const isFirstPick = isFirstPickMatch(
+                  item,
+                  model.firstPickDisplay.activeFirstPickId
+                );
+                return (
+                  <li
+                    key={item.isGroupedBtech ? `btech-group-${item.rank}` : `prog-${item.programId}`}
+                    className="flex items-baseline gap-2.5 text-xs sm:text-[13.5px] leading-relaxed"
+                  >
+                    <span className="w-6 shrink-0 font-normal text-black tabular-nums text-right">
+                      {item.rank}.
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      {!item.eligibleMaths ? (
+                        <span>
+                          <span className="font-bold text-[#DC2626]">{item.programName}</span>
+                          <span className="text-[#DC2626]">
+                            {' '}
+                            — Not eligible: needs Class 12 Maths
+                          </span>
                         </span>
-                      </span>
-                    ) : (
-                      <span className="text-black tabular-nums">
-                        {item.programName}
-                        <SubjectBadgeDots badges={item.subjectBadges} />
-                        {renderOrderSuffix(item)}
-                      </span>
-                    )}
-                    {item.portalNote && item.eligibleMaths && (
-                      <p className="text-[11px] italic text-[#585C63]">{item.portalNote}</p>
-                    )}
-                  </div>
-                </li>
-              ))}
+                      ) : (
+                        <span className="text-black tabular-nums">
+                          <span
+                            style={isFirstPick ? { color: DARK_BLUE_FIRST_PICK_HEX } : undefined}
+                            className={isFirstPick ? 'font-bold' : undefined}
+                          >
+                            {item.programName}
+                          </span>
+                          <SubjectBadgeDots badges={item.subjectBadges} />
+                          {renderOrderSuffix(item)}
+                        </span>
+                      )}
+                      {item.portalNote && item.eligibleMaths && (
+                        <p className="text-[11px] italic text-[#585C63]">{item.portalNote}</p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
 
+            {model.firstPickDisplay.showDarkBlueLegend && (
+              <p
+                className="text-xs font-semibold leading-snug pt-0.5 flex items-center gap-1.5"
+                style={{ color: DARK_BLUE_FIRST_PICK_HEX }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+                  style={{ backgroundColor: DARK_BLUE_FIRST_PICK_HEX }}
+                />
+                <span>{FIRST_PICK_LEGEND_TEXT}</span>
+              </p>
+            )}
+
             <PriorityColorLegend legend={model.priorityLegend} />
+
+            {model.firstPickDisplay.freezeNote && (
+              <p className="text-xs sm:text-[13px] font-bold text-[#1E3A8A] leading-relaxed pt-1">
+                {model.firstPickDisplay.freezeNote}
+              </p>
+            )}
 
             {model.topPickDisplacedNote && (
               <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] sm:text-xs text-amber-900 leading-relaxed font-medium">
@@ -329,43 +432,75 @@ export function PdfA4Preview({
               <h3 className="text-lg sm:text-[22px] font-normal tracking-wide text-[#3B3838] uppercase">
                 ALTERNATIVE VIEW: ACCORDING TO {model.alternativeView.subjectLabel.toUpperCase()}
               </h3>
+              {isBeforeExam && <BeforeExamOfficialBanner />}
               <p className="text-xs italic text-[#585C63]">
                 Reference ranking computed with {model.alternativeView.subjectLabel} as the first subject (Maths eligibility kept intact). Your saved preference order above remains unchanged.
               </p>
               <ol className="space-y-1.5 pl-2 sm:pl-4">
-                {model.alternativeView.items.map((item) => (
-                  <li
-                    key={item.isGroupedBtech ? `alt-btech-group-${item.rank}` : `alt-prog-${item.programId}`}
-                    className="flex items-baseline gap-2.5 text-xs sm:text-[13.5px] leading-relaxed"
-                  >
-                    <span className="w-6 shrink-0 text-black tabular-nums text-right">
-                      {item.rank}.
-                    </span>
-                    <div className="min-w-0 space-y-0.5">
-                      {!item.eligibleMaths ? (
-                        <span>
-                          <span className="font-bold text-[#DC2626]">{item.programName}</span>
-                          <span className="text-[#DC2626]">
-                            {' '}
-                            — Not eligible: needs Class 12 Maths
+                {model.alternativeView.items.map((item) => {
+                  const isFirstPick = isFirstPickMatch(
+                    item,
+                    model.altFirstPickDisplay?.activeFirstPickId ?? null
+                  );
+                  return (
+                    <li
+                      key={item.isGroupedBtech ? `alt-btech-group-${item.rank}` : `alt-prog-${item.programId}`}
+                      className="flex items-baseline gap-2.5 text-xs sm:text-[13.5px] leading-relaxed"
+                    >
+                      <span className="w-6 shrink-0 text-black tabular-nums text-right">
+                        {item.rank}.
+                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        {!item.eligibleMaths ? (
+                          <span>
+                            <span className="font-bold text-[#DC2626]">{item.programName}</span>
+                            <span className="text-[#DC2626]">
+                              {' '}
+                              — Not eligible: needs Class 12 Maths
+                            </span>
                           </span>
-                        </span>
-                      ) : (
-                        <span className="text-black tabular-nums">
-                          {item.programName}
-                          <SubjectBadgeDots badges={item.subjectBadges} />
-                          {renderOrderSuffix(item)}
-                        </span>
-                      )}
-                      {item.portalNote && item.eligibleMaths && (
-                        <p className="text-[11px] italic text-[#585C63]">{item.portalNote}</p>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                        ) : (
+                          <span className="text-black tabular-nums">
+                            <span
+                              style={isFirstPick ? { color: DARK_BLUE_FIRST_PICK_HEX } : undefined}
+                              className={isFirstPick ? 'font-bold' : undefined}
+                            >
+                              {item.programName}
+                            </span>
+                            <SubjectBadgeDots badges={item.subjectBadges} />
+                            {renderOrderSuffix(item)}
+                          </span>
+                        )}
+                        {item.portalNote && item.eligibleMaths && (
+                          <p className="text-[11px] italic text-[#585C63]">{item.portalNote}</p>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ol>
 
+              {model.altFirstPickDisplay?.showDarkBlueLegend && (
+                <p
+                  className="text-xs font-semibold leading-snug pt-0.5 flex items-center gap-1.5"
+                  style={{ color: DARK_BLUE_FIRST_PICK_HEX }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-2.5 h-2.5 rounded-sm shrink-0"
+                    style={{ backgroundColor: DARK_BLUE_FIRST_PICK_HEX }}
+                  />
+                  <span>{FIRST_PICK_LEGEND_TEXT}</span>
+                </p>
+              )}
+
               <PriorityColorLegend legend={model.priorityLegend} compact />
+
+              {model.altFirstPickDisplay?.freezeNote && (
+                <p className="text-xs sm:text-[13px] font-bold text-[#1E3A8A] leading-relaxed pt-1">
+                  {model.altFirstPickDisplay.freezeNote}
+                </p>
+              )}
 
               {model.altTopPickDisplacedNote && (
                 <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] sm:text-xs text-amber-900 leading-relaxed font-medium">
@@ -375,6 +510,8 @@ export function PdfA4Preview({
             </section>
           )}
 
+          {!isBeforeExam && (
+            <>
           {/* 3. WHEN TO FREEZE OR FLOAT */}
           <section className="space-y-3 pt-2">
             <h3 className="text-lg sm:text-[22px] font-normal tracking-wide text-[#3B3838] uppercase">
@@ -550,32 +687,7 @@ export function PdfA4Preview({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <p className="text-sm font-bold text-black">Your Quiz Answers</p>
-              <div className="space-y-1 text-xs sm:text-[13.5px] text-black">
-                {model.quizRows.map(([label, value]) => (
-                  <p key={label}>
-                    <strong>{label}:</strong>{' '}
-                    {label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0 ? (
-                      model.explicitPickEntries.map((pick, pIdx) => (
-                        <span key={pick.name}>
-                          {pIdx > 0 ? ' > ' : ''}
-                          {pick.ineligibleMaths ? (
-                            <span className="text-[#DC2626]">
-                              {pick.name} (Not eligible: needs Class 12 Maths)
-                            </span>
-                          ) : (
-                            <span>{pick.name}</span>
-                          )}
-                        </span>
-                      ))
-                    ) : (
-                      value
-                    )}
-                  </p>
-                ))}
-              </div>
-            </div>
+            {renderQuizAnswersBlock(model)}
 
             {model.studentNotes && (
               <div className="space-y-1">
@@ -632,6 +744,17 @@ export function PdfA4Preview({
               ))}
             </ol>
           </section>
+            </>
+          )}
+
+          {isBeforeExam && (
+            <section className="space-y-3 pt-2">
+              <h3 className="text-lg sm:text-[22px] font-normal tracking-wide text-[#3B3838] uppercase">
+                YOUR QUIZ ANSWERS
+              </h3>
+              {renderQuizAnswersBlock(model)}
+            </section>
+          )}
 
           {/* 9. TERMS & CONDITIONS AND DISCLAIMER */}
           <section className="space-y-2.5 pt-2">

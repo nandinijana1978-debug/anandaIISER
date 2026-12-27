@@ -133,6 +133,12 @@ export function formatBtechFallbackText(val: string): string {
 }
 
 export function generateCounsellingCode(session: DeciderSessionState): string {
+  if (session.mode === 'before_exam' && session.beforeExamCode && session.beforeExamCode.trim()) {
+    return session.beforeExamCode.trim();
+  }
+  if (session.mode === 'after_exam' && session.afterExamCode && session.afterExamCode.trim()) {
+    return session.afterExamCode.trim();
+  }
   if (session.counsellingCode && session.counsellingCode.trim()) {
     return session.counsellingCode.trim();
   }
@@ -325,7 +331,7 @@ function getGoalAndTrackFitSentence(
     if (degreeTrack === program.degreeGroup) {
       bits.push(`Matches your preferred ${formatDegreeTrackLabel(degreeTrack)} structure.`);
     } else if (degreeTrack === 'bs_ms' && program.degreeGroup === 'btech') {
-      bits.push('You preferred BS-MS only, so B.Tech programmes were moved toward the bottom.');
+      bits.push('You chose to move B.Tech to the end, so B.Tech programmes were placed toward the bottom.');
     } else {
       bits.push(
         `Differs from your stated ${formatDegreeTrackLabel(degreeTrack)} preference, so confirm curriculum flexibility before ranking it high.`
@@ -793,7 +799,7 @@ export function buildFinalCounsellingAdviceParagraphs(
       paras.push(
         modeA.hasClass12Maths === 'no'
           ? 'Branch vs Institute focus: Remember that 5-year BS-MS campuses let you explore PCMB/Earth sciences in initial semesters before locking a major.'
-          : 'Branch vs Institute focus: Remember that 5-year BS-MS campuses let you explore PCMB/Earth sciences in initial semesters before locking a major — check whether a specialized 4-year B.Tech or BS Economics fits that openness.'
+          : 'Branch vs Institute focus: Remember that 5-year BS-MS campuses let you explore PCMB/Earth sciences in initial semesters before locking a major. Specialized 4-year B.Tech and BS Economics are separate admission tracks chosen during counselling — you do not switch into them from BS-MS after joining.'
       );
     }
   }

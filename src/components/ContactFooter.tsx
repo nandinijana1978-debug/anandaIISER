@@ -70,6 +70,16 @@ export function ContactFooter({ onNavigatePage }: ContactFooterProps) {
                 </p>
               </div>
 
+              <div className="w-52 sm:w-56 lg:w-60 aspect-[16/10] shrink-0 self-center lg:self-auto rounded-2xl overflow-hidden border border-white/[0.12] bg-[#16171C] shadow-[0_16px_34px_-16px_rgba(0,0,0,0.85)]">
+                <img
+                  src="/assets/aistudio/image_dd0acdc8.png"
+                  alt="Student having a guidance conversation with a counsellor"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center"
+                />
+              </div>
+
               <div className="flex flex-col gap-2.5 sm:gap-3 shrink-0 w-full lg:w-auto min-w-0">
                 <a
                   href={`mailto:${CHANNEL.email}?subject=IATX%20Edge%20Student%20Enquiry`}

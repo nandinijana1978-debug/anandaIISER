@@ -560,6 +560,92 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNavbarConfig(data) {
+      return data.keys().hasAll(['items', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['items', 'updatedBy', 'updatedAt'])
+        && data.items is list
+        && data.items.size() >= 3 && data.items.size() <= 12
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArchiveConfig(data) {
+      return data.keys().hasAll(['appsScriptUrl', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['appsScriptUrl', 'updatedBy', 'updatedAt'])
+        && data.appsScriptUrl is string
+        && data.appsScriptUrl.size() <= 256
+        && (data.appsScriptUrl == '' || data.appsScriptUrl.matches('^https://script\\.google\\.com/macros/s/[a-zA-Z0-9_\\-]+/exec$'))
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderConsent(data, userId) {
+      return data.keys().hasAll(['userId', 'consentVersion', 'under18ParentAgreed', 'acceptedAt'])
+        && data.keys().hasOnly(['userId', 'consentVersion', 'under18ParentAgreed', 'acceptedAt'])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && data.consentVersion is string && data.consentVersion == 'v2_database_12m'
+        && data.under18ParentAgreed is bool && data.under18ParentAgreed == true
+        && data.acceptedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderArchiveFailure(data) {
+      return data.keys().hasAll(['userId', 'mode', 'counsellingCode', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'mode', 'counsellingCode', 'reason', 'createdAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.mode is string && data.mode in ['before_exam', 'after_exam']
+        && data.counsellingCode is string && data.counsellingCode.size() <= 40
+        && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function hasValidDeciderConsent() {
+      return exists(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid))
+        && get(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid)).data.consentVersion == 'v2_database_12m'
+        && get(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid)).data.under18ParentAgreed == true;
+    }
+
+    function isValidCounsellingWorkflowConfig(data) {
+      return data.keys().hasAll(['deliveryMode', 'reviewWindowText', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['deliveryMode', 'reviewWindowText', 'updatedBy', 'updatedAt'])
+        && data.deliveryMode is string && data.deliveryMode in ['apps_script', 'admin_approval']
+        && data.reviewWindowText is string && data.reviewWindowText.size() >= 1 && data.reviewWindowText.size() <= 80
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOptionalOrderList(val) {
+      return val == null || (val is list && val.size() <= 13);
+    }
+
+    function isValidCounsellingRequest(data, requestId) {
+      return data.keys().hasAll([
+          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
+          'status', 'revisionNumber', 'modeA', 'modeB', 'submittedAt', 'updatedAt', 'sentAt'
+        ])
+        && data.keys().hasOnly([
+          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
+          'status', 'revisionNumber', 'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
+          'submittedAt', 'updatedAt', 'sentAt'
+        ])
+        && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.mode is string && data.mode in ['before_exam', 'after_exam']
+        && data.requestId == data.userId + '_' + data.mode
+        && data.studentName is string && data.studentName.size() <= 120
+        && isValidEmail(data.studentEmail)
+        && data.counsellingCode is string && data.counsellingCode.size() <= 40
+        && data.status is string && data.status in ['pending', 'in_review', 'sent']
+        && data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 1000
+        && data.modeA is map
+        && data.modeB is map
+        && (!('customOrderIds' in data) || isValidOptionalOrderList(data.customOrderIds))
+        && (!('adminCustomOrderIds' in data) || isValidOptionalOrderList(data.adminCustomOrderIds))
+        && data.submittedAt is timestamp
+        && data.updatedAt is timestamp
+        && (data.sentAt == null || data.sentAt is timestamp);
+    }
+
     function isValidCollegeDeciderContent(data) {
       return data.keys().hasAll([
           'version', 'verified2027', 'unverifiedBannerText', 'tagMatrix', 'programCards', 'counselling', 'updatedBy', 'updatedAt'
@@ -588,7 +674,7 @@ service cloud.firestore {
           'ownerId', 'studentName', 'mode', 'homeState', 'hasClass12Maths', 'category',
           'marks', 'expectedMarks', 'crlRank', 'mattersMore', 'economicsInterest',
           'cdsPreference', 'btechFallback', 'finalOrderIds', 'notes', 'modeASummary',
-          'ratings', 'updatedAt', 'counsellingCode'
+          'ratings', 'updatedAt', 'counsellingCode', 'beforeExamCode', 'afterExamCode'
         ])
         && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId
         && data.studentName is string && data.studentName.size() <= 120
@@ -608,6 +694,8 @@ service cloud.firestore {
         && data.modeASummary is map
         && data.ratings is map
         && (!('counsellingCode' in data) || (data.counsellingCode is string && data.counsellingCode.size() <= 40))
+        && (!('beforeExamCode' in data) || (data.beforeExamCode is string && data.beforeExamCode.size() <= 40))
+        && (!('afterExamCode' in data) || (data.afterExamCode is string && data.afterExamCode.size() <= 40))
         && data.updatedAt is timestamp;
     }
 
@@ -625,6 +713,59 @@ service cloud.firestore {
         && data.pdfDownloaded is bool
         && data.adminSeen is bool
         && data.lastUsedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderCounter(data, mode) {
+      return data.keys().hasAll(['mode', 'lastIssued', 'updatedAt'])
+        && data.keys().hasOnly(['mode', 'lastIssued', 'updatedAt'])
+        && data.mode is string && data.mode == mode && mode in ['before_exam', 'after_exam']
+        && data.lastIssued is int && data.lastIssued >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeDeciderCodeRecord(data, userId) {
+      return data.keys().hasAll(['userId', 'updatedAt'])
+        && data.keys().hasOnly([
+          'userId',
+          'beforeExamBaseCode', 'beforeExamNumber', 'beforeExamEditCount', 'beforeExamLatestCode',
+          'afterExamBaseCode', 'afterExamNumber', 'afterExamEditCount', 'afterExamLatestCode',
+          'legacyCode', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && (
+          !('beforeExamBaseCode' in data)
+          || (
+            'beforeExamNumber' in data
+            && 'beforeExamEditCount' in data
+            && 'beforeExamLatestCode' in data
+            && data.beforeExamBaseCode is string
+            && data.beforeExamBaseCode.size() <= 24
+            && data.beforeExamBaseCode.matches('^NSI27-BE-[0-9]{3,}$')
+            && data.beforeExamNumber is int && data.beforeExamNumber >= 1
+            && data.beforeExamEditCount is int && data.beforeExamEditCount >= 0
+            && data.beforeExamLatestCode is string
+            && data.beforeExamLatestCode.size() <= 40
+            && data.beforeExamLatestCode.matches('^NSI27-BE-[0-9]{3,}(-ED-[1-9][0-9]*)?$')
+          )
+        )
+        && (
+          !('afterExamBaseCode' in data)
+          || (
+            'afterExamNumber' in data
+            && 'afterExamEditCount' in data
+            && 'afterExamLatestCode' in data
+            && data.afterExamBaseCode is string
+            && data.afterExamBaseCode.size() <= 24
+            && data.afterExamBaseCode.matches('^NSI27-AE-[0-9]{4,}$')
+            && data.afterExamNumber is int && data.afterExamNumber >= 1
+            && data.afterExamEditCount is int && data.afterExamEditCount >= 0
+            && data.afterExamLatestCode is string
+            && data.afterExamLatestCode.size() <= 40
+            && data.afterExamLatestCode.matches('^NSI27-AE-[0-9]{4,}(-ED-[1-9][0-9]*)?$')
+          )
+        )
+        && (!('legacyCode' in data) || (data.legacyCode is string && data.legacyCode.size() <= 40))
+        && data.updatedAt is timestamp;
     }
 
     function isValidOrganizationLogo(data) {
@@ -975,7 +1116,10 @@ service cloud.firestore {
     // Public Site Config (Single docs: nsicgp, popupAd, snapshotTheme; Admin writes only)
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
-      allow get: if isValidId(configId) && configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'collegeDeciderAccess'];
+      allow get: if isValidId(configId) && (
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'collegeDeciderAccess', 'navbarConfig']
+        || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
+      );
       allow list: if false;
       allow create, update: if isAdmin()
         && isValidId(configId)
@@ -986,6 +1130,9 @@ service cloud.firestore {
           || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
           || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
           || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
+          || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
+          || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
+          || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
         );
       allow delete: if false;
     }
@@ -1052,6 +1199,177 @@ service cloud.firestore {
           && isValidTimestamp(incoming().lastUsedAt)
         )
       );
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Mandatory Consent Records (v2_database_12m)
+    // ---------------------------------------------------------
+    match /collegeDeciderConsents/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isOwner(userId)
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderConsent(incoming(), userId)
+        && isValidTimestamp(incoming().acceptedAt);
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Archive Failure Logs (Minimal, Admin Read/Delete)
+    // ---------------------------------------------------------
+    match /collegeDeciderArchiveFailures/{failureId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isValidId(failureId)
+        && isSignedIn()
+        && isValidCollegeDeciderArchiveFailure(incoming())
+        && isValidTimestamp(incoming().createdAt);
+      allow update: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Counselling Guide Approval Requests (System 2 — Admin Approval Workflow)
+    // ---------------------------------------------------------
+    match /counsellingRequests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        isAdmin()
+        || (
+          isSignedIn()
+          && (
+            (resource == null && (requestId == request.auth.uid + '_before_exam' || requestId == request.auth.uid + '_after_exam'))
+            || (resource != null && existing().userId == request.auth.uid)
+          )
+        )
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(requestId)
+        && isVerifiedUser()
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && hasValidDeciderConsent()
+        && isValidCounsellingRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && incoming().studentEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().revisionNumber == 1
+        && incoming().sentAt == null
+        && isValidTimestamp(incoming().submittedAt)
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(requestId)
+        && isValidCounsellingRequest(incoming(), requestId)
+        && isValidTimestamp(incoming().updatedAt)
+        && incoming().userId == existing().userId
+        && incoming().mode == existing().mode
+        && incoming().requestId == existing().requestId
+        && incoming().submittedAt == existing().submittedAt
+        && (
+          (
+            isVerifiedUser()
+            && isOwner(existing().userId)
+            && (isAdmin() || hasCollegeDeciderAccess())
+            && hasValidDeciderConsent()
+            && incoming().studentEmail == request.auth.token.email
+            && incoming().status == 'pending'
+            && incoming().revisionNumber == existing().revisionNumber + 1
+            && incoming().sentAt == null
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName', 'studentEmail', 'counsellingCode', 'status',
+              'revisionNumber', 'modeA', 'modeB', 'customOrderIds',
+              'adminCustomOrderIds', 'updatedAt', 'sentAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && incoming().revisionNumber == existing().revisionNumber
+            && incoming().studentEmail == existing().studentEmail
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'adminCustomOrderIds', 'updatedAt', 'sentAt'
+            ])
+            && (incoming().status != 'sent' || incoming().sentAt is timestamp)
+            && (incoming().status == 'sent' || incoming().sentAt == null)
+          )
+        );
+      allow delete: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Sequential Mode Counters (strict +1 only, no deletes)
+    // ---------------------------------------------------------
+    match /collegeDeciderCounters/{mode} {
+      allow get: if isValidId(mode) && mode in ['before_exam', 'after_exam'] && (isAdmin() || hasCollegeDeciderAccess());
+      allow list: if isAdmin();
+      allow create: if isValidId(mode)
+        && mode in ['before_exam', 'after_exam']
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderCounter(incoming(), mode)
+        && incoming().lastIssued == 1
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(mode)
+        && mode in ['before_exam', 'after_exam']
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderCounter(incoming(), mode)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastIssued', 'updatedAt'])
+        && incoming().lastIssued == existing().lastIssued + 1
+        && isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // College Decider Student Code Registry (Immutable base codes, +1 edit count)
+    // ---------------------------------------------------------
+    match /collegeDeciderCodes/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderCodeRecord(incoming(), userId)
+        && isValidTimestamp(incoming().updatedAt)
+        && (!('beforeExamEditCount' in incoming()) || incoming().beforeExamEditCount == 0)
+        && (!('afterExamEditCount' in incoming()) || incoming().afterExamEditCount == 0);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidCollegeDeciderCodeRecord(incoming(), userId)
+        && isValidTimestamp(incoming().updatedAt)
+        && (
+          !('beforeExamBaseCode' in existing())
+          || (
+            'beforeExamBaseCode' in incoming()
+            && incoming().beforeExamBaseCode == existing().beforeExamBaseCode
+            && incoming().beforeExamNumber == existing().beforeExamNumber
+            && (
+              incoming().beforeExamEditCount == existing().beforeExamEditCount
+              || incoming().beforeExamEditCount == existing().beforeExamEditCount + 1
+            )
+          )
+        )
+        && (
+          ('beforeExamBaseCode' in existing())
+          || !('beforeExamBaseCode' in incoming())
+          || incoming().beforeExamEditCount == 0
+        )
+        && (
+          !('afterExamBaseCode' in existing())
+          || (
+            'afterExamBaseCode' in incoming()
+            && incoming().afterExamBaseCode == existing().afterExamBaseCode
+            && incoming().afterExamNumber == existing().afterExamNumber
+            && (
+              incoming().afterExamEditCount == existing().afterExamEditCount
+              || incoming().afterExamEditCount == existing().afterExamEditCount + 1
+            )
+          )
+        )
+        && (
+          ('afterExamBaseCode' in existing())
+          || !('afterExamBaseCode' in incoming())
+          || incoming().afterExamEditCount == 0
+        )
+        && (
+          !('legacyCode' in existing())
+          || ('legacyCode' in incoming() && incoming().legacyCode == existing().legacyCode)
+        );
       allow delete: if isValidId(userId) && isAdmin();
     }
 

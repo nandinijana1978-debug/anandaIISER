@@ -12,6 +12,8 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../firebase';
+import { clearArchiveMemoryCache } from './archiveService';
+import { clearWorkflowMemoryCache, getCounsellingRequestDocId } from './workflowService';
 import { CURRENT_DECIDER_RULES_VERSION, EMPTY_MODE_A, EMPTY_MODE_B } from './programs';
 import type { EditableSettingsPatch } from './settings';
 import type {
@@ -67,6 +69,8 @@ let cachedAccessConfig: DeciderAccessConfig | null = null;
 
 export function clearDeciderMemoryCaches(): void {
   cachedAccessConfig = null;
+  clearArchiveMemoryCache();
+  clearWorkflowMemoryCache();
 }
 
 function getDraftStorageKey(uid: string | null | undefined): string {
@@ -381,6 +385,7 @@ const EDITABLE_SETTING_KEYS: (keyof EditableSettingsPatch)[] = [
   'telegramUrl',
   'counsellingNoticeLine',
   'otherInstitutesNote',
+  'disableBeforeExam',
 ];
 
 export async function adminSaveEditableSettings(
@@ -470,6 +475,8 @@ export async function loadMyDeciderSubmission(uid: string): Promise<DeciderSubmi
         eco: 3,
       },
       counsellingCode: typeof d.counsellingCode === 'string' ? d.counsellingCode : undefined,
+      beforeExamCode: typeof d.beforeExamCode === 'string' ? d.beforeExamCode : undefined,
+      afterExamCode: typeof d.afterExamCode === 'string' ? d.afterExamCode : undefined,
       updatedAt: d.updatedAt,
     };
   } catch (err) {
@@ -504,6 +511,12 @@ export async function saveMyDeciderSubmission(
       ratings: payload.ratings,
       ...(payload.counsellingCode
         ? { counsellingCode: payload.counsellingCode.trim().slice(0, 40) }
+        : {}),
+      ...(payload.beforeExamCode
+        ? { beforeExamCode: payload.beforeExamCode.trim().slice(0, 40) }
+        : {}),
+      ...(payload.afterExamCode
+        ? { afterExamCode: payload.afterExamCode.trim().slice(0, 40) }
         : {}),
       updatedAt: serverTimestamp(),
     });
@@ -559,6 +572,8 @@ export async function adminLoadDeciderSubmissions(): Promise<DeciderSubmissionRe
           eco: 3,
         },
         counsellingCode: typeof d.counsellingCode === 'string' ? d.counsellingCode : undefined,
+        beforeExamCode: typeof d.beforeExamCode === 'string' ? d.beforeExamCode : undefined,
+        afterExamCode: typeof d.afterExamCode === 'string' ? d.afterExamCode : undefined,
         updatedAt: d.updatedAt,
       };
     });
@@ -661,6 +676,9 @@ export async function adminDeleteStudentDeciderData(uid: string): Promise<void> 
   const results = await Promise.allSettled([
     deleteDoc(doc(db, 'collegeDeciderUsage', uid)),
     deleteDoc(doc(db, 'collegeDeciderSubmissions', uid)),
+    deleteDoc(doc(db, 'collegeDeciderConsents', uid)),
+    deleteDoc(doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'before_exam'))),
+    deleteDoc(doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'after_exam'))),
   ]);
   const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
   if (failed.length > 0) {
@@ -669,4 +687,39 @@ export async function adminDeleteStudentDeciderData(uid: string): Promise<void> 
     throw firstErr;
   }
 }
+
+/**
+ * Deletes all Firestore College Decider records owned by the current student
+ * (saved answers, usage record, consent record, and approval requests) with per-document status.
+ */
+export async function deleteMyAllDeciderFirestoreData(uid: string): Promise<{
+  ok: boolean;
+  failedCollections: string[];
+}> {
+  const targets = [
+    { name: 'collegeDeciderSubmissions', ref: doc(db, 'collegeDeciderSubmissions', uid) },
+    { name: 'collegeDeciderUsage', ref: doc(db, 'collegeDeciderUsage', uid) },
+    { name: 'collegeDeciderConsents', ref: doc(db, 'collegeDeciderConsents', uid) },
+    {
+      name: 'counsellingRequests_before_exam',
+      ref: doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'before_exam')),
+    },
+    {
+      name: 'counsellingRequests_after_exam',
+      ref: doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'after_exam')),
+    },
+  ];
+  const results = await Promise.allSettled(targets.map((t) => deleteDoc(t.ref)));
+  const failedCollections: string[] = [];
+  results.forEach((res, idx) => {
+    if (res.status === 'rejected') {
+      failedCollections.push(targets[idx].name);
+    }
+  });
+  return {
+    ok: failedCollections.length === 0,
+    failedCollections,
+  };
+}
+
 

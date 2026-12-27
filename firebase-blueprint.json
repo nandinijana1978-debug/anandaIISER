@@ -210,6 +210,17 @@
       },
       "required": ["priceInr", "buttonMode", "showDiscountBadge", "discountPercent", "updatedBy", "updatedAt"]
     },
+    "NavbarSiteConfig": {
+      "title": "Navigation Bar Site Configuration",
+      "description": "Public-read, admin-only-write document controlling ordering and button replacements for Institutes, Internship Hunt, and College Space.",
+      "type": "object",
+      "properties": {
+        "items": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["items", "updatedBy", "updatedAt"]
+    },
     "OrganizationLogo": {
       "title": "Organization Logo Inventory Item",
       "description": "Central reusable organization record storing external HTTPS logo URL, aliases, and status.",
@@ -381,6 +392,9 @@
         "notes": { "type": "string", "maxLength": 600 },
         "modeASummary": { "type": "object" },
         "ratings": { "type": "object" },
+        "counsellingCode": { "type": "string", "maxLength": 40 },
+        "beforeExamCode": { "type": "string", "maxLength": 40 },
+        "afterExamCode": { "type": "string", "maxLength": 40 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -404,6 +418,110 @@
         "lastUsedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "studentName", "email", "usedCollegeDecider", "pdfDownloaded", "adminSeen", "lastUsedAt"]
+    },
+    "CollegeDeciderCounter": {
+      "title": "College Decider Sequential Code Counter",
+      "description": "Per-mode atomic sequence counter tracking unique students issued a Before-Exam or After-Exam counselling code.",
+      "type": "object",
+      "properties": {
+        "mode": { "type": "string", "enum": ["before_exam", "after_exam"] },
+        "lastIssued": { "type": "integer", "minimum": 1 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["mode", "lastIssued", "updatedAt"]
+    },
+    "CollegeDeciderCodeRecord": {
+      "title": "College Decider Student Code Record",
+      "description": "Immutable sequential base codes and per-mode edit counters (-ED-1, -ED-2, ...) for each student.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "beforeExamBaseCode": { "type": "string", "maxLength": 24, "pattern": "^NSI27-BE-[0-9]{3,}$" },
+        "beforeExamNumber": { "type": "integer", "minimum": 1 },
+        "beforeExamEditCount": { "type": "integer", "minimum": 0 },
+        "beforeExamLatestCode": { "type": "string", "maxLength": 40, "pattern": "^NSI27-BE-[0-9]{3,}(-ED-[1-9][0-9]*)?$" },
+        "afterExamBaseCode": { "type": "string", "maxLength": 24, "pattern": "^NSI27-AE-[0-9]{4,}$" },
+        "afterExamNumber": { "type": "integer", "minimum": 1 },
+        "afterExamEditCount": { "type": "integer", "minimum": 0 },
+        "afterExamLatestCode": { "type": "string", "maxLength": 40, "pattern": "^NSI27-AE-[0-9]{4,}(-ED-[1-9][0-9]*)?$" },
+        "legacyCode": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "updatedAt"]
+    },
+    "ArchiveConfig": {
+      "title": "Counselling Archive Endpoint Config",
+      "description": "Restricted siteConfig/archiveConfig doc holding the deployed Apps Script Web App URL (no Drive/Sheet IDs stored here).",
+      "type": "object",
+      "properties": {
+        "appsScriptUrl": { "type": "string", "minLength": 0, "maxLength": 256, "pattern": "^$|^https://script\\.google\\.com/macros/s/[a-zA-Z0-9_\\-]+/exec$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appsScriptUrl", "updatedBy", "updatedAt"]
+    },
+    "CollegeDeciderConsent": {
+      "title": "College Decider Mandatory Privacy Consent",
+      "description": "Versioned student consent acceptance (v2_database_12m) required before quiz start and archival.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "consentVersion": { "type": "string", "enum": ["v2_database_12m"] },
+        "under18ParentAgreed": { "type": "boolean" },
+        "acceptedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "consentVersion", "under18ParentAgreed", "acceptedAt"]
+    },
+    "CollegeDeciderArchiveFailure": {
+      "title": "College Decider Archive Failure Log",
+      "description": "Minimal failure-only record (no PDF bytes or quiz answers) created when client-side archival fails, visible to admin only.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["before_exam", "after_exam"] },
+        "counsellingCode": { "type": "string", "maxLength": 40 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "counsellingCode", "reason", "createdAt"]
+    },
+    "CounsellingWorkflowConfig": {
+      "title": "Counselling Delivery Workflow Config",
+      "description": "Global switch (siteConfig/counsellingWorkflow) selecting System 1 (apps_script) or System 2 (admin_approval) for both modes.",
+      "type": "object",
+      "properties": {
+        "deliveryMode": { "type": "string", "enum": ["apps_script", "admin_approval"] },
+        "reviewWindowText": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deliveryMode", "reviewWindowText", "updatedBy", "updatedAt"]
+    },
+    "CounsellingRequest": {
+      "title": "Manual Counselling Guide Request",
+      "description": "System 2 admin-approval request keyed deterministically as {userId}_{mode} with full quiz snapshot and revision counter.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 192, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "mode": { "type": "string", "enum": ["before_exam", "after_exam"] },
+        "counsellingCode": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "in_review", "sent"] },
+        "revisionNumber": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "modeA": { "type": "object" },
+        "modeB": { "type": "object" },
+        "customOrderIds": { "type": ["array", "null"] },
+        "adminCustomOrderIds": { "type": ["array", "null"] },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "sentAt": { "type": ["string", "null"], "format": "date-time" }
+      },
+      "required": [
+        "requestId", "userId", "studentName", "studentEmail", "mode", "counsellingCode",
+        "status", "revisionNumber", "modeA", "modeB", "submittedAt", "updatedAt", "sentAt"
+      ]
     }
   },
   "firestore": {
@@ -419,10 +537,15 @@
     "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Single public-read site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, collegeDeciderAccess)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
-    "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private opt-in student counselling questionnaire answers." },
+    "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },
+    "/collegeDeciderConsents/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderConsent" }, "description": "Versioned mandatory privacy consent acceptance per student." },
+    "/collegeDeciderArchiveFailures/{failureId}": { "schema": { "$ref": "#/entities/CollegeDeciderArchiveFailure" }, "description": "Minimal failure-only records when archival could not complete." },
+    "/counsellingRequests/{requestId}": { "schema": { "$ref": "#/entities/CounsellingRequest" }, "description": "Manual counselling guide requests for System 2 Admin Approval workflow." },
+    "/collegeDeciderCounters/{mode}": { "schema": { "$ref": "#/entities/CollegeDeciderCounter" }, "description": "Per-mode sequential counselling code counters (before_exam, after_exam)." },
+    "/collegeDeciderCodes/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderCodeRecord" }, "description": "Per-student immutable BE/AE base codes, revision counters, and optional legacy code." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }

@@ -13,6 +13,11 @@ import {
   STATE_NEIGHBOURS,
 } from './programs';
 import { buildDisplayRows, getIneligibleDisplayRange } from './displayRows';
+import {
+  getExplicitPickRating,
+  isHighReputationProgram,
+  MAX_EXPLICIT_PICKS,
+} from './explicitPickRules';
 import type {
   BtechBranchChoice,
   CappedPickNotice,
@@ -34,7 +39,6 @@ import type {
 type SupportedRankCategory = 'General' | 'OBC-NCL' | 'SC' | 'ST' | 'EWS';
 
 const BTECH_IDS = [10, 9, 11] as const;
-const TOP_FIVE_CAPPED_IDS = [7, 8] as const; // Tirupati BS-MS (7), Berhampur BS-MS (8)
 
 export const LOWER_PICK_NOTE =
   'Your chosen college may appear lower in this suggested list than you expected. This can happen with newer BS-MS campuses (for example, IISER Tirupati or IISER Berhampur). You may list it higher on the official portal if you truly prefer it. If you genuinely want a specific college, keep it as high as possible in your priority list and freeze it once you get it, if you are happy to stop further upgrades.';
@@ -622,7 +626,7 @@ function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
     for (const id of BTECH_IDS) {
       rejectedReasons.set(
         id,
-        'Moved to the end because you selected BS-MS only or not interested in B.Tech.'
+        'Moved to the end because you chose to move B.Tech to the end (or are not interested in B.Tech).'
       );
     }
   }
@@ -667,78 +671,101 @@ function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
     }
   }
 
-  // STEP 3.6: Explicit picks from L go to the top in the order picked.
-  // EXCEPTION: IISER Berhampur (8) and IISER Tirupati BS-MS (7) are NEVER moved into the top 5
-  // (display positions 1–5, including Your Top 3), even if G = 5.
+  // STEP 3.6: Explicit picks from L (scoped minimal update).
+  // - Only applies when the student accepted the warning condition (explicitPickConditionAccepted === true).
+  // - Supports up to 3 unique picks (#1, #2, #3).
+  // - Pick #1 moves only if eligible for Maths and rated 4 or 5:
+  //     * High-reputation core (Pune, Kolkata BS-MS, Mohali, Bhopal BS-MS) -> #1
+  //     * Lower-reputation -> #1 only if exact_first + sub-warning ack; otherwise #2 (never #1)
+  // - Picks #2 and #3 move only if eligible for Maths and rated 4 or 5:
+  //     * Placed in pick order directly after pick #1 (never above it).
+  //     * If pick #1 does not move (or is Maths-ineligible), placed from position #2 (never #1).
+  // - Unaccepted / legacy picks without acceptance and picks rated 0–3 do not force-move.
   const cappedPickIds: number[] = [];
-  if (Array.isArray(modeA.explicitPicks) && modeA.explicitPicks.length > 0) {
+  const movedExplicitPickMeta = new Map<
+    number,
+    { pickNumber: number; rating: number; overrodeRejection: boolean }
+  >();
+  if (
+    modeA.explicitPickConditionAccepted === true &&
+    Array.isArray(modeA.explicitPicks) &&
+    modeA.explicitPicks.length > 0
+  ) {
     const picks: number[] = [];
     for (const rawId of modeA.explicitPicks) {
       if (validIdSet.has(rawId) && !picks.includes(rawId)) {
         picks.push(rawId);
-        if (picks.length >= 2) break;
+        if (picks.length >= MAX_EXPLICIT_PICKS) break;
       }
     }
-    const normalPicks = picks.filter(
-      (id) => !(TOP_FIVE_CAPPED_IDS as readonly number[]).includes(id)
-    );
-    const pickedCapped = picks.filter((id) =>
-      (TOP_FIVE_CAPPED_IDS as readonly number[]).includes(id)
-    );
 
-    if (normalPicks.length > 0) {
-      order = [...normalPicks, ...order.filter((id) => !normalPicks.includes(id))];
-      normalPicks.forEach((id, idx) => {
-        const subjLabel =
-          modeA.primarySubject === 'bio'
-            ? 'Biology'
-            : modeA.primarySubject === 'che'
-              ? 'Chemistry'
-              : modeA.primarySubject === 'phy'
-                ? 'Physics'
-                : modeA.primarySubject === 'mat'
-                  ? 'Maths'
-                  : modeA.primarySubject === 'env'
-                    ? 'Earth & Climate'
-                    : modeA.primarySubject === 'cs'
-                      ? 'Coding & Data'
-                      : modeA.primarySubject === 'eng'
-                        ? 'Engineering'
-                        : modeA.primarySubject === 'eco'
-                          ? 'Economics'
-                          : 'science';
-        recordReason(id, `Placed at #${idx + 1} by the ${subjLabel} reference list.`);
-      });
+    const firstPickId = picks[0];
+    const laterPicks = picks.slice(1);
+
+    const firstPickProg = programById.get(firstPickId);
+    const firstPickEligible = Boolean(firstPickProg && (hasMaths || !firstPickProg.mathsRequired));
+    const firstPickRating = getExplicitPickRating(modeA, firstPickId);
+    const firstPickStrong = firstPickRating !== null && firstPickRating >= 4;
+
+    let firstPickTargetPos: 0 | 1 | null = null;
+    if (firstPickEligible && firstPickStrong) {
+      if (isHighReputationProgram(firstPickId)) {
+        firstPickTargetPos = 0;
+      } else if (
+        modeA.explicitPickPlacementChoice === 'exact_first' &&
+        modeA.explicitPickSubWarningAck === true
+      ) {
+        firstPickTargetPos = 0;
+      } else {
+        firstPickTargetPos = 1;
+      }
     }
 
-    for (const cappedId of pickedCapped) {
-      cappedPickIds.push(cappedId);
-      // Guarantee this ID sits at display row >= 6 even after accounting for grouped B.Tech rows
-      const checkDisplayRank = (ids: number[]): number => {
-        const tempResults: ScoredProgramResult[] = ids.map((id) => {
-          const program = programById.get(id)!;
-          return {
-            program,
-            fitScore: 0,
-            confidencePct: 0,
-            eligibleMaths: hasMaths || !program.mathsRequired,
-            reasons: [],
-            chanceLabel: null,
-            chanceDetail: null,
-            closingRankText: null,
-            targetMarksText: null,
-          };
+    const movingLaterPicks = laterPicks.filter((id) => {
+      const prog = programById.get(id);
+      const elig = Boolean(prog && (hasMaths || !prog.mathsRequired));
+      const rating = getExplicitPickRating(modeA, id);
+      return elig && rating !== null && rating >= 4;
+    });
+
+    const movingIds = new Set<number>([
+      ...(firstPickTargetPos !== null ? [firstPickId] : []),
+      ...movingLaterPicks,
+    ]);
+
+    if (movingIds.size > 0) {
+      const remaining = order.filter((id) => !movingIds.has(id));
+      const isElig = (id: number) => hasMaths || !programById.get(id)?.mathsRequired;
+
+      if (firstPickTargetPos === 0) {
+        order = [firstPickId, ...movingLaterPicks, ...remaining];
+      } else {
+        // Place at position #2 (after the first eligible remaining programme), never #1.
+        // Anchoring on the first eligible item ensures Step 3.7 (Maths-required to bottom)
+        // never promotes pick #2/#3 (or a lower-rep #1) into position #1.
+        const firstEligIdx = remaining.findIndex(isElig);
+        const anchorIdx = firstEligIdx !== -1 ? firstEligIdx : 0;
+        const movingBlock =
+          firstPickTargetPos === 1 ? [firstPickId, ...movingLaterPicks] : [...movingLaterPicks];
+        if (remaining.length > 0) {
+          order = [
+            ...remaining.slice(0, anchorIdx + 1),
+            ...movingBlock,
+            ...remaining.slice(anchorIdx + 1),
+          ];
+        } else {
+          order = movingBlock;
+        }
+      }
+
+      for (const movedId of movingIds) {
+        const pickNumber = picks.indexOf(movedId) + 1;
+        const rating = getExplicitPickRating(modeA, movedId) ?? 4;
+        movedExplicitPickMeta.set(movedId, {
+          pickNumber,
+          rating,
+          overrodeRejection: rejectedReasons.has(movedId),
         });
-        const rows = buildDisplayRows(tempResults, modeA);
-        const found = rows.find((r) => r.programIds.includes(cappedId));
-        return found ? found.displayRank : 99;
-      };
-      while (checkDisplayRank(order) < 6) {
-        const idx = order.indexOf(cappedId);
-        if (idx === -1 || idx >= order.length - 1) break;
-        const nextId = order[idx + 1];
-        order[idx] = nextId;
-        order[idx + 1] = cappedId;
       }
     }
   }
@@ -819,11 +846,18 @@ function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
     const defaultIdx = defaultIndexById.get(id) ?? 0;
     const suggestedIdx = suggestedIndexById.get(id) ?? 0;
     const displayPos = displayRankById.get(id) ?? suggestedIdx + 1;
-    const ruleMoved = recorded.length > 0;
+    const explicitMeta = movedExplicitPickMeta.get(id);
+    const ruleMoved = recorded.length > 0 || Boolean(explicitMeta);
 
     let reasons: string[];
     if (!eligibleMaths) {
       reasons = ['Not eligible: needs Class 12 Maths. Moved to the bottom under Maths eligibility rules.'];
+    } else if (explicitMeta) {
+      reasons = [
+        explicitMeta.overrodeRejection
+          ? `Moved to #${displayPos} because you selected it as your #${explicitMeta.pickNumber} pick in Question L (rated ${explicitMeta.rating}/5), overriding an earlier rejection.`
+          : `Moved to #${displayPos} because you selected it as your #${explicitMeta.pickNumber} pick in Question L (rated ${explicitMeta.rating}/5).`,
+      ];
     } else if (recorded.length > 0) {
       reasons = [...recorded];
     } else {

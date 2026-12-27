@@ -39,23 +39,34 @@ export function SearchSeoSection() {
               </p>
             </div>
 
-            <div className="flex items-center gap-6 sm:gap-8 shrink-0">
-              <div>
-                <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums block leading-none">
-                  {searchLifetime.views}
-                </span>
-                <span className="text-xs font-mono text-zinc-400 mt-1 block">
-                  Search views (lifetime)
-                </span>
+            <div className="flex flex-wrap sm:flex-nowrap items-end gap-5 sm:gap-7 shrink-0">
+              <div className="flex items-center gap-6 sm:gap-8">
+                <div>
+                  <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums block leading-none">
+                    {searchLifetime.views}
+                  </span>
+                  <span className="text-xs font-mono text-zinc-400 mt-1 block">
+                    Search views (lifetime)
+                  </span>
+                </div>
+                <span aria-hidden="true" className="w-px h-9 bg-white/[0.12]" />
+                <div>
+                  <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums block leading-none">
+                    {searchLifetime.watchHours}h
+                  </span>
+                  <span className="text-xs font-mono text-zinc-400 mt-1 block">
+                    Search watch hours
+                  </span>
+                </div>
               </div>
-              <span aria-hidden="true" className="w-px h-9 bg-white/[0.12]" />
-              <div>
-                <span className="font-display text-2xl sm:text-3xl font-bold text-emerald-400 tabular-nums block leading-none">
-                  {searchLifetime.watchHours}h
-                </span>
-                <span className="text-xs font-mono text-zinc-400 mt-1 block">
-                  Search watch hours
-                </span>
+              <div className="w-36 sm:w-44 aspect-[16/10] shrink-0 rounded-xl overflow-hidden border border-white/[0.12] bg-[#14151A] shadow-[0_12px_28px_-14px_rgba(0,0,0,0.85)]">
+                <img
+                  src="/assets/aistudio/image_26c51a2e.png"
+                  alt="Student studying notes with a glowing idea lightbulb"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
             </div>
           </div>

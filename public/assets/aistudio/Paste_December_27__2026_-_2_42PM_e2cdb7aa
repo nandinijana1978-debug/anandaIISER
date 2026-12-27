@@ -1,0 +1,999 @@
+/**
+ * IATX Edge™ — Counselling PDF Archival, Verification, Permanent Deletion & Retention Service
+ * Zero-cost Google Apps Script Web App (requires Drive API v3 Advanced Service enabled as "Drive").
+ */
+var ADMIN_EMAIL = 'ajana2006@gmail.com';
+var FIREBASE_PROJECT_ID = 'iatx-edge';
+var FIRESTORE_DATABASE_ID = 'ai-studio-anandiiser-bf5b9992-7139-48a7-9300-621490033d16';
+var FIREBASE_WEB_API_KEY = 'AIzaSyB0YECR7QjhSoP77Ic36fw0hfnUdQL-y08';
+
+var DEFAULT_BEFORE_FOLDER_ID = '1vDSKnfKcc243SKcgZY9JK41ylDPWcVIR';
+var DEFAULT_AFTER_FOLDER_ID = '1B3JfoZ31iECAuBL6ubBZS5C8Z9QLfRtw';
+var DEFAULT_SPREADSHEET_ID = '1KYiQ_2E-rrtWdz7B2w2ctpYdXmDZZaH8plI6lkXmp5g';
+
+var REQUIRED_CONSENT_VERSION = 'v2_database_12m';
+var MAX_PDF_BYTES = 2 * 1024 * 1024; // 2 MB
+var MAX_DAILY_UPLOADS_PER_USER = 5;
+var RETENTION_DAYS = 365; // ~12 months
+
+var SHEET_TAB_BEFORE = 'BEFORE_EXAM_ARCHIVE';
+var SHEET_TAB_AFTER = 'AFTER_EXAM_ARCHIVE';
+var SHEET_HEADERS = [
+  'date',
+  'mode',
+  'counselling_code',
+  'name',
+  'email',
+  'user_id',
+  'file_id',
+  'status',
+];
+
+var PROP_BEFORE_FOLDER = 'BEFORE_FOLDER_ID';
+var PROP_AFTER_FOLDER = 'AFTER_FOLDER_ID';
+var PROP_SHEET_ID = 'SPREADSHEET_ID';
+var PROP_BEFORE_HISTORY = 'BEFORE_FOLDER_HISTORY';
+var PROP_AFTER_HISTORY = 'AFTER_FOLDER_HISTORY';
+var PROP_SHEET_HISTORY = 'SHEET_HISTORY';
+var PROP_PENDING_DELETIONS = 'PENDING_DELETIONS';
+
+/**
+ * Run once manually from the Apps Script editor after enabling Drive API v3.
+ */
+function initializeDefaultProperties() {
+  var props = PropertiesService.getScriptProperties();
+  if (!props.getProperty(PROP_BEFORE_FOLDER)) {
+    props.setProperty(PROP_BEFORE_FOLDER, DEFAULT_BEFORE_FOLDER_ID);
+  }
+  if (!props.getProperty(PROP_AFTER_FOLDER)) {
+    props.setProperty(PROP_AFTER_FOLDER, DEFAULT_AFTER_FOLDER_ID);
+  }
+  if (!props.getProperty(PROP_SHEET_ID)) {
+    props.setProperty(PROP_SHEET_ID, DEFAULT_SPREADSHEET_ID);
+  }
+  addToHistory_(PROP_BEFORE_HISTORY, props.getProperty(PROP_BEFORE_FOLDER));
+  addToHistory_(PROP_AFTER_HISTORY, props.getProperty(PROP_AFTER_FOLDER));
+  addToHistory_(PROP_SHEET_HISTORY, props.getProperty(PROP_SHEET_ID));
+  if (!props.getProperty(PROP_PENDING_DELETIONS)) {
+    props.setProperty(PROP_PENDING_DELETIONS, '[]');
+  }
+  setupSheets_(props.getProperty(PROP_SHEET_ID));
+  Logger.log('Initialized default properties and sheet tabs.');
+}
+
+/**
+ * Run once manually to install the daily automated maintenance trigger
+ * (retries pending deletions + permanently purges archives older than 12 months).
+ */
+function installRetentionTrigger() {
+  var existing = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'runDailyMaintenance_') {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
+  ScriptApp.newTrigger('runDailyMaintenance_')
+    .timeBased()
+    .everyDays(1)
+    .atHour(3)
+    .create();
+  Logger.log('Installed daily maintenance trigger (runDailyMaintenance_).');
+}
+
+function runDailyMaintenance_() {
+  retryPendingDeletions_();
+  purgeExpiredArchives_();
+  cleanupOldDailyCounters_();
+}
+
+function doGet() {
+  return jsonOut_({ ok: true, service: 'IATX Edge Archive Service' });
+}
+
+function doPost(e) {
+  try {
+    var body = parseRequestBody_(e);
+    var action = String(body.action || '').trim();
+    var idToken = String(body.idToken || '').trim();
+    var payload = body.payload || {};
+
+    if (!action || !idToken) {
+      return jsonOut_({ ok: false, code: 'BAD_REQUEST', error: 'Missing action or idToken.' });
+    }
+
+    var user = verifyFirebaseIdToken_(idToken);
+    if (!user || !user.uid) {
+      return jsonOut_({ ok: false, code: 'UNAUTHENTICATED', error: 'Invalid or expired sign-in token.' });
+    }
+
+    switch (action) {
+      case 'archive_pdf':
+        return jsonOut_(handleArchivePdf_(user, idToken, payload));
+      case 'delete_my_archives':
+        return jsonOut_(handleDeleteUserArchives_(user.uid, user.uid));
+      case 'admin_delete_user_archives':
+        assertAdmin_(idToken);
+        var targetUid = String(payload.targetUserId || '').trim();
+        if (!targetUid) return jsonOut_({ ok: false, code: 'BAD_REQUEST', error: 'Missing targetUserId.' });
+        return jsonOut_(handleDeleteUserArchives_(targetUid, user.uid));
+      case 'list_archive':
+        assertAdmin_(idToken);
+        return jsonOut_(handleListArchive_(payload));
+      case 'get_pdf':
+        assertAdmin_(idToken);
+        return jsonOut_(handleGetPdf_(payload));
+      case 'verify_link':
+        assertAdmin_(idToken);
+        return jsonOut_(handleVerifyLink_(payload));
+      case 'save_links':
+        assertAdmin_(idToken);
+        return jsonOut_(handleSaveLinks_(payload));
+      case 'run_pending_deletions':
+        assertAdmin_(idToken);
+        return jsonOut_(retryPendingDeletions_());
+      default:
+        return jsonOut_({ ok: false, code: 'UNKNOWN_ACTION', error: 'Unknown action: ' + action });
+    }
+  } catch (err) {
+    var message = err && err.message ? String(err.message) : String(err);
+    var code = err && err.code ? String(err.code) : 'SERVER_ERROR';
+    return jsonOut_({ ok: false, code: code, error: message });
+  }
+}
+
+/* ==================== AUTH & FIRESTORE CHECKS ==================== */
+
+function verifyFirebaseIdToken_(idToken) {
+  var url = 'https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(FIREBASE_WEB_API_KEY);
+  var res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify({ idToken: idToken }),
+    muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) {
+    return null;
+  }
+  var data = JSON.parse(res.getContentText());
+  var u = data && data.users && data.users[0];
+  if (!u || !u.localId || !u.emailVerified) {
+    return null;
+  }
+  return {
+    uid: String(u.localId),
+    email: String(u.email || ''),
+    displayName: String(u.displayName || ''),
+  };
+}
+
+function firestoreDocUrl_(docPath) {
+  return (
+    'https://firestore.googleapis.com/v1/projects/' +
+    encodeURIComponent(FIREBASE_PROJECT_ID) +
+    '/databases/' +
+    encodeURIComponent(FIRESTORE_DATABASE_ID) +
+    '/documents/' +
+    docPath
+  );
+}
+
+function assertAdmin_(user, idToken) {
+  if (
+    user &&
+    user.emailVerified === true &&
+    String(user.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase()
+  ) {
+    return true;
+  }
+
+  var url = firestoreDocUrl_('adminLogs') + '?pageSize=1';
+  var res = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { Authorization: 'Bearer ' + idToken },
+    muteHttpExceptions: true,
+  });
+  var code = res.getResponseCode();
+  if (code === 200) {
+    return true;
+  }
+  throw makeErr_(
+    'FORBIDDEN',
+    'Admin access required. Signed-in email: ' +
+      (user && user.email ? user.email : 'unknown') +
+      ' (Firestore HTTP ' +
+      code +
+      ').'
+  );
+}
+
+function verifyDeciderAccess_(idToken) {
+  var url = firestoreDocUrl_('collegeDeciderContent/main');
+  var res = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { Authorization: 'Bearer ' + idToken },
+    muteHttpExceptions: true,
+  });
+  var code = res.getResponseCode();
+  // Allow both 200 (doc exists) and 404 (eligible user, content doc not yet seeded).
+  if (code === 200 || code === 404) {
+    return true;
+  }
+  throw makeErr_('FORBIDDEN', 'User is not eligible for College Decider.');
+}
+
+function verifyConsent_(uid, idToken) {
+  var url = firestoreDocUrl_('collegeDeciderConsents/' + encodeURIComponent(uid));
+  var res = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { Authorization: 'Bearer ' + idToken },
+    muteHttpExceptions: true,
+  });
+  if (res.getResponseCode() !== 200) {
+    throw makeErr_('CONSENT_REQUIRED', 'Mandatory database consent has not been accepted.');
+  }
+  var doc = JSON.parse(res.getContentText());
+  var fields = doc.fields || {};
+  var accepted = Boolean(fields.under18ParentAgreed && fields.under18ParentAgreed.booleanValue === true);
+  var version = fields.consentVersion && fields.consentVersion.stringValue ? String(fields.consentVersion.stringValue) : '';
+  if (!accepted || version !== REQUIRED_CONSENT_VERSION) {
+    throw makeErr_('CONSENT_REQUIRED', 'Current consent version (' + REQUIRED_CONSENT_VERSION + ') is required.');
+  }
+  return true;
+}
+
+/* ==================== PDF ARCHIVAL ==================== */
+
+function handleArchivePdf_(user, idToken, payload) {
+  verifyDeciderAccess_(idToken);
+  verifyConsent_(user.uid, idToken);
+
+  var mode = payload.mode === 'after_exam' ? 'after_exam' : 'before_exam';
+  var counsellingCode = String(payload.counsellingCode || '').trim().slice(0, 64);
+  var studentName = String(payload.studentName || user.displayName || '').trim().slice(0, 120);
+  var rawFilename = String(payload.filename || '').trim().slice(0, 140);
+  var pdfBase64 = String(payload.pdfBase64 || '').replace(/\s+/g, '');
+
+  if (!counsellingCode || !pdfBase64) {
+    throw makeErr_('BAD_REQUEST', 'Missing counsellingCode or pdfBase64.');
+  }
+
+  // Decode & verify PDF magic bytes + size limit
+  var decoded = Utilities.base64Decode(pdfBase64);
+  if (!decoded || decoded.length === 0 || decoded.length > MAX_PDF_BYTES) {
+    throw makeErr_('INVALID_SIZE', 'PDF exceeds the 2 MB maximum size limit.');
+  }
+  if (!isRealPdfBytes_(decoded)) {
+    throw makeErr_('INVALID_PDF', 'Uploaded file is not a valid PDF (%PDF- / %%EOF check failed).');
+  }
+
+  var sha256Hex = bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, decoded));
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var links = getLinkState_();
+    var targetFolderId = mode === 'after_exam' ? links.afterFolderId : links.beforeFolderId;
+    var tabName = mode === 'after_exam' ? SHEET_TAB_AFTER : SHEET_TAB_BEFORE;
+    var nowIso = new Date().toISOString();
+
+    // Daily rate limit (5 uploads per verified user_id per UTC day)
+    var utcDay = nowIso.slice(0, 10);
+    var counterKey = 'DAILY_UPLOADS_' + utcDay;
+    var props = PropertiesService.getScriptProperties();
+    var counters = readJsonProp_(counterKey, {});
+    var currentCount = Number(counters[user.uid] || 0);
+    var sheetCount = countTodayRowsForUser_(links.spreadsheetId, tabName, user.uid, utcDay);
+    if (Math.max(currentCount, sheetCount) >= MAX_DAILY_UPLOADS_PER_USER) {
+      throw makeErr_('RATE_LIMITED', 'Daily upload limit reached (5 per UTC day).');
+    }
+
+    // Deduplication scoped to verified user ID + mode + counselling code + SHA-256
+    var existingDup = findDuplicatePdf_(user.uid, mode, counsellingCode, sha256Hex, links);
+    if (existingDup) {
+      return {
+        ok: true,
+        status: 'duplicate_skipped',
+        fileId: existingDup.id,
+      };
+    }
+
+    var safeFilename = sanitizeFilename_(rawFilename || (counsellingCode + '.pdf'));
+    if (!/\.pdf$/i.test(safeFilename)) safeFilename += '.pdf';
+    var pdfBlob = Utilities.newBlob(decoded, 'application/pdf', safeFilename);
+
+    // Upload via Drive API v3 with verified-user appProperties tags
+    var created = Drive.Files.create(
+      {
+        name: safeFilename,
+        mimeType: 'application/pdf',
+        parents: [targetFolderId],
+        appProperties: {
+          iatxUid: user.uid,
+          iatxMode: mode,
+          iatxCode: counsellingCode,
+          iatxCreatedAt: nowIso,
+          iatxSha256: sha256Hex,
+        },
+      },
+      pdfBlob,
+      { fields: 'id,name,appProperties,parents' }
+    );
+
+    var fileId = created && created.id ? String(created.id) : '';
+    if (!fileId) {
+      throw makeErr_('UPLOAD_FAILED', 'Drive did not return a file ID.');
+    }
+
+    // Record Sheet row strictly with 8 plain-text formula-escaped columns
+    var rowStatus = 'saved';
+    try {
+      appendArchiveRow_(links.spreadsheetId, tabName, [
+        nowIso,
+        mode,
+        counsellingCode,
+        studentName,
+        user.email,
+        user.uid,
+        fileId,
+        rowStatus,
+      ]);
+    } catch (sheetErr) {
+      // File stays tagged with appProperties.iatxUid so deletion and 12-month purge still find it.
+      Logger.log('Sheet write failed for ' + fileId + ': ' + sheetErr);
+      rowStatus = 'saved_sheet_failed';
+    }
+
+    counters[user.uid] = Math.max(currentCount, sheetCount) + 1;
+    props.setProperty(counterKey, JSON.stringify(counters));
+
+    return {
+      ok: true,
+      status: rowStatus,
+      fileId: fileId,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function isRealPdfBytes_(signedBytes) {
+  if (signedBytes.length < 16) return false;
+  // "%PDF-"
+  var hdr = [0x25, 0x50, 0x44, 0x46, 0x2d];
+  for (var i = 0; i < hdr.length; i++) {
+    if ((signedBytes[i] & 0xff) !== hdr[i]) return false;
+  }
+  // Look for "%%EOF" within final 2048 bytes
+  var start = Math.max(0, signedBytes.length - 2048);
+  var tail = '';
+  for (var j = start; j < signedBytes.length; j++) {
+    var code = signedBytes[j] & 0xff;
+    if (code >= 32 && code <= 126) tail += String.fromCharCode(code);
+  }
+  return tail.indexOf('%%EOF') !== -1;
+}
+
+function findDuplicatePdf_(uid, mode, code, sha256Hex, links) {
+  var folderIds = uniqueList_(
+    links.beforeFolderHistory.concat(links.afterFolderHistory, [links.beforeFolderId, links.afterFolderId])
+  );
+  var qParts = [
+    "trashed = false",
+    "appProperties has { key='iatxUid' and value='" + escapeDriveQ_(uid) + "' }",
+    "appProperties has { key='iatxMode' and value='" + escapeDriveQ_(mode) + "' }",
+    "appProperties has { key='iatxCode' and value='" + escapeDriveQ_(code) + "' }",
+    "appProperties has { key='iatxSha256' and value='" + escapeDriveQ_(sha256Hex) + "' }",
+  ];
+  try {
+    var res = Drive.Files.list({
+      q: qParts.join(' and '),
+      fields: 'files(id,name,parents)',
+      pageSize: 10,
+    });
+    var files = (res && res.files) || [];
+    for (var i = 0; i < files.length; i++) {
+      var parents = files[i].parents || [];
+      if (parents.length === 0 || parents.some(function (p) { return folderIds.indexOf(p) !== -1; })) {
+        return files[i];
+      }
+    }
+  } catch (err) {
+    Logger.log('Dedup query warning: ' + err);
+  }
+  return null;
+}
+
+/* ==================== ADMIN ARCHIVE LIST & PDF STREAM ==================== */
+
+function handleListArchive_(payload) {
+  var category = payload.category === 'after_exam' ? 'after_exam' : 'before_exam';
+  var tabName = category === 'after_exam' ? SHEET_TAB_AFTER : SHEET_TAB_BEFORE;
+  var links = getLinkState_();
+  var sheetIds = uniqueList_([links.spreadsheetId].concat(links.sheetHistory));
+  var rows = [];
+  var warnings = [];
+
+  for (var s = 0; s < sheetIds.length; s++) {
+    var sid = sheetIds[s];
+    try {
+      var ss = SpreadsheetApp.openById(sid);
+      var sh = ss.getSheetByName(tabName);
+      if (!sh) continue;
+      var lastRow = sh.getLastRow();
+      if (lastRow < 2) continue;
+      var values = sh.getRange(2, 1, lastRow - 1, SHEET_HEADERS.length).getDisplayValues();
+      for (var r = 0; r < values.length; r++) {
+        var row = values[r];
+        rows.push({
+          rowIndex: r + 2,
+          sheetId: sid,
+          date: stripLeadingApostrophe_(row[0]),
+          mode: stripLeadingApostrophe_(row[1]),
+          counselling_code: stripLeadingApostrophe_(row[2]),
+          name: stripLeadingApostrophe_(row[3]),
+          email: stripLeadingApostrophe_(row[4]),
+          user_id: stripLeadingApostrophe_(row[5]),
+          file_id: stripLeadingApostrophe_(row[6]),
+          status: stripLeadingApostrophe_(row[7]),
+        });
+      }
+    } catch (err) {
+      warnings.push('Could not read spreadsheet ' + sid + ': ' + err);
+    }
+  }
+
+  rows.sort(function (a, b) {
+    return String(b.date || '').localeCompare(String(a.date || ''));
+  });
+
+  return {
+    ok: true,
+    rows: rows,
+    pendingDeletions: getPendingDeletions_(),
+    links: links,
+    warnings: warnings,
+  };
+}
+
+function handleGetPdf_(payload) {
+  var fileId = String(payload.fileId || '').trim();
+  if (!fileId) throw makeErr_('BAD_REQUEST', 'Missing fileId.');
+
+  var links = getLinkState_();
+  var allowedFolders = uniqueList_(
+    [links.beforeFolderId, links.afterFolderId].concat(links.beforeFolderHistory, links.afterFolderHistory)
+  );
+
+  var meta = Drive.Files.get(fileId, { fields: 'id,name,mimeType,parents,appProperties' });
+  var parents = meta.parents || [];
+  var isAllowedFolder = parents.some(function (p) { return allowedFolders.indexOf(p) !== -1; });
+  var hasTag = Boolean(meta.appProperties && meta.appProperties.iatxUid);
+  if (!isAllowedFolder && !hasTag) {
+    throw makeErr_('FORBIDDEN', 'Requested file does not belong to any active or historical archive folder.');
+  }
+
+  var blob = DriveApp.getFileById(fileId).getBlob();
+  return {
+    ok: true,
+    filename: meta.name || ('counselling-' + fileId + '.pdf'),
+    mimeType: 'application/pdf',
+    pdfBase64: Utilities.base64Encode(blob.getBytes()),
+  };
+}
+
+/* ==================== LINK SETTINGS & HISTORY ==================== */
+
+function handleVerifyLink_(payload) {
+  var targetType = String(payload.targetType || '').trim();
+  var parsedId = extractId_(payload.value);
+  if (!parsedId) {
+    return { ok: false, targetType: targetType, parsedId: '', error: 'Invalid Google ID or URL.' };
+  }
+  try {
+    if (targetType === 'sheet') {
+      var ss = SpreadsheetApp.openById(parsedId);
+      return { ok: true, targetType: targetType, parsedId: parsedId, name: ss.getName() };
+    }
+    var meta = Drive.Files.get(parsedId, { fields: 'id,name,mimeType,trashed' });
+    if (meta.trashed) {
+      return { ok: false, targetType: targetType, parsedId: parsedId, error: 'Folder is in Trash.' };
+    }
+    if (meta.mimeType !== 'application/vnd.google-apps.folder') {
+      return { ok: false, targetType: targetType, parsedId: parsedId, error: 'ID is not a Google Drive folder.' };
+    }
+    return { ok: true, targetType: targetType, parsedId: parsedId, name: meta.name };
+  } catch (err) {
+    return { ok: false, targetType: targetType, parsedId: parsedId, error: String(err && err.message ? err.message : err) };
+  }
+}
+
+function handleSaveLinks_(payload) {
+  var beforeId = extractId_(payload.beforeFolderId);
+  var afterId = extractId_(payload.afterFolderId);
+  var sheetId = extractId_(payload.spreadsheetId);
+  if (!beforeId || !afterId || !sheetId) {
+    throw makeErr_('BAD_REQUEST', 'All three IDs (Before folder, After folder, Spreadsheet) must be valid.');
+  }
+
+  // Verify access before switching
+  var checkBefore = handleVerifyLink_({ targetType: 'before_folder', value: beforeId });
+  if (!checkBefore.ok) throw makeErr_('INVALID_LINK', 'Before Exam folder: ' + checkBefore.error);
+  var checkAfter = handleVerifyLink_({ targetType: 'after_folder', value: afterId });
+  if (!checkAfter.ok) throw makeErr_('INVALID_LINK', 'After Exam folder: ' + checkAfter.error);
+  var checkSheet = handleVerifyLink_({ targetType: 'sheet', value: sheetId });
+  if (!checkSheet.ok) throw makeErr_('INVALID_LINK', 'Spreadsheet: ' + checkSheet.error);
+
+  var props = PropertiesService.getScriptProperties();
+  var oldBefore = props.getProperty(PROP_BEFORE_FOLDER);
+  var oldAfter = props.getProperty(PROP_AFTER_FOLDER);
+  var oldSheet = props.getProperty(PROP_SHEET_ID);
+
+  if (oldBefore) addToHistory_(PROP_BEFORE_HISTORY, oldBefore);
+  if (oldAfter) addToHistory_(PROP_AFTER_HISTORY, oldAfter);
+  if (oldSheet) addToHistory_(PROP_SHEET_HISTORY, oldSheet);
+
+  props.setProperty(PROP_BEFORE_FOLDER, beforeId);
+  props.setProperty(PROP_AFTER_FOLDER, afterId);
+  props.setProperty(PROP_SHEET_ID, sheetId);
+
+  addToHistory_(PROP_BEFORE_HISTORY, beforeId);
+  addToHistory_(PROP_AFTER_HISTORY, afterId);
+  addToHistory_(PROP_SHEET_HISTORY, sheetId);
+
+  setupSheets_(sheetId);
+
+  return {
+    ok: true,
+    links: getLinkState_(),
+  };
+}
+
+function getLinkState_() {
+  var props = PropertiesService.getScriptProperties();
+  var beforeFolderId = props.getProperty(PROP_BEFORE_FOLDER) || DEFAULT_BEFORE_FOLDER_ID;
+  var afterFolderId = props.getProperty(PROP_AFTER_FOLDER) || DEFAULT_AFTER_FOLDER_ID;
+  var spreadsheetId = props.getProperty(PROP_SHEET_ID) || DEFAULT_SPREADSHEET_ID;
+  return {
+    beforeFolderId: beforeFolderId,
+    afterFolderId: afterFolderId,
+    spreadsheetId: spreadsheetId,
+    beforeFolderHistory: uniqueList_(readJsonProp_(PROP_BEFORE_HISTORY, []).concat([DEFAULT_BEFORE_FOLDER_ID, beforeFolderId])),
+    afterFolderHistory: uniqueList_(readJsonProp_(PROP_AFTER_HISTORY, []).concat([DEFAULT_AFTER_FOLDER_ID, afterFolderId])),
+    sheetHistory: uniqueList_(readJsonProp_(PROP_SHEET_HISTORY, []).concat([DEFAULT_SPREADSHEET_ID, spreadsheetId])),
+  };
+}
+
+/* ==================== PERMANENT DELETION & PENDING QUEUE ==================== */
+
+function handleDeleteUserArchives_(targetUserId, requestedBy) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(25000);
+  try {
+    var result = executeUserPermanentDeletion_(targetUserId);
+    if (result.pendingFileIds.length > 0 || result.pendingSheetKeys.length > 0 || result.errors.length > 0) {
+      var pendingId = upsertPendingDeletion_({
+        targetUserId: targetUserId,
+        requestedBy: requestedBy,
+        pendingFileIds: result.pendingFileIds,
+        pendingSheetKeys: result.pendingSheetKeys,
+        lastError: result.errors.join(' | ').slice(0, 300),
+      });
+      return {
+        ok: true,
+        status: 'pending',
+        deletedFileCount: result.deletedFileCount,
+        deletedRowCount: result.deletedRowCount,
+        pendingFileCount: result.pendingFileIds.length,
+        pendingRowCount: result.pendingSheetKeys.length,
+        pendingId: pendingId,
+        message: result.errors.join(' | ').slice(0, 250),
+      };
+    }
+
+    removePendingDeletionByUser_(targetUserId);
+    return {
+      ok: true,
+      status: 'deleted',
+      deletedFileCount: result.deletedFileCount,
+      deletedRowCount: result.deletedRowCount,
+      pendingFileCount: 0,
+      pendingRowCount: 0,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function executeUserPermanentDeletion_(targetUserId) {
+  var links = getLinkState_();
+  var sheetIds = uniqueList_([links.spreadsheetId].concat(links.sheetHistory));
+  var folderIds = uniqueList_(
+    [links.beforeFolderId, links.afterFolderId].concat(links.beforeFolderHistory, links.afterFolderHistory)
+  );
+
+  var fileIdsToDelete = [];
+  var errors = [];
+  var deletedFileCount = 0;
+  var deletedRowCount = 0;
+  var pendingFileIds = [];
+  var pendingSheetKeys = [];
+
+  // 1. Collect Drive file IDs by appProperties.iatxUid (finds files even if Sheet write failed)
+  try {
+    var pageToken = null;
+    do {
+      var res = Drive.Files.list({
+        q: "appProperties has { key='iatxUid' and value='" + escapeDriveQ_(targetUserId) + "' }",
+        fields: 'nextPageToken,files(id,parents)',
+        pageSize: 100,
+        pageToken: pageToken || undefined,
+      });
+      var files = (res && res.files) || [];
+      for (var i = 0; i < files.length; i++) {
+        fileIdsToDelete.push(String(files[i].id));
+      }
+      pageToken = res && res.nextPageToken ? res.nextPageToken : null;
+    } while (pageToken);
+  } catch (err) {
+    errors.push('Drive tag search failed: ' + err);
+    pendingSheetKeys.push('DRIVE_SEARCH_RETRY:' + targetUserId);
+  }
+
+  // 2. Also collect file IDs from active + historical Spreadsheets
+  for (var s = 0; s < sheetIds.length; s++) {
+    var sid = sheetIds[s];
+    var tabs = [SHEET_TAB_BEFORE, SHEET_TAB_AFTER];
+    try {
+      var ss = SpreadsheetApp.openById(sid);
+      for (var t = 0; t < tabs.length; t++) {
+        var tabName = tabs[t];
+        var sh = ss.getSheetByName(tabName);
+        if (!sh || sh.getLastRow() < 2) continue;
+        var vals = sh.getRange(2, 1, sh.getLastRow() - 1, SHEET_HEADERS.length).getDisplayValues();
+        for (var r = vals.length - 1; r >= 0; r--) {
+          var rowUid = stripLeadingApostrophe_(vals[r][5]);
+          var rowFileId = stripLeadingApostrophe_(vals[r][6]);
+          if (rowUid === targetUserId) {
+            if (rowFileId) fileIdsToDelete.push(rowFileId);
+            try {
+              sh.deleteRow(r + 2);
+              deletedRowCount += 1;
+            } catch (delRowErr) {
+              errors.push('Row delete failed (' + sid + '/' + tabName + '): ' + delRowErr);
+              pendingSheetKeys.push(sid + ':' + tabName + ':' + targetUserId);
+            }
+          }
+        }
+      }
+    } catch (ssErr) {
+      errors.push('Spreadsheet open failed (' + sid + '): ' + ssErr);
+      pendingSheetKeys.push(sid + ':ALL:' + targetUserId);
+    }
+  }
+
+  // 3. Permanently delete every unique file ID via Drive API v3 (NOT Trash)
+  fileIdsToDelete = uniqueList_(fileIdsToDelete);
+  for (var f = 0; f < fileIdsToDelete.length; f++) {
+    var fid = fileIdsToDelete[f];
+    try {
+      Drive.Files.remove(fid);
+      deletedFileCount += 1;
+    } catch (delErr) {
+      var msg = String(delErr && delErr.message ? delErr.message : delErr);
+      // Treat already-deleted (404) as completed
+      if (msg.indexOf('404') !== -1 || /not found/i.test(msg)) {
+        continue;
+      }
+      errors.push('Drive.Files.remove failed (' + fid + '): ' + msg);
+      pendingFileIds.push(fid);
+    }
+  }
+
+  return {
+    deletedFileCount: deletedFileCount,
+    deletedRowCount: deletedRowCount,
+    pendingFileIds: uniqueList_(pendingFileIds),
+    pendingSheetKeys: uniqueList_(pendingSheetKeys),
+    errors: errors,
+  };
+}
+
+function retryPendingDeletions_() {
+  var queue = getPendingDeletions_();
+  var nextQueue = [];
+  var resolved = 0;
+
+  for (var i = 0; i < queue.length; i++) {
+    var item = queue[i];
+    var res = executeUserPermanentDeletion_(item.targetUserId);
+    if (res.pendingFileIds.length === 0 && res.pendingSheetKeys.length === 0 && res.errors.length === 0) {
+      resolved += 1;
+    } else {
+      nextQueue.push({
+        id: item.id,
+        targetUserId: item.targetUserId,
+        requestedBy: item.requestedBy,
+        requestedAt: item.requestedAt,
+        retryCount: Number(item.retryCount || 0) + 1,
+        lastError: res.errors.join(' | ').slice(0, 300),
+        pendingFileIds: res.pendingFileIds,
+        pendingSheetKeys: res.pendingSheetKeys,
+      });
+    }
+  }
+
+  PropertiesService.getScriptProperties().setProperty(PROP_PENDING_DELETIONS, JSON.stringify(nextQueue));
+  return {
+    ok: true,
+    processed: queue.length,
+    resolved: resolved,
+    remaining: nextQueue.length,
+    pendingDeletions: nextQueue,
+  };
+}
+
+/* ==================== 12-MONTH PERMANENT PURGE ==================== */
+
+function purgeExpiredArchives_() {
+  var cutoffMs = Date.now() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  var links = getLinkState_();
+  var sheetIds = uniqueList_([links.spreadsheetId].concat(links.sheetHistory));
+  var folderIds = uniqueList_(
+    [links.beforeFolderId, links.afterFolderId].concat(links.beforeFolderHistory, links.afterFolderHistory)
+  );
+  var expiredFileIds = [];
+
+  // 1. Scan Drive files tagged with iatxUid across active + historical folders (even if Sheet row missing)
+  for (var fi = 0; fi < folderIds.length; fi++) {
+    var folderId = folderIds[fi];
+    try {
+      var pageToken = null;
+      do {
+        var res = Drive.Files.list({
+          q: "'" + escapeDriveQ_(folderId) + "' in parents and mimeType = 'application/pdf'",
+          fields: 'nextPageToken,files(id,createdTime,appProperties)',
+          pageSize: 100,
+          pageToken: pageToken || undefined,
+        });
+        var files = (res && res.files) || [];
+        for (var j = 0; j < files.length; j++) {
+          var f = files[j];
+          var tagCreated = f.appProperties && f.appProperties.iatxCreatedAt ? Date.parse(f.appProperties.iatxCreatedAt) : NaN;
+          var driveCreated = f.createdTime ? Date.parse(f.createdTime) : NaN;
+          var ts = !isNaN(tagCreated) ? tagCreated : driveCreated;
+          if (!isNaN(ts) && ts < cutoffMs) {
+            expiredFileIds.push(String(f.id));
+          }
+        }
+        pageToken = res && res.nextPageToken ? res.nextPageToken : null;
+      } while (pageToken);
+    } catch (err) {
+      Logger.log('Purge scan failed for folder ' + folderId + ': ' + err);
+    }
+  }
+
+  // 2. Scan active + historical Spreadsheets
+  for (var s = 0; s < sheetIds.length; s++) {
+    var sid = sheetIds[s];
+    try {
+      var ss = SpreadsheetApp.openById(sid);
+      var tabs = [SHEET_TAB_BEFORE, SHEET_TAB_AFTER];
+      for (var t = 0; t < tabs.length; t++) {
+        var sh = ss.getSheetByName(tabs[t]);
+        if (!sh || sh.getLastRow() < 2) continue;
+        var vals = sh.getRange(2, 1, sh.getLastRow() - 1, SHEET_HEADERS.length).getDisplayValues();
+        for (var r = vals.length - 1; r >= 0; r--) {
+          var dStr = stripLeadingApostrophe_(vals[r][0]);
+          var tsRow = Date.parse(dStr);
+          if (!isNaN(tsRow) && tsRow < cutoffMs) {
+            var rowFid = stripLeadingApostrophe_(vals[r][6]);
+            if (rowFid) expiredFileIds.push(rowFid);
+            sh.deleteRow(r + 2);
+          }
+        }
+      }
+    } catch (err) {
+      Logger.log('Purge sheet scan failed for ' + sid + ': ' + err);
+    }
+  }
+
+  // 3. Permanently remove expired files
+  expiredFileIds = uniqueList_(expiredFileIds);
+  for (var k = 0; k < expiredFileIds.length; k++) {
+    try {
+      Drive.Files.remove(expiredFileIds[k]);
+    } catch (err) {
+      Logger.log('Purge remove failed for ' + expiredFileIds[k] + ': ' + err);
+    }
+  }
+}
+
+/* ==================== SHEET & UTILITY HELPERS ==================== */
+
+function setupSheets_(spreadsheetId) {
+  var ss = SpreadsheetApp.openById(spreadsheetId);
+  var tabs = [SHEET_TAB_BEFORE, SHEET_TAB_AFTER];
+  for (var i = 0; i < tabs.length; i++) {
+    var sh = ss.getSheetByName(tabs[i]);
+    if (!sh) sh = ss.insertSheet(tabs[i]);
+    sh.getRange(1, 1, 1, SHEET_HEADERS.length).setValues([SHEET_HEADERS]).setNumberFormat('@');
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, sh.getMaxRows(), SHEET_HEADERS.length).setNumberFormat('@');
+  }
+}
+
+function appendArchiveRow_(spreadsheetId, tabName, rawValues) {
+  var ss = SpreadsheetApp.openById(spreadsheetId);
+  var sh = ss.getSheetByName(tabName);
+  if (!sh) {
+    setupSheets_(spreadsheetId);
+    sh = ss.getSheetByName(tabName);
+  }
+  var safeRow = rawValues.map(function (v) { return escapePlainTextCell_(v); });
+  var nextRow = sh.getLastRow() + 1;
+  var range = sh.getRange(nextRow, 1, 1, SHEET_HEADERS.length);
+  range.setNumberFormat('@');
+  range.setValues([safeRow]);
+}
+
+function escapePlainTextCell_(value) {
+  var s = String(value == null ? '' : value);
+  if (/^[=+\-@\t\r]/.test(s)) {
+    return "'" + s;
+  }
+  return s;
+}
+
+function stripLeadingApostrophe_(value) {
+  var s = String(value == null ? '' : value);
+  return s.charAt(0) === "'" ? s.slice(1) : s;
+}
+
+function countTodayRowsForUser_(spreadsheetId, tabName, uid, utcDay) {
+  try {
+    var ss = SpreadsheetApp.openById(spreadsheetId);
+    var sh = ss.getSheetByName(tabName);
+    if (!sh || sh.getLastRow() < 2) return 0;
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, SHEET_HEADERS.length).getDisplayValues();
+    var count = 0;
+    for (var i = 0; i < vals.length; i++) {
+      var d = stripLeadingApostrophe_(vals[i][0]).slice(0, 10);
+      var u = stripLeadingApostrophe_(vals[i][5]);
+      if (d === utcDay && u === uid) count += 1;
+    }
+    return count;
+  } catch (err) {
+    return 0;
+  }
+}
+
+function cleanupOldDailyCounters_() {
+  var props = PropertiesService.getScriptProperties();
+  var all = props.getProperties();
+  var cutoff = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf('DAILY_UPLOADS_') === 0) {
+      var day = k.replace('DAILY_UPLOADS_', '');
+      if (day < cutoff) props.deleteProperty(k);
+    }
+  });
+}
+
+function extractId_(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^[a-zA-Z0-9_-]{15,120}$/.test(s)) return s;
+  var mFolder = s.match(/\/folders\/([a-zA-Z0-9_-]{15,120})/);
+  if (mFolder) return mFolder[1];
+  var mSheet = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{15,120})/);
+  if (mSheet) return mSheet[1];
+  var mParam = s.match(/[?&]id=([a-zA-Z0-9_-]{15,120})/);
+  if (mParam) return mParam[1];
+  return '';
+}
+
+function getPendingDeletions_() {
+  return readJsonProp_(PROP_PENDING_DELETIONS, []);
+}
+
+function upsertPendingDeletion_(entry) {
+  var list = getPendingDeletions_();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].targetUserId === entry.targetUserId) {
+      list[i].pendingFileIds = uniqueList_((list[i].pendingFileIds || []).concat(entry.pendingFileIds || []));
+      list[i].pendingSheetKeys = uniqueList_((list[i].pendingSheetKeys || []).concat(entry.pendingSheetKeys || []));
+      list[i].lastError = entry.lastError;
+      PropertiesService.getScriptProperties().setProperty(PROP_PENDING_DELETIONS, JSON.stringify(list));
+      return list[i].id;
+    }
+  }
+  var id = 'PD-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
+  list.push({
+    id: id,
+    targetUserId: entry.targetUserId,
+    requestedBy: entry.requestedBy,
+    requestedAt: new Date().toISOString(),
+    retryCount: 0,
+    lastError: entry.lastError,
+    pendingFileIds: uniqueList_(entry.pendingFileIds || []),
+    pendingSheetKeys: uniqueList_(entry.pendingSheetKeys || []),
+  });
+  PropertiesService.getScriptProperties().setProperty(PROP_PENDING_DELETIONS, JSON.stringify(list));
+  return id;
+}
+
+function removePendingDeletionByUser_(targetUserId) {
+  var list = getPendingDeletions_().filter(function (item) {
+    return item.targetUserId !== targetUserId;
+  });
+  PropertiesService.getScriptProperties().setProperty(PROP_PENDING_DELETIONS, JSON.stringify(list));
+}
+
+function addToHistory_(propKey, value) {
+  var clean = String(value || '').trim();
+  if (!clean) return;
+  var arr = readJsonProp_(propKey, []);
+  if (arr.indexOf(clean) === -1) {
+    arr.push(clean);
+    PropertiesService.getScriptProperties().setProperty(propKey, JSON.stringify(arr));
+  }
+}
+
+function readJsonProp_(key, fallback) {
+  var raw = PropertiesService.getScriptProperties().getProperty(key);
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    return fallback;
+  }
+}
+
+function uniqueList_(arr) {
+  var out = [];
+  var seen = {};
+  for (var i = 0; i < arr.length; i++) {
+    var v = String(arr[i] || '').trim();
+    if (v && !seen[v]) {
+      seen[v] = true;
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function sanitizeFilename_(name) {
+  return String(name || 'report.pdf').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
+}
+
+function escapeDriveQ_(val) {
+  return String(val || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function bytesToHex_(bytes) {
+  return bytes
+    .map(function (b) {
+      var v = (b + 256) % 256;
+      return (v < 16 ? '0' : '') + v.toString(16);
+    })
+    .join('');
+}
+
+function parseRequestBody_(e) {
+  var contents = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+  return JSON.parse(contents);
+}
+
+function makeErr_(code, message) {
+  var err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function authorizeExternalRequests() {
+  UrlFetchApp.fetch('https://www.google.com', { muteHttpExceptions: true });
+  Logger.log('External request permission authorized.');
+}

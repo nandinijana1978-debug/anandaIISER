@@ -300,78 +300,22 @@ const NSICGP_HERO_STATS = [
 export function NsicgpStatsArtCard() {
   return (
     <div
-      className="price-art-card w-full min-h-[245px] sm:aspect-[16/10] lg:aspect-[16/9] select-none flex flex-col justify-between"
+      className="w-full rounded-[26px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-4 sm:p-6 space-y-4 select-none overflow-hidden"
       aria-label="NSICGP Season 1 outcomes: 35+ students guided, 20+ studying across the 7 IISERs, 37 verified cohort intake survey responses"
     >
-      {/* Rising SVG wave mesh + subtle noise grain */}
-      <svg
-        viewBox="0 0 400 250"
-        preserveAspectRatio="none"
-        className="absolute inset-0 w-full h-full pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <radialGradient id="statsBlue" cx="32%" cy="66%" r="50%">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.92" />
-            <stop offset="55%" stopColor="#6366f1" stopOpacity="0.54" />
-            <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="statsPink" cx="64%" cy="78%" r="52%">
-            <stop offset="0%" stopColor="#ec4899" stopOpacity="0.94" />
-            <stop offset="55%" stopColor="#f43f5e" stopOpacity="0.58" />
-            <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
-          </radialGradient>
-          <radialGradient id="statsCoral" cx="84%" cy="94%" r="44%">
-            <stop offset="0%" stopColor="#fb923c" stopOpacity="0.96" />
-            <stop offset="60%" stopColor="#f97316" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id="statsWave" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.88" />
-            <stop offset="38%" stopColor="#7c3aed" stopOpacity="0.88" />
-            <stop offset="72%" stopColor="#ec4899" stopOpacity="0.94" />
-            <stop offset="100%" stopColor="#fb923c" stopOpacity="0.96" />
-          </linearGradient>
-          <filter id="statsGrainHero" x="0%" y="0%" width="100%" height="100%">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.85"
-              numOctaves="2"
-              stitchTiles="stitch"
-            />
-            <feColorMatrix type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncA type="linear" slope="0.09" />
-            </feComponentTransfer>
-          </filter>
-        </defs>
-
-        <path
-          d="M-20 156 C 48 114, 102 122, 156 154 C 210 182, 266 126, 330 144 C 368 154, 394 136, 420 122 L420 265 L-20 265 Z"
-          fill="url(#statsWave)"
-          opacity="0.72"
-          style={{ filter: 'blur(18px)' }}
+      {/* Main opening illustration sticker centered above stats */}
+      <div className="w-full flex items-center justify-center py-2 sm:py-3">
+        <img
+          src="/assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png"
+          alt="Virtual classroom growth and mentoring"
+          className="w-full max-w-[340px] sm:max-w-[440px] lg:max-w-[500px] h-auto object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
+          loading="eager"
+          decoding="async"
         />
-        <rect x="0" y="84" width="400" height="166" fill="url(#statsBlue)" style={{ mixBlendMode: 'screen' }} />
-        <rect x="0" y="102" width="400" height="148" fill="url(#statsPink)" />
-        <rect x="0" y="128" width="400" height="122" fill="url(#statsCoral)" />
-        <path
-          d="M-10 204 C 54 160, 114 222, 180 188 C 244 156, 296 210, 358 170 C 380 154, 398 160, 412 152 L412 260 L-10 260 Z"
-          fill="url(#statsWave)"
-          opacity="0.9"
-          style={{ filter: 'blur(6px)' }}
-        />
-        <rect width="400" height="250" filter="url(#statsGrainHero)" />
-      </svg>
+      </div>
 
-      {/* Subtle readability scrim at top half so white captions stay crisp over the aurora glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b0b0d]/55 via-[#0b0b0d]/15 to-transparent"
-      />
-
-      {/* 3 Big Season 1 Track-Record Metrics */}
-      <div className="relative z-10 flex-1 flex items-center px-3 sm:px-7 pt-6 sm:pt-8 pb-4">
+      {/* 3 Big Season 1 Track-Record Metrics in a solid black rectangular box */}
+      <div className="rounded-2xl bg-black border border-white/[0.12] p-4 sm:p-6 shadow-inner">
         <div className="w-full grid grid-cols-3 divide-x divide-white/[0.16] text-center sm:text-left">
           {NSICGP_HERO_STATS.map((stat, idx) => (
             <div
@@ -384,14 +328,14 @@ export function NsicgpStatsArtCard() {
                     : 'px-2 sm:px-0 sm:pl-5'
               }
             >
-              <p className="font-display font-black tracking-[-0.05em] text-[#fafafa] leading-none tabular-nums text-[clamp(2.2rem,8.5vw,4.6rem)] sm:text-[clamp(3rem,4.5vw,4.75rem)] drop-shadow-[0_4px_18px_rgba(0,0,0,0.45)]">
+              <p className="font-display font-black tracking-[-0.05em] text-[#fafafa] leading-none tabular-nums text-[clamp(2.2rem,8.5vw,4.6rem)] sm:text-[clamp(3rem,4.5vw,4.75rem)]">
                 <AnimatedCounter
                   valueStr={stat.value}
                   duration={1000}
                   sessionKey={`nsicgp_stat_${stat.value}`}
                 />
               </p>
-              <p className="mt-2 sm:mt-2.5 text-[11px] sm:text-[13px] font-medium text-white/95 leading-snug drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
+              <p className="mt-2 sm:mt-2.5 text-[11px] sm:text-[13px] font-medium text-zinc-300 leading-snug">
                 {stat.label}
               </p>
             </div>
@@ -400,12 +344,12 @@ export function NsicgpStatsArtCard() {
       </div>
 
       {/* Bottom brand & season stamp */}
-      <div className="relative z-10 px-5 py-3.5 sm:py-4 flex items-end justify-between text-white/95">
-        <span className="font-display text-sm font-bold tracking-tight drop-shadow">
+      <div className="px-1 flex items-center justify-between text-zinc-400 text-xs font-mono">
+        <span className="font-display font-bold tracking-tight text-white">
           IATX Edge™
         </span>
-        <span className="font-mono text-[11px] font-medium text-white/90 drop-shadow">
-          NSICGP · 2027
+        <span className="font-semibold text-emerald-400">
+          NSICGP · Season 1 Track Record
         </span>
       </div>
     </div>

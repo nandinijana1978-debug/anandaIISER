@@ -23,18 +23,29 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">
-          <div className="mb-8 sm:mb-10 max-w-2xl space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-              <Layers className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
-              <span>Inside the Website · Not Just YouTube</span>
+          <div className="mb-8 sm:mb-10 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                <Layers className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+                <span>Inside the Website · Not Just YouTube</span>
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-[-0.025em] text-white [text-wrap:balance]">
+                Built for Two Student Journeys on {BRAND_INFO.platformName}
+                {BRAND_INFO.trademark}
+              </h2>
+              <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
+                Whether you are preparing for IAT/NEST counselling or already studying in college, the website gives you structured tools, roadmaps, and verified checklists beyond our videos.
+              </p>
             </div>
-            <h2 className="font-display text-2xl sm:text-3xl lg:text-[36px] font-bold tracking-[-0.025em] text-white [text-wrap:balance]">
-              Built for Two Student Journeys on {BRAND_INFO.platformName}
-              {BRAND_INFO.trademark}
-            </h2>
-            <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-              Whether you are preparing for IAT/NEST counselling or already studying in college, the website gives you structured tools, roadmaps, and verified checklists beyond our videos.
-            </p>
+            <div className="w-52 sm:w-64 aspect-[16/10] shrink-0 self-start md:self-end rounded-2xl overflow-hidden border border-white/[0.12] bg-[#14151A] shadow-[0_14px_32px_-16px_rgba(0,0,0,0.85)]">
+              <img
+                src="/assets/aistudio/image_a5d2bf59.png"
+                alt="College students celebrating their academic journey"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover object-top"
+              />
+            </div>
           </div>
         </Reveal>
 

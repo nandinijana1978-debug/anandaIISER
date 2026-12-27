@@ -5,6 +5,7 @@ import {
   BookOpen,
   Briefcase,
   Check,
+  Compass,
   Copy,
   CreditCard,
   ExternalLink,
@@ -78,6 +79,7 @@ import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
 import { AdminResourceCardsSection } from './AdminResourceCardsSection';
+import { AdminNavbarSection } from './AdminNavbarSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
@@ -88,10 +90,23 @@ import {
 } from '../services/heroButtonsTheme';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
+import { adminListCounsellingRequests } from '../features/collegeDecider/workflowService';
 
 const AdminCollegeDeciderSection = lazyWithRetry(() =>
   import('../features/collegeDecider/AdminCollegeDeciderSection').then((m) => ({
     default: m.AdminCollegeDeciderSection,
+  }))
+);
+
+const AdminCounsellingArchiveSection = lazyWithRetry(() =>
+  import('./AdminCounsellingArchiveSection').then((m) => ({
+    default: m.AdminCounsellingArchiveSection,
+  }))
+);
+
+const AdminCounsellingRequestsSection = lazyWithRetry(() =>
+  import('./AdminCounsellingRequestsSection').then((m) => ({
+    default: m.AdminCounsellingRequestsSection,
   }))
 );
 
@@ -100,6 +115,9 @@ type AdminTab =
   | 'users'
   | 'resource-cards'
   | 'college-decider'
+  | 'counselling-requests'
+  | 'counselling-archive'
+  | 'navbar'
   | 'notices'
   | 'internships'
   | 'logos'
@@ -142,6 +160,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
   const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
 
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
@@ -263,13 +282,14 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     if (!user) return;
     setLoading(true);
     try {
-      const [data, internshipRows, orgLogoRows, adConfig, cardThemeConfig, heroThemeConfig] = await Promise.all([
+      const [data, internshipRows, orgLogoRows, adConfig, cardThemeConfig, heroThemeConfig, reqRows] = await Promise.all([
         loadAdminOverviewData(),
         loadAdminInternships(),
         loadAllOrganizationLogos(),
         loadPopupAdConfig().catch(() => DEFAULT_POPUP_AD_CONFIG),
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
+        adminListCounsellingRequests(300).catch(() => []),
       ]);
       setUsers(data.users);
       setClaims(data.claims);
@@ -285,6 +305,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setPopupAdConfig(adConfig);
       setSnapshotThemeConfig(cardThemeConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
+      setPendingRequestsCount(reqRows.filter((r) => r.status === 'pending').length);
       const nextDrafts: Record<string, { subscribed: boolean; expiryDate: string }> = {};
       for (const u of data.users) {
         const sub = data.subscriptions.find(
@@ -604,6 +625,9 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 { id: 'users', label: `Users`, count: users.length, icon: Users },
                 { id: 'resource-cards', label: 'Resource Cards', icon: FolderKanban },
                 { id: 'college-decider', label: 'College Decider', icon: ShieldCheck },
+                { id: 'counselling-requests', label: 'Requests', count: pendingRequestsCount, icon: Inbox },
+                { id: 'counselling-archive', label: 'Counselling Archive', icon: FileText },
+                { id: 'navbar', label: 'Navbar', icon: Compass },
                 { id: 'notices', label: `Notices`, count: notices.length, icon: Bell },
                 { id: 'internships', label: `Internships`, count: internships.length, icon: Briefcase },
                 { id: 'logos', label: `Logos`, count: orgLogos.length, icon: ImageIcon },
@@ -654,6 +678,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               { id: 'users', label: `Users (${users.length})` },
               { id: 'resource-cards', label: 'Resource Cards' },
               { id: 'college-decider', label: 'College Decider' },
+              {
+                id: 'counselling-requests',
+                label: pendingRequestsCount > 0 ? `Counselling Requests (${pendingRequestsCount} pending)` : 'Counselling Requests',
+              },
+              { id: 'counselling-archive', label: 'Counselling Archive' },
+              { id: 'navbar', label: 'Navbar Settings' },
               { id: 'notices', label: `Notice Board (${notices.length})` },
               { id: 'internships', label: `Internship Hunt (${internships.length})` },
               { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
@@ -1753,8 +1783,76 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 </div>
               }
             >
-              <AdminCollegeDeciderSection adminUid={user.uid} users={users} onNotify={notify} />
+              <AdminCollegeDeciderSection
+                adminUid={user.uid}
+                users={users}
+                onNotify={notify}
+                pendingRequestsCount={pendingRequestsCount}
+                onOpenRequests={() => setTab('counselling-requests')}
+              />
             </Suspense>
+          </SectionErrorBoundary>
+        )}
+        {/* COUNSELLING APPROVAL REQUESTS (SYSTEM 2) */}
+        {tab === 'counselling-requests' && (
+          <SectionErrorBoundary
+            sectionTitle="Counselling Requests Admin"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                  Loading Counselling Requests...
+                </div>
+              }
+            >
+              <AdminCounsellingRequestsSection
+                onNotify={notify}
+                onPendingCountChange={(count) => setPendingRequestsCount(count)}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
+        )}
+        {/* COUNSELLING ARCHIVE & LINK SETTINGS */}
+        {tab === 'counselling-archive' && (
+          <SectionErrorBoundary
+            sectionTitle="Counselling Archive Admin"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                  Loading Counselling Archive...
+                </div>
+              }
+            >
+              <AdminCounsellingArchiveSection
+                adminUid={user.uid}
+                onNotify={notify}
+                onOpenRequests={() => setTab('counselling-requests')}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
+        )}
+        {/* NAVIGATION BAR STRUCTURAL CONTROLS */}
+        {tab === 'navbar' && (
+          <SectionErrorBoundary
+            sectionTitle="Navigation Bar Admin"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <AdminNavbarSection
+              onSaved={() => notify('Saved navigation bar configuration live for all visitors.')}
+              onError={(err) => notify(err, 'err')}
+            />
           </SectionErrorBoundary>
         )}
       </div>

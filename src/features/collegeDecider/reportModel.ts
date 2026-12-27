@@ -7,6 +7,11 @@ import {
 } from './displayRows';
 import { evaluateCollegeDecider, LOWER_PICK_NOTE } from './scoring';
 import {
+  getExplicitPickRating,
+  getFirstPickDisplayState,
+  type FirstPickDisplayState,
+} from './explicitPickRules';
+import {
   buildFinalCareerAdviceParagraphs,
   buildFinalCounsellingAdviceParagraphs,
   buildProgrammeJustificationParagraph,
@@ -43,6 +48,12 @@ function isNonEmpty(val: unknown): val is string {
   return typeof val === 'string' && val.trim() !== '' && val !== 'none' && val !== 'skip';
 }
 
+export const BEFORE_EXAM_NOTICE_HEADING =
+  'OFFICIAL NOTICE — BEFORE-EXAM PROJECTED OUTCOME ONLY';
+
+export const BEFORE_EXAM_NOTICE_BODY =
+  'These preference orders are strictly Before-Exam projected outcomes generated solely for early exploration. They are NOT final counselling advice and may NOT reflect your actual rank, eligibility, cutoffs, seat availability, or real admission outcomes after the exam.';
+
 const RATING_SUBJECT_ORDER: { key: 'bio' | 'che' | 'phy' | 'mat' | 'cs'; label: string }[] = [
   { key: 'bio', label: 'Biology' },
   { key: 'che', label: 'Chemistry' },
@@ -78,6 +89,7 @@ export interface ReportJustificationEntry {
 export interface ReportExplicitPickEntry {
   name: string;
   ineligibleMaths: boolean;
+  ratingText?: string;
 }
 
 function mapDisplayRowToOrderEntry(
@@ -120,6 +132,8 @@ export interface DeciderReportModel {
   isCustomOrder: boolean;
   mainOrderItems: ReportOrderEntry[];
   priorityLegend: PriorityLegend;
+  firstPickDisplay: FirstPickDisplayState;
+  altFirstPickDisplay: FirstPickDisplayState | null;
   nearHomeNote: string | null;
   alternativeView: {
     subjectLabel: string;
@@ -257,11 +271,35 @@ export function buildQuizAnswerRows(session: DeciderSessionState): [string, stri
     rows.push(['Weather Preference', weatherMap[modeA.weatherPref] ?? modeA.weatherPref]);
   }
 
-  const pickedNames = (modeA.explicitPicks ?? [])
-    .map((id) => DECIDER_PROGRAMS.find((p) => p.id === id)?.name)
+  const pickedIds = modeA.explicitPicks ?? [];
+  const pickedEntriesText = pickedIds
+    .map((id) => {
+      const name = DECIDER_PROGRAMS.find((p) => p.id === id)?.name;
+      if (!name) return null;
+      const rating = getExplicitPickRating(modeA, id);
+      return rating !== null ? `${name} (${rating}/5)` : name;
+    })
     .filter((n): n is string => Boolean(n));
-  if (pickedNames.length > 0) {
-    rows.push(['L. Explicit First Picks', pickedNames.join(' > ')]);
+  if (pickedEntriesText.length > 0) {
+    rows.push(['L. Explicit First Picks', pickedEntriesText.join(' > ')]);
+    rows.push([
+      'L. Condition Accepted',
+      modeA.explicitPickConditionAccepted === true
+        ? 'Accepted'
+        : modeA.explicitPickConditionAccepted === false
+          ? 'Declined'
+          : 'Not confirmed',
+    ]);
+    if (modeA.explicitPickConditionAccepted === true) {
+      if (modeA.explicitPickCriteriaAcknowledged === true) {
+        rows.push(['L. Criteria Acknowledged', 'Yes (ratings 4–5 move strongly; 0–3 do not)']);
+      }
+      if (modeA.explicitPickPlacementChoice === 'exact_first') {
+        rows.push(['L. Lower-Rep #1 Placement', 'Place exactly #1 (warning confirmed)']);
+      } else if (modeA.explicitPickPlacementChoice === 'place_at_2') {
+        rows.push(['L. Lower-Rep #1 Placement', 'Place at #2, never #1 (warning confirmed)']);
+      }
+    }
   }
 
   const btechFallbackLabel = formatBtechFallbackText(modeA.btechFallback);
@@ -367,6 +405,7 @@ export function buildDeciderReportModel(params: {
 
   const displayRows = buildDisplayRows(evaluation.ordered, session.modeA);
   const priorityLegend = buildPriorityLegend(session.modeA);
+  const firstPickDisplay = getFirstPickDisplayState({ modeA: session.modeA, displayRows });
   const mainOrderItems: ReportOrderEntry[] = displayRows.map((row) =>
     mapDisplayRowToOrderEntry(row, session.mode, session.modeA, content)
   );
@@ -374,6 +413,7 @@ export function buildDeciderReportModel(params: {
 
   let alternativeView: DeciderReportModel['alternativeView'] = null;
   let altEvalCappedNotices: DeciderEvaluationResult['cappedPickNotices'] = undefined;
+  let altFirstPickDisplay: FirstPickDisplayState | null = null;
   const validSecondSubj = session.modeA.secondarySubjects.find(
     (s) => s && s !== session.modeA.primarySubject
   );
@@ -396,6 +436,10 @@ export function buildDeciderReportModel(params: {
     });
     altEvalCappedNotices = altEval.cappedPickNotices;
     const altDisplayRows = buildDisplayRows(altEval.ordered, altModeA);
+    altFirstPickDisplay = getFirstPickDisplayState({
+      modeA: session.modeA,
+      displayRows: altDisplayRows,
+    });
     alternativeView = {
       subjectLabel: altSubjectLabel,
       // Always keep the student's ORIGINAL 1st priority (green) and 2nd priority (blue)
@@ -446,10 +490,14 @@ export function buildDeciderReportModel(params: {
   const explicitPickEntries: ReportExplicitPickEntry[] = (session.modeA.explicitPicks ?? [])
     .map((id) => DECIDER_PROGRAMS.find((p) => p.id === id))
     .filter((p): p is ProgramMeta => Boolean(p))
-    .map((p) => ({
-      name: p.name,
-      ineligibleMaths: session.modeA.hasClass12Maths === 'no' && p.mathsRequired,
-    }));
+    .map((p) => {
+      const rating = getExplicitPickRating(session.modeA, p.id);
+      return {
+        name: p.name,
+        ineligibleMaths: session.modeA.hasClass12Maths === 'no' && p.mathsRequired,
+        ratingText: rating !== null ? `${rating}/5` : undefined,
+      };
+    });
 
   const safeName =
     displayName
@@ -474,34 +522,43 @@ export function buildDeciderReportModel(params: {
   let topPickDisplacedNote: string | null = null;
   let altTopPickDisplacedNote: string | null = null;
   const firstPickId = session.modeA.explicitPicks?.[0];
-  if (typeof firstPickId === 'number') {
-    const topPickProgram = DECIDER_PROGRAMS.find((p) => p.id === firstPickId);
-    if (topPickProgram) {
-      const cappedMain = evaluation.cappedPickNotices?.find((n) => n.programId === firstPickId);
-      if (cappedMain) {
-        topPickDisplacedNote = cappedMain.message;
+  const firstPickProg =
+    typeof firstPickId === 'number'
+      ? DECIDER_PROGRAMS.find((p) => p.id === firstPickId)
+      : undefined;
+  const firstPickIsMathsIneligible = Boolean(
+    firstPickProg && session.modeA.hasClass12Maths === 'no' && firstPickProg.mathsRequired
+  );
+  if (
+    typeof firstPickId === 'number' &&
+    firstPickProg &&
+    !firstPickIsMathsIneligible &&
+    session.modeA.explicitPickConditionAccepted !== true
+  ) {
+    const cappedMain = evaluation.cappedPickNotices?.find((n) => n.programId === firstPickId);
+    if (cappedMain) {
+      topPickDisplacedNote = cappedMain.message;
+    } else {
+      const mainRank =
+        mainOrderItems.findIndex((item) =>
+          item.programIds ? item.programIds.includes(firstPickId) : item.programId === firstPickId
+        ) + 1;
+      if (mainRank > 1) {
+        topPickDisplacedNote = LOWER_PICK_NOTE;
+      }
+    }
+
+    if (alternativeView) {
+      const cappedAlt = altEvalCappedNotices?.find((n) => n.programId === firstPickId);
+      if (cappedAlt) {
+        altTopPickDisplacedNote = cappedAlt.message;
       } else {
-        const mainRank =
-          mainOrderItems.findIndex((item) =>
+        const altRank =
+          alternativeView.items.findIndex((item) =>
             item.programIds ? item.programIds.includes(firstPickId) : item.programId === firstPickId
           ) + 1;
-        if (mainRank > 1) {
-          topPickDisplacedNote = LOWER_PICK_NOTE;
-        }
-      }
-
-      if (alternativeView) {
-        const cappedAlt = altEvalCappedNotices?.find((n) => n.programId === firstPickId);
-        if (cappedAlt) {
-          altTopPickDisplacedNote = cappedAlt.message;
-        } else {
-          const altRank =
-            alternativeView.items.findIndex((item) =>
-              item.programIds ? item.programIds.includes(firstPickId) : item.programId === firstPickId
-            ) + 1;
-          if (altRank > 1) {
-            altTopPickDisplacedNote = LOWER_PICK_NOTE;
-          }
+        if (altRank > 1) {
+          altTopPickDisplacedNote = LOWER_PICK_NOTE;
         }
       }
     }
@@ -521,6 +578,8 @@ export function buildDeciderReportModel(params: {
     isCustomOrder,
     mainOrderItems,
     priorityLegend,
+    firstPickDisplay,
+    altFirstPickDisplay,
     nearHomeNote: evaluation.nearHomeNote,
     alternativeView,
     verified2027: Boolean(content?.verified2027),

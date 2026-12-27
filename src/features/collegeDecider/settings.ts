@@ -20,6 +20,7 @@ export interface ResolvedCounsellingSettings {
   telegramUrl: string;
   counsellingNoticeLine: string;
   otherInstitutesNote: string;
+  disableBeforeExam: boolean;
 }
 
 function positiveIntOrDefault(value: unknown, fallback: number, max?: number): number {
@@ -67,6 +68,7 @@ export function resolveCounsellingSettings(
     telegramUrl,
     counsellingNoticeLine,
     otherInstitutesNote,
+    disableBeforeExam: Boolean(c?.disableBeforeExam),
   };
 }
 
@@ -88,6 +90,7 @@ export interface EditableCounsellingSettingsDraft {
   telegramUrl: string;
   counsellingNoticeLine: string;
   otherInstitutesNote: string;
+  disableBeforeExam: boolean;
 }
 
 export type EditableSettingsErrors = Partial<Record<keyof EditableCounsellingSettingsDraft, string>>;
@@ -107,6 +110,7 @@ export function getDefaultEditableSettingsDraft(): EditableCounsellingSettingsDr
     telegramUrl: DEFAULT_TELEGRAM_URL,
     counsellingNoticeLine: getDefaultCounsellingNoticeLine(DEFAULT_ADMISSIONS_URL),
     otherInstitutesNote: DEFAULT_OTHER_INSTITUTES_NOTE,
+    disableBeforeExam: false,
   };
 }
 
@@ -130,6 +134,7 @@ export function getEditableSettingsDraftFromContent(
     telegramUrl: typeof c?.telegramUrl === 'string' ? c.telegramUrl : '',
     counsellingNoticeLine: typeof c?.counsellingNoticeLine === 'string' ? c.counsellingNoticeLine : '',
     otherInstitutesNote: typeof c?.otherInstitutesNote === 'string' ? c.otherInstitutesNote : '',
+    disableBeforeExam: Boolean(c?.disableBeforeExam),
   };
 }
 
@@ -212,6 +217,7 @@ export interface EditableSettingsPatch {
   telegramUrl?: string;
   counsellingNoticeLine?: string;
   otherInstitutesNote?: string;
+  disableBeforeExam?: boolean;
 }
 
 export function draftToCounsellingSettingsPatch(
@@ -238,6 +244,7 @@ export function draftToCounsellingSettingsPatch(
     telegramUrl: toOptStr(draft.telegramUrl),
     counsellingNoticeLine: toOptStr(draft.counsellingNoticeLine),
     otherInstitutesNote: toOptStr(draft.otherInstitutesNote),
+    disableBeforeExam: draft.disableBeforeExam,
   };
 }
 
@@ -246,9 +253,19 @@ export function isEditableSettingsDraftDirty(
   savedContent: PremiumDeciderContent | null | undefined
 ): boolean {
   const baseline = getEditableSettingsDraftFromContent(savedContent);
-  return (Object.keys(baseline) as (keyof EditableCounsellingSettingsDraft)[]).some(
-    (key) => draft[key].trim() !== baseline[key].trim()
-  );
+  const stringKeys: (keyof Omit<EditableCounsellingSettingsDraft, 'disableBeforeExam'>)[] = [
+    'safGeneral',
+    'safReserved',
+    'minMarksGeneral',
+    'minMarksReserved',
+    'eligibilityUrl',
+    'admissionsUrl',
+    'telegramUrl',
+    'counsellingNoticeLine',
+    'otherInstitutesNote',
+  ];
+  const stringDirty = stringKeys.some((key) => draft[key].trim() !== baseline[key].trim());
+  return stringDirty || draft.disableBeforeExam !== baseline.disableBeforeExam;
 }
 
 export function resolveSettingsFromDraft(

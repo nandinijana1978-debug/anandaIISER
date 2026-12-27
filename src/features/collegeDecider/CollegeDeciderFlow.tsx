@@ -5,24 +5,33 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Ban,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Eye,
   FileText,
   Info,
   Lock,
   RotateCcw,
+  Send,
   ShieldCheck,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { PageId } from '../../data/iatxPortalData';
 import { calculateApproximateOverallRank } from '../../data/rankPredictorData';
 import { trackEvent } from '../../services/analytics';
 import { useFirebase } from '../../components/FirebaseProvider';
+import {
+  AdmissionAdmitIllo,
+  GuidedStartIllo,
+  PrivacyShieldIllo,
+} from '../../components/EduIllustrations';
 import {
   CURRENT_DECIDER_RULES_VERSION,
   DECIDER_PROGRAMS,
@@ -34,9 +43,27 @@ import {
   moveDisplayRow,
 } from './displayRows';
 import { evaluateCollegeDecider, LOWER_PICK_NOTE } from './scoring';
+import {
+  DARK_BLUE_FIRST_PICK_HEX,
+  FIRST_PICK_LEGEND_TEXT,
+  getExplicitPickContradictions,
+  getExplicitPickRating,
+  getFirstPickDisplayState,
+  isHighReputationProgram,
+  MAX_EXPLICIT_PICKS,
+} from './explicitPickRules';
 import { PdfA4Preview } from './PdfA4Preview';
 import { generateCounsellingCode } from './reportNarratives';
-import { buildDeciderReportModel } from './reportModel';
+import {
+  isLegacyHashCode,
+  issueOrAdvanceCounsellingCode,
+  loadMyDeciderCodeRecord,
+} from './counsellingCode';
+import {
+  BEFORE_EXAM_NOTICE_BODY,
+  BEFORE_EXAM_NOTICE_HEADING,
+  buildDeciderReportModel,
+} from './reportModel';
 import {
   buildPriorityLegend,
   getRowSubjectBadges,
@@ -50,7 +77,7 @@ import {
   canAccessCollegeDecider,
   createInitialSessionState,
   DEFAULT_ACCESS_CONFIG,
-  deleteMyDeciderSubmission,
+  deleteMyAllDeciderFirestoreData,
   loadDeciderAccessConfig,
   loadLocalDeciderDraft,
   loadMyDeciderSubmission,
@@ -59,6 +86,24 @@ import {
   saveMyDeciderSubmission,
   subscribePremiumDeciderContent,
 } from './storage';
+import {
+  archiveGeneratedPdf,
+  deleteMyRemoteArchives,
+  isValidConsentRecord,
+  loadMyArchiveConsent,
+  MANDATORY_CONSENT_NOTICE,
+  PENDING_DELETION_STUDENT_MSG,
+  REQUIRED_CONSENT_VERSION,
+  saveMyArchiveConsent,
+} from './archiveService';
+import {
+  DEFAULT_WORKFLOW_CONFIG,
+  loadCounsellingWorkflowConfig,
+  loadMyCounsellingRequest,
+  submitCounsellingRequest,
+  type CounsellingRequestRecord,
+  type CounsellingWorkflowConfig,
+} from './workflowService';
 import type {
   BtechBranchChoice,
   CareerGoalPref,
@@ -84,6 +129,7 @@ type FlowStage =
   | 'mode_a_quiz'
   | 'privacy_gate'
   | 'mode_b_quiz'
+  | 'approval_submit'
   | 'results';
 
 type RoundTab = 'float' | 'freeze' | 'reject' | 'withdraw';
@@ -114,6 +160,23 @@ function summarizeModeAForCloud(modeA: ModeAAnswers): Record<string, string> {
     economics: String(modeA.economicsInterest || 'skip'),
     cds: String(modeA.cdsPreference || 'skip'),
     explicitPicks: (modeA.explicitPicks ?? []).join(',') || 'none',
+    explicitPickRatings:
+      modeA.explicitPickRatings && Object.keys(modeA.explicitPickRatings).length > 0
+        ? Object.entries(modeA.explicitPickRatings)
+            .sort(([a], [b]) => Number(a) - Number(b))
+            .map(([id, rating]) => `${id}:${rating}`)
+            .join(',')
+        : 'none',
+    explicitPickConditionAccepted:
+      modeA.explicitPickConditionAccepted === true
+        ? 'accepted'
+        : modeA.explicitPickConditionAccepted === false
+          ? 'declined'
+          : 'unconfirmed',
+    explicitPickCriteriaAcknowledged:
+      modeA.explicitPickCriteriaAcknowledged === true ? 'yes' : 'no',
+    explicitPickPlacementChoice: modeA.explicitPickPlacementChoice || 'none',
+    explicitPickSubWarningAck: modeA.explicitPickSubWarningAck === true ? 'yes' : 'no',
     subjectRatings: ratingSummary,
     expectedMarks: modeA.expectedMarksBeforeExam.trim() || 'none',
     coding: String(modeA.codingComfort || 'skip'),
@@ -193,12 +256,29 @@ export function CollegeDeciderFlow({
   const [noMathsAckByStep, setNoMathsAckByStep] = useState<Record<number, boolean>>({});
   const [secondaryNotSureSelected, setSecondaryNotSureSelected] = useState(false);
   const [explicitPicksNoneSelected, setExplicitPicksNoneSelected] = useState(false);
+  const [subPopupOpen, setSubPopupOpen] = useState(false);
+  const [warningPopupOpen, setWarningPopupOpen] = useState(false);
+  const [warningPopupChecked, setWarningPopupChecked] = useState(false);
+  const [mobilePickerExpanded, setMobilePickerExpanded] = useState(false);
 
   const [content, setContent] = useState<PremiumDeciderContent | null>(null);
   const [contentLoading, setContentLoading] = useState(false);
   const [hasCloudRecord, setHasCloudRecord] = useState(false);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudStatusMsg, setCloudStatusMsg] = useState<string | null>(null);
+  const [hasValidConsent, setHasValidConsent] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const [workflowConfig, setWorkflowConfig] = useState<CounsellingWorkflowConfig>(
+    DEFAULT_WORKFLOW_CONFIG
+  );
+  const [approvalRequests, setApprovalRequests] = useState<
+    Partial<Record<DeciderMode, CounsellingRequestRecord | null>>
+  >({});
+  const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [approvalJustSubmitted, setApprovalJustSubmitted] = useState(false);
 
   // Results UI states
   const [expandedCardIds, setExpandedCardIds] = useState<Record<number, boolean>>({});
@@ -212,6 +292,12 @@ export function CollegeDeciderFlow({
   const quizCardRef = useRef<HTMLElement | null>(null);
   const quizBodyRef = useRef<HTMLDivElement | null>(null);
   const savedCloudCodeRef = useRef<string | null>(null);
+  const legacyCodeRef = useRef<string | undefined>(undefined);
+  const pendingEditRevisionRef = useRef<{ before_exam: boolean; after_exam: boolean }>({
+    before_exam: false,
+    after_exam: false,
+  });
+  const codeBusyRef = useRef(false);
   const contentRef = useRef<PremiumDeciderContent | null>(null);
   contentRef.current = content;
   const resolvedSettings = useMemo(() => resolveCounsellingSettings(content), [content]);
@@ -240,25 +326,39 @@ export function CollegeDeciderFlow({
 
   // Keep mobile & desktop anchored cleanly inside the active question container without yanking the page
   useEffect(() => {
-    quizBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    setWarningPopupOpen(false);
+    setSubPopupOpen(false);
+    setMobilePickerExpanded(false);
+    if (modeAStep === 12 || modeBStep === 12) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else {
+      quizBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    }
   }, [modeAStep, modeBStep]);
 
-  // Exit PDF preview on Escape key
+  // Exit dialogs or PDF preview on Escape key
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && pdfPreviewOpen) {
-        setPdfPreviewOpen(false);
+      if (e.key === 'Escape') {
+        if (subPopupOpen) {
+          setSubPopupOpen(false);
+        } else if (warningPopupOpen) {
+          setWarningPopupOpen(false);
+        } else if (pdfPreviewOpen) {
+          setPdfPreviewOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pdfPreviewOpen]);
+  }, [pdfPreviewOpen, warningPopupOpen, subPopupOpen]);
 
   // Subscribe to live Firestore settings/content (single onSnapshot listener) & load user's cloud submission once
   useEffect(() => {
     if (!isEligible || !uid) {
       setContent(null);
       setHasCloudRecord(false);
+      setHasValidConsent(false);
       setCloudStatusMsg(null);
       setContentLoading(false);
       return;
@@ -279,28 +379,59 @@ export function CollegeDeciderFlow({
       }
     );
 
-    void loadMyDeciderSubmission(uid)
-      .catch(() => null)
-      .then((existingSub) => {
-        if (!active) return;
-        const exists = Boolean(existingSub);
-        setHasCloudRecord(exists);
-        if (existingSub?.counsellingCode) {
-          savedCloudCodeRef.current = existingSub.counsellingCode;
-          setSession((prev) => ({
+    void Promise.all([
+      loadMyDeciderSubmission(uid).catch(() => null),
+      loadMyDeciderCodeRecord(uid).catch(() => null),
+      loadMyArchiveConsent(uid).catch(() => null),
+      loadCounsellingWorkflowConfig(true).catch(() => DEFAULT_WORKFLOW_CONFIG),
+      loadMyCounsellingRequest(uid, 'before_exam').catch(() => null),
+      loadMyCounsellingRequest(uid, 'after_exam').catch(() => null),
+    ]).then(([existingSub, codeRec, consentRec, wfConfig, beReq, aeReq]) => {
+      if (!active) return;
+      const exists = Boolean(existingSub);
+      const validConsent = isValidConsentRecord(consentRec);
+      setHasCloudRecord(exists || Boolean(beReq) || Boolean(aeReq));
+      setHasValidConsent(validConsent);
+      setWorkflowConfig(wfConfig);
+      setApprovalRequests({ before_exam: beReq, after_exam: aeReq });
+
+      const legacyFromSub = isLegacyHashCode(existingSub?.counsellingCode)
+        ? existingSub?.counsellingCode?.trim()
+        : undefined;
+      const legacyCode = codeRec?.legacyCode || legacyFromSub;
+      legacyCodeRef.current = legacyCode;
+
+      const beCode = codeRec?.beforeExamLatestCode || existingSub?.beforeExamCode;
+      const aeCode = codeRec?.afterExamLatestCode || existingSub?.afterExamCode;
+
+      if (beCode || aeCode || legacyCode || existingSub?.counsellingCode) {
+        setSession((prev) => {
+          const nextActive =
+            prev.mode === 'before_exam'
+              ? beCode || prev.beforeExamCode || legacyCode || existingSub?.counsellingCode
+              : aeCode || prev.afterExamCode || legacyCode || existingSub?.counsellingCode;
+          if (nextActive) savedCloudCodeRef.current = nextActive;
+          return {
             ...prev,
-            counsellingCode: existingSub.counsellingCode,
-          }));
-        } else {
-          savedCloudCodeRef.current = null;
-        }
-        // Prevent an old browser draft from staying marked for auto-upload after admin deletion
-        if (!exists) {
-          setSession((prev) =>
-            prev.saveToCloudAgreed === true ? { ...prev, saveToCloudAgreed: null } : prev
-          );
-        }
-      });
+            ...(beCode ? { beforeExamCode: beCode } : {}),
+            ...(aeCode ? { afterExamCode: aeCode } : {}),
+            ...(nextActive ? { counsellingCode: nextActive } : {}),
+            ...(!validConsent ? { saveToCloudAgreed: null, archiveConsentVersion: undefined } : {}),
+          };
+        });
+      } else {
+        savedCloudCodeRef.current = null;
+      }
+
+      // Prevent an old browser draft or pre-consent record from auto-uploading before accepting the current notice.
+      if (!exists || !validConsent) {
+        setSession((prev) =>
+          prev.saveToCloudAgreed === true || (!validConsent && prev.archiveConsentVersion)
+            ? { ...prev, saveToCloudAgreed: null, archiveConsentVersion: undefined }
+            : prev
+        );
+      }
+    });
 
     return () => {
       active = false;
@@ -331,6 +462,11 @@ export function CollegeDeciderFlow({
   const displayRows = useMemo(
     () => buildDisplayRows(evaluation.ordered, session.modeA),
     [evaluation.ordered, session.modeA]
+  );
+
+  const firstPickDisplay = useMemo(
+    () => getFirstPickDisplayState({ modeA: session.modeA, displayRows }),
+    [session.modeA, displayRows]
   );
 
   const reportModel = useMemo(
@@ -370,7 +506,7 @@ export function CollegeDeciderFlow({
   }, [offeredProgramId, evaluation.activeOrderIds, evaluation.ordered]);
 
   const persistSubmissionIfAgreed = async (nextSession: DeciderSessionState) => {
-    if (!uid || !nextSession.saveToCloudAgreed) return;
+    if (!uid || !hasValidConsent || !nextSession.saveToCloudAgreed) return;
     const nextEval = evaluateCollegeDecider({
       mode: nextSession.mode,
       modeA: nextSession.modeA,
@@ -390,7 +526,12 @@ export function CollegeDeciderFlow({
         : null;
 
     setCloudBusy(true);
-    const code = nextSession.counsellingCode || generateCounsellingCode(nextSession);
+    const modeActiveCode =
+      nextSession.mode === 'before_exam'
+        ? nextSession.beforeExamCode || nextSession.counsellingCode
+        : nextSession.afterExamCode || nextSession.counsellingCode;
+    const code = modeActiveCode || generateCounsellingCode(nextSession);
+    const preservedCounsellingCode = legacyCodeRef.current || code;
     if (!nextSession.counsellingCode) {
       nextSession = { ...nextSession, counsellingCode: code };
       setSession((prev) => ({ ...prev, counsellingCode: code }));
@@ -413,7 +554,9 @@ export function CollegeDeciderFlow({
         notes: nextSession.modeB.notes,
         modeASummary: summarizeModeAForCloud(nextSession.modeA),
         ratings: nextSession.modeB.ratings,
-        counsellingCode: code,
+        counsellingCode: preservedCounsellingCode,
+        ...(nextSession.beforeExamCode ? { beforeExamCode: nextSession.beforeExamCode } : {}),
+        ...(nextSession.afterExamCode ? { afterExamCode: nextSession.afterExamCode } : {}),
       });
       savedCloudCodeRef.current = code;
       setHasCloudRecord(true);
@@ -434,8 +577,61 @@ export function CollegeDeciderFlow({
   };
 
   const handleStartChosenMode = (chosen: DeciderMode) => {
+    if (chosen === 'before_exam' && resolvedSettings.disableBeforeExam) {
+      return;
+    }
     setPendingMode(chosen);
     setStage('confirm_session');
+  };
+
+  const ensureModeCounsellingCode = async (
+    targetSession: DeciderSessionState,
+    isEditRevision: boolean
+  ): Promise<DeciderSessionState> => {
+    if (!uid || !isEligible || codeBusyRef.current) {
+      return targetSession;
+    }
+    const mode = targetSession.mode;
+    const existingForMode =
+      mode === 'before_exam' ? targetSession.beforeExamCode : targetSession.afterExamCode;
+    if (existingForMode && !isEditRevision) {
+      return targetSession.counsellingCode === existingForMode
+        ? targetSession
+        : { ...targetSession, counsellingCode: existingForMode };
+    }
+    codeBusyRef.current = true;
+    try {
+      const issued = await issueOrAdvanceCounsellingCode({
+        uid,
+        mode,
+        isEditRevision,
+        existingLegacyCode: legacyCodeRef.current,
+      });
+      pendingEditRevisionRef.current[mode] = false;
+      const updatedSession: DeciderSessionState = {
+        ...targetSession,
+        ...(mode === 'before_exam'
+          ? { beforeExamCode: issued.activeCode }
+          : { afterExamCode: issued.activeCode }),
+        counsellingCode: issued.activeCode,
+      };
+      setSession((prev) => ({
+        ...prev,
+        ...(issued.record.beforeExamLatestCode
+          ? { beforeExamCode: issued.record.beforeExamLatestCode }
+          : {}),
+        ...(issued.record.afterExamLatestCode
+          ? { afterExamCode: issued.record.afterExamLatestCode }
+          : {}),
+        ...(prev.mode === mode ? { counsellingCode: issued.activeCode } : {}),
+      }));
+      return updatedSession;
+    } catch {
+      setCloudStatusMsg('Could not issue a sequential code right now; keeping your current code.');
+      return targetSession;
+    } finally {
+      codeBusyRef.current = false;
+    }
   };
 
   const handleConfirmSessionStart = () => {
@@ -443,13 +639,22 @@ export function CollegeDeciderFlow({
     void trackEvent('college_decider_started', { mode: pendingMode });
     setSecondaryNotSureSelected(false);
     setExplicitPicksNoneSelected(false);
-    setSession((prev) => ({ ...prev, mode: pendingMode }));
-    if (pendingMode === 'before_exam') {
-      setModeAStep(0);
-      setStage('mode_a_quiz');
-    } else {
-      setStage('privacy_gate');
+    const existingForMode =
+      pendingMode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+    if (existingForMode) {
+      pendingEditRevisionRef.current[pendingMode] = true;
     }
+    setSession((prev) => ({
+      ...prev,
+      mode: pendingMode,
+      counsellingCode:
+        pendingMode === 'before_exam'
+          ? prev.beforeExamCode || legacyCodeRef.current || prev.counsellingCode
+          : prev.afterExamCode || legacyCodeRef.current || prev.counsellingCode,
+    }));
+    setConsentChecked(false);
+    setConsentError(null);
+    setStage('privacy_gate');
   };
 
   const handleModeAUpdate = <K extends keyof ModeAAnswers>(key: K, val: ModeAAnswers[K]) => {
@@ -514,6 +719,18 @@ export function CollegeDeciderFlow({
     });
   };
 
+  const patchModeA = (patch: Partial<ModeAAnswers>) => {
+    setSession((prev) => ({
+      ...prev,
+      customOrderIds: null,
+      customOrderRulesVersion: CURRENT_DECIDER_RULES_VERSION,
+      modeA: {
+        ...prev.modeA,
+        ...patch,
+      },
+    }));
+  };
+
   const handleModeBUpdate = <K extends keyof ModeBAnswers>(key: K, val: ModeBAnswers[K]) => {
     const affectsOrder = key === 'marks' || key === 'ratings';
     setSession((prev) => ({
@@ -534,22 +751,103 @@ export function CollegeDeciderFlow({
       return;
     }
     void trackEvent('college_decider_completed', { mode: 'before_exam' });
+    const modeSession: DeciderSessionState = { ...session, mode: 'before_exam' };
+    if (workflowConfig.deliveryMode === 'admin_approval') {
+      setSession(modeSession);
+      setApprovalError(null);
+      setApprovalJustSubmitted(false);
+      setStage('approval_submit');
+      return;
+    }
     setStage('results');
-    if (session.saveToCloudAgreed) {
-      await persistSubmissionIfAgreed(session);
+    const isRev = Boolean(modeSession.beforeExamCode && pendingEditRevisionRef.current.before_exam);
+    const issuedSession = await ensureModeCounsellingCode(modeSession, isRev);
+    if (issuedSession.saveToCloudAgreed) {
+      await persistSubmissionIfAgreed(issuedSession);
     }
   };
 
   const handleFinishModeB = async () => {
     void trackEvent('college_decider_completed', { mode: 'after_exam' });
+    const modeSession: DeciderSessionState = { ...session, mode: 'after_exam' };
+    if (workflowConfig.deliveryMode === 'admin_approval') {
+      setSession(modeSession);
+      setApprovalError(null);
+      setApprovalJustSubmitted(false);
+      setStage('approval_submit');
+      return;
+    }
     setStage('results');
-    await persistSubmissionIfAgreed(session);
+    const isRev = Boolean(modeSession.afterExamCode && pendingEditRevisionRef.current.after_exam);
+    const issuedSession = await ensureModeCounsellingCode(modeSession, isRev);
+    await persistSubmissionIfAgreed(issuedSession);
+  };
+
+  const handleSubmitApprovalRequest = async () => {
+    if (!uid || !user?.email) {
+      setApprovalError('Please sign in with a verified email account to submit your request.');
+      return;
+    }
+    if (!hasValidConsent) {
+      setPendingMode(session.mode);
+      setConsentChecked(false);
+      setConsentError(null);
+      setStage('privacy_gate');
+      return;
+    }
+    setApprovalSubmitting(true);
+    setApprovalError(null);
+    try {
+      const mode = session.mode;
+      const modeExisting = mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+      const existingReq = approvalRequests[mode] ?? null;
+      const isRev = Boolean(modeExisting && (pendingEditRevisionRef.current[mode] || existingReq));
+      const issuedSession = await ensureModeCounsellingCode({ ...session, mode }, isRev);
+      const activeCode = generateCounsellingCode(issuedSession);
+      const studentName =
+        issuedSession.modeB.studentName.trim() || user.displayName?.trim() || 'Aspirant';
+      const savedReq = await submitCounsellingRequest({
+        userId: uid,
+        studentName,
+        studentEmail: user.email,
+        mode,
+        counsellingCode: activeCode,
+        modeA: issuedSession.modeA,
+        modeB: issuedSession.modeB,
+        customOrderIds: issuedSession.customOrderIds,
+      });
+      setApprovalRequests((prev) => ({ ...prev, [mode]: savedReq }));
+      setHasCloudRecord(true);
+      setApprovalJustSubmitted(true);
+      pendingEditRevisionRef.current[mode] = false;
+      void recordDeciderUsage({
+        uid,
+        studentName,
+        email: user.email,
+        pdfDownloaded: false,
+      });
+      setCloudStatusMsg('Your counselling guide request has been saved in our database.');
+    } catch (err) {
+      setApprovalError(
+        err instanceof Error
+          ? err.message
+          : 'Could not submit your request right now. Please try again.'
+      );
+    } finally {
+      setApprovalSubmitting(false);
+    }
   };
 
   const handleMovePreference = (rowIndex: number, direction: -1 | 1) => {
     const targetIdx = rowIndex + direction;
     if (targetIdx < 0 || targetIdx >= displayRows.length) return;
     const nextOrder = moveDisplayRow(displayRows, rowIndex, direction);
+
+    const existingForMode =
+      session.mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+    if (existingForMode) {
+      pendingEditRevisionRef.current[session.mode] = true;
+    }
 
     const nextSession: DeciderSessionState = {
       ...session,
@@ -578,12 +876,27 @@ export function CollegeDeciderFlow({
     if (!uid) return;
     setCloudBusy(true);
     try {
-      await deleteMyDeciderSubmission(uid);
+      const [firestoreResult, remoteResult] = await Promise.all([
+        deleteMyAllDeciderFirestoreData(uid),
+        deleteMyRemoteArchives(),
+      ]);
       setHasCloudRecord(false);
-      setSession((prev) => ({ ...prev, saveToCloudAgreed: false }));
-      setCloudStatusMsg('Your saved answers have been deleted from our database.');
+      setHasValidConsent(false);
+      setConsentChecked(false);
+      setApprovalRequests({});
+      setApprovalJustSubmitted(false);
+      setSession((prev) => ({
+        ...prev,
+        saveToCloudAgreed: null,
+        archiveConsentVersion: undefined,
+      }));
+      if (!firestoreResult.ok || remoteResult.status !== 'deleted') {
+        setCloudStatusMsg(PENDING_DELETION_STUDENT_MSG);
+      } else {
+        setCloudStatusMsg('Your saved data has been deleted from our database.');
+      }
     } catch {
-      setCloudStatusMsg('Could not delete saved answers right now. Please retry.');
+      setCloudStatusMsg(PENDING_DELETION_STUDENT_MSG);
     } finally {
       setCloudBusy(false);
     }
@@ -610,24 +923,27 @@ export function CollegeDeciderFlow({
     }
   };
 
-  const handlePreviewPdf = () => {
+  const handlePreviewPdf = async () => {
     setPdfError(null);
-    const activeSession = session.counsellingCode
-      ? session
-      : { ...session, counsellingCode: generateCounsellingCode(session) };
-    if (!session.counsellingCode) {
-      setSession(activeSession);
-    }
+    const modeExisting =
+      session.mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+    const needsIssue = !modeExisting || pendingEditRevisionRef.current[session.mode];
+    const activeSession = needsIssue
+      ? await ensureModeCounsellingCode(
+          session,
+          Boolean(modeExisting && pendingEditRevisionRef.current[session.mode])
+        )
+      : session;
+    const withFallback = activeSession.counsellingCode
+      ? activeSession
+      : { ...activeSession, counsellingCode: generateCounsellingCode(activeSession) };
     if (
       uid &&
-      !savedCloudCodeRef.current &&
-      (hasCloudRecord || activeSession.saveToCloudAgreed === true)
+      hasValidConsent &&
+      withFallback.saveToCloudAgreed === true &&
+      (needsIssue || !savedCloudCodeRef.current)
     ) {
-      void persistSubmissionIfAgreed(
-        hasCloudRecord && !activeSession.saveToCloudAgreed
-          ? { ...activeSession, saveToCloudAgreed: true }
-          : activeSession
-      );
+      void persistSubmissionIfAgreed(withFallback);
     }
     setPdfPreviewOpen(true);
   };
@@ -640,33 +956,50 @@ export function CollegeDeciderFlow({
   const handleDownloadPdf = async () => {
     setPdfGenerating(true);
     setPdfError(null);
-    const activeSession = session.counsellingCode
-      ? session
-      : { ...session, counsellingCode: generateCounsellingCode(session) };
-    if (!session.counsellingCode) {
-      setSession(activeSession);
-    }
+    const modeExisting =
+      session.mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+    const needsIssue = !modeExisting || pendingEditRevisionRef.current[session.mode];
+    const issuedSession = needsIssue
+      ? await ensureModeCounsellingCode(
+          session,
+          Boolean(modeExisting && pendingEditRevisionRef.current[session.mode])
+        )
+      : session;
+    const activeSession = issuedSession.counsellingCode
+      ? issuedSession
+      : { ...issuedSession, counsellingCode: generateCounsellingCode(issuedSession) };
     if (
       uid &&
-      !savedCloudCodeRef.current &&
-      (hasCloudRecord || activeSession.saveToCloudAgreed === true)
+      hasValidConsent &&
+      activeSession.saveToCloudAgreed === true &&
+      (needsIssue || !savedCloudCodeRef.current)
     ) {
-      void persistSubmissionIfAgreed(
-        hasCloudRecord && !activeSession.saveToCloudAgreed
-          ? { ...activeSession, saveToCloudAgreed: true }
-          : activeSession
-      );
+      void persistSubmissionIfAgreed(activeSession);
     }
     try {
       void trackEvent('college_decider_report_downloaded', { format: 'pdf', mode: activeSession.mode });
-      const { downloadDeciderPdf } = await import('./reportGenerator');
-      await downloadDeciderPdf({ session: activeSession, evaluation, content: contentRef.current });
+      const { downloadAndReturnDeciderPdfBlob } = await import('./reportGenerator');
+      const { blob, filename } = await downloadAndReturnDeciderPdfBlob({
+        session: activeSession,
+        evaluation,
+        content: contentRef.current,
+      });
       if (uid && user?.email) {
         void recordDeciderUsage({
           uid,
           studentName: activeSession.modeB.studentName || user.displayName || 'Aspirant',
           email: user.email,
           pdfDownloaded: true,
+        });
+      }
+      if (uid && hasValidConsent && activeSession.saveToCloudAgreed === true) {
+        void archiveGeneratedPdf({
+          uid,
+          mode: activeSession.mode,
+          counsellingCode: activeSession.counsellingCode || generateCounsellingCode(activeSession),
+          studentName: activeSession.modeB.studentName || user?.displayName || 'Aspirant',
+          filename,
+          pdfBlob: blob,
         });
       }
     } catch {
@@ -689,6 +1022,11 @@ export function CollegeDeciderFlow({
       stage === 'mode_a_quiz' ||
       stage === 'privacy_gate' ||
       stage === 'mode_b_quiz');
+
+  const isQuestion13 =
+    !pdfPreviewOpen &&
+    ((stage === 'mode_a_quiz' && modeAStep === 12) ||
+      (stage === 'mode_b_quiz' && modeBStep === 12));
 
   const topNavBar = (
     <div className="decider-no-print flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
@@ -740,7 +1078,7 @@ export function CollegeDeciderFlow({
               <span className="hidden sm:inline">Change Mode</span>
             </button>
           ) : (
-            stage === 'results' && (
+            (stage === 'results' || stage === 'approval_submit') && (
               <button
                 type="button"
                 onClick={() => setStage('mode_picker')}
@@ -886,8 +1224,34 @@ export function CollegeDeciderFlow({
           return mA.homeState.trim().length > 0;
         case 11:
           return typeof mA.nearHomeImportance === 'number';
-        case 12:
-          return (mA.explicitPicks?.length ?? 0) > 0 || explicitPicksNoneSelected;
+        case 12: {
+          const picks = mA.explicitPicks ?? [];
+          if (picks.length === 0) return explicitPicksNoneSelected;
+          if (getExplicitPickContradictions(mA).length > 0) return false;
+          if (mA.explicitPickConditionAccepted !== true) return false;
+          const allRated = picks.every((id) => getExplicitPickRating(mA, id) !== null);
+          if (!allRated) return false;
+          if (mA.explicitPickCriteriaAcknowledged !== true) return false;
+          const firstPickId = picks[0];
+          const firstProg = DECIDER_PROGRAMS.find((p) => p.id === firstPickId);
+          const firstEligible = Boolean(
+            firstProg && (mA.hasClass12Maths !== 'no' || !firstProg.mathsRequired)
+          );
+          const firstRating = getExplicitPickRating(mA, firstPickId);
+          const needsSubPopup =
+            firstEligible &&
+            firstRating !== null &&
+            firstRating >= 4 &&
+            !isHighReputationProgram(firstPickId);
+          if (needsSubPopup) {
+            return (
+              mA.explicitPickSubWarningAck === true &&
+              (mA.explicitPickPlacementChoice === 'exact_first' ||
+                mA.explicitPickPlacementChoice === 'place_at_2')
+            );
+          }
+          return true;
+        }
         case 13: {
           const hasName = mB.studentName.trim().length > 0;
           if (isAfterExam) {
@@ -1088,6 +1452,12 @@ export function CollegeDeciderFlow({
 
     let questionTitle = '';
     let body: ReactNode = null;
+    let q13Action: {
+      label: string;
+      hint?: string;
+      onClick: () => void;
+    } | null = null;
+    let q13HintOverride: string | null = null;
 
     switch (q) {
       case 0:
@@ -1304,14 +1674,14 @@ export function CollegeDeciderFlow({
         break;
 
       case 4:
-        questionTitle = 'Degree focus: Do you want 5-year BS-MS only, or stay open to B.Tech / BS Econ?';
+        questionTitle = 'B.Tech inclusion: Do you want to stay open to IISER Bhopal B.Tech, or move B.Tech to the end?';
         body = (
           <div className="space-y-2.5">
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
               {(
                 [
-                  { id: 'bs_ms', label: '5-yr BS-MS only (move B.Tech to end)' },
-                  { id: 'all', label: 'Open to BS-MS, B.Tech & BS Econ' },
+                  { id: 'bs_ms', label: 'Deprioritize B.Tech (move B.Tech to end)' },
+                  { id: 'all', label: 'Stay open to B.Tech programmes' },
                 ] as const
               ).map((opt) => (
                 <button
@@ -1325,7 +1695,7 @@ export function CollegeDeciderFlow({
               ))}
             </div>
             <p className="text-xs text-zinc-500">
-              Choosing BS-MS only moves the three IISER Bhopal B.Tech programmes to the bottom.
+              This only moves the three IISER Bhopal B.Tech programmes to the bottom. BS Economics and Kolkata CDS are set separately in Questions J and K.
             </p>
           </div>
         );
@@ -1558,58 +1928,726 @@ export function CollegeDeciderFlow({
         break;
 
       case 12: {
-        questionTitle = 'L. Any college you definitely want first? (Pick up to 2, or No specific preference)';
+        questionTitle =
+          'L. Any college you definitely want first? (Pick up to 3, or No specific preference)';
         const pickedIds = session.modeA.explicitPicks ?? [];
+        const contradictions = getExplicitPickContradictions(session.modeA);
+        const conditionAccepted = session.modeA.explicitPickConditionAccepted === true;
+        const criteriaAcknowledged = session.modeA.explicitPickCriteriaAcknowledged === true;
+        const warningConfirmed = conditionAccepted && criteriaAcknowledged;
+        const allPickedRated =
+          pickedIds.length > 0 &&
+          pickedIds.every((id) => getExplicitPickRating(session.modeA, id) !== null);
+        const needsLegacyReconfirm =
+          pickedIds.length > 0 && session.modeA.explicitPickConditionAccepted === undefined;
+        const firstPickId = pickedIds[0];
+        const firstPickProg =
+          typeof firstPickId === 'number'
+            ? DECIDER_PROGRAMS.find((p) => p.id === firstPickId)
+            : undefined;
+        const firstPickEligible = Boolean(
+          firstPickProg &&
+            (session.modeA.hasClass12Maths !== 'no' || !firstPickProg.mathsRequired)
+        );
+        const firstPickRating =
+          typeof firstPickId === 'number'
+            ? getExplicitPickRating(session.modeA, firstPickId)
+            : null;
+        const needsLowerRepPopup =
+          contradictions.length === 0 &&
+          typeof firstPickId === 'number' &&
+          firstPickEligible &&
+          firstPickRating !== null &&
+          firstPickRating >= 4 &&
+          !isHighReputationProgram(firstPickId);
+        const lowerRepPopupComplete =
+          session.modeA.explicitPickSubWarningAck === true &&
+          (session.modeA.explicitPickPlacementChoice === 'exact_first' ||
+            session.modeA.explicitPickPlacementChoice === 'place_at_2');
+
+        const openWarningPopup = () => {
+          setWarningPopupChecked(warningConfirmed);
+          setWarningPopupOpen(true);
+        };
+
+        const clearAllPicksAndDecline = () => {
+          setWarningPopupOpen(false);
+          setWarningPopupChecked(false);
+          setSubPopupOpen(false);
+          setMobilePickerExpanded(false);
+          setExplicitPicksNoneSelected(true);
+          patchModeA({
+            explicitPicks: [],
+            explicitPickRatings: {},
+            explicitPickConditionAccepted: false,
+            explicitPickCriteriaAcknowledged: false,
+            explicitPickPlacementChoice: '',
+            explicitPickSubWarningAck: false,
+          });
+        };
+
+        const removePick = (removeId: number) => {
+          const nextPicks = pickedIds.filter((id) => id !== removeId);
+          const nextRatings: Record<number, number> = { ...(session.modeA.explicitPickRatings ?? {}) };
+          delete nextRatings[removeId];
+          const firstChanged = pickedIds[0] !== nextPicks[0];
+          setWarningPopupOpen(false);
+          setSubPopupOpen(false);
+          if (nextPicks.length === 0) {
+            setMobilePickerExpanded(false);
+            patchModeA({
+              explicitPicks: [],
+              explicitPickRatings: {},
+              explicitPickConditionAccepted: false,
+              explicitPickCriteriaAcknowledged: false,
+              explicitPickPlacementChoice: '',
+              explicitPickSubWarningAck: false,
+            });
+          } else {
+            patchModeA({
+              explicitPicks: nextPicks,
+              explicitPickRatings: nextRatings,
+              ...(firstChanged
+                ? { explicitPickPlacementChoice: '', explicitPickSubWarningAck: false }
+                : {}),
+            });
+          }
+        };
+
+        const addPick = (addId: number) => {
+          if (pickedIds.length >= MAX_EXPLICIT_PICKS || pickedIds.includes(addId)) return;
+          setExplicitPicksNoneSelected(false);
+          const nextPicks = [...pickedIds, addId];
+          patchModeA({
+            explicitPicks: nextPicks,
+          });
+          // On mobile screens, collapse the 13-college list after picking so ratings sit above the fold.
+          setMobilePickerExpanded(false);
+        };
+
+        const setPickRating = (programId: number, rating: number) => {
+          const nextRatings: Record<number, number> = {
+            ...(session.modeA.explicitPickRatings ?? {}),
+            [programId]: rating,
+          };
+          const isFirst = pickedIds[0] === programId;
+          const prog = DECIDER_PROGRAMS.find((p) => p.id === programId);
+          const isElig = Boolean(
+            prog && (session.modeA.hasClass12Maths !== 'no' || !prog.mathsRequired)
+          );
+          const shouldResetSub =
+            isFirst && (rating < 4 || isHighReputationProgram(programId) || !isElig);
+          patchModeA({
+            explicitPickRatings: nextRatings,
+            ...(shouldResetSub
+              ? { explicitPickPlacementChoice: '', explicitPickSubWarningAck: false }
+              : {}),
+          });
+          if (
+            isFirst &&
+            warningConfirmed &&
+            contradictions.length === 0 &&
+            isElig &&
+            rating >= 4 &&
+            !isHighReputationProgram(programId)
+          ) {
+            setSubPopupOpen(true);
+          } else if (isFirst && rating < 4) {
+            setSubPopupOpen(false);
+          }
+        };
+
+        const acceptWarningAndCriteria = () => {
+          if (!warningPopupChecked) return;
+          patchModeA({
+            explicitPickConditionAccepted: true,
+            explicitPickCriteriaAcknowledged: true,
+          });
+          setWarningPopupOpen(false);
+          if (needsLowerRepPopup && !lowerRepPopupComplete) {
+            setSubPopupOpen(true);
+          }
+        };
+
+        const getContradictionTargetStep = (reason: string): number => {
+          if (/Economics/i.test(reason)) return 6;
+          if (/strict branch/i.test(reason)) return 5;
+          return 4;
+        };
+
+        // Wire smart bottom button actions so students never hit a dead-end disabled Next button
+        if (pickedIds.length > 0) {
+          if (contradictions.length > 0) {
+            q13HintOverride =
+              'Resolve the conflicting college pick(s) above before confirming and moving on.';
+          } else if (!allPickedRated) {
+            q13HintOverride =
+              'Rate every selected college from 0 to 5 on the right to continue.';
+          } else if (!warningConfirmed) {
+            q13Action = {
+              label: 'Review & Confirm',
+              hint: 'Review the warning and tick the criteria box in the pop-up to continue.',
+              onClick: openWarningPopup,
+            };
+          } else if (needsLowerRepPopup && !lowerRepPopupComplete) {
+            q13Action = {
+              label: 'Choose Placement',
+              hint: `Confirm placement for lower-reputation pick #1 (${firstPickProg?.name}) to continue.`,
+              onClick: () => setSubPopupOpen(true),
+            };
+          }
+        } else if (!explicitPicksNoneSelected) {
+          q13HintOverride =
+            'Pick up to 3 colleges or choose "No specific preference" to continue.';
+        }
+
+        const showFullPickerOnMobile = pickedIds.length === 0 || mobilePickerExpanded;
+        const remainingSlots = MAX_EXPLICIT_PICKS - pickedIds.length;
+
         body = (
-          <div className="space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[240px] overflow-y-auto overscroll-contain pr-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setExplicitPicksNoneSelected(true);
-                  handleModeAUpdate('explicitPicks', []);
-                }}
-                className={`${chipClass(explicitPicksNoneSelected && pickedIds.length === 0)} sm:col-span-2`}
-              >
-                No specific preference (let my quiz answers decide)
-              </button>
-              {DECIDER_PROGRAMS.map((prog) => {
-                const pickIdx = pickedIds.indexOf(prog.id);
-                const selected = pickIdx !== -1;
-                const isRedIneligible = session.modeA.hasClass12Maths === 'no' && prog.mathsRequired;
-                return (
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)] gap-5 lg:gap-7 items-stretch">
+              {/* LEFT COLUMN: College Picker (zero inner scrollbars; collapses on mobile once picked) */}
+              <div className="space-y-3 min-w-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#0F171E]">
+                    1. Choose up to {MAX_EXPLICIT_PICKS} colleges
+                  </h3>
+                  <span className="text-xs text-zinc-500 tabular-nums">
+                    {pickedIds.length > 0
+                      ? `${pickedIds.length}/${MAX_EXPLICIT_PICKS} selected`
+                      : explicitPicksNoneSelected
+                        ? 'No preference selected'
+                        : `0/${MAX_EXPLICIT_PICKS} selected`}
+                  </span>
+                </div>
+
+                {/* Mobile collapsed summary strip after user selects at least 1 college */}
+                {pickedIds.length > 0 && !mobilePickerExpanded && (
+                  <div className="lg:hidden rounded-xl border border-[#DCE1E7] bg-[#F8FAFC] p-3 space-y-2.5">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-zinc-500">
+                        Selected colleges
+                      </p>
+                      <p className="text-sm font-semibold text-[#0F171E] leading-snug">
+                        {pickedIds
+                          .map((pid, idx) => {
+                            const prog = DECIDER_PROGRAMS.find((p) => p.id === pid);
+                            return prog ? `#${idx + 1} ${prog.name}` : null;
+                          })
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMobilePickerExpanded(true)}
+                        className="min-h-[44px] flex-1 px-4 py-2 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-xs font-bold text-[#0F171E] cursor-pointer whitespace-nowrap"
+                      >
+                        {remainingSlots > 0 ? `Add / Edit Colleges (${remainingSlots} left)` : 'Edit Selected Colleges'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearAllPicksAndDecline}
+                        className="min-h-[44px] px-4 py-2 rounded-full bg-white border border-[#E2E5EA] hover:border-red-400 text-xs font-semibold text-zinc-700 hover:text-red-700 cursor-pointer whitespace-nowrap"
+                      >
+                        No preference
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Full 13-programme list: always visible on desktop; collapsible on mobile after picking */}
+                <div className={showFullPickerOnMobile ? 'space-y-2.5' : 'hidden lg:block lg:space-y-2.5'}>
                   <button
-                    key={prog.id}
                     type="button"
-                    onClick={() => {
-                      setExplicitPicksNoneSelected(false);
-                      if (selected) {
-                        handleModeAUpdate(
-                          'explicitPicks',
-                          pickedIds.filter((id) => id !== prog.id)
-                        );
-                      } else if (pickedIds.length < 2) {
-                        handleModeAUpdate('explicitPicks', [...pickedIds, prog.id]);
-                      }
-                    }}
-                    className={`${chipClass(selected)} flex items-center justify-between gap-2`}
+                    onClick={clearAllPicksAndDecline}
+                    className={`${chipClass(explicitPicksNoneSelected && pickedIds.length === 0)} min-h-[44px] w-full flex items-center justify-between gap-2`}
                   >
-                    <span className={`truncate ${isRedIneligible && !selected ? 'text-red-600' : ''}`}>
-                      {prog.name}
-                      {isRedIneligible ? ' (Not eligible: needs Class 12 Maths)' : ''}
-                    </span>
-                    {selected && (
-                      <span className="px-2 py-0.5 rounded-full bg-white text-[#0F171E] text-[11px] font-bold shrink-0">
-                        #{pickIdx + 1}
-                      </span>
+                    <span>No specific preference (let my quiz answers decide)</span>
+                    {explicitPicksNoneSelected && pickedIds.length === 0 && (
+                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                     )}
                   </button>
-                );
-              })}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {DECIDER_PROGRAMS.map((prog) => {
+                      const pickIdx = pickedIds.indexOf(prog.id);
+                      const selected = pickIdx !== -1;
+                      const isRedIneligible =
+                        session.modeA.hasClass12Maths === 'no' && prog.mathsRequired;
+                      const atLimit = !selected && pickedIds.length >= MAX_EXPLICIT_PICKS;
+                      return (
+                        <button
+                          key={prog.id}
+                          type="button"
+                          disabled={atLimit}
+                          onClick={() => {
+                            if (selected) removePick(prog.id);
+                            else addPick(prog.id);
+                          }}
+                          className={`${chipClass(selected)} min-h-[44px] flex items-center justify-between gap-2 disabled:opacity-45 disabled:cursor-not-allowed`}
+                        >
+                          <span className="text-left leading-snug">
+                            <span className={isRedIneligible && !selected ? 'text-red-700' : undefined}>
+                              {prog.name}
+                            </span>
+                            {isRedIneligible && (
+                              <span
+                                className={`block text-[11px] font-medium ${
+                                  selected ? 'text-red-200' : 'text-red-600'
+                                }`}
+                              >
+                                Not eligible: needs Class 12 Maths
+                              </span>
+                            )}
+                          </span>
+                          {selected && (
+                            <span className="px-2 py-0.5 rounded-md bg-white text-[#0F171E] text-[11px] font-bold tabular-nums shrink-0">
+                              #{pickIdx + 1}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {pickedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMobilePickerExpanded(false)}
+                      className="lg:hidden w-full min-h-[44px] px-4 py-2 rounded-full bg-[#0F171E] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Done Choosing ({pickedIds.length} selected)
+                    </button>
+                  )}
+                </div>
+
+                <p className="text-xs text-zinc-500 leading-relaxed pt-0.5">
+                  Maths eligibility still keeps Maths-required options at the bottom when Class 12 Maths is No.
+                </p>
+              </div>
+
+              {/* RIGHT COLUMN: Selected Picks, 0–5 Ratings, Conflict Alerts & Confirmation Status */}
+              <div className="space-y-3.5 min-w-0 lg:border-l lg:border-[#ECEEF1] lg:pl-7 flex flex-col">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#0F171E]">
+                    2. Rate &amp; confirm your picks
+                  </h3>
+                  {pickedIds.length > 0 && (
+                    <span className="text-xs text-zinc-500 tabular-nums">
+                      {pickedIds.filter((id) => getExplicitPickRating(session.modeA, id) !== null).length}/
+                      {pickedIds.length} rated
+                    </span>
+                  )}
+                </div>
+
+                {pickedIds.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-sm text-zinc-600 leading-relaxed flex-1 flex items-center">
+                    {explicitPicksNoneSelected ? (
+                      <div className="space-y-1.5">
+                        <p className="font-semibold text-[#0F171E]">
+                          No specific preference selected
+                        </p>
+                        <p className="text-xs text-zinc-600">
+                          Your preference order will be built purely from your quiz answers. Click <strong>Next</strong> to continue, or select up to 3 colleges to prioritize them.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-zinc-600">
+                        Select up to 3 colleges on the left to rate their importance (0–5) and review the placement warning, or choose <strong>No specific preference</strong> to skip prioritizing.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Contradiction Alert */}
+                    {contradictions.length > 0 && (
+                      <div
+                        role="alert"
+                        className="rounded-xl border border-red-300 bg-red-50 p-3.5 space-y-2.5 text-red-900"
+                      >
+                        <div className="space-y-0.5">
+                          <p className="text-xs sm:text-sm font-bold">
+                            Action required: Pick conflicts with an earlier answer
+                          </p>
+                          <p className="text-xs leading-relaxed text-red-800">
+                            Remove the conflicting college or update your earlier answer before confirming.
+                          </p>
+                        </div>
+                        <div className="space-y-2">
+                          {contradictions.map((c) => (
+                            <div
+                              key={c.programId}
+                              className="rounded-lg bg-white border border-red-200 p-2.5 space-y-2"
+                            >
+                              <p className="text-xs font-semibold text-red-900 leading-snug">
+                                {c.programName}: <span className="font-normal">{c.reason}</span>
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => removePick(c.programId)}
+                                  className="min-h-[40px] px-3 py-1.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-xs font-semibold cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setStep(getContradictionTargetStep(c.reason))}
+                                  className="min-h-[40px] px-3 py-1.5 rounded-full bg-white border border-red-300 hover:border-red-600 text-red-800 text-xs font-semibold cursor-pointer"
+                                >
+                                  Change {c.earlierStepHint}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Stacked #1–#3 Rating Cards */}
+                    <div className="space-y-2.5">
+                      {pickedIds.map((pid, idx) => {
+                        const prog = DECIDER_PROGRAMS.find((p) => p.id === pid);
+                        if (!prog) return null;
+                        const rating = getExplicitPickRating(session.modeA, pid);
+                        const isInelig =
+                          session.modeA.hasClass12Maths === 'no' && prog.mathsRequired;
+                        return (
+                          <div
+                            key={pid}
+                            className="rounded-xl bg-[#F8FAFC] border border-[#E2E5EA] p-3 space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="text-xs sm:text-sm font-bold text-[#0F171E] leading-snug">
+                                  <span className="tabular-nums">#{idx + 1}</span>{' '}
+                                  <span className="text-zinc-400 font-normal">·</span>{' '}
+                                  <span className={isInelig ? 'text-red-700' : undefined}>
+                                    {prog.name}
+                                  </span>
+                                </p>
+                                {isInelig && (
+                                  <p className="text-[11px] font-semibold text-red-600">
+                                    Not eligible without Class 12 Maths — stays at the bottom.
+                                  </p>
+                                )}
+                                <p className="text-[11px] text-zinc-500 tabular-nums">
+                                  {rating === null
+                                    ? 'Importance rating required (0–5)'
+                                    : rating >= 4
+                                      ? `Rated ${rating}/5 · Strongly wanted (moves up)`
+                                      : `Rated ${rating}/5 · Does not force-move`}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => removePick(pid)}
+                                aria-label={`Remove ${prog.name}`}
+                                className="min-h-[36px] px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-600 hover:text-red-700 hover:bg-red-50 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-6 gap-1.5">
+                              {[0, 1, 2, 3, 4, 5].map((score) => (
+                                <button
+                                  key={score}
+                                  type="button"
+                                  onClick={() => setPickRating(pid, score)}
+                                  className={`min-h-[44px] sm:min-h-[40px] rounded-lg text-xs sm:text-sm font-bold tabular-nums border transition-colors cursor-pointer ${
+                                    rating === score
+                                      ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                                      : 'bg-white text-[#0F171E] border-[#DCE1E7] hover:border-[#1E3A8A]'
+                                  }`}
+                                >
+                                  {score}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Confirmation Status Card (triggers Dialog 1: Warning & Criteria Pop-Up) */}
+                    {contradictions.length === 0 && (
+                      <div
+                        className={`rounded-xl border p-3.5 space-y-2.5 ${
+                          warningConfirmed
+                            ? 'border-emerald-200 bg-emerald-50/70'
+                            : 'border-[#8B0000]/40 bg-[#FEF2F2]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="space-y-0.5">
+                            <p
+                              className={`text-xs sm:text-sm font-bold ${
+                                warningConfirmed ? 'text-emerald-900' : 'text-[#8B0000]'
+                              }`}
+                            >
+                              {warningConfirmed
+                                ? 'Warning & criteria accepted'
+                                : needsLegacyReconfirm
+                                  ? 'Re-confirmation required'
+                                  : 'Warning & criteria confirmation required'}
+                            </p>
+                            <p className="text-xs leading-relaxed text-zinc-700">
+                              {warningConfirmed
+                                ? 'You confirmed the priority warning and 4–5 rating criteria.'
+                                : needsLegacyReconfirm
+                                  ? 'You have saved pick(s) from before this rule was added. Review and confirm them in the pop-up.'
+                                  : 'Open the warning pop-up to accept the condition and tick the rating criteria box.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={openWarningPopup}
+                            className={`min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                              warningConfirmed
+                                ? 'bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100'
+                                : 'bg-[#0F171E] hover:bg-zinc-800 text-white flex-1'
+                            }`}
+                          >
+                            {warningConfirmed ? 'Review Warning' : 'Review Warning & Confirm'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={clearAllPicksAndDecline}
+                            className="min-h-[44px] sm:min-h-[40px] px-3.5 py-2 rounded-full bg-white border border-zinc-300 hover:border-red-400 text-xs font-semibold text-zinc-700 hover:text-red-700 cursor-pointer whitespace-nowrap"
+                          >
+                            Decline &amp; Clear
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Lower-Reputation #1 Placement Status Card (triggers Dialog 2) */}
+                    {warningConfirmed && needsLowerRepPopup && (
+                      <div className="rounded-xl bg-amber-50 border border-amber-300 p-3.5 space-y-2.5 text-xs text-amber-950">
+                        <p className="leading-snug">
+                          {lowerRepPopupComplete ? (
+                            <>
+                              <strong>Placement confirmed for #1 {firstPickProg?.name}:</strong>{' '}
+                              {session.modeA.explicitPickPlacementChoice === 'exact_first'
+                                ? 'Place exactly #1'
+                                : 'Place at #2, never #1'}
+                            </>
+                          ) : (
+                            <>
+                              <strong>Action required:</strong> Confirm where lower-reputation pick #1 (
+                              {firstPickProg?.name}) should be placed.
+                            </>
+                          )}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setSubPopupOpen(true)}
+                          className="min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-full bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          {lowerRepPopupComplete ? 'Change Choice' : 'Choose Placement'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-            <p className="text-xs text-zinc-500">
-              {LOWER_PICK_NOTE} Maths eligibility still keeps Maths-required options at the bottom when Maths is No.
-            </p>
+
+            {/* DIALOG 1: Combined Warning Accept/Decline & Rating Criteria Tick Box Pop-Up */}
+            {warningPopupOpen && pickedIds.length > 0 && contradictions.length === 0 && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Confirm warning and rating criteria for definitely wanted colleges"
+                className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
+              >
+                <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white border-t-2 sm:border-2 border-[#8B0000] shadow-2xl p-5 sm:p-6 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#8B0000]">
+                        Important warning · Definitely wanted college
+                      </p>
+                      <h3 className="font-display text-lg sm:text-xl font-bold text-[#0F171E] leading-snug">
+                        Confirm priority placement before continuing
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setWarningPopupOpen(false)}
+                      aria-label="Close warning dialog"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-zinc-700 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {needsLegacyReconfirm && (
+                    <p className="text-xs font-semibold text-red-900 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                      You have saved college pick(s) from before this rule was added. Please review and confirm them again to continue.
+                    </p>
+                  )}
+
+                  <p className="text-xs sm:text-sm font-medium text-[#8B0000] leading-relaxed bg-[#FEF2F2] border border-red-200 rounded-xl p-3.5">
+                    If you select any college that you definitely want, there is a high chance that it will be placed very high at the top of your preference order. If you freeze it, you give up upgrades to every college listed above it. Would that be OK to you?
+                  </p>
+
+                  <div className="rounded-xl bg-[#F8FAFC] border border-[#DCE1E7] p-3.5 space-y-3 text-xs text-zinc-700">
+                    <div className="space-y-1.5 leading-relaxed">
+                      <p className="font-bold text-[#0F171E]">
+                        Placement criteria (0 to 5 importance rating)
+                      </p>
+                      <ul className="list-disc pl-4 space-y-1">
+                        <li>
+                          A rating of <strong>4 or 5 out of 5</strong> counts as strongly wanting that college and moves it up.
+                        </li>
+                        <li>
+                          Ratings <strong>0 to 3</strong> do not force-move it.
+                        </li>
+                        <li>
+                          Picks #2 and #3 move only if rated 4 or 5, placed directly after pick #1 (never above it) — or starting at #2 if pick #1 does not move or is Maths-ineligible.
+                        </li>
+                      </ul>
+                    </div>
+
+                    <label className="flex items-start gap-2.5 cursor-pointer font-semibold text-[#0F171E] bg-white border border-[#CBD5E1] rounded-lg p-3 min-h-[44px]">
+                      <input
+                        type="checkbox"
+                        checked={warningPopupChecked}
+                        onChange={(e) => setWarningPopupChecked(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 accent-[#1E3A8A] shrink-0"
+                      />
+                      <span className="leading-snug">
+                        I understand this warning and rating criteria (4–5 moves strongly; 0–3 does not).
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={clearAllPicksAndDecline}
+                      className="min-h-[44px] px-4 py-2.5 rounded-full bg-white border border-[#8B0000] hover:bg-red-50 text-[#8B0000] text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      Decline &amp; Clear Picks
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!warningPopupChecked}
+                      onClick={acceptWarningAndCriteria}
+                      className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap"
+                    >
+                      Accept &amp; Continue
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* DIALOG 2: Lower-Reputation #1 Pick Placement Confirmation Pop-Up */}
+            {subPopupOpen && warningConfirmed && needsLowerRepPopup && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Confirm placement for lower-reputation first pick"
+                className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-0 sm:p-4"
+              >
+                <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white border-t-2 sm:border-2 border-[#8B0000] shadow-2xl p-5 sm:p-6 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <p className="text-xs font-bold text-[#8B0000]">
+                        Placement confirmation required
+                      </p>
+                      <h3 className="font-display text-lg font-bold text-[#0F171E] leading-snug">
+                        {firstPickProg?.name} is rated {firstPickRating}/5
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSubPopupOpen(false)}
+                      aria-label="Close placement dialog"
+                      className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-zinc-700 cursor-pointer shrink-0"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-zinc-700 leading-relaxed">
+                    This college is outside the high-reputation core (Pune, Kolkata BS-MS, Mohali, Bhopal BS-MS). Putting it higher can place it ahead of higher-reputation IISERs. If you freeze this college, you give up upgrades to every college listed above it.
+                  </p>
+
+                  <div className="space-y-2">
+                    <p className="text-xs font-bold text-[#0F171E]">
+                      Where should we place {firstPickProg?.name}?
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchModeA({ explicitPickPlacementChoice: 'exact_first' })
+                      }
+                      className={`w-full min-h-[44px] text-left px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer ${
+                        session.modeA.explicitPickPlacementChoice === 'exact_first'
+                          ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border-[#DCE1E7] hover:border-[#1E3A8A]'
+                      }`}
+                    >
+                      Place exactly #1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patchModeA({ explicitPickPlacementChoice: 'place_at_2' })
+                      }
+                      className={`w-full min-h-[44px] text-left px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-bold cursor-pointer ${
+                        session.modeA.explicitPickPlacementChoice === 'place_at_2'
+                          ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border-[#DCE1E7] hover:border-[#1E3A8A]'
+                      }`}
+                    >
+                      Place at #2, never #1
+                    </button>
+                  </div>
+
+                  <label className="flex items-start gap-2.5 cursor-pointer text-xs font-semibold text-[#8B0000] bg-red-50 border border-red-200 rounded-lg p-3 min-h-[44px]">
+                    <input
+                      type="checkbox"
+                      checked={session.modeA.explicitPickSubWarningAck === true}
+                      onChange={(e) =>
+                        patchModeA({ explicitPickSubWarningAck: e.target.checked })
+                      }
+                      className="mt-0.5 w-4 h-4 accent-[#8B0000] shrink-0"
+                    />
+                    <span className="leading-snug">
+                      I understand this warning and explicitly confirm my placement choice for{' '}
+                      {firstPickProg?.name}.
+                    </span>
+                  </label>
+
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setSubPopupOpen(false)}
+                      className="min-h-[44px] px-4 py-2 rounded-full bg-white border border-zinc-300 text-xs sm:text-sm font-semibold text-zinc-700 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!lowerRepPopupComplete}
+                      onClick={() => setSubPopupOpen(false)}
+                      className="min-h-[44px] px-5 py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold cursor-pointer"
+                    >
+                      Confirm Placement
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
         break;
@@ -1942,8 +2980,10 @@ export function CollegeDeciderFlow({
         break;
     }
 
+    const isCurrentQ13 = q === 12;
+
     return (
-      <div className="flex flex-col flex-1 min-h-0 gap-2.5 sm:gap-4">
+      <div className={`flex flex-col gap-3 sm:gap-4 ${isCurrentQ13 ? '' : 'sm:flex-1 sm:min-h-0'}`}>
         <div className="shrink-0 space-y-2 sm:space-y-2.5">
           <div className="space-y-1 sm:space-y-1.5">
             <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-zinc-500">
@@ -1972,14 +3012,23 @@ export function CollegeDeciderFlow({
           </h2>
         </div>
 
-        <div ref={quizBodyRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-0.5 sm:pr-1">
+        <div
+          ref={quizBodyRef}
+          className={
+            isCurrentQ13
+              ? 'w-full'
+              : 'sm:flex-1 sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain pr-0.5 sm:pr-1'
+          }
+        >
           {body}
         </div>
 
-        <div className="shrink-0 pt-2.5 sm:pt-3 border-t border-[#ECEEF1] flex flex-col gap-2">
+        <div className="shrink-0 pt-3 border-t border-[#ECEEF1] flex flex-col gap-2">
           {!isStepAnswered && (
             <p className="text-[11px] sm:text-xs font-medium text-red-700">
-              This question is required — please select or fill an answer above to proceed.
+              {q13Action?.hint ||
+                q13HintOverride ||
+                'This question is required — please select or fill an answer above to proceed.'}
             </p>
           )}
 
@@ -1987,25 +3036,42 @@ export function CollegeDeciderFlow({
             <button
               type="button"
               onClick={() => {
+                setWarningPopupOpen(false);
+                setSubPopupOpen(false);
                 if (q === 0) setStage('mode_picker');
                 else setStep((s) => Math.max(0, s - 1));
               }}
-              className="flex-1 sm:flex-none px-4 sm:px-5 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer text-center"
+              className="flex-1 sm:flex-none px-4 sm:px-5 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer text-center"
             >
               Back
             </button>
 
-            <button
-              type="button"
-              disabled={!isStepAnswered}
-              onClick={goNext}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors"
-            >
-              <span>
-                {isLast ? (isAfterExam ? 'See Counselling Plan' : 'See Predicted Order') : 'Next'}
-              </span>
-              <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            </button>
+            {q13Action ? (
+              <button
+                type="button"
+                onClick={q13Action.onClick}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <span>{q13Action.label}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={!isStepAnswered}
+                onClick={() => {
+                  setWarningPopupOpen(false);
+                  setSubPopupOpen(false);
+                  goNext();
+                }}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+              >
+                <span>
+                  {isLast ? (isAfterExam ? 'See Counselling Plan' : 'See Predicted Order') : 'Next'}
+                </span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -2015,7 +3081,7 @@ export function CollegeDeciderFlow({
   return (
     <div
       className={`relative bg-[#F4F5F7] text-[#0F171E] overflow-x-clip ${
-        isQuizStage ? 'min-h-[calc(100dvh-64px)] pb-3 sm:pb-6' : 'min-h-screen pb-16 sm:pb-24'
+        isQuizStage && !isQuestion13 ? 'min-h-[calc(100dvh-64px)] pb-10 sm:pb-6' : 'min-h-screen pb-10 sm:pb-16'
       } print:min-h-0 print:bg-white print:pb-0`}
     >
       <div
@@ -2023,7 +3089,9 @@ export function CollegeDeciderFlow({
         className="decider-no-print pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
       />
       <div
-        className={`relative z-10 w-full max-w-[920px] mx-auto px-2.5 sm:px-6 lg:px-8 ${
+        className={`relative z-10 w-full ${
+          isQuestion13 ? 'max-w-[1160px]' : 'max-w-[920px]'
+        } mx-auto px-2.5 sm:px-6 lg:px-8 ${
           isQuizStage ? 'pt-2 sm:pt-3.5 space-y-2 sm:space-y-3' : 'pt-5 sm:pt-10 space-y-5 sm:space-y-6'
         } print:max-w-none print:px-0 print:pt-0 print:space-y-0`}
       >
@@ -2050,13 +3118,15 @@ export function CollegeDeciderFlow({
           </header>
         )}
 
-        {/* Main Standalone Card (contained cleanly in 1 mobile & desktop viewport during quiz, flows on results) */}
+        {/* Main Standalone Card (contained cleanly in 1 viewport during simple questions; natural height on Q13 & results) */}
         <section
           ref={quizCardRef}
           className={`bg-white border border-[#E5E7EB] shadow-[0_16px_40px_-24px_rgba(15,23,42,0.14)] ${
-            isQuizStage
-              ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 lg:p-6 max-h-[calc(100dvh-114px)] sm:max-h-[calc(100dvh-136px)] flex flex-col overflow-hidden'
-              : 'rounded-[24px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 sm:space-y-6'
+            isQuestion13
+              ? 'rounded-[20px] sm:rounded-[26px] p-4 sm:p-6 lg:p-7'
+              : isQuizStage
+                ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 lg:p-6 sm:max-h-[calc(100dvh-136px)] flex flex-col sm:overflow-hidden'
+                : 'rounded-[24px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 sm:space-y-6'
           } print:border-0 print:shadow-none print:rounded-none print:p-0 print:bg-white`}
         >
           {/* PDF PREVIEW FULL-PAGE A4 DOCUMENT STATE */}
@@ -2082,37 +3152,66 @@ export function CollegeDeciderFlow({
                       We predict all 13 IISER options purely from your answers — no college picks required. Marks only add separate chance labels.
                     </p>
                     <p className="text-xs text-zinc-500">
-                      When you save answers or download your PDF, the admin can see your name, login email, and that you used College Decider (including PDF download status). Your PDF file itself is not stored.
+                      {MANDATORY_CONSENT_NOTICE}
                     </p>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <button
                       type="button"
+                      disabled={resolvedSettings.disableBeforeExam}
                       onClick={() => handleStartChosenMode('before_exam')}
-                      className="text-left rounded-[24px] p-5 sm:p-6 bg-[#F4F5F7] hover:bg-[#ECEEF2] border border-[#DFE3E8] space-y-2 transition-colors cursor-pointer"
+                      className={`text-left rounded-[24px] p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all ${
+                        resolvedSettings.disableBeforeExam
+                          ? 'bg-[#EAEBED] border-[#D0D4DA] opacity-55 cursor-not-allowed select-none'
+                          : 'bg-[#F4F5F7] hover:bg-[#ECEEF2] border-[#DFE3E8] cursor-pointer'
+                      } border`}
                     >
-                      <span className="inline-block px-3 py-1 rounded-full bg-white text-xs font-bold text-[#0F171E]">
-                        Mode A · Interest Quiz
-                      </span>
-                      <h3 className="font-display text-xl font-bold text-[#0F171E]">Before Exam</h3>
-                      <p className="text-sm text-zinc-600 leading-relaxed">
-                        18 quick subject, Economics, CDS &amp; B.Tech preference questions plus optional expected marks out of 240.
-                      </p>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-block px-3 py-1 rounded-full bg-white text-xs font-bold text-[#0F171E] shrink-0 shadow-xs">
+                            Mode A · Interest Quiz
+                          </span>
+                          {resolvedSettings.disableBeforeExam && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
+                              <Ban className="w-3 h-3 text-amber-700" />
+                              <span>Closed by Admin</span>
+                            </span>
+                          )}
+                        </div>
+                        <div className={`w-24 sm:w-28 shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
+                          <GuidedStartIllo variant="light" />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <h3 className="font-display text-xl font-bold text-[#0F171E]">Before Exam</h3>
+                        <p className="text-sm text-zinc-600 leading-relaxed">
+                          {resolvedSettings.disableBeforeExam
+                            ? 'Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.'
+                            : '18 quick subject, Economics, CDS & B.Tech preference questions plus optional expected marks out of 240.'}
+                        </p>
+                      </div>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleStartChosenMode('after_exam')}
-                      className="text-left rounded-[24px] p-5 sm:p-6 bg-[#0F171E] hover:bg-zinc-900 text-white space-y-2 transition-colors cursor-pointer"
+                      className="text-left rounded-[24px] p-5 sm:p-6 bg-[#0F171E] hover:bg-zinc-900 text-white flex flex-col justify-between gap-4 transition-colors cursor-pointer"
                     >
-                      <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-white">
-                        Mode B · Counselling
-                      </span>
-                      <h3 className="font-display text-xl font-bold">After Exam</h3>
-                      <p className="text-sm text-zinc-300 leading-relaxed">
-                        Same 18 questions adapted for counselling — add exact exam marks, category, chance labels &amp; PDF report.
-                      </p>
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-white shrink-0">
+                          Mode B · Counselling
+                        </span>
+                        <div className="w-24 sm:w-28 shrink-0">
+                          <AdmissionAdmitIllo variant="dark" />
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <h3 className="font-display text-xl font-bold">After Exam</h3>
+                        <p className="text-sm text-zinc-300 leading-relaxed">
+                          Same 18 questions adapted for counselling — add exact exam marks, category, chance labels &amp; PDF report.
+                        </p>
+                      </div>
                     </button>
                   </div>
 
@@ -2136,30 +3235,35 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 2: START CONFIRMATION */}
               {stage === 'confirm_session' && (
-                <div className="py-4 space-y-5 max-w-lg">
-                  <h2 className="font-display text-2xl font-bold text-[#0F171E]">
-                    Start your mentoring session?
-                  </h2>
-                  <p className="text-sm text-zinc-600 leading-relaxed">
-                    {pendingMode === 'after_exam'
-                      ? 'We will go through 18 quick after-exam counselling questions to build your IISER preference order, chance labels, and PDF report.'
-                      : 'We will go through 18 quick interest questions to predict your personal IISER preference order.'}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={handleConfirmSessionStart}
-                      className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
-                    >
-                      Start
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStage('mode_picker')}
-                      className="px-5 py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-sm font-semibold text-zinc-800 cursor-pointer"
-                    >
-                      Not now
-                    </button>
+                <div className="py-4 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-6">
+                  <div className="space-y-5 max-w-lg flex-1">
+                    <h2 className="font-display text-2xl font-bold text-[#0F171E]">
+                      Start your mentoring session?
+                    </h2>
+                    <p className="text-sm text-zinc-600 leading-relaxed">
+                      {pendingMode === 'after_exam'
+                        ? 'We will go through 18 quick after-exam counselling questions to build your IISER preference order, chance labels, and PDF report.'
+                        : 'We will go through 18 quick interest questions to predict your personal IISER preference order.'}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={handleConfirmSessionStart}
+                        className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
+                      >
+                        Start
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStage('mode_picker')}
+                        className="px-5 py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-sm font-semibold text-zinc-800 cursor-pointer"
+                      >
+                        Not now
+                      </button>
+                    </div>
+                  </div>
+                  <div className="w-40 sm:w-52 shrink-0 self-center sm:self-auto">
+                    <GuidedStartIllo variant="light" />
                   </div>
                 </div>
               )}
@@ -2167,56 +3271,273 @@ export function CollegeDeciderFlow({
               {/* STAGE 3: MODE A QUIZ */}
               {stage === 'mode_a_quiz' && renderQuizQuestion('before_exam')}
 
-              {/* STAGE 4: PRIVACY NOTICE BEFORE MODE B */}
+              {/* STAGE 4: MANDATORY UNIFIED PRIVACY & CONSENT GATE */}
               {stage === 'privacy_gate' && (
-                <div className="space-y-5 max-w-2xl">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
-                    <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Privacy &amp; Consent</span>
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-6">
+                  <div className="space-y-5 max-w-2xl flex-1">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Privacy &amp; Consent</span>
+                    </div>
+
+                    <h2 className="font-display text-2xl font-bold text-[#0F171E]">
+                      {pendingMode === 'after_exam' || session.mode === 'after_exam'
+                        ? 'Before we begin After-Exam Counselling'
+                        : 'Before we begin Before-Exam Counselling'}
+                    </h2>
+
+                    <p className="text-base text-zinc-700 leading-relaxed bg-[#F4F5F7] border border-[#E2E5EA] rounded-2xl p-5">
+                      {MANDATORY_CONSENT_NOTICE}
+                    </p>
+
+                    <label className="flex items-start gap-3 rounded-xl bg-white border border-[#DFE3E8] p-3.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={consentChecked}
+                        onChange={(e) => {
+                          setConsentChecked(e.target.checked);
+                          if (consentError) setConsentError(null);
+                        }}
+                        className="mt-1 h-4 w-4 rounded border-zinc-400 text-[#0F171E] focus:ring-[#0F171E] shrink-0"
+                      />
+                      <span className="text-sm text-zinc-800 leading-snug">
+                        I have read and agree to save my answers, report, and PDF in our database. If I am under 18, my parent or guardian agrees.
+                      </span>
+                    </label>
+
+                    {consentError && (
+                      <div
+                        role="alert"
+                        className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800"
+                      >
+                        {consentError}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <button
+                        type="button"
+                        disabled={!consentChecked || consentBusy}
+                        onClick={() => {
+                          if (!consentChecked || !uid) return;
+                          void (async () => {
+                            setConsentBusy(true);
+                            setConsentError(null);
+                            try {
+                              await saveMyArchiveConsent(uid);
+                              setHasValidConsent(true);
+                              setSecondaryNotSureSelected(false);
+                              setExplicitPicksNoneSelected(false);
+                              const targetMode = pendingMode ?? session.mode;
+                              setSession((prev) => ({
+                                ...prev,
+                                mode: targetMode,
+                                saveToCloudAgreed: true,
+                                archiveConsentVersion: REQUIRED_CONSENT_VERSION,
+                              }));
+                              if (targetMode === 'after_exam') {
+                                setModeBStep(0);
+                                setStage('mode_b_quiz');
+                              } else {
+                                setModeAStep(0);
+                                setStage('mode_a_quiz');
+                              }
+                            } catch {
+                              setConsentError('Could not save your consent right now. Please try again.');
+                            } finally {
+                              setConsentBusy(false);
+                            }
+                          })();
+                        }}
+                        className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        {consentBusy ? 'Saving...' : 'I agree and continue'}
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={consentBusy}
+                        onClick={() => {
+                          setConsentChecked(false);
+                          setConsentError(null);
+                          setStage('mode_picker');
+                        }}
+                        className="px-5 py-3 min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-800 cursor-pointer disabled:opacity-50"
+                      >
+                        Back
+                      </button>
+                    </div>
                   </div>
 
-                  <h2 className="font-display text-2xl font-bold text-[#0F171E]">
-                    Before we begin After-Exam Counselling
-                  </h2>
-
-                  <p className="text-base text-zinc-700 leading-relaxed bg-[#F4F5F7] border border-[#E2E5EA] rounded-2xl p-5">
-                    We do save your answers to prepare your guidance. Only you and the admin can see them. When you save answers or download your PDF, the admin can also see your name, login email, and that you used College Decider (your PDF itself is not stored). If you are under 18, ask a parent before continuing.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSecondaryNotSureSelected(false);
-                        setExplicitPicksNoneSelected(false);
-                        setSession((prev) => ({ ...prev, saveToCloudAgreed: true }));
-                        setModeBStep(0);
-                        setStage('mode_b_quiz');
-                      }}
-                      className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
-                    >
-                      I agree &amp; save
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSecondaryNotSureSelected(false);
-                        setExplicitPicksNoneSelected(false);
-                        setSession((prev) => ({ ...prev, saveToCloudAgreed: false }));
-                        setModeBStep(0);
-                        setStage('mode_b_quiz');
-                      }}
-                      className="px-5 py-3 min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-800 cursor-pointer"
-                    >
-                      Continue without saving
-                    </button>
+                  <div className="w-36 sm:w-48 shrink-0 self-center sm:self-auto">
+                    <PrivacyShieldIllo variant="light" />
                   </div>
                 </div>
               )}
 
               {/* STAGE 5: MODE B QUIZ */}
               {stage === 'mode_b_quiz' && renderQuizQuestion('after_exam')}
+
+              {/* STAGE 5B: SYSTEM 2 — ADMIN APPROVAL SUBMISSION SCREEN */}
+              {stage === 'approval_submit' && (() => {
+                const activeReq = approvalRequests[session.mode] ?? null;
+                const statusLabel =
+                  activeReq?.status === 'sent'
+                    ? 'Sent'
+                    : activeReq?.status === 'in_review'
+                      ? 'In Review'
+                      : activeReq
+                        ? 'Pending Review'
+                        : null;
+                const statusClasses =
+                  activeReq?.status === 'sent'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : activeReq?.status === 'in_review'
+                      ? 'bg-sky-50 border-sky-200 text-sky-800'
+                      : 'bg-amber-50 border-amber-200 text-amber-800';
+                return (
+                  <div className="max-w-2xl mx-auto py-4 sm:py-6 space-y-6">
+                    <div className="rounded-3xl bg-[#F4F5F7] border border-[#E2E5EA] p-6 sm:p-8 space-y-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
+                          <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Manual Admin Review</span>
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-semibold text-zinc-700">
+                          {session.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] leading-tight">
+                          {approvalJustSubmitted
+                            ? 'Counselling Guide Request Submitted!'
+                            : 'Ready to Submit Your Counselling Guide Request'}
+                        </h2>
+                        <p className="text-sm sm:text-[15px] text-zinc-700 leading-relaxed">
+                          Your quiz answers are saved in our database for manual review. Please wait up to{' '}
+                          <strong className="text-[#0F171E]">
+                            {workflowConfig.reviewWindowText || '2 days'}
+                          </strong>{' '}
+                          while the administrator reviews your answers and prepares your personalized counselling suggestion document.
+                        </p>
+                      </div>
+
+                      {activeReq && (
+                        <div className="rounded-2xl bg-white border border-[#DFE3E8] p-4 sm:p-5 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold ${statusClasses}`}>
+                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Status: {statusLabel}</span>
+                            </span>
+                            <span className="text-xs font-mono font-semibold text-zinc-600">
+                              Revision #{activeReq.revisionNumber}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-zinc-700">
+                            <span>
+                              Counselling Code:{' '}
+                              <strong className="font-mono text-[#0F171E]">
+                                {activeReq.counsellingCode || 'Pending'}
+                              </strong>
+                            </span>
+                            {user?.email && (
+                              <span>
+                                Email: <strong className="text-[#0F171E]">{user.email}</strong>
+                              </span>
+                            )}
+                          </div>
+                          {activeReq.status === 'sent' && (
+                            <p className="text-xs text-emerald-700 font-medium">
+                              Your personalized document has been marked as sent. Check your email inbox (including spam/promotions) or submit a new revision if you updated your answers.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {approvalError && (
+                        <div
+                          role="alert"
+                          className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs sm:text-sm text-red-800 flex items-start gap-2"
+                        >
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" aria-hidden="true" />
+                          <span>{approvalError}</span>
+                        </div>
+                      )}
+
+                      {cloudStatusMsg && !approvalError && (
+                        <p className="text-xs font-medium text-zinc-600">{cloudStatusMsg}</p>
+                      )}
+
+                      <div className="pt-1 space-y-3">
+                        <button
+                          type="button"
+                          disabled={approvalSubmitting}
+                          onClick={() => void handleSubmitApprovalRequest()}
+                          className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                        >
+                          <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>
+                            {approvalSubmitting
+                              ? 'Submitting Request...'
+                              : activeReq
+                                ? 'Resubmit Counselling Guide Request'
+                                : 'Submit Counselling Guide Request'}
+                          </span>
+                        </button>
+
+                        <div className="flex flex-wrap items-center justify-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={() => {
+                              const mode = session.mode;
+                              const existingForMode =
+                                mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+                              if (existingForMode) {
+                                pendingEditRevisionRef.current[mode] = true;
+                              }
+                              if (!hasValidConsent) {
+                                setPendingMode(mode);
+                                setConsentChecked(false);
+                                setConsentError(null);
+                                setStage('privacy_gate');
+                                return;
+                              }
+                              setApprovalJustSubmitted(false);
+                              if (mode === 'after_exam') {
+                                setModeBStep(0);
+                                setStage('mode_b_quiz');
+                              } else {
+                                setModeAStep(0);
+                                setStage('mode_a_quiz');
+                              }
+                            }}
+                            className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+                          >
+                            Edit Answers &amp; Resubmit
+                          </button>
+
+                          {(hasCloudRecord ||
+                            hasValidConsent ||
+                            Boolean(activeReq) ||
+                            Boolean(session.beforeExamCode || session.afterExamCode)) && (
+                            <button
+                              type="button"
+                              disabled={cloudBusy || approvalSubmitting}
+                              onClick={() => void handleDeleteCloudAnswers()}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Delete my data</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* STAGE 6: RESULTS & COUNSELLING HELPER */}
               {stage === 'results' && (
@@ -2235,6 +3556,9 @@ export function CollegeDeciderFlow({
                         </span>
                         <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-semibold text-zinc-700">
                           {session.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
+                        </span>
+                        <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-mono font-semibold text-[#0F171E]">
+                          Code: {generateCounsellingCode(session)}
                         </span>
                       </div>
 
@@ -2257,7 +3581,20 @@ export function CollegeDeciderFlow({
                       <button
                         type="button"
                         onClick={() => {
-                          if (session.mode === 'after_exam') {
+                          const mode = session.mode;
+                          const existingForMode =
+                            mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+                          if (existingForMode) {
+                            pendingEditRevisionRef.current[mode] = true;
+                          }
+                          if (!hasValidConsent) {
+                            setPendingMode(mode);
+                            setConsentChecked(false);
+                            setConsentError(null);
+                            setStage('privacy_gate');
+                            return;
+                          }
+                          if (mode === 'after_exam') {
                             setModeBStep(0);
                             setStage('mode_b_quiz');
                           } else {
@@ -2270,7 +3607,9 @@ export function CollegeDeciderFlow({
                         Edit Answers
                       </button>
 
-                      {hasCloudRecord && (
+                      {(hasCloudRecord ||
+                        hasValidConsent ||
+                        Boolean(session.beforeExamCode || session.afterExamCode)) && (
                         <button
                           type="button"
                           disabled={cloudBusy}
@@ -2278,13 +3617,14 @@ export function CollegeDeciderFlow({
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Delete my answers</span>
+                          <span>Delete my data</span>
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* 2. "What we noticed" */}
+                  {/* 2. "What we noticed" (After-Exam only) */}
+                  {session.mode === 'after_exam' && (
                   <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-3">
                     <h3 className="font-display text-lg font-bold text-[#0F171E]">
                       What we noticed
@@ -2323,6 +3663,7 @@ export function CollegeDeciderFlow({
                       )}
                     </ul>
                   </div>
+                  )}
 
                   {/* 3. Predicted Preference Order + Expandable College Cards */}
                   <div className="space-y-4">
@@ -2332,7 +3673,9 @@ export function CollegeDeciderFlow({
                           Predicted Preference Order (1–{displayRows.length})
                         </h3>
                         <p className="text-xs text-zinc-500">
-                          Predicted automatically from your choices. Use Up / Down to fine-tune or expand any card for full details.
+                          {session.mode === 'before_exam'
+                            ? 'Predicted automatically from your choices. Use Up / Down to fine-tune your projected order.'
+                            : 'Predicted automatically from your choices. Use Up / Down to fine-tune or expand any card for full details.'}
                         </p>
                       </div>
                       {session.customOrderIds && (
@@ -2346,6 +3689,20 @@ export function CollegeDeciderFlow({
                         </button>
                       )}
                     </div>
+
+                    {session.mode === 'before_exam' && (
+                      <div
+                        role="note"
+                        className="rounded-xl border-2 border-[#8B0000] bg-[#FEF2F2] px-4 py-3.5 text-[#8B0000] space-y-1.5"
+                      >
+                        <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-snug">
+                          {BEFORE_EXAM_NOTICE_HEADING}
+                        </p>
+                        <p className="text-xs sm:text-sm font-bold leading-snug">
+                          {BEFORE_EXAM_NOTICE_BODY}
+                        </p>
+                      </div>
+                    )}
 
                     {contentLoading && (
                       <div className="rounded-2xl bg-[#F4F5F7] p-4 text-xs text-zinc-600">
@@ -2384,6 +3741,7 @@ export function CollegeDeciderFlow({
                             }`}
                           >
                             <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                              {session.mode === 'after_exam' ? (
                               <button
                                 type="button"
                                 aria-expanded={isExpanded}
@@ -2404,6 +3762,13 @@ export function CollegeDeciderFlow({
                                       className={`font-display text-sm sm:text-base font-bold ${
                                         !row.eligibleMaths ? 'text-red-600' : 'text-[#0F171E]'
                                       }`}
+                                      style={
+                                        row.eligibleMaths &&
+                                        firstPickDisplay.activeFirstPickId !== null &&
+                                        row.programIds.includes(firstPickDisplay.activeFirstPickId)
+                                          ? { color: DARK_BLUE_FIRST_PICK_HEX }
+                                          : undefined
+                                      }
                                     >
                                       {row.displayName}
                                     </span>
@@ -2440,6 +3805,61 @@ export function CollegeDeciderFlow({
                                   )}
                                 </div>
                               </button>
+                              ) : (
+                              <div className="flex-1 min-w-[200px] text-left flex items-center gap-3">
+                                <span className="w-8 h-8 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                                  {row.displayRank}
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                                    <span
+                                      className={`font-display text-sm sm:text-base font-bold ${
+                                        !row.eligibleMaths ? 'text-red-600' : 'text-[#0F171E]'
+                                      }`}
+                                      style={
+                                        row.eligibleMaths &&
+                                        firstPickDisplay.activeFirstPickId !== null &&
+                                        row.programIds.includes(firstPickDisplay.activeFirstPickId)
+                                          ? { color: DARK_BLUE_FIRST_PICK_HEX }
+                                          : undefined
+                                      }
+                                    >
+                                      {row.displayName}
+                                    </span>
+                                    {getRowSubjectBadges(
+                                      row.programIds,
+                                      row.eligibleMaths,
+                                      session.modeA,
+                                      content
+                                    ).map((badge) => (
+                                      <span
+                                        key={badge.key}
+                                        title={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
+                                        aria-label={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
+                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[10px] uppercase tracking-wide shrink-0 leading-none ${
+                                          badge.tone === 'primary' ? 'bg-[#0F172A]' : 'bg-[#CA8A04]'
+                                        }`}
+                                      >
+                                        {badge.code}
+                                      </span>
+                                    ))}
+                                  </span>
+                                  <span className="text-xs text-zinc-500 block">
+                                    {row.state} · {row.region} India
+                                    {row.eligibleMaths
+                                      ? row.ruleMoved
+                                        ? ' · Moved by rule'
+                                        : ' · Track order'
+                                      : ' · Not eligible: needs Class 12 Maths'}
+                                  </span>
+                                  {row.portalNote && row.eligibleMaths && (
+                                    <span className="text-[11px] italic text-zinc-600 block mt-0.5">
+                                      {row.portalNote}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              )}
 
                               <div className="flex items-center gap-2 shrink-0">
                                 {!row.eligibleMaths ? (
@@ -2477,6 +3897,7 @@ export function CollegeDeciderFlow({
                                   </button>
                                 </div>
 
+                                {session.mode === 'after_exam' && (
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -2494,10 +3915,11 @@ export function CollegeDeciderFlow({
                                     <ChevronDown className="w-4 h-4" />
                                   )}
                                 </button>
+                                )}
                               </div>
                             </div>
 
-                            {isExpanded && (
+                            {session.mode === 'after_exam' && isExpanded && (
                               <div className="px-4 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-4 text-xs sm:text-sm">
                                 <div className="space-y-1">
                                   <span className="font-bold text-[#0F171E] block">Why this rank</span>
@@ -2637,6 +4059,26 @@ export function CollegeDeciderFlow({
                       );
                     })()}
 
+                    {firstPickDisplay.showDarkBlueLegend && (
+                      <p
+                        className="text-xs sm:text-sm font-semibold flex items-center gap-2 pt-0.5"
+                        style={{ color: DARK_BLUE_FIRST_PICK_HEX }}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-3 h-3 rounded-sm shrink-0"
+                          style={{ backgroundColor: DARK_BLUE_FIRST_PICK_HEX }}
+                        />
+                        <span>{FIRST_PICK_LEGEND_TEXT}</span>
+                      </p>
+                    )}
+
+                    {firstPickDisplay.freezeNote && (
+                      <div className="rounded-2xl bg-blue-50 border border-blue-300 p-4 text-xs sm:text-sm font-semibold text-[#1E3A8A] leading-relaxed">
+                        {firstPickDisplay.freezeNote}
+                      </div>
+                    )}
+
                     {evaluation.cappedPickNotices && evaluation.cappedPickNotices.length > 0 && (
                       <div className="space-y-2">
                         {Array.from(
@@ -2655,11 +4097,15 @@ export function CollegeDeciderFlow({
                     {(() => {
                       const firstPickId = session.modeA.explicitPicks?.[0];
                       if (typeof firstPickId !== 'number') return null;
+                      if (session.modeA.explicitPickConditionAccepted === true) return null;
                       if (evaluation.cappedPickNotices?.some((n) => n.programId === firstPickId)) {
                         return null;
                       }
                       const topPickProg = DECIDER_PROGRAMS.find((p) => p.id === firstPickId);
                       if (!topPickProg) return null;
+                      if (session.modeA.hasClass12Maths === 'no' && topPickProg.mathsRequired) {
+                        return null;
+                      }
                       const mainRank =
                         displayRows.findIndex((r) => r.programIds.includes(firstPickId)) + 1;
                       if (mainRank <= 1) return null;
@@ -2930,7 +4376,7 @@ export function CollegeDeciderFlow({
                       </button>
                     </div>
                     <p className="text-xs text-zinc-500">
-                      Saving answers or downloading your PDF lets the admin see your name, login email, and use of College Decider. Your PDF file is never uploaded.
+                      Your answers, report and PDF are saved in our database and can be seen by the admin. They are deleted after 12 months or when you ask.
                     </p>
                   </div>
 

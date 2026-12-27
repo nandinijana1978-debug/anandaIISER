@@ -109,17 +109,28 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">
-          <div className="mb-10 sm:mb-12 max-w-2xl space-y-2.5">
-            <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
-              <YouTubeLogo className="w-5 h-3.5 shrink-0" />
-              <span>Visit Us on YouTube · Anand IISERwallah</span>
+          <div className="mb-10 sm:mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-2.5">
+              <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                <YouTubeLogo className="w-5 h-3.5 shrink-0" />
+                <span>Visit Us on YouTube · Anand IISERwallah</span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white [text-wrap:balance]">
+                What You Get on Our YouTube Channel
+              </h2>
+              <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
+                Three free video series and guidance formats created to solve exam doubts, demystify IISER admissions, and help students master practical Data Science &amp; coding skills.
+              </p>
             </div>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-[-0.025em] text-white [text-wrap:balance]">
-              What You Get on Our YouTube Channel
-            </h2>
-            <p className="text-[15px] sm:text-base text-zinc-400 leading-relaxed">
-              Three free video series and guidance formats created to solve exam doubts, demystify IISER admissions, and help students master practical Data Science &amp; coding skills.
-            </p>
+            <div className="w-52 sm:w-64 aspect-[16/10] shrink-0 self-start md:self-end rounded-2xl overflow-hidden border border-white/[0.12] bg-[#14151A] shadow-[0_14px_32px_-16px_rgba(0,0,0,0.85)]">
+              <img
+                src="/assets/aistudio/image_262f1b2b.png"
+                alt="Educator presenting to students at a whiteboard"
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover object-center"
+              />
+            </div>
           </div>
         </Reveal>
 

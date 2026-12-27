@@ -29,7 +29,6 @@ import { trackEvent } from '../services/analytics';
 import { loadUserPayments, type UserPaymentRecord } from '../services/support';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { CheckoutModal } from './CheckoutModal';
-import { PriceArtCard } from './CounsellingArtwork';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { NsicgpTermsAccordion } from './NsicgpTermsAccordion';
@@ -204,33 +203,72 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
       {/* Main Content Grid */}
       <section className={`${THEME_CLASSES.container} py-8 sm:py-11`}>
         <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          {/* First Box (Top): NSICGP Paid Guide Starter Package Status Card */}
-          <div className="md:col-span-12 nsicgp-halftone-glass p-4 sm:p-6">
-            <div className="relative z-10">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5 sm:gap-6">
-                <div className="space-y-3 max-w-xl w-full min-w-0">
+          {/* First Box (Top): NSICGP Paid Guide — Unified Split Card (Silver Halftone Left | Dark Price-Drop Right) */}
+          <div className="md:col-span-12 relative rounded-[28px] overflow-hidden border border-emerald-500/45 bg-[#070709] shadow-[0_28px_72px_-30px_rgba(0,0,0,0.92),0_0_0_1px_rgba(16,185,129,0.08),0_18px_48px_-28px_rgba(16,185,129,0.32)]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+              {/* LEFT HALF — Refined Silver Halftone Surface */}
+              <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-[#23262e] via-[#15171d] to-[#0e1014] lg:border-r lg:border-white/[0.08] p-5 sm:p-7 flex flex-col justify-between">
+                {/* Subtle brushed silver halftone pattern */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 opacity-60 bg-[radial-gradient(rgba(228,228,231,0.16)_1px,transparent_1.15px)] [background-size:10px_10px] [mask-image:radial-gradient(ellipse_85%_80%_at_18%_12%,#000_0%,rgba(0,0,0,0.45)_52%,transparent_100%)]"
+                />
+                {/* Delicate metallic top highlight + emerald rim kiss */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_10%_0%,rgba(255,255,255,0.09),transparent_65%),radial-gradient(ellipse_55%_45%_at_95%_100%,rgba(16,185,129,0.12),transparent_70%)]"
+                />
+
+                <div className="relative z-10 space-y-4">
+                  {/* Heading Block */}
                   <div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1.5">
-                      <span className="font-mono text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-wider text-purple-200">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-2">
+                      <span className="font-mono text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
                         {config.buttonMode === 'book_now'
                           ? '2027 Booking Open Now'
                           : '2027 Advance Booking Open'}
                       </span>
-                      <span className="text-purple-300/40" aria-hidden="true">·</span>
-                      <span className="font-mono text-[10.5px] sm:text-[11px] text-purple-100/75">
+                      <span className="text-zinc-500" aria-hidden="true">·</span>
+                      <span className="font-mono text-[10.5px] sm:text-[11px] text-zinc-300/80">
                         Counselling begins 7 June 2027
                       </span>
                     </div>
-                    <h2 className="font-display text-lg sm:text-2xl font-bold text-white leading-snug">
-                      NSICGP Counselling Support 2027 — {priceLabel}
+                    <h2 className="font-display text-xl sm:text-[26px] font-bold text-white leading-[1.15] tracking-[-0.025em]">
+                      NSICGP Counselling Support 2027
                     </h2>
-                    {/* Always visible on desktop; revealed inside Read details on mobile */}
-                    <p className="hidden md:block mt-1.5 text-[13.5px] text-purple-100/75 leading-relaxed">
-                      Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. One-time support via Google Form includes:
+                    <p className="hidden md:block mt-2 text-[13.5px] text-zinc-300/85 leading-relaxed max-w-lg">
+                      Season 2 advance booking is open at {priceLabel}. One-time support via Google Form with everything included below:
                     </p>
                   </div>
 
-                  {/* Always visible compact status confirmation for active subscribers on mobile */}
+                  {/* Mobile Compact Price-Drop Strip (keeps the sticker & big price right on mobile) */}
+                  <div className="lg:hidden rounded-2xl bg-[#070709] border border-emerald-500/35 p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400 font-semibold">
+                        Price Dropped · One-Time
+                      </p>
+                      <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+                        <span className="font-display text-[34px] font-black text-white leading-none tracking-[-0.04em] tabular-nums">
+                          {priceLabel}
+                        </span>
+                        {config.showDiscountBadge && config.discountPercent > 0 && (
+                          <span className="font-mono text-[11px] font-bold text-emerald-300">
+                            {config.discountPercent}% OFF
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-zinc-400 font-mono">
+                        Season 2 · No recurring fees
+                      </p>
+                    </div>
+                    <img
+                      src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
+                      alt="Heavy price drop on NSICGP Season 2"
+                      className="w-28 sm:w-36 h-auto object-contain shrink-0 drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
+                    />
+                  </div>
+
+                  {/* Active subscriber status on mobile */}
                   {isSubscribed && (
                     <div className="md:hidden flex items-center gap-2 text-xs text-emerald-300">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -238,28 +276,30 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     </div>
                   )}
 
-                  {/* Desktop full deliverables & free-tools note */}
-                  <div className="hidden md:block space-y-3">
-                    <ul className="space-y-1.5 text-[13px] text-zinc-100/90">
+                  {/* Desktop Deliverables List */}
+                  <div className="hidden md:block space-y-3 pt-1">
+                    <ul className="space-y-2 text-[13px] text-zinc-100/90">
                       {STARTER_DELIVERABLES.map((item, idx) => (
                         <li key={idx} className="flex items-start gap-2.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-purple-300 shrink-0 mt-1.5" />
+                          <span className="mt-0.5 w-4 h-4 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                            <Check className="w-2.5 h-2.5 text-emerald-300" strokeWidth={3} aria-hidden="true" />
+                          </span>
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
 
-                    <p className="text-xs text-purple-100/60 leading-relaxed">
-                      Looking for College Space degrees, CGPA calculator, or the 12-campus directory? All of those are 100% free and open now.
+                    <p className="text-xs text-zinc-400 leading-relaxed pt-0.5">
+                      College Space degrees, CGPA calculator, and the 12-campus directory stay 100% free and open now.
                     </p>
                   </div>
 
-                  {/* Primary action row: large crisp white CTA (black text, green price only) */}
-                  <div className="pt-1 md:pt-1.5 flex flex-wrap items-center gap-2.5">
+                  {/* Primary Action Row */}
+                  <div className="pt-1 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
                       onClick={handleStartPurchase}
-                      className="btn-nsicgp-white-price inline-flex w-full sm:w-auto items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 sm:py-4 text-sm sm:text-base font-bold group cursor-pointer whitespace-nowrap"
+                      className="btn-nsicgp-white-price inline-flex w-full sm:w-auto items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 text-sm sm:text-[15.5px] font-bold group cursor-pointer whitespace-nowrap"
                     >
                       <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#09090b]" aria-hidden="true" />
                       {isSubscribed ? (
@@ -300,10 +340,13 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                         aria-hidden="true"
                       />
                     </button>
+                  </div>
 
+                  {/* Secondary Desktop Links Row */}
+                  <div className="hidden md:flex flex-wrap items-center gap-2">
                     <a
                       href={nsicgpAlertMailto}
-                      className="hidden md:inline-flex btn-outline-pill items-center gap-1.5 px-3.5 py-2 text-xs font-medium"
+                      className="btn-outline-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium"
                     >
                       <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Opening Alert</span>
@@ -311,7 +354,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     <button
                       type="button"
                       onClick={() => onNavigatePage('college-space')}
-                      className="hidden md:inline-flex btn-quick-green-pill items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer"
+                      className="btn-quick-green-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
                     >
                       <span>Open Free College Space</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -319,11 +362,11 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     <button
                       type="button"
                       onClick={handleCopyLink}
-                      className="hidden md:inline-flex btn-outline-pill items-center gap-1.5 px-3.5 py-2 text-xs font-medium cursor-pointer"
+                      className="btn-outline-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
                     >
                       {copiedLink ? (
                         <>
-                          <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                          <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                           <span>Copied</span>
                         </>
                       ) : (
@@ -345,21 +388,23 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="pt-3 mt-1 border-t nsicgp-halftone-divider space-y-3">
-                        <p className="text-[13px] text-purple-100/80 leading-relaxed">
+                      <div className="pt-3 mt-1 border-t border-white/[0.1] space-y-3">
+                        <p className="text-[13px] text-zinc-300/85 leading-relaxed">
                           Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. One-time support via Google Form includes:
                         </p>
 
                         <ul className="space-y-1.5 text-[12.5px] text-zinc-100/90">
                           {STARTER_DELIVERABLES.map((item, idx) => (
                             <li key={idx} className="flex items-start gap-2">
-                              <span className="w-1.5 h-1.5 rounded-full bg-purple-300 shrink-0 mt-1.5" />
+                              <span className="mt-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                                <Check className="w-2 h-2 text-emerald-300" strokeWidth={3} aria-hidden="true" />
+                              </span>
                               <span>{item}</span>
                             </li>
                           ))}
                         </ul>
 
-                        <p className="text-[11.5px] text-purple-100/65 leading-relaxed">
+                        <p className="text-[11.5px] text-zinc-400 leading-relaxed">
                           Looking for College Space degrees, CGPA calculator, or the 12-campus directory? All of those are 100% free and open now.
                         </p>
 
@@ -386,7 +431,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                           >
                             {copiedLink ? (
                               <>
-                                <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                                 <span>Copied</span>
                               </>
                             ) : (
@@ -400,7 +445,7 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
 
                         <NsicgpTermsAccordion compact />
 
-                        <div className="pt-3 border-t nsicgp-halftone-divider space-y-2">
+                        <div className="pt-3 border-t border-white/[0.1] space-y-2">
                           {isSubscribed ? (
                             <div className="flex items-start gap-2 text-[11.5px] text-emerald-300">
                               <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
@@ -409,8 +454,8 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                               </span>
                             </div>
                           ) : (
-                            <div className="flex items-start gap-2 text-[11.5px] text-purple-100/75">
-                              <Lock className="w-3.5 h-3.5 shrink-0 text-purple-300/70 mt-0.5" aria-hidden="true" />
+                            <div className="flex items-start gap-2 text-[11.5px] text-zinc-300/80">
+                              <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-400 mt-0.5" aria-hidden="true" />
                               <span>
                                 {user
                                   ? user.emailVerified
@@ -430,73 +475,124 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
                     </div>
                   </div>
 
-                  {/* Desktop Terms & Conditions (always visible, unchanged position) */}
+                  {/* Desktop Terms & Conditions */}
                   <div className="hidden md:block">
                     <NsicgpTermsAccordion compact />
                   </div>
                 </div>
 
-                {/* Right: Larger Pure CSS/SVG Price-as-Artwork Card (desktop & tablet only) */}
-                <div className="hidden sm:block shrink-0 self-start sm:self-center">
-                  <PriceArtCard size="featured" />
+                {/* Desktop Footer Gate Inside Left Half */}
+                <div className="hidden md:flex relative z-10 mt-5 pt-4 border-t border-white/[0.1] flex-col gap-2">
+                  {isSubscribed ? (
+                    <div className="flex items-center gap-2 text-xs text-emerald-300">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>
+                        <strong>Active Verified Subscription:</strong> Your {PAYMENT_CONFIG.product.shortName} access is unlocked for this account.
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-start gap-2 text-xs text-zinc-300/75 leading-relaxed">
+                      <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-400/80 mt-0.5" aria-hidden="true" />
+                      <span>
+                        {user
+                          ? user.emailVerified
+                            ? `Signed in as ${user.email}. Paid counselling unlocks after manual verification of your Google Form submission.`
+                            : `Signed in as ${user.email} (email unverified). Verify your email to proceed.`
+                          : 'Login required to subscribe via Google Form. Free tools require zero login.'}
+                      </span>
+                    </div>
+                  )}
+                  {isDemoMode && (
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300">
+                      MANUAL FORM · Placeholder Link
+                    </span>
+                  )}
                 </div>
-              </div>
 
-              {/* Desktop Protected Paid Access Status / Verified Subscription Gate */}
-              <div className="hidden md:flex mt-5 pt-4 border-t nsicgp-halftone-divider flex-row items-center justify-between gap-3">
-                {isSubscribed ? (
-                  <div className="flex items-center gap-2 text-xs text-emerald-300">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      <strong>Active Verified Subscription:</strong> Your {PAYMENT_CONFIG.product.shortName} access is unlocked for this account.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 text-xs text-purple-100/75">
-                    <Lock className="w-3.5 h-3.5 shrink-0 text-purple-300/75" aria-hidden="true" />
-                    <span>
-                      {user
-                        ? user.emailVerified
-                          ? `Signed in as ${user.email}. Paid counselling unlocks after manual verification of your Google Form submission.`
-                          : `Signed in as ${user.email} (email unverified). Verify your email to proceed.`
-                        : 'Login required to subscribe via Google Form. Free tools require zero login.'}
-                    </span>
+                {payments.length > 0 && (
+                  <div className="relative z-10 mt-3 rounded-xl bg-black/35 border border-white/[0.1] p-3 space-y-1.5 backdrop-blur-sm">
+                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-300">
+                      Your Payment History ({payments.length})
+                    </p>
+                    <div className="space-y-1">
+                      {payments.slice(0, 5).map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-zinc-200"
+                        >
+                          <span className="font-mono break-all">{p.providerOrderId || p.id}</span>
+                          <span>
+                            ₹{p.amount} {p.currency} ·{' '}
+                            <strong
+                              className={
+                                p.status === 'verified' ? 'text-emerald-400' : 'text-amber-300'
+                              }
+                            >
+                              {p.status}
+                            </strong>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
-                {isDemoMode && (
-                  <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300 shrink-0">
-                    MANUAL FORM · Placeholder Link
+              </div>
+
+              {/* RIGHT HALF — Deep Dark Price-Drop Showcase (Desktop) */}
+              <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between bg-[#070709] p-6 xl:p-7 overflow-hidden">
+                {/* Very subtle emerald ambient rim strictly behind sticker */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_28%,rgba(16,185,129,0.14),transparent_72%)]"
+                />
+
+                {/* Top Editorial Tagline */}
+                <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-zinc-400">
+                  <span className="uppercase tracking-[0.12em] text-emerald-400 font-semibold">
+                    Heavy Price Drop
                   </span>
-                )}
-              </div>
+                  <span>Season 2 · 2027</span>
+                </div>
 
-              {payments.length > 0 && (
-                <div className="mt-3 rounded-xl bg-white/[0.04] border border-purple-200/15 p-3 space-y-1.5 backdrop-blur-sm">
-                  <p className="font-mono text-[10.5px] uppercase tracking-wider text-purple-100/75">
-                    Your Payment History ({payments.length})
-                  </p>
-                  <div className="space-y-1">
-                    {payments.slice(0, 5).map((p) => (
-                      <div
-                        key={p.id}
-                        className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-zinc-200"
-                      >
-                        <span className="font-mono break-all">{p.providerOrderId || p.id}</span>
-                        <span>
-                          ₹{p.amount} {p.currency} ·{' '}
-                          <strong
-                            className={
-                              p.status === 'verified' ? 'text-emerald-400' : 'text-amber-300'
-                            }
-                          >
-                            {p.status}
-                          </strong>
+                {/* Heavy Price Drop Sticker Artwork */}
+                <div className="relative z-10 my-4 flex items-center justify-center">
+                  <img
+                    src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
+                    alt="Heavy price drop illustration for NSICGP Season 2"
+                    className="w-full max-w-[300px] h-auto object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.75)]"
+                  />
+                </div>
+
+                {/* Editorial Luxury Price Block */}
+                <div className="relative z-10 pt-5 border-t border-white/[0.08] space-y-2.5">
+                  <div className="flex items-end justify-between gap-3">
+                    <div>
+                      <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-400">
+                        One-time counselling fee
+                      </p>
+                      <div className="mt-1 flex items-baseline gap-2">
+                        <span className="font-display text-[54px] xl:text-[60px] font-black leading-[0.9] tracking-[-0.045em] text-white tabular-nums">
+                          {priceLabel}
                         </span>
                       </div>
-                    ))}
+                    </div>
+
+                    {config.showDiscountBadge && config.discountPercent > 0 && (
+                      <div className="text-right pb-1 shrink-0">
+                        <span className="inline-block font-mono text-xs font-bold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10 rounded-lg px-2.5 py-1 tabular-nums">
+                          {config.discountPercent}% OFF
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+                    <span>No recurring billing</span>
+                    <span aria-hidden="true" className="text-zinc-600">·</span>
+                    <span>7 June 2027</span>
                   </div>
                 </div>
-              )}
+              </div>
             </div>
           </div>
 

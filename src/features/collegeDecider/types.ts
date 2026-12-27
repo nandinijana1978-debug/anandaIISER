@@ -123,6 +123,7 @@ export interface CounsellingHelperContent {
   telegramUrl?: string;
   counsellingNoticeLine?: string;
   otherInstitutesNote?: string;
+  disableBeforeExam?: boolean;
   subjectStrengthNudge?: SubjectStrengthNudgeConfig;
 }
 
@@ -150,7 +151,12 @@ export interface ModeAAnswers {
   nearHomeImportance: number | 'skip' | ''; // Question I (1..5, default 3)
   economicsInterest: EconomicsInterestPref; // Question J
   cdsPreference: CdsPreference; // Question K
-  explicitPicks?: number[]; // Question L (up to 2 programme IDs)
+  explicitPicks?: number[]; // Question L (up to 3 programme IDs)
+  explicitPickRatings?: Record<number, number>; // Rating 0..5 keyed by programme ID
+  explicitPickConditionAccepted?: boolean | null; // null/undefined for legacy unconfirmed picks
+  explicitPickCriteriaAcknowledged?: boolean;
+  explicitPickPlacementChoice?: 'exact_first' | 'place_at_2' | '';
+  explicitPickSubWarningAck?: boolean;
   // Kept for BS-MS only check & legacy non-ordering PDF context
   degreeTrack: TrackPreference | '';
   btechFallback: BtechFallbackPref;
@@ -185,8 +191,11 @@ export interface DeciderSessionState {
   customOrderIds: number[] | null;
   customOrderRulesVersion?: number | null;
   saveToCloudAgreed: boolean | null;
+  archiveConsentVersion?: string;
   helpfulFeedback: 'yes' | 'partly' | 'no' | '';
   counsellingCode?: string;
+  beforeExamCode?: string;
+  afterExamCode?: string;
   updatedAtIso: string;
 }
 
@@ -247,6 +256,8 @@ export interface DeciderSubmissionRecord {
   modeASummary: Record<string, string>;
   ratings: Record<TagKey, number>;
   counsellingCode?: string;
+  beforeExamCode?: string;
+  afterExamCode?: string;
   updatedAt?: unknown;
 }
 
@@ -258,4 +269,23 @@ export interface DeciderUsageRecord {
   pdfDownloaded: boolean;
   adminSeen: boolean;
   lastUsedAt?: unknown;
+}
+
+export interface DeciderCodeRecord {
+  userId: string;
+  beforeExamBaseCode?: string;
+  beforeExamNumber?: number;
+  beforeExamEditCount?: number;
+  beforeExamLatestCode?: string;
+  afterExamBaseCode?: string;
+  afterExamNumber?: number;
+  afterExamEditCount?: number;
+  afterExamLatestCode?: string;
+  legacyCode?: string;
+  updatedAt?: unknown;
+}
+
+export interface DeciderModeCounters {
+  beforeExamIssued: number;
+  afterExamIssued: number;
 }

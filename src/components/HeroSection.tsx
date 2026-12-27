@@ -1041,55 +1041,185 @@ export function HeroSection({
           </div>
         </div>
 
-        {/* Full-Width Lifetime KPI Strip — Compact scrollable strip on mobile, 4-col grid on desktop */}
-        <div className="mt-7 sm:mt-14 lg:mt-0 pt-5 sm:pt-8 lg:py-10 border-t border-white/[0.06]">
-          <div className="flex items-center justify-between mb-2.5 sm:hidden text-[11px] text-zinc-500">
-            <span className="font-medium text-zinc-300">Mentorship &amp; Reach</span>
-            <span className="font-mono">Swipe →</span>
-          </div>
+        {/* Full-Width Lifetime KPI Strip — Distinct Desktop Bento vs. Mobile Stacked Layouts */}
+        <div className="mt-7 sm:mt-14 lg:mt-0 pt-6 sm:pt-9 lg:py-12 border-t border-white/[0.06]">
+          {(() => {
+            const renderKpiArt = (id: string) => {
+              const map: Record<string, { src: string; alt: string; pos?: string }> = {
+                'nsicgp-mentored': {
+                  src: '/assets/aistudio/image_262f1b2b.png',
+                  alt: 'Mentor guiding a group of students',
+                  pos: 'object-center',
+                },
+                'nsicgp-admitted': {
+                  src: '/assets/aistudio/image_56b1f967.png',
+                  alt: 'Graduating student holding a degree scroll',
+                  pos: 'object-top',
+                },
+                views: {
+                  src: '/assets/aistudio/image_7f5294be.png',
+                  alt: 'Gold achievement medal with star',
+                  pos: 'object-center',
+                },
+                subs: {
+                  src: '/assets/aistudio/image_a5d2bf59.png',
+                  alt: 'Happy group of college students',
+                  pos: 'object-top',
+                },
+              };
+              const img = map[id] ?? map['nsicgp-mentored'];
+              return (
+                <img
+                  src={img.src}
+                  alt={img.alt}
+                  loading="lazy"
+                  decoding="async"
+                  className={`w-full h-full object-cover ${img.pos ?? 'object-center'}`}
+                />
+              );
+            };
 
-          <div className="flex overflow-x-auto no-scrollbar smooth-horizontal-scroll snap-x snap-mandatory gap-2.5 sm:gap-4 pb-1.5 -mx-4 px-4 scroll-px-4 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 lg:grid-cols-4">
-            {HERO_HIGHLIGHTS.map((item) => (
-              <div
-                key={item.id}
-                className="obsidian-card obsidian-card-interactive w-[68vw] max-w-[232px] shrink-0 snap-start sm:w-auto sm:max-w-none p-3.5 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3"
-              >
-                <div className="space-y-2 sm:space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <HighlightIcon id={item.id} />
-                    <span className="text-[10px] sm:text-[11px] font-mono text-zinc-500 text-right leading-tight">
-                      {item.unit}
-                    </span>
+            const mentorshipItems = HERO_HIGHLIGHTS.filter(
+              (h) => h.id === 'nsicgp-mentored' || h.id === 'nsicgp-admitted'
+            );
+            const reachItems = HERO_HIGHLIGHTS.filter(
+              (h) => h.id === 'views' || h.id === 'subs'
+            );
+
+            return (
+              <>
+                {/* MOBILE LAYOUT: Vertical mentorship rows + 2-column YouTube reach pair (all 4 immediately visible, zero sideways swipe) */}
+                <div className="sm:hidden space-y-3">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                    <span className="font-medium text-zinc-300">Mentorship &amp; Reach</span>
+                    <span className="font-mono">Verified Snapshot</span>
                   </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 sm:gap-2">
-                      <span
-                        className={`font-display text-2xl sm:text-[34px] font-bold tabular-nums tracking-tight leading-none ${
-                          item.id === 'nsicgp-mentored' || item.id === 'nsicgp-admitted'
-                            ? 'text-emerald-400'
-                            : 'text-white'
-                        }`}
-                      >
-                        {item.metric}
-                      </span>
-                      {item.id === 'subs' && (
-                        <GreenUpArrowCircle className="w-5 h-5 sm:w-6 sm:h-6 shrink-0" />
-                      )}
+
+                  {mentorshipItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="obsidian-card p-3.5 flex items-center gap-3.5"
+                    >
+                      <div className="w-[116px] aspect-[16/10] shrink-0 rounded-xl overflow-hidden border border-white/[0.1] bg-[#16171C]">
+                        {renderKpiArt(item.id)}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <span className="font-mono text-[10px] text-zinc-400 block">
+                          {item.unit}
+                        </span>
+                        <span className="font-display text-[30px] font-extrabold text-emerald-400 tabular-nums tracking-tight leading-none block">
+                          {item.metric}
+                        </span>
+                        <h3 className="font-display text-[13.5px] font-bold text-white leading-snug pt-0.5">
+                          {item.label}
+                        </h3>
+                        <p className="text-[11px] text-zinc-400 leading-snug">
+                          {item.sublabel}
+                        </p>
+                      </div>
                     </div>
-                    <h3 className="mt-1.5 sm:mt-2 font-display text-[13px] sm:text-[14.5px] font-semibold text-zinc-200 leading-snug">
-                      {item.label}
-                    </h3>
+                  ))}
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {reachItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="obsidian-card p-3 flex flex-col justify-between gap-2"
+                      >
+                        <div className="w-full aspect-[16/10] rounded-lg overflow-hidden border border-white/[0.1] bg-[#16171C]">
+                          {renderKpiArt(item.id)}
+                        </div>
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1">
+                            <span className="font-display text-xl font-bold text-white tabular-nums tracking-tight leading-none">
+                              {item.metric}
+                            </span>
+                            {item.id === 'subs' && (
+                              <GreenUpArrowCircle className="w-4 h-4 shrink-0" />
+                            )}
+                          </div>
+                          <h3 className="font-display text-xs font-semibold text-zinc-200 leading-snug">
+                            {item.label}
+                          </h3>
+                          <span className="text-[10px] font-mono text-zinc-500 block">
+                            {item.unit}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-                <p className="text-[11.5px] sm:text-[12.5px] text-zinc-400 leading-snug sm:leading-relaxed">
-                  {item.sublabel}
-                </p>
-              </div>
-            ))}
-            <div aria-hidden="true" className="w-1 shrink-0 sm:hidden" />
-          </div>
 
-          <p className="mt-2.5 sm:mt-4 text-[10.5px] sm:text-[11.5px] font-mono text-zinc-500 leading-relaxed">
+                {/* DESKTOP / TABLET LAYOUT: Asymmetric 2-tier editorial Bento grid */}
+                <div className="hidden sm:block space-y-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {mentorshipItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="obsidian-card obsidian-card-interactive p-6 flex items-center justify-between gap-6"
+                      >
+                        <div className="w-[184px] xl:w-[216px] aspect-[16/10] shrink-0 rounded-2xl overflow-hidden border border-white/[0.1] bg-[#16171C] shadow-[0_14px_30px_-16px_rgba(0,0,0,0.8)]">
+                          {renderKpiArt(item.id)}
+                        </div>
+                        <div className="min-w-0 flex-1 flex flex-col justify-center gap-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <HighlightIcon id={item.id} />
+                            <span className="text-[11px] font-mono text-zinc-500">
+                              {item.unit}
+                            </span>
+                          </div>
+                          <span className="font-display text-4xl xl:text-[44px] font-extrabold text-emerald-400 tabular-nums tracking-tight leading-none">
+                            {item.metric}
+                          </span>
+                          <h3 className="font-display text-base font-bold text-white leading-snug">
+                            {item.label}
+                          </h3>
+                          <p className="text-[13px] text-zinc-400 leading-relaxed">
+                            {item.sublabel}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                    {reachItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="obsidian-card obsidian-card-interactive p-5 flex items-center justify-between gap-5"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-500">
+                            <HighlightIcon id={item.id} />
+                            <span>{item.unit}</span>
+                          </div>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <span className="font-display text-3xl font-bold text-white tabular-nums tracking-tight leading-none">
+                              {item.metric}
+                            </span>
+                            {item.id === 'subs' && (
+                              <GreenUpArrowCircle className="w-6 h-6 shrink-0" />
+                            )}
+                          </div>
+                          <h3 className="font-display text-sm font-semibold text-zinc-200 leading-snug">
+                            {item.label}
+                          </h3>
+                          <p className="text-xs text-zinc-400 leading-relaxed">
+                            {item.sublabel}
+                          </p>
+                        </div>
+                        <div className="w-[144px] xl:w-[164px] aspect-[16/10] shrink-0 rounded-xl overflow-hidden border border-white/[0.1] bg-[#16171C] shadow-[0_12px_26px_-16px_rgba(0,0,0,0.8)]">
+                          {renderKpiArt(item.id)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </>
+            );
+          })()}
+
+          <p className="mt-3 sm:mt-5 text-[10.5px] sm:text-[11.5px] font-mono text-zinc-500 leading-relaxed">
             {CHANNEL.dataNote}
             <span aria-hidden="true" className="mx-2 text-zinc-700">·</span>
             Content mix: {lifetime.publishedBreakdown.map((b) => `${b.count} ${b.label}`).join(' · ')}
