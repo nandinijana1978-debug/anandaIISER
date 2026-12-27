@@ -17,6 +17,9 @@ import type { DeciderMode, ModeAAnswers, ModeBAnswers } from './types';
 
 export type CounsellingDeliveryMode = 'apps_script' | 'admin_approval';
 export type CounsellingRequestStatus = 'pending' | 'in_review' | 'sent';
+export type CounsellingResubmitState = 'none' | 'requested' | 'allowed';
+
+export const CURRENT_COUNSELLING_REQUEST_SCHEMA_VERSION = 2;
 
 export interface CounsellingWorkflowConfig {
   deliveryMode: CounsellingDeliveryMode;
@@ -38,6 +41,10 @@ export interface CounsellingRequestRecord {
   modeB: ModeBAnswers;
   customOrderIds: number[] | null;
   adminCustomOrderIds: number[] | null;
+  resubmitState: CounsellingResubmitState;
+  resubmitRequestedAt: unknown | null;
+  resubmitAllowedAt: unknown | null;
+  schemaVersion: number;
   submittedAt: unknown;
   updatedAt: unknown;
   sentAt: unknown | null;
@@ -52,6 +59,13 @@ let cachedWorkflowConfig: CounsellingWorkflowConfig | null = null;
 
 export function clearWorkflowMemoryCache(): void {
   cachedWorkflowConfig = null;
+}
+
+export class ResubmitGateError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ResubmitGateError';
+  }
 }
 
 export class StaleRevisionError extends Error {
@@ -140,6 +154,14 @@ function parseCounsellingRequestDoc(
   const status: CounsellingRequestStatus =
     raw.status === 'in_review' || raw.status === 'sent' ? raw.status : 'pending';
   const rawRev = typeof raw.revisionNumber === 'number' ? Math.floor(raw.revisionNumber) : 1;
+  const resubmitState: CounsellingResubmitState =
+    raw.resubmitState === 'requested' || raw.resubmitState === 'allowed'
+      ? raw.resubmitState
+      : 'none';
+  const rawSchema =
+    typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion)
+      ? Math.max(1, Math.floor(raw.schemaVersion))
+      : 1;
   return {
     requestId: String(raw.requestId ?? docId),
     userId: String(raw.userId ?? ''),
@@ -163,6 +185,10 @@ function parseCounsellingRequestDoc(
     },
     customOrderIds: sanitizeOrderList(raw.customOrderIds),
     adminCustomOrderIds: sanitizeOrderList(raw.adminCustomOrderIds),
+    resubmitState,
+    resubmitRequestedAt: raw.resubmitRequestedAt ?? null,
+    resubmitAllowedAt: raw.resubmitAllowedAt ?? null,
+    schemaVersion: rawSchema,
     submittedAt: raw.submittedAt ?? null,
     updatedAt: raw.updatedAt ?? null,
     sentAt: raw.sentAt ?? null,
@@ -280,6 +306,10 @@ export async function submitCounsellingRequest(params: {
           modeB: cleanModeB,
           customOrderIds: cleanCustomOrder,
           adminCustomOrderIds: null,
+          resubmitState: 'none' as CounsellingResubmitState,
+          resubmitRequestedAt: null,
+          resubmitAllowedAt: null,
+          schemaVersion: CURRENT_COUNSELLING_REQUEST_SCHEMA_VERSION,
           submittedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
           sentAt: null,
@@ -293,6 +323,13 @@ export async function submitCounsellingRequest(params: {
       }
 
       const existing = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (existing.resubmitState !== 'allowed') {
+        throw new ResubmitGateError(
+          existing.resubmitState === 'requested'
+            ? 'Your resubmit request is still pending admin approval. Please wait until the admin allows resubmission.'
+            : 'Please click "Request a Resubmit" first and wait for admin approval before editing your submitted answers.'
+        );
+      }
       const nextRev = Math.min(1000, existing.revisionNumber + 1);
       tx.update(ref, {
         studentName: cleanName,
@@ -304,6 +341,10 @@ export async function submitCounsellingRequest(params: {
         modeB: cleanModeB,
         customOrderIds: cleanCustomOrder,
         adminCustomOrderIds: null,
+        resubmitState: 'none',
+        resubmitRequestedAt: null,
+        resubmitAllowedAt: null,
+        schemaVersion: CURRENT_COUNSELLING_REQUEST_SCHEMA_VERSION,
         updatedAt: serverTimestamp(),
         sentAt: null,
       });
@@ -318,13 +359,58 @@ export async function submitCounsellingRequest(params: {
         modeB: params.modeB,
         customOrderIds: cleanCustomOrder,
         adminCustomOrderIds: null,
+        resubmitState: 'none' as CounsellingResubmitState,
+        resubmitRequestedAt: null,
+        resubmitAllowedAt: null,
+        schemaVersion: CURRENT_COUNSELLING_REQUEST_SCHEMA_VERSION,
         updatedAt: new Date(),
         sentAt: null,
       } satisfies CounsellingRequestRecord;
     });
     return result;
   } catch (err) {
+    if (err instanceof ResubmitGateError) throw err;
     handleFirestoreError(err, OperationType.WRITE, path);
+    throw err;
+  }
+}
+
+export async function requestCounsellingResubmit(params: {
+  userId: string;
+  mode: DeciderMode;
+}): Promise<CounsellingRequestRecord> {
+  const requestId = getCounsellingRequestDocId(params.userId, params.mode);
+  const ref = doc(db, 'counsellingRequests', requestId);
+  const path = `counsellingRequests/${requestId}`;
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new ResubmitGateError('No submitted request was found for this mode.');
+      }
+      const existing = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (existing.resubmitState === 'requested') {
+        return existing;
+      }
+      if (existing.resubmitState === 'allowed') {
+        return existing;
+      }
+      tx.update(ref, {
+        resubmitState: 'requested',
+        resubmitRequestedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...existing,
+        resubmitState: 'requested' as CounsellingResubmitState,
+        resubmitRequestedAt: new Date(),
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof ResubmitGateError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
     throw err;
   }
 }
@@ -407,6 +493,57 @@ export async function adminTransitionRequestStatusAtomic(params: {
         ...live,
         status: params.nextStatus,
         sentAt: params.nextStatus === 'sent' ? new Date() : null,
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminSetResubmitStateAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  nextState: 'allowed' | 'none';
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      if (params.nextState === 'allowed') {
+        tx.update(ref, {
+          resubmitState: 'allowed',
+          resubmitAllowedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        return {
+          ...live,
+          resubmitState: 'allowed' as CounsellingResubmitState,
+          resubmitAllowedAt: new Date(),
+          updatedAt: new Date(),
+        };
+      }
+      tx.update(ref, {
+        resubmitState: 'none',
+        resubmitRequestedAt: null,
+        resubmitAllowedAt: null,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        resubmitState: 'none' as CounsellingResubmitState,
+        resubmitRequestedAt: null,
+        resubmitAllowedAt: null,
         updatedAt: new Date(),
       };
     });

@@ -100,10 +100,17 @@ import {
   DEFAULT_WORKFLOW_CONFIG,
   loadCounsellingWorkflowConfig,
   loadMyCounsellingRequest,
+  requestCounsellingResubmit,
   submitCounsellingRequest,
   type CounsellingRequestRecord,
   type CounsellingWorkflowConfig,
 } from './workflowService';
+import {
+  buildStudentCounsellingAlerts,
+  getUnreadEvents,
+  markEventIdsSeen,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '../../services/localNotifications';
 import type {
   BtechBranchChoice,
   CareerGoalPref,
@@ -277,8 +284,16 @@ export function CollegeDeciderFlow({
     Partial<Record<DeciderMode, CounsellingRequestRecord | null>>
   >({});
   const [approvalSubmitting, setApprovalSubmitting] = useState(false);
+  const [resubmitRequesting, setResubmitRequesting] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [approvalJustSubmitted, setApprovalJustSubmitted] = useState(false);
+  const [notifTick, setNotifTick] = useState(0);
+
+  useEffect(() => {
+    const onNotifUpdate = () => setNotifTick((t) => t + 1);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifUpdate);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifUpdate);
+  }, []);
 
   // Results UI states
   const [expandedCardIds, setExpandedCardIds] = useState<Record<number, boolean>>({});
@@ -473,6 +488,19 @@ export function CollegeDeciderFlow({
     () => (pdfPreviewOpen ? buildDeciderReportModel({ session, evaluation, content }) : null),
     [pdfPreviewOpen, session, evaluation, content]
   );
+
+  const unreadDeciderAlerts = useMemo(() => {
+    if (!uid) return [];
+    const allAlerts = buildStudentCounsellingAlerts(
+      [approvalRequests.before_exam ?? null, approvalRequests.after_exam ?? null],
+      user?.email
+    );
+    const unreadIds = new Set(
+      getUnreadEvents(uid, 'student_counselling', allAlerts, false).map((e) => e.id)
+    );
+    return allAlerts.filter((a) => unreadIds.has(a.id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, approvalRequests.before_exam, approvalRequests.after_exam, user?.email, notifTick]);
 
   // --- Offer Helper Message (must stay unconditionally above early returns) ---
   const offerHelperResult = useMemo(() => {
@@ -798,9 +826,26 @@ export function CollegeDeciderFlow({
     setApprovalSubmitting(true);
     setApprovalError(null);
     try {
+      const liveConsent = await loadMyArchiveConsent(uid);
+      if (!isValidConsentRecord(liveConsent)) {
+        setHasValidConsent(false);
+        setPendingMode(session.mode);
+        setConsentChecked(false);
+        setConsentError('Please confirm the privacy & consent notice again before submitting your request.');
+        setStage('privacy_gate');
+        return;
+      }
       const mode = session.mode;
       const modeExisting = mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
       const existingReq = approvalRequests[mode] ?? null;
+      if (existingReq && existingReq.resubmitState !== 'allowed') {
+        setApprovalError(
+          existingReq.resubmitState === 'requested'
+            ? 'Your resubmit request is waiting for admin approval.'
+            : 'Please click "Request a Resubmit" first and wait for admin approval before editing your answers.'
+        );
+        return;
+      }
       const isRev = Boolean(modeExisting && (pendingEditRevisionRef.current[mode] || existingReq));
       const issuedSession = await ensureModeCounsellingCode({ ...session, mode }, isRev);
       const activeCode = generateCounsellingCode(issuedSession);
@@ -828,13 +873,63 @@ export function CollegeDeciderFlow({
       });
       setCloudStatusMsg('Your counselling guide request has been saved in our database.');
     } catch (err) {
-      setApprovalError(
-        err instanceof Error
-          ? err.message
-          : 'Could not submit your request right now. Please try again.'
-      );
+      const rawMsg = err instanceof Error ? err.message : '';
+      if (/missing or insufficient permissions|permission-denied/i.test(rawMsg)) {
+        setApprovalError(
+          'Your request could not be saved due to a permissions or session mismatch. Please refresh the page, confirm you are signed in with your active subscriber account, and try again.'
+        );
+      } else {
+        setApprovalError(
+          rawMsg || 'Could not submit your request right now. Please try again.'
+        );
+      }
     } finally {
       setApprovalSubmitting(false);
+    }
+  };
+
+  const handleRequestResubmit = async () => {
+    if (!uid) {
+      setApprovalError('Please sign in with a verified email account to request a resubmit.');
+      return;
+    }
+    if (!hasValidConsent) {
+      setPendingMode(session.mode);
+      setConsentChecked(false);
+      setConsentError(null);
+      setStage('privacy_gate');
+      return;
+    }
+    setResubmitRequesting(true);
+    setApprovalError(null);
+    try {
+      const liveConsent = await loadMyArchiveConsent(uid);
+      if (!isValidConsentRecord(liveConsent)) {
+        setHasValidConsent(false);
+        setPendingMode(session.mode);
+        setConsentChecked(false);
+        setConsentError('Please confirm the privacy & consent notice again before requesting a resubmit.');
+        setStage('privacy_gate');
+        return;
+      }
+      const updated = await requestCounsellingResubmit({ userId: uid, mode: session.mode });
+      setApprovalRequests((prev) => ({ ...prev, [session.mode]: updated }));
+      setCloudStatusMsg(
+        'Resubmit request sent to the admin. You will be able to edit and resubmit once the admin approves it.'
+      );
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : '';
+      if (/missing or insufficient permissions|permission-denied/i.test(rawMsg)) {
+        setApprovalError(
+          'Could not send the resubmit request right now. Please refresh the page and try again.'
+        );
+      } else {
+        setApprovalError(
+          rawMsg || 'Could not send resubmit request. Please try again.'
+        );
+      }
+    } finally {
+      setResubmitRequesting(false);
     }
   };
 
@@ -3141,6 +3236,65 @@ export function CollegeDeciderFlow({
             />
           ) : (
             <>
+              {!isQuizStage && uid && unreadDeciderAlerts.length > 0 && (
+                <div className="decider-no-print space-y-2.5">
+                  {unreadDeciderAlerts.map((alert) => {
+                    const isSent = alert.kind === 'counselling_sent';
+                    return (
+                      <div
+                        key={alert.id}
+                        role="status"
+                        className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                          isSent
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                            : 'bg-sky-50 border-sky-200 text-sky-950'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <CheckCircle2
+                            className={`w-5 h-5 shrink-0 mt-0.5 ${
+                              isSent ? 'text-emerald-600' : 'text-sky-600'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <div className="space-y-0.5 min-w-0">
+                            <p className="text-sm font-bold leading-snug">{alert.title}</p>
+                            <p className="text-xs leading-relaxed opacity-90">{alert.message}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                          {alert.mode && stage !== 'approval_submit' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                markEventIdsSeen(uid, [alert.id]);
+                                setSession((prev) => ({ ...prev, mode: alert.mode! }));
+                                setStage('approval_submit');
+                              }}
+                              className={`px-3 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer transition-colors whitespace-nowrap ${
+                                isSent
+                                  ? 'bg-emerald-700 hover:bg-emerald-800'
+                                  : 'bg-sky-700 hover:bg-sky-800'
+                              }`}
+                            >
+                              View Status
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => markEventIdsSeen(uid, [alert.id])}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-black/10 hover:bg-black/5 text-xs font-semibold text-[#0F171E] cursor-pointer transition-colors whitespace-nowrap"
+                          >
+                            <X className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Got it</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* STAGE 1: MODE PICKER */}
               {stage === 'mode_picker' && (
                 <div className="space-y-6">
@@ -3381,6 +3535,7 @@ export function CollegeDeciderFlow({
               {/* STAGE 5B: SYSTEM 2 — ADMIN APPROVAL SUBMISSION SCREEN */}
               {stage === 'approval_submit' && (() => {
                 const activeReq = approvalRequests[session.mode] ?? null;
+                const resubmitState = activeReq?.resubmitState ?? 'none';
                 const statusLabel =
                   activeReq?.status === 'sent'
                     ? 'Sent'
@@ -3395,6 +3550,29 @@ export function CollegeDeciderFlow({
                     : activeReq?.status === 'in_review'
                       ? 'bg-sky-50 border-sky-200 text-sky-800'
                       : 'bg-amber-50 border-amber-200 text-amber-800';
+                const openQuizForEditing = () => {
+                  const mode = session.mode;
+                  const existingForMode =
+                    mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
+                  if (existingForMode) {
+                    pendingEditRevisionRef.current[mode] = true;
+                  }
+                  if (!hasValidConsent) {
+                    setPendingMode(mode);
+                    setConsentChecked(false);
+                    setConsentError(null);
+                    setStage('privacy_gate');
+                    return;
+                  }
+                  setApprovalJustSubmitted(false);
+                  if (mode === 'after_exam') {
+                    setModeBStep(0);
+                    setStage('mode_b_quiz');
+                  } else {
+                    setModeAStep(0);
+                    setStage('mode_a_quiz');
+                  }
+                };
                 return (
                   <div className="max-w-2xl mx-auto py-4 sm:py-6 space-y-6">
                     <div className="rounded-3xl bg-[#F4F5F7] border border-[#E2E5EA] p-6 sm:p-8 space-y-5">
@@ -3410,7 +3588,7 @@ export function CollegeDeciderFlow({
 
                       <div className="space-y-2">
                         <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] leading-tight">
-                          {approvalJustSubmitted
+                          {approvalJustSubmitted || activeReq
                             ? 'Counselling Guide Request Submitted!'
                             : 'Ready to Submit Your Counselling Guide Request'}
                         </h2>
@@ -3422,6 +3600,17 @@ export function CollegeDeciderFlow({
                           while the administrator reviews your answers and prepares your personalized counselling suggestion document.
                         </p>
                       </div>
+
+                      {(activeReq || approvalJustSubmitted) && (
+                        <div
+                          role="status"
+                          className="rounded-2xl bg-red-50 border-2 border-red-300 px-4 py-3.5 text-center"
+                        >
+                          <p className="text-[18px] sm:text-[20px] font-bold text-red-600 leading-snug">
+                            The admin will send your counselling guide document through email.
+                          </p>
+                        </div>
+                      )}
 
                       {activeReq && (
                         <div className="rounded-2xl bg-white border border-[#DFE3E8] p-4 sm:p-5 space-y-3">
@@ -3449,8 +3638,24 @@ export function CollegeDeciderFlow({
                           </div>
                           {activeReq.status === 'sent' && (
                             <p className="text-xs text-emerald-700 font-medium">
-                              Your personalized document has been marked as sent. Check your email inbox (including spam/promotions) or submit a new revision if you updated your answers.
+                              Your personalized document has been marked as sent. Check your email inbox (including spam/promotions). If you need to update your answers, request a resubmit below.
                             </p>
+                          )}
+                          {resubmitState === 'requested' && (
+                            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center gap-2">
+                              <Clock className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
+                              <span>
+                                Resubmit request sent — waiting for admin approval before you can edit your answers.
+                              </span>
+                            </div>
+                          )}
+                          {resubmitState === 'allowed' && (
+                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                              <span>
+                                Admin approved your resubmit request. You can now edit your quiz answers and resubmit.
+                              </span>
+                            </div>
                           )}
                         </div>
                       )}
@@ -3470,53 +3675,76 @@ export function CollegeDeciderFlow({
                       )}
 
                       <div className="pt-1 space-y-3">
-                        <button
-                          type="button"
-                          disabled={approvalSubmitting}
-                          onClick={() => void handleSubmitApprovalRequest()}
-                          className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
-                        >
-                          <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          <span>
-                            {approvalSubmitting
-                              ? 'Submitting Request...'
-                              : activeReq
-                                ? 'Resubmit Counselling Guide Request'
-                                : 'Submit Counselling Guide Request'}
-                          </span>
-                        </button>
-
-                        <div className="flex flex-wrap items-center justify-center gap-2.5">
+                        {!activeReq && (
                           <button
                             type="button"
                             disabled={approvalSubmitting}
-                            onClick={() => {
-                              const mode = session.mode;
-                              const existingForMode =
-                                mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
-                              if (existingForMode) {
-                                pendingEditRevisionRef.current[mode] = true;
-                              }
-                              if (!hasValidConsent) {
-                                setPendingMode(mode);
-                                setConsentChecked(false);
-                                setConsentError(null);
-                                setStage('privacy_gate');
-                                return;
-                              }
-                              setApprovalJustSubmitted(false);
-                              if (mode === 'after_exam') {
-                                setModeBStep(0);
-                                setStage('mode_b_quiz');
-                              } else {
-                                setModeAStep(0);
-                                setStage('mode_a_quiz');
-                              }
-                            }}
-                            className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+                            onClick={() => void handleSubmitApprovalRequest()}
+                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                           >
-                            Edit Answers &amp; Resubmit
+                            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {approvalSubmitting
+                                ? 'Submitting Request...'
+                                : 'Submit Counselling Guide Request'}
+                            </span>
                           </button>
+                        )}
+
+                        {activeReq && resubmitState === 'none' && (
+                          <button
+                            type="button"
+                            disabled={resubmitRequesting}
+                            onClick={() => void handleRequestResubmit()}
+                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-amber-600 hover:bg-amber-700 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                          >
+                            <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {resubmitRequesting
+                                ? 'Sending Resubmit Request...'
+                                : 'Request a Resubmit'}
+                            </span>
+                          </button>
+                        )}
+
+                        {activeReq && resubmitState === 'requested' && (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-zinc-200 text-zinc-600 text-sm sm:text-base font-bold cursor-not-allowed"
+                          >
+                            <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>Resubmit Request Sent — Waiting for Admin Approval</span>
+                          </button>
+                        )}
+
+                        {activeReq && resubmitState === 'allowed' && (
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={() => void handleSubmitApprovalRequest()}
+                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                          >
+                            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {approvalSubmitting
+                                ? 'Resubmitting Request...'
+                                : 'Resubmit Counselling Guide Request'}
+                            </span>
+                          </button>
+                        )}
+
+                        <div className="flex flex-wrap items-center justify-center gap-2.5">
+                          {(!activeReq || resubmitState === 'allowed') && (
+                            <button
+                              type="button"
+                              disabled={approvalSubmitting}
+                              onClick={openQuizForEditing}
+                              className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+                            >
+                              {activeReq ? 'Edit Answers & Resubmit' : 'Edit Answers'}
+                            </button>
+                          )}
 
                           {(hasCloudRecord ||
                             hasValidConsent ||
@@ -3524,7 +3752,7 @@ export function CollegeDeciderFlow({
                             Boolean(session.beforeExamCode || session.afterExamCode)) && (
                             <button
                               type="button"
-                              disabled={cloudBusy || approvalSubmitting}
+                              disabled={cloudBusy || approvalSubmitting || resubmitRequesting}
                               onClick={() => void handleDeleteCloudAnswers()}
                               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
                             >

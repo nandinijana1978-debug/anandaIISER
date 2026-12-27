@@ -46,6 +46,20 @@ import {
   loadDeciderAccessConfig,
 } from '../features/collegeDecider/storage';
 import type { DeciderAccessConfig } from '../features/collegeDecider/types';
+import {
+  loadMyCounsellingRequest,
+  type CounsellingRequestRecord,
+} from '../features/collegeDecider/workflowService';
+import {
+  buildStudentAnnouncementEvents,
+  buildStudentCounsellingAlerts,
+  buildStudentSubAlerts,
+  getUnreadEvents,
+  markChannelEventsSeen,
+  markEventIdsSeen,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '../services/localNotifications';
+import { RedCountBadge } from './RedCountBadge';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { isSubscriptionUnexpired, useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
@@ -91,6 +105,8 @@ export function StudentDashboardPage({
   const [resources, setResources] = useState<ResourceEntry[]>([]);
   const [sharedCards, setSharedCards] = useState<SharedResourceCard[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementEntry[]>([]);
+  const [counsellingReqs, setCounsellingReqs] = useState<(CounsellingRequestRecord | null)[]>([]);
+  const [notifTick, setNotifTick] = useState(0);
   const [deciderAccessConfig, setDeciderAccessConfig] =
     useState<DeciderAccessConfig>(DEFAULT_ACCESS_CONFIG);
   const [deciderAccessLoaded, setDeciderAccessLoaded] = useState(false);
@@ -139,18 +155,22 @@ export function StudentDashboardPage({
             sub.status === 'active' &&
             isSubscriptionUnexpired(sub.expiryDate)
         );
-      const [claimRows, resRows, annRows, sharedCardRows, accessCfg] = await Promise.all([
-        loadMyPaymentClaims(user.uid).catch(() => []),
-        loadStudentResources(latestSubscribed).catch(() => []),
-        loadStudentAnnouncements(latestSubscribed).catch(() => []),
-        loadMySharedResourceCards(user.uid, latestSubscribed).catch(() => []),
-        loadDeciderAccessConfig(true).catch(() => ({ ...DEFAULT_ACCESS_CONFIG })),
-      ]);
+      const [claimRows, resRows, annRows, sharedCardRows, accessCfg, beforeReq, afterReq] =
+        await Promise.all([
+          loadMyPaymentClaims(user.uid).catch(() => []),
+          loadStudentResources(latestSubscribed).catch(() => []),
+          loadStudentAnnouncements(latestSubscribed).catch(() => []),
+          loadMySharedResourceCards(user.uid, latestSubscribed).catch(() => []),
+          loadDeciderAccessConfig(true).catch(() => ({ ...DEFAULT_ACCESS_CONFIG })),
+          loadMyCounsellingRequest(user.uid, 'before_exam').catch(() => null),
+          loadMyCounsellingRequest(user.uid, 'after_exam').catch(() => null),
+        ]);
       setClaims(claimRows);
       setResources(resRows);
       setAnnouncements(annRows);
       setSharedCards(sharedCardRows);
       setDeciderAccessConfig(accessCfg);
+      setCounsellingReqs([beforeReq, afterReq]);
       setDeciderAccessLoaded(true);
       onSharedResourceCountChange?.(sharedCardRows.length);
     } finally {
@@ -167,6 +187,46 @@ export function StudentDashboardPage({
   useEffect(() => {
     setPopupMuted(user ? isResourcePopupMuted(user.uid) : false);
   }, [user]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user) return;
+    const onNotif = () => setNotifTick((t) => t + 1);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotif);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotif);
+  }, [user]);
+
+  const unreadCounsellingAlerts = (() => {
+    if (!user) return [];
+    void notifTick;
+    const all = buildStudentCounsellingAlerts(counsellingReqs, user.email);
+    const unreadIds = new Set(
+      getUnreadEvents(user.uid, 'student_counselling', all, false).map((e) => e.id)
+    );
+    return all.filter((a) => unreadIds.has(a.id));
+  })();
+
+  const unreadSubAlerts = (() => {
+    if (!user) return [];
+    void notifTick;
+    const all = buildStudentSubAlerts(subscriptions);
+    const unreadIds = new Set(
+      getUnreadEvents(user.uid, 'student_sub', all, false).map((e) => e.id)
+    );
+    return all.filter((a) => unreadIds.has(a.id));
+  })();
+
+  const unreadAnnEvents = (() => {
+    if (!user) return [];
+    void notifTick;
+    return getUnreadEvents(
+      user.uid,
+      'student_announcements',
+      buildStudentAnnouncementEvents(announcements),
+      true
+    );
+  })();
+
+  const oneTimeBanners = [...unreadCounsellingAlerts, ...unreadSubAlerts];
 
   const handleTogglePopupMute = () => {
     if (!user) return;
@@ -453,6 +513,64 @@ export function StudentDashboardPage({
           </div>
         )}
 
+        {/* One-Time Student Alerts (Counselling Sent, Resubmit Approved, Subscription Updates) */}
+        {oneTimeBanners.length > 0 && (
+          <div className="space-y-2.5" role="status" aria-live="polite">
+            {oneTimeBanners.map((alert) => {
+              const isSent = alert.kind === 'counselling_sent';
+              const isAllowed = alert.kind === 'resubmit_allowed';
+              const styleClass = isSent
+                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100'
+                : isAllowed
+                  ? 'bg-sky-500/15 border-sky-400/40 text-sky-100'
+                  : 'bg-amber-500/15 border-amber-400/40 text-amber-100';
+              return (
+                <div
+                  key={alert.id}
+                  className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${styleClass}`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <p className="font-display text-sm sm:text-[15px] font-bold flex items-center gap-2">
+                      {isSent ? (
+                        <Mail className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                      ) : isAllowed ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-sky-300" aria-hidden="true" />
+                      ) : (
+                        <BadgeCheck className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                      )}
+                      <span>{alert.title}</span>
+                    </p>
+                    <p className="text-xs leading-relaxed opacity-95">{alert.message}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {(isSent || isAllowed) && isEligibleForDecider && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (user) markEventIdsSeen(user.uid, [alert.id]);
+                          onNavigatePage('college-decider');
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-bold hover:bg-zinc-200 cursor-pointer"
+                      >
+                        Open College Decider
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (user) markEventIdsSeen(user.uid, [alert.id]);
+                      }}
+                      className="px-3.5 py-1.5 rounded-lg bg-black/30 border border-white/20 hover:bg-black/50 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Got it
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {/* College Decider & After-Exam Counselling Direct Access Card */}
         <section
           aria-labelledby="account-college-decider-heading"
@@ -496,11 +614,20 @@ export function StudentDashboardPage({
             {isEligibleForDecider ? (
               <button
                 type="button"
-                onClick={() => onNavigatePage('college-decider')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-zinc-950 text-xs sm:text-sm font-bold hover:bg-zinc-200 transition-colors cursor-pointer"
+                onClick={() => {
+                  if (user && unreadCounsellingAlerts.length > 0) {
+                    markEventIdsSeen(
+                      user.uid,
+                      unreadCounsellingAlerts.map((a) => a.id)
+                    );
+                  }
+                  onNavigatePage('college-decider');
+                }}
+                className="relative inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white text-zinc-950 text-xs sm:text-sm font-bold hover:bg-zinc-200 transition-colors cursor-pointer"
               >
                 <span>Open College Decider</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <RedCountBadge count={unreadCounsellingAlerts.length} ring="dark" />
               </button>
             ) : (
               <>
@@ -868,10 +995,29 @@ export function StudentDashboardPage({
 
           <div className="lg:col-span-5 space-y-5">
             <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-3">
-              <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
-                <Bell className="w-4 h-4 text-zinc-300" aria-hidden="true" />
-                <span>Announcements</span>
-              </h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="relative font-display text-lg font-bold text-white flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+                  <span>Announcements</span>
+                  <RedCountBadge count={unreadAnnEvents.length} position="inline" ring="none" />
+                </h2>
+                {unreadAnnEvents.length > 0 && user && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      markChannelEventsSeen(
+                        user.uid,
+                        'student_announcements',
+                        buildStudentAnnouncementEvents(announcements),
+                        true
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-white/[0.08] border border-white/[0.14] hover:bg-white/[0.14] text-[10.5px] font-semibold text-zinc-200 cursor-pointer"
+                  >
+                    Mark seen
+                  </button>
+                )}
+              </div>
               {announcements.length === 0 ? (
                 <p className="text-xs text-zinc-400">No new announcements right now.</p>
               ) : (
@@ -879,7 +1025,17 @@ export function StudentDashboardPage({
                   {announcements.map((a) => (
                     <div
                       key={a.id}
-                      className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 space-y-1"
+                      onClick={() => {
+                        if (user && unreadAnnEvents.length > 0) {
+                          markChannelEventsSeen(
+                            user.uid,
+                            'student_announcements',
+                            buildStudentAnnouncementEvents(announcements),
+                            true
+                          );
+                        }
+                      }}
+                      className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 space-y-1 cursor-pointer hover:border-white/20 transition-colors"
                     >
                       <p className="font-display text-sm font-bold text-white">{a.title}</p>
                       <p className="text-xs text-zinc-400 leading-relaxed">{a.body}</p>

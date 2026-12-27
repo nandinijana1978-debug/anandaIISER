@@ -53,7 +53,18 @@ import {
   loadMySharedResourceCards,
   RESOURCE_POPUP_PREF_EVENT,
 } from './services/sharedResourceCards';
-import { loadActiveNotices } from './services/sparkAdmin';
+import { loadActiveNotices, loadStudentAnnouncements, type AnnouncementEntry } from './services/sparkAdmin';
+import {
+  loadMyCounsellingRequest,
+  type CounsellingRequestRecord,
+} from './features/collegeDecider/workflowService';
+import {
+  buildStudentAnnouncementEvents,
+  buildStudentCounsellingAlerts,
+  buildStudentSubAlerts,
+  getUnreadEvents,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from './services/localNotifications';
 import { THEME_CLASSES } from './theme/cardTheme';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
@@ -112,7 +123,7 @@ function readPageFromHash(): PageId {
 }
 
 export default function App() {
-  const { user, authReady, hasActiveSubscription, refreshSubscriptions } = useFirebase();
+  const { user, authReady, subscriptions, hasActiveSubscription, refreshSubscriptions } = useFirebase();
   const [activePage, setActivePage] = useState<PageId>(() => {
     const initial = readPageFromHash();
     if (initial === 'institutes') {
@@ -130,6 +141,11 @@ export default function App() {
   const [noticeCount, setNoticeCount] = useState(0);
   const [internshipCount, setInternshipCount] = useState(0);
   const [sharedResourceCount, setSharedResourceCount] = useState(0);
+  const [studentCounsellingReqs, setStudentCounsellingReqs] = useState<
+    (CounsellingRequestRecord | null)[]
+  >([]);
+  const [studentAnnouncements, setStudentAnnouncements] = useState<AnnouncementEntry[]>([]);
+  const [studentNotifTick, setStudentNotifTick] = useState(0);
   const [resourceToastVisible, setResourceToastVisible] = useState(false);
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotTheme, setSnapshotTheme] =
@@ -248,11 +264,13 @@ export default function App() {
     };
   }, [activePage, user, hasActiveSubscription, refreshSubscriptions]);
 
-  // Load shared resource card count for signed-in user & show auto 3s red popup once per visit unless muted
+  // Load shared resource card count & lightweight one-time student notification data
   useEffect(() => {
     if (!authReady) return;
     if (!user) {
       setSharedResourceCount(0);
+      setStudentCounsellingReqs([]);
+      setStudentAnnouncements([]);
       setResourceToastVisible(false);
       resourceToastShownForUidRef.current = null;
       return;
@@ -261,21 +279,26 @@ export default function App() {
     let cancelled = false;
     const isSub = hasActiveSubscription(PAYMENT_CONFIG.product.id);
 
-    void loadMySharedResourceCards(user.uid, isSub)
-      .then((cards) => {
-        if (cancelled) return;
-        setSharedResourceCount(cards.length);
-        if (
-          cards.length > 0 &&
-          !isResourcePopupMuted(user.uid) &&
-          resourceToastShownForUidRef.current !== user.uid &&
-          activePage !== 'admin'
-        ) {
-          resourceToastShownForUidRef.current = user.uid;
-          setResourceToastVisible(true);
-        }
-      })
-      .catch(() => {});
+    void Promise.all([
+      loadMySharedResourceCards(user.uid, isSub).catch(() => []),
+      loadMyCounsellingRequest(user.uid, 'before_exam').catch(() => null),
+      loadMyCounsellingRequest(user.uid, 'after_exam').catch(() => null),
+      loadStudentAnnouncements(isSub).catch(() => []),
+    ]).then(([cards, beforeReq, afterReq, anns]) => {
+      if (cancelled) return;
+      setSharedResourceCount(cards.length);
+      setStudentCounsellingReqs([beforeReq, afterReq]);
+      setStudentAnnouncements(anns);
+      if (
+        cards.length > 0 &&
+        !isResourcePopupMuted(user.uid) &&
+        resourceToastShownForUidRef.current !== user.uid &&
+        activePage !== 'admin'
+      ) {
+        resourceToastShownForUidRef.current = user.uid;
+        setResourceToastVisible(true);
+      }
+    });
 
     return () => {
       cancelled = true;
@@ -290,9 +313,38 @@ export default function App() {
         setResourceToastVisible(false);
       }
     };
+    const onNotifChange = () => setStudentNotifTick((t) => t + 1);
     window.addEventListener(RESOURCE_POPUP_PREF_EVENT, onPrefChange);
-    return () => window.removeEventListener(RESOURCE_POPUP_PREF_EVENT, onPrefChange);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifChange);
+    return () => {
+      window.removeEventListener(RESOURCE_POPUP_PREF_EVENT, onPrefChange);
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotifChange);
+    };
   }, [user]);
+
+  const studentUnreadNotifCount = (() => {
+    if (!user) return 0;
+    void studentNotifTick;
+    const counsellingUnread = getUnreadEvents(
+      user.uid,
+      'student_counselling',
+      buildStudentCounsellingAlerts(studentCounsellingReqs, user.email),
+      false
+    ).length;
+    const subUnread = getUnreadEvents(
+      user.uid,
+      'student_sub',
+      buildStudentSubAlerts(subscriptions),
+      false
+    ).length;
+    const annUnread = getUnreadEvents(
+      user.uid,
+      'student_announcements',
+      buildStudentAnnouncementEvents(studentAnnouncements),
+      true
+    ).length;
+    return counsellingUnread + subUnread + annUnread;
+  })();
 
   useEffect(() => {
     if (!resourceToastVisible) return;
@@ -477,7 +529,7 @@ export default function App() {
         activePage={activePage}
         noticeCount={noticeCount}
         internshipCount={internshipCount}
-        sharedResourceCount={sharedResourceCount}
+        sharedResourceCount={sharedResourceCount + studentUnreadNotifCount}
         onNavigatePage={handleNavigatePage}
         onNavigateSection={handleJumpToSection}
       />

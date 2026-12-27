@@ -11,6 +11,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileSpreadsheet,
   FileText,
   Inbox,
   Loader2,
@@ -23,6 +24,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AdminRequestsCsvModal } from './AdminRequestsCsvModal';
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
 import { CURRENT_DECIDER_RULES_VERSION } from '../features/collegeDecider/programs';
@@ -40,8 +42,10 @@ import {
   adminGetCounsellingRequestById,
   adminListCounsellingRequests,
   adminSaveRequestCustomOrderAtomic,
+  adminSetResubmitStateAtomic,
   adminTransitionRequestStatusAtomic,
   getRequestTimestampMs,
+  loadCounsellingWorkflowConfig,
   StaleRevisionError,
   type CounsellingRequestRecord,
   type CounsellingRequestStatus,
@@ -53,6 +57,7 @@ interface AdminCounsellingRequestsSectionProps {
 }
 
 type PurgeAgeFilter = '90d' | '180d' | '365d' | 'all';
+type QueueTab = CounsellingRequestStatus | 'resubmit_requested';
 
 function formatDateTime(value: unknown): string {
   const ms = getRequestTimestampMs(value);
@@ -120,9 +125,12 @@ export function AdminCounsellingRequestsSection({
 }: AdminCounsellingRequestsSectionProps) {
   const [requests, setRequests] = useState<CounsellingRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusTab, setStatusTab] = useState<CounsellingRequestStatus>('pending');
+  const [statusTab, setStatusTab] = useState<QueueTab>('pending');
   const [searchText, setSearchText] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [reviewWindowText, setReviewWindowText] = useState('2 days');
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [resubmitUpdatingId, setResubmitUpdatingId] = useState<string | null>(null);
 
   // Shared College Decider content for engine/PDF generation
   const [deciderContent, setDeciderContent] = useState<PremiumDeciderContent | null>(null);
@@ -159,12 +167,16 @@ export function AdminCounsellingRequestsSection({
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [list, content] = await Promise.all([
-        adminListCounsellingRequests(300),
+      const [list, content, wfConfig] = await Promise.all([
+        adminListCounsellingRequests(500),
         loadPremiumDeciderContent().catch(() => null),
+        loadCounsellingWorkflowConfig(true).catch(() => null),
       ]);
       setRequests(list);
       setDeciderContent(content);
+      if (wfConfig?.reviewWindowText) {
+        setReviewWindowText(wfConfig.reviewWindowText);
+      }
       onPendingCountChange?.(list.filter((r) => r.status === 'pending').length);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to load counselling requests.', 'err');
@@ -185,18 +197,24 @@ export function AdminCounsellingRequestsSection({
     let pending = 0;
     let in_review = 0;
     let sent = 0;
+    let resubmit_requested = 0;
     for (const r of requests) {
       if (r.status === 'pending') pending += 1;
       else if (r.status === 'in_review') in_review += 1;
       else sent += 1;
+      if (r.resubmitState === 'requested') resubmit_requested += 1;
     }
-    return { pending, in_review, sent };
+    return { pending, in_review, sent, resubmit_requested };
   }, [requests]);
 
   const filteredRequests = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return requests.filter((r) => {
-      if (r.status !== statusTab) return false;
+      if (statusTab === 'resubmit_requested') {
+        if (r.resubmitState !== 'requested') return false;
+      } else if (r.status !== statusTab) {
+        return false;
+      }
       if (!q) return true;
       return (
         r.studentName.toLowerCase().includes(q) ||
@@ -239,6 +257,51 @@ export function AdminCounsellingRequestsSection({
 
   const replaceRequestInList = (updated: CounsellingRequestRecord) => {
     setRequests((prev) => prev.map((r) => (r.requestId === updated.requestId ? updated : r)));
+  };
+
+  const handleSetResubmitState = async (
+    req: CounsellingRequestRecord,
+    nextState: 'allowed' | 'none'
+  ) => {
+    setResubmitUpdatingId(req.requestId);
+    try {
+      const expectedRev =
+        activeRequest?.requestId === req.requestId ? loadedRevision : req.revisionNumber;
+      const updated = await adminSetResubmitStateAtomic({
+        requestId: req.requestId,
+        expectedRevision: expectedRev,
+        nextState,
+      });
+      replaceRequestInList(updated);
+      if (activeRequest?.requestId === req.requestId) {
+        setActiveRequest(updated);
+        setLoadedRevision(updated.revisionNumber);
+      }
+      onNotify(
+        nextState === 'allowed'
+          ? `Allowed ${req.studentName || 'student'} to edit and resubmit.`
+          : `Reset resubmit permission for ${req.studentName || 'student'}.`
+      );
+    } catch (err) {
+      if (err instanceof StaleRevisionError) {
+        replaceRequestInList(err.latestRecord);
+        if (activeRequest?.requestId === req.requestId) {
+          setStaleConflict({
+            expectedRevision: err.expectedRevision,
+            actualRevision: err.actualRevision,
+            latestRecord: err.latestRecord,
+          });
+        }
+        onNotify(err.message, 'err');
+      } else {
+        onNotify(
+          err instanceof Error ? err.message : 'Could not update resubmit permission.',
+          'err'
+        );
+      }
+    } finally {
+      setResubmitUpdatingId(null);
+    }
   };
 
   const handleOpenGenerator = async (req: CounsellingRequestRecord) => {
@@ -591,6 +654,16 @@ export function AdminCounsellingRequestsSection({
               <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-semibold text-zinc-200">
                 {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
               </span>
+              {activeRequest.resubmitState === 'requested' && (
+                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200">
+                  Resubmit Requested
+                </span>
+              )}
+              {activeRequest.resubmitState === 'allowed' && (
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300">
+                  Resubmit Allowed
+                </span>
+              )}
               <button
                 type="button"
                 disabled={reloadingRevision}
@@ -645,6 +718,38 @@ export function AdminCounsellingRequestsSection({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {activeRequest.resubmitState !== 'allowed' ? (
+                <button
+                  type="button"
+                  disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
+                  onClick={() => void handleSetResubmitState(activeRequest, 'allowed')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>
+                    {resubmitUpdatingId === activeRequest.requestId ? 'Updating...' : 'Allow Resubmit'}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
+                  onClick={() => void handleSetResubmitState(activeRequest, 'none')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.14] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
+                >
+                  <span>Lock Resubmit</span>
+                </button>
+              )}
+              {activeRequest.resubmitState === 'requested' && (
+                <button
+                  type="button"
+                  disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
+                  onClick={() => void handleSetResubmitState(activeRequest, 'none')}
+                  className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer disabled:opacity-45"
+                >
+                  Decline
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -910,15 +1015,25 @@ export function AdminCounsellingRequestsSection({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={loading}
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-semibold text-zinc-200 hover:bg-white/[0.12] cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCsvModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 hover:bg-emerald-500/25 text-xs font-bold text-emerald-200 cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void loadData()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-semibold text-zinc-200 hover:bg-white/[0.12] cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </div>
 
       {/* Status Tabs & Search */}
@@ -930,14 +1045,19 @@ export function AdminCounsellingRequestsSection({
                 { id: 'pending', label: `Pending (${counts.pending})` },
                 { id: 'in_review', label: `In Review (${counts.in_review})` },
                 { id: 'sent', label: `Sent (${counts.sent})` },
-              ] as { id: CounsellingRequestStatus; label: string }[]
+                { id: 'resubmit_requested', label: `Resubmit Req. (${counts.resubmit_requested})` },
+              ] as { id: QueueTab; label: string }[]
             ).map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setStatusTab(t.id)}
                 className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  statusTab === t.id ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
+                  statusTab === t.id
+                    ? t.id === 'resubmit_requested'
+                      ? 'bg-amber-400 text-zinc-950'
+                      : 'bg-white text-zinc-950'
+                    : 'text-zinc-400 hover:text-white'
                 }`}
               >
                 {t.label}
@@ -992,12 +1112,16 @@ export function AdminCounsellingRequestsSection({
           <div className="rounded-xl bg-white/[0.02] border border-white/[0.08] py-10 px-4 text-center space-y-1.5">
             <Clock className="w-5 h-5 text-zinc-500 mx-auto" />
             <p className="text-sm font-semibold text-zinc-300">
-              No {statusPillMeta(statusTab).label.toLowerCase()} requests
+              {statusTab === 'resubmit_requested'
+                ? 'No resubmit requests right now'
+                : `No ${statusPillMeta(statusTab).label.toLowerCase()} requests`}
             </p>
             <p className="text-xs text-zinc-500">
               {statusTab === 'pending'
                 ? 'When System 2 is active and a student clicks Submit Counselling Guide Request, it appears here.'
-                : 'No matching records in this tab right now.'}
+                : statusTab === 'resubmit_requested'
+                  ? 'When a student clicks Request a Resubmit, it appears here for your approval.'
+                  : 'No matching records in this tab right now.'}
             </p>
           </div>
         ) : (
@@ -1027,6 +1151,16 @@ export function AdminCounsellingRequestsSection({
                       <span className="font-mono text-[11px] font-semibold text-emerald-300">
                         {req.counsellingCode || 'NO_CODE'}
                       </span>
+                      {req.resubmitState === 'requested' && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">
+                          Resubmit Requested
+                        </span>
+                      )}
+                      {req.resubmitState === 'allowed' && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
+                          Resubmit Allowed
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
@@ -1055,10 +1189,45 @@ export function AdminCounsellingRequestsSection({
                     <p className="text-[11px] text-zinc-500">
                       Submitted: {formatDateTime(req.submittedAt)} · Updated: {formatDateTime(req.updatedAt)}
                       {req.sentAt ? ` · Sent: ${formatDateTime(req.sentAt)}` : ''}
+                      {req.resubmitRequestedAt
+                        ? ` · Resubmit Req.: ${formatDateTime(req.resubmitRequestedAt)}`
+                        : ''}
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {req.resubmitState !== 'allowed' ? (
+                      <button
+                        type="button"
+                        disabled={resubmitUpdatingId === req.requestId}
+                        onClick={() => void handleSetResubmitState(req, 'allowed')}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>
+                          {resubmitUpdatingId === req.requestId ? 'Updating...' : 'Allow Resubmit'}
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={resubmitUpdatingId === req.requestId}
+                        onClick={() => void handleSetResubmitState(req, 'none')}
+                        className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
+                      >
+                        Lock Resubmit
+                      </button>
+                    )}
+                    {req.resubmitState === 'requested' && (
+                      <button
+                        type="button"
+                        disabled={resubmitUpdatingId === req.requestId}
+                        onClick={() => void handleSetResubmitState(req, 'none')}
+                        className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer disabled:opacity-45"
+                      >
+                        Decline
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleOpenGenerator(req)}
@@ -1238,6 +1407,13 @@ export function AdminCounsellingRequestsSection({
           </div>
         </div>
       )}
+      {/* Export CSV Large Modal */}
+      <AdminRequestsCsvModal
+        open={csvModalOpen}
+        onClose={() => setCsvModalOpen(false)}
+        reviewWindowText={reviewWindowText}
+        onNotify={onNotify}
+      />
     </div>
   );
 }

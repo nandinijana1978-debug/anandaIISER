@@ -90,7 +90,29 @@ import {
 } from '../services/heroButtonsTheme';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
-import { adminListCounsellingRequests } from '../features/collegeDecider/workflowService';
+import { RedCountBadge } from './RedCountBadge';
+import {
+  adminLoadArchiveFailures,
+  type ArchiveFailureRecord,
+} from '../features/collegeDecider/archiveService';
+import { adminLoadDeciderUsage } from '../features/collegeDecider/storage';
+import type { DeciderUsageRecord } from '../features/collegeDecider/types';
+import {
+  adminListCounsellingRequests,
+  type CounsellingRequestRecord,
+} from '../features/collegeDecider/workflowService';
+import {
+  buildAdminArchiveFailureEvents,
+  buildAdminClaimEvents,
+  buildAdminCounsellingRequestEvents,
+  buildAdminDeciderUsageEvents,
+  buildAdminInboxEvents,
+  buildAdminUserSignupEvents,
+  ensureChannelBaseline,
+  getUnreadEvents,
+  markChannelEventsSeen,
+  NOTIFICATIONS_UPDATED_EVENT,
+} from '../services/localNotifications';
 
 const AdminCollegeDeciderSection = lazyWithRetry(() =>
   import('../features/collegeDecider/AdminCollegeDeciderSection').then((m) => ({
@@ -161,6 +183,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [counsellingRequests, setCounsellingRequests] = useState<CounsellingRequestRecord[]>([]);
+  const [archiveFailures, setArchiveFailures] = useState<ArchiveFailureRecord[]>([]);
+  const [deciderUsage, setDeciderUsage] = useState<DeciderUsageRecord[]>([]);
+  const [notifTick, setNotifTick] = useState(0);
 
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
@@ -282,7 +308,17 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     if (!user) return;
     setLoading(true);
     try {
-      const [data, internshipRows, orgLogoRows, adConfig, cardThemeConfig, heroThemeConfig, reqRows] = await Promise.all([
+      const [
+        data,
+        internshipRows,
+        orgLogoRows,
+        adConfig,
+        cardThemeConfig,
+        heroThemeConfig,
+        reqRows,
+        failureRows,
+        usageRows,
+      ] = await Promise.all([
         loadAdminOverviewData(),
         loadAdminInternships(),
         loadAllOrganizationLogos(),
@@ -290,6 +326,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
         adminListCounsellingRequests(300).catch(() => []),
+        adminLoadArchiveFailures().catch(() => []),
+        adminLoadDeciderUsage().catch(() => []),
       ]);
       setUsers(data.users);
       setClaims(data.claims);
@@ -305,7 +343,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setPopupAdConfig(adConfig);
       setSnapshotThemeConfig(cardThemeConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
+      setCounsellingRequests(reqRows);
+      setArchiveFailures(failureRows);
+      setDeciderUsage(usageRows);
       setPendingRequestsCount(reqRows.filter((r) => r.status === 'pending').length);
+      // First-run baseline suppresses old historical noise while catching every future event.
+      ensureChannelBaseline(user.uid, 'admin_users', buildAdminUserSignupEvents(data.users));
+      ensureChannelBaseline(user.uid, 'admin_inbox', buildAdminInboxEvents(data.enquiries, data.feedback));
+      ensureChannelBaseline(user.uid, 'admin_decider_usage', buildAdminDeciderUsageEvents(usageRows));
+      setNotifTick((t) => t + 1);
       const nextDrafts: Record<string, { subscribed: boolean; expiryDate: string }> = {};
       for (const u of data.users) {
         const sub = data.subscriptions.find(
@@ -335,6 +381,115 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     setAccessState('checking');
     void loadAll();
   }, [authReady, user, loadAll]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !user) return;
+    const onNotif = () => setNotifTick((t) => t + 1);
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotif);
+    return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotif);
+  }, [user]);
+
+  const adminUnreadEvents = useMemo(() => {
+    if (!user) {
+      return {
+        requests: [],
+        claims: [],
+        inbox: [],
+        users: [],
+        archiveFailures: [],
+        deciderUsage: [],
+      };
+    }
+    void notifTick;
+    return {
+      requests: getUnreadEvents(
+        user.uid,
+        'admin_requests',
+        buildAdminCounsellingRequestEvents(counsellingRequests),
+        false
+      ),
+      claims: getUnreadEvents(
+        user.uid,
+        'admin_claims',
+        buildAdminClaimEvents(claims),
+        false
+      ),
+      inbox: getUnreadEvents(
+        user.uid,
+        'admin_inbox',
+        buildAdminInboxEvents(enquiries, feedback),
+        true
+      ),
+      users: getUnreadEvents(
+        user.uid,
+        'admin_users',
+        buildAdminUserSignupEvents(users),
+        true
+      ),
+      archiveFailures: getUnreadEvents(
+        user.uid,
+        'admin_archive_failures',
+        buildAdminArchiveFailureEvents(archiveFailures),
+        true
+      ),
+      deciderUsage: getUnreadEvents(
+        user.uid,
+        'admin_decider_usage',
+        buildAdminDeciderUsageEvents(deciderUsage),
+        true
+      ),
+    };
+  }, [user, notifTick, counsellingRequests, claims, enquiries, feedback, users, archiveFailures, deciderUsage]);
+
+  const unreadByTab: Partial<Record<AdminTab, number>> = {
+    'counselling-requests': adminUnreadEvents.requests.length,
+    claims: adminUnreadEvents.claims.length,
+    inbox: adminUnreadEvents.inbox.length,
+    users: adminUnreadEvents.users.length,
+    'counselling-archive': adminUnreadEvents.archiveFailures.length,
+    'college-decider': adminUnreadEvents.deciderUsage.length,
+  };
+
+  const handleSelectTab = useCallback(
+    (nextTab: AdminTab) => {
+      setTab(nextTab);
+      if (!user) return;
+      if (nextTab === 'counselling-requests') {
+        markChannelEventsSeen(
+          user.uid,
+          'admin_requests',
+          buildAdminCounsellingRequestEvents(counsellingRequests),
+          false
+        );
+      } else if (nextTab === 'claims') {
+        markChannelEventsSeen(user.uid, 'admin_claims', buildAdminClaimEvents(claims), false);
+      } else if (nextTab === 'inbox') {
+        markChannelEventsSeen(
+          user.uid,
+          'admin_inbox',
+          buildAdminInboxEvents(enquiries, feedback),
+          true
+        );
+      } else if (nextTab === 'users') {
+        markChannelEventsSeen(user.uid, 'admin_users', buildAdminUserSignupEvents(users), true);
+      } else if (nextTab === 'counselling-archive') {
+        markChannelEventsSeen(
+          user.uid,
+          'admin_archive_failures',
+          buildAdminArchiveFailureEvents(archiveFailures),
+          true
+        );
+      } else if (nextTab === 'college-decider') {
+        markChannelEventsSeen(
+          user.uid,
+          'admin_decider_usage',
+          buildAdminDeciderUsageEvents(deciderUsage),
+          true
+        );
+      }
+    },
+    [user, counsellingRequests, claims, enquiries, feedback, users, archiveFailures, deciderUsage]
+  );
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
@@ -616,9 +771,9 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         {/* Dedicated Mobile Sub-Navigation Bar (sticky horizontal pills, mobile-only) */}
         <nav
           aria-label="Admin sections mobile navigation"
-          className="md:hidden sticky top-0 z-30 -mx-5 px-5 py-2.5 bg-[#09090B]/95 backdrop-blur-xl border-y border-white/[0.09]"
+          className="md:hidden sticky top-0 z-30 -mx-5 px-5 py-3 bg-[#09090B]/95 backdrop-blur-xl border-y border-white/[0.09]"
         >
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar snap-x py-1 pr-2">
             {(
               [
                 { id: 'overview', label: 'Overview', icon: LayoutGrid },
@@ -642,12 +797,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             ).map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
+              const unread = unreadByTab[item.id] ?? 0;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`snap-start inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11.5px] font-semibold whitespace-nowrap shrink-0 min-h-[38px] border transition-colors cursor-pointer ${
+                  onClick={() => handleSelectTab(item.id)}
+                  className={`relative snap-start inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-[11.5px] font-semibold whitespace-nowrap shrink-0 min-h-[38px] border transition-colors cursor-pointer ${
                     active
                       ? 'bg-white text-zinc-950 border-white'
                       : 'bg-white/[0.05] text-zinc-300 border-white/[0.1] active:bg-white/[0.12]'
@@ -664,14 +820,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       {item.count}
                     </span>
                   )}
+                  <RedCountBadge count={unread} ring="dark" />
                 </button>
               );
             })}
           </div>
         </nav>
 
-        {/* Desktop Tab Bar (unchanged) */}
-        <div className="hidden md:flex flex-wrap gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+        {/* Desktop Tab Bar */}
+        <div className="hidden md:flex flex-wrap gap-2 p-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
           {(
             [
               { id: 'overview', label: 'Overview' },
@@ -708,12 +865,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              onClick={() => handleSelectTab(item.id)}
+              className={`relative px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                 tab === item.id ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
               }`}
             >
               {item.label}
+              <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" />
             </button>
           ))}
         </div>
@@ -1788,7 +1946,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 users={users}
                 onNotify={notify}
                 pendingRequestsCount={pendingRequestsCount}
-                onOpenRequests={() => setTab('counselling-requests')}
+                onOpenRequests={() => handleSelectTab('counselling-requests')}
               />
             </Suspense>
           </SectionErrorBoundary>

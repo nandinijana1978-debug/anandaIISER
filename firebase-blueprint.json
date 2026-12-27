@@ -514,6 +514,10 @@
         "modeB": { "type": "object" },
         "customOrderIds": { "type": ["array", "null"] },
         "adminCustomOrderIds": { "type": ["array", "null"] },
+        "resubmitState": { "type": "string", "enum": ["none", "requested", "allowed"] },
+        "resubmitRequestedAt": { "type": ["string", "null"], "format": "date-time" },
+        "resubmitAllowedAt": { "type": ["string", "null"], "format": "date-time" },
+        "schemaVersion": { "type": "integer", "minimum": 1, "maximum": 100 },
         "submittedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "sentAt": { "type": ["string", "null"], "format": "date-time" }

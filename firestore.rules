@@ -124,30 +124,41 @@ service cloud.firestore {
         );
     }
 
+    function isMatchingAuthEmail(email) {
+      return isValidEmail(email)
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && email.lower() == request.auth.token.email.lower();
+    }
+
+    function hasActiveNsicgpSubscriptionCore() {
+      return exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2'))
+        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active'
+        && isSubUnexpired(get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data);
+    }
+
     function hasActiveNsicgpSubscription() {
       return isVerifiedUser()
         && isNotSuspended()
-        && exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2'))
-        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active'
-        && isSubUnexpired(get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data);
+        && hasActiveNsicgpSubscriptionCore();
     }
 
     function hasCollegeDeciderAccess() {
       return isVerifiedUser() && isNotSuspended() && (
         !exists(/databases/$(database)/documents/siteConfig/collegeDeciderAccess)
-          ? hasActiveNsicgpSubscription()
+          ? hasActiveNsicgpSubscriptionCore()
           : (
             get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'all_verified'
             || (
               get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_and_selected'
               && (
-                hasActiveNsicgpSubscription()
-                || request.auth.uid in get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.allowedUserIds
+                hasActiveNsicgpSubscriptionCore()
+                || request.auth.uid in get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.get('allowedUserIds', [])
               )
             )
             || (
               get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_only'
-              && hasActiveNsicgpSubscription()
+              && hasActiveNsicgpSubscriptionCore()
             )
           )
       );
@@ -625,6 +636,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
           'status', 'revisionNumber', 'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
+          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt', 'schemaVersion',
           'submittedAt', 'updatedAt', 'sentAt'
         ])
         && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
@@ -641,6 +653,10 @@ service cloud.firestore {
         && data.modeB is map
         && (!('customOrderIds' in data) || isValidOptionalOrderList(data.customOrderIds))
         && (!('adminCustomOrderIds' in data) || isValidOptionalOrderList(data.adminCustomOrderIds))
+        && (!('resubmitState' in data) || (data.resubmitState is string && data.resubmitState in ['none', 'requested', 'allowed']))
+        && (!('resubmitRequestedAt' in data) || data.resubmitRequestedAt == null || data.resubmitRequestedAt is timestamp)
+        && (!('resubmitAllowedAt' in data) || data.resubmitAllowedAt == null || data.resubmitAllowedAt is timestamp)
+        && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100))
         && data.submittedAt is timestamp
         && data.updatedAt is timestamp
         && (data.sentAt == null || data.sentAt is timestamp);
@@ -1249,10 +1265,14 @@ service cloud.firestore {
         && hasValidDeciderConsent()
         && isValidCounsellingRequest(incoming(), requestId)
         && incoming().userId == request.auth.uid
-        && incoming().studentEmail == request.auth.token.email
+        && isMatchingAuthEmail(incoming().studentEmail)
         && incoming().status == 'pending'
         && incoming().revisionNumber == 1
         && incoming().sentAt == null
+        && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
+        && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
+        && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
+        && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
         && isValidTimestamp(incoming().submittedAt)
         && isValidTimestamp(incoming().updatedAt);
       allow update: if isValidId(requestId)
@@ -1268,14 +1288,34 @@ service cloud.firestore {
             && isOwner(existing().userId)
             && (isAdmin() || hasCollegeDeciderAccess())
             && hasValidDeciderConsent()
-            && incoming().studentEmail == request.auth.token.email
+            && existing().get('resubmitState', 'none') == 'none'
+            && incoming().resubmitState == 'requested'
+            && isValidTimestamp(incoming().resubmitRequestedAt)
+            && incoming().revisionNumber == existing().revisionNumber
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'resubmitState', 'resubmitRequestedAt', 'updatedAt'
+            ])
+          )
+          || (
+            isVerifiedUser()
+            && isOwner(existing().userId)
+            && (isAdmin() || hasCollegeDeciderAccess())
+            && hasValidDeciderConsent()
+            && existing().get('resubmitState', 'none') == 'allowed'
+            && isMatchingAuthEmail(incoming().studentEmail)
             && incoming().status == 'pending'
             && incoming().revisionNumber == existing().revisionNumber + 1
             && incoming().sentAt == null
+            && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
+            && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
+            && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
+            && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'studentName', 'studentEmail', 'counsellingCode', 'status',
               'revisionNumber', 'modeA', 'modeB', 'customOrderIds',
-              'adminCustomOrderIds', 'updatedAt', 'sentAt'
+              'adminCustomOrderIds', 'resubmitState', 'resubmitRequestedAt',
+              'resubmitAllowedAt', 'schemaVersion', 'updatedAt', 'sentAt'
             ])
           )
           || (
@@ -1283,10 +1323,22 @@ service cloud.firestore {
             && incoming().revisionNumber == existing().revisionNumber
             && incoming().studentEmail == existing().studentEmail
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'adminCustomOrderIds', 'updatedAt', 'sentAt'
+              'status', 'adminCustomOrderIds', 'resubmitState',
+              'resubmitRequestedAt', 'resubmitAllowedAt', 'updatedAt', 'sentAt'
             ])
             && (incoming().status != 'sent' || incoming().sentAt is timestamp)
             && (incoming().status == 'sent' || incoming().sentAt == null)
+            && (
+              !('resubmitState' in incoming().diff(existing()).affectedKeys())
+              || (
+                (incoming().resubmitState == 'allowed' && isValidTimestamp(incoming().resubmitAllowedAt))
+                || (
+                  incoming().resubmitState == 'none'
+                  && incoming().resubmitRequestedAt == null
+                  && incoming().resubmitAllowedAt == null
+                )
+              )
+            )
           )
         );
       allow delete: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
