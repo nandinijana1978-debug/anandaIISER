@@ -42,6 +42,11 @@ import {
   type SnapshotThemeConfig,
 } from './services/snapshotTheme';
 import {
+  DEFAULT_SNAPSHOT_QUICK_ACCESS,
+  loadSnapshotQuickAccessConfig,
+  type SnapshotQuickAccessConfig,
+} from './services/snapshotQuickAccess';
+import {
   DEFAULT_HERO_BUTTONS_THEME,
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
@@ -150,6 +155,8 @@ export default function App() {
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotTheme, setSnapshotTheme] =
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
+  const [snapshotQuickAccess, setSnapshotQuickAccess] =
+    useState<SnapshotQuickAccessConfig>(DEFAULT_SNAPSHOT_QUICK_ACCESS);
   const [heroButtonsTheme, setHeroButtonsTheme] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
@@ -199,6 +206,14 @@ export default function App() {
         // Keep default snapshot card design silently if unavailable
       });
 
+    void loadSnapshotQuickAccessConfig()
+      .then((cfg) => {
+        if (!cancelled) setSnapshotQuickAccess(cfg);
+      })
+      .catch(() => {
+        // Keep default snapshot quick access config silently if unavailable
+      });
+
     void loadHeroButtonsThemeConfig()
       .then((cfg) => {
         if (!cancelled) setHeroButtonsTheme(cfg);
@@ -240,6 +255,12 @@ export default function App() {
     void loadSnapshotThemeConfig()
       .then((cfg) => {
         if (!cancelled) setSnapshotTheme(cfg);
+      })
+      .catch(() => {});
+
+    void loadSnapshotQuickAccessConfig()
+      .then((cfg) => {
+        if (!cancelled) setSnapshotQuickAccess(cfg);
       })
       .catch(() => {});
 
@@ -541,7 +562,9 @@ export default function App() {
               noticeCount={noticeCount}
               internshipCount={internshipCount}
               snapshotTheme={snapshotTheme}
+              quickAccessConfig={snapshotQuickAccess}
               heroButtonsTheme={heroButtonsTheme.themeId}
+              heroButtonCustomThemes={heroButtonsTheme.buttonCustomThemes}
               heroInstitutePng={heroButtonsTheme.institutePng}
               heroHeadlineMode={heroButtonsTheme.headlineMode}
               showHeroIiserLogos={heroButtonsTheme.showHeadlineIiserLogos}
@@ -553,6 +576,7 @@ export default function App() {
               onOpenOtherVideos={() => setArchiveOpen(true)}
               onOpenRankPredictor={() => handleNavigatePage('rank-predictor')}
               onOpenSubscription={() => handleNavigatePage('subscription')}
+              onNavigatePage={handleNavigatePage}
             />
             <ProductsSection onNavigatePage={handleNavigatePage} />
             <PlatformTracksSection onNavigatePage={handleNavigatePage} />

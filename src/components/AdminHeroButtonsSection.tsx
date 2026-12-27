@@ -20,14 +20,24 @@ import {
 } from 'lucide-react';
 import {
   adminSaveHeroButtonsThemeConfig,
+  DEFAULT_HERO_BUTTON_CUSTOM_THEMES,
   getHeroInstitutePngOption,
+  HERO_BUTTON_SLOT_META,
   HERO_INSTITUTE_PNG_OPTIONS,
+  resolveHeroButtonCustomThemeMeta,
   resolveHeroInstitutePngUrl,
+  sanitizeHeroButtonCustomThemes,
+  type HeroButtonCustomThemesMap,
+  type HeroButtonSlotKey,
   type HeroButtonsThemeConfig,
   type HeroButtonsThemeId,
   type HeroHeadlineMode,
   type HeroInstitutePngId,
 } from '../services/heroButtonsTheme';
+import {
+  SNAPSHOT_AUTO_GRADIENT_THEMES,
+  type SnapshotAutoGradientThemeId,
+} from '../services/snapshotQuickAccess';
 import { INSTITUTES } from '../data/iatxPortalData';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { THEME_CLASSES } from '../theme/cardTheme';
@@ -95,31 +105,49 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'glow-pills',
     name: 'Glow Pills (Attached Image Theme)',
-    badge: 'New Theme 3',
+    badge: 'Theme 3',
     tagline: 'Rounded dark pills with vivid right-lit neon edge glow',
     description:
       'Pitch-dark capsule pills with crisp solid pastel icon circles and luminous emerald, cyan, violet, rose, and blue right-edge glows inspired by your attached image.',
     accentColor: 'cyan',
+  },
+  {
+    id: 'custom-5-themes',
+    name: '5 Gradient Capsule Themes (Per-Button)',
+    badge: 'New Theme 4',
+    tagline: 'Select a separate gradient theme for each of the 5 buttons',
+    description:
+      'Borrows the 5 gradient themes (Frost Sky Aura, Neon Spectrum Rim, Pastel Mint Orchid, Cosmic Nebula Glass, Smoked Dusk Mist) to style each hero button independently.',
+    accentColor: 'violet',
   },
 ];
 
 function getThemeLabel(id: HeroButtonsThemeId): string {
   if (id === 'status-badges') return 'Status Badges';
   if (id === 'glow-pills') return 'Glow Pills';
+  if (id === 'custom-5-themes') return '5 Gradient Capsule Themes';
   return 'Halftone Silver';
 }
 
 function HeroButtonsDockPreview({
   themeId,
   institutePng,
+  customThemes,
   mobileMode = false,
 }: {
   themeId: HeroButtonsThemeId;
   institutePng: HeroInstitutePngId;
+  customThemes?: HeroButtonCustomThemesMap;
   mobileMode?: boolean;
 }) {
   const opt = getHeroInstitutePngOption(institutePng);
   const url = resolveHeroInstitutePngUrl(institutePng);
+  const isCustom5 = themeId === 'custom-5-themes';
+  const meta1 = resolveHeroButtonCustomThemeMeta('counselling', customThemes);
+  const meta2 = resolveHeroButtonCustomThemeMeta('rankPredictor', customThemes);
+  const meta3 = resolveHeroButtonCustomThemeMeta('collegeSpace', customThemes);
+  const meta4 = resolveHeroButtonCustomThemeMeta('videoGuides', customThemes);
+  const meta5 = resolveHeroButtonCustomThemeMeta('noticeBoard', customThemes);
 
   return (
     <div
@@ -157,19 +185,30 @@ function HeroButtonsDockPreview({
         >
           <button
             type="button"
+            style={isCustom5 ? meta1.style : undefined}
             className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
                 : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'glow-pills'
-                ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
-                : themeId === 'status-badges'
-                  ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)]'
-                  : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
+              isCustom5
+                ? 'rounded-full'
+                : themeId === 'glow-pills'
+                  ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
+                  : themeId === 'status-badges'
+                    ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)]'
+                    : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
             }`}
           >
-            {themeId === 'glow-pills' ? (
+            {isCustom5 ? (
+              <span
+                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                  meta1.isLightSurface ? 'bg-zinc-950 text-white' : 'bg-white/15 text-white'
+                }`}
+              >
+                <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
+              </span>
+            ) : themeId === 'glow-pills' ? (
               <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
                 <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
               </span>
@@ -182,9 +221,11 @@ function HeroButtonsDockPreview({
             )}
             <span
               className={`font-display tracking-tight ${
-                themeId === 'glow-pills'
-                  ? 'font-semibold text-[#f4f4f5]'
-                  : 'font-bold text-[#09090B]'
+                isCustom5
+                  ? `font-semibold ${meta1.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                  : themeId === 'glow-pills'
+                    ? 'font-semibold text-[#f4f4f5]'
+                    : 'font-bold text-[#09090B]'
               } ${mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'}`}
             >
               Counselling Help
@@ -193,19 +234,30 @@ function HeroButtonsDockPreview({
 
           <button
             type="button"
+            style={isCustom5 ? meta2.style : undefined}
             className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
                 : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'glow-pills'
-                ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
-                : themeId === 'status-badges'
-                  ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+              isCustom5
+                ? 'rounded-full'
+                : themeId === 'glow-pills'
+                  ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
+                  : themeId === 'status-badges'
+                    ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
             }`}
           >
-            {themeId === 'glow-pills' ? (
+            {isCustom5 ? (
+              <span
+                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                  meta2.isLightSurface ? 'bg-zinc-950 text-white' : 'bg-white/15 text-white'
+                }`}
+              >
+                <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+              </span>
+            ) : themeId === 'glow-pills' ? (
               <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
                 <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
               </span>
@@ -221,11 +273,13 @@ function HeroButtonsDockPreview({
               className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'glow-pills'
-                  ? 'font-semibold text-[#f4f4f5]'
-                  : themeId === 'status-badges'
-                    ? 'font-bold text-[#34d399]'
-                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                isCustom5
+                  ? `font-semibold ${meta2.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                  : themeId === 'glow-pills'
+                    ? 'font-semibold text-[#f4f4f5]'
+                    : themeId === 'status-badges'
+                      ? 'font-bold text-[#34d399]'
+                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               Rank Predictor
@@ -243,19 +297,30 @@ function HeroButtonsDockPreview({
         >
           <button
             type="button"
+            style={isCustom5 ? meta3.style : undefined}
             className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
                 : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'glow-pills'
-                ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
-                : themeId === 'status-badges'
-                  ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                  : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
+              isCustom5
+                ? 'rounded-full'
+                : themeId === 'glow-pills'
+                  ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
+                  : themeId === 'status-badges'
+                    ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                    : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
             }`}
           >
-            {themeId === 'glow-pills' ? (
+            {isCustom5 ? (
+              <span
+                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                  meta3.isLightSurface ? 'bg-zinc-950 text-white' : 'bg-white/15 text-white'
+                }`}
+              >
+                <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+              </span>
+            ) : themeId === 'glow-pills' ? (
               <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
                 <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
               </span>
@@ -271,22 +336,28 @@ function HeroButtonsDockPreview({
               className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'glow-pills'
-                  ? 'font-semibold text-[#f4f4f5]'
-                  : themeId === 'status-badges'
-                    ? 'font-bold text-[#c084fc]'
-                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                isCustom5
+                  ? `font-semibold ${meta3.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                  : themeId === 'glow-pills'
+                    ? 'font-semibold text-[#f4f4f5]'
+                    : themeId === 'status-badges'
+                      ? 'font-bold text-[#c084fc]'
+                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               College Space
             </span>
             <ArrowRight
               className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                themeId === 'glow-pills'
-                  ? 'text-[#ddd6fe]/80'
-                  : themeId === 'status-badges'
-                    ? 'text-[#c084fc]/70'
-                    : 'text-zinc-200'
+                isCustom5
+                  ? meta3.isLightSurface
+                    ? 'text-zinc-800'
+                    : 'text-white/80'
+                  : themeId === 'glow-pills'
+                    ? 'text-[#ddd6fe]/80'
+                    : themeId === 'status-badges'
+                      ? 'text-[#c084fc]/70'
+                      : 'text-zinc-200'
               }`}
               aria-hidden="true"
             />
@@ -294,19 +365,30 @@ function HeroButtonsDockPreview({
 
           <button
             type="button"
+            style={isCustom5 ? meta4.style : undefined}
             className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
               mobileMode
                 ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
                 : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
             } ${
-              themeId === 'glow-pills'
-                ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
-                : themeId === 'status-badges'
-                  ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+              isCustom5
+                ? 'rounded-full'
+                : themeId === 'glow-pills'
+                  ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
+                  : themeId === 'status-badges'
+                    ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
             }`}
           >
-            {themeId === 'glow-pills' ? (
+            {isCustom5 ? (
+              <span
+                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                  meta4.isLightSurface ? 'bg-zinc-950' : 'bg-white/90'
+                }`}
+              >
+                <YouTubeLogo className="w-3 h-2" />
+              </span>
+            ) : themeId === 'glow-pills' ? (
               <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
                 <YouTubeLogo className="w-3 h-2" />
               </span>
@@ -317,11 +399,13 @@ function HeroButtonsDockPreview({
               className={`font-display tracking-tight ${
                 mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
               } ${
-                themeId === 'glow-pills'
-                  ? 'font-semibold text-[#f4f4f5]'
-                  : themeId === 'status-badges'
-                    ? 'font-bold text-[#f87171]'
-                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                isCustom5
+                  ? `font-semibold ${meta4.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                  : themeId === 'glow-pills'
+                    ? 'font-semibold text-[#f4f4f5]'
+                    : themeId === 'status-badges'
+                      ? 'font-bold text-[#f87171]'
+                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
               }`}
             >
               Video Guides
@@ -331,19 +415,30 @@ function HeroButtonsDockPreview({
           <div className={mobileMode ? 'relative col-span-2 w-full' : 'relative'}>
             <button
               type="button"
+              style={isCustom5 ? meta5.style : undefined}
               className={`group inline-flex items-center justify-center cursor-default select-none whitespace-nowrap ${
                 mobileMode
                   ? 'w-full gap-1.5 px-3 py-2.5 min-h-[44px]'
                   : 'gap-2.5 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px]'
               } ${
-                themeId === 'glow-pills'
-                  ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
-                  : themeId === 'status-badges'
-                    ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                isCustom5
+                  ? 'rounded-full'
+                  : themeId === 'glow-pills'
+                    ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                    : themeId === 'status-badges'
+                      ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                      : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
               }`}
             >
-              {themeId === 'glow-pills' ? (
+              {isCustom5 ? (
+                <span
+                  className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                    meta5.isLightSurface ? 'bg-zinc-950 text-white' : 'bg-white/15 text-white'
+                  }`}
+                >
+                  <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                </span>
+              ) : themeId === 'glow-pills' ? (
                 <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
                   <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
                 </span>
@@ -359,22 +454,28 @@ function HeroButtonsDockPreview({
                 className={`font-display tracking-tight ${
                   mobileMode ? 'text-[12.5px]' : 'text-[13.5px] sm:text-[14.5px]'
                 } ${
-                  themeId === 'glow-pills'
-                    ? 'font-semibold text-[#f4f4f5]'
-                    : themeId === 'status-badges'
-                      ? 'font-bold text-[#60a5fa]'
-                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                  isCustom5
+                    ? `font-semibold ${meta5.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                    : themeId === 'glow-pills'
+                      ? 'font-semibold text-[#f4f4f5]'
+                      : themeId === 'status-badges'
+                        ? 'font-bold text-[#60a5fa]'
+                        : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                 }`}
               >
                 Notice Board
               </span>
               <ArrowUpRight
                 className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${
-                  themeId === 'glow-pills'
-                    ? 'text-[#bfdbfe]/80'
-                    : themeId === 'status-badges'
-                      ? 'text-[#60a5fa]/70'
-                      : 'text-zinc-200'
+                  isCustom5
+                    ? meta5.isLightSurface
+                      ? 'text-zinc-800'
+                      : 'text-white/80'
+                    : themeId === 'glow-pills'
+                      ? 'text-[#bfdbfe]/80'
+                      : themeId === 'status-badges'
+                        ? 'text-[#60a5fa]/70'
+                        : 'text-zinc-200'
                 }`}
                 aria-hidden="true"
               />
@@ -406,6 +507,7 @@ export function AdminHeroButtonsSection({
       : true;
   const { config: nsicgpConfig } = useNsicgpConfig();
 
+  const initialCustomThemes = sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes);
   const [selectedTheme, setSelectedTheme] = useState<HeroButtonsThemeId>(
     initialConfig.themeId || 'status-badges'
   );
@@ -414,6 +516,8 @@ export function AdminHeroButtonsSection({
   const [selectedHeadlineMode, setSelectedHeadlineMode] =
     useState<HeroHeadlineMode>(initialHeadline);
   const [selectedShowLogos, setSelectedShowLogos] = useState<boolean>(initialShowLogos);
+  const [selectedCustomThemes, setSelectedCustomThemes] =
+    useState<HeroButtonCustomThemesMap>(initialCustomThemes);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMobile, setPreviewMobile] = useState(false);
@@ -428,11 +532,13 @@ export function AdminHeroButtonsSection({
         ? initialConfig.showHeadlineIiserLogos
         : true
     );
+    setSelectedCustomThemes(sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes));
   }, [
     initialConfig.themeId,
     initialConfig.institutePng,
     initialConfig.headlineMode,
     initialConfig.showHeadlineIiserLogos,
+    initialConfig.buttonCustomThemes,
   ]);
 
   // Allow closing preview modal with Escape
@@ -445,6 +551,13 @@ export function AdminHeroButtonsSection({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [previewOpen]);
 
+  const handleSelectSlotTheme = (
+    slot: HeroButtonSlotKey,
+    themeId: SnapshotAutoGradientThemeId
+  ) => {
+    setSelectedCustomThemes((prev) => ({ ...prev, [slot]: themeId }));
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -453,7 +566,8 @@ export function AdminHeroButtonsSection({
         selectedTheme,
         selectedInstitutePng,
         selectedHeadlineMode,
-        selectedShowLogos
+        selectedShowLogos,
+        selectedCustomThemes
       );
       onConfigSaved(saved);
       onNotify(
@@ -475,13 +589,21 @@ export function AdminHeroButtonsSection({
     setSelectedInstitutePng(initialConfig.institutePng || 'iisc');
     setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
     setSelectedShowLogos(initialShowLogos);
+    setSelectedCustomThemes(initialCustomThemes);
   };
+
+  const customThemesDirty = HERO_BUTTON_SLOT_META.some(
+    (s) =>
+      selectedCustomThemes[s.key] !==
+      (initialCustomThemes[s.key] ?? DEFAULT_HERO_BUTTON_CUSTOM_THEMES[s.key])
+  );
 
   const isDirty =
     selectedTheme !== initialConfig.themeId ||
     selectedInstitutePng !== initialInstitute ||
     selectedHeadlineMode !== initialHeadline ||
-    selectedShowLogos !== initialShowLogos;
+    selectedShowLogos !== initialShowLogos ||
+    customThemesDirty;
 
   const selectedPngOpt = getHeroInstitutePngOption(selectedInstitutePng);
   const priceDropPreview =
@@ -801,7 +923,7 @@ export function AdminHeroButtonsSection({
           Button Color Theme
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
           {THEME_OPTIONS.map((opt) => {
             const isSelected = selectedTheme === opt.id;
             const isLive = initialConfig.themeId === opt.id;
@@ -810,7 +932,7 @@ export function AdminHeroButtonsSection({
               <div
                 key={opt.id}
                 onClick={() => setSelectedTheme(opt.id)}
-                className={`relative rounded-2xl p-5 sm:p-6 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
+                className={`relative rounded-2xl p-5 border transition-all cursor-pointer flex flex-col justify-between gap-4 ${
                   isSelected
                     ? 'bg-gradient-to-br from-emerald-950/30 via-zinc-900/80 to-zinc-950 border-emerald-400/50 shadow-[0_12px_32px_-12px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.12)]'
                     : 'bg-zinc-900/60 hover:bg-zinc-900/90 border-white/[0.1] hover:border-white/[0.2]'
@@ -847,7 +969,7 @@ export function AdminHeroButtonsSection({
                   </div>
 
                   <div className="space-y-1">
-                    <h4 className="font-display text-base sm:text-lg font-bold text-white tracking-tight">
+                    <h4 className="font-display text-base font-bold text-white tracking-tight">
                       {opt.name}
                     </h4>
                     <p className="text-xs text-zinc-300 font-medium">{opt.tagline}</p>
@@ -895,6 +1017,20 @@ export function AdminHeroButtonsSection({
                         Blue
                       </span>
                     </>
+                  ) : opt.id === 'custom-5-themes' ? (
+                    <>
+                      {SNAPSHOT_AUTO_GRADIENT_THEMES.map((t) => (
+                        <span
+                          key={t.id}
+                          style={t.style}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            t.isLightSurface ? 'text-zinc-950' : 'text-white'
+                          }`}
+                        >
+                          {t.label.split(' ')[0]}
+                        </span>
+                      ))}
+                    </>
                   ) : (
                     <>
                       <span className="px-2 py-1 rounded-[5px] bg-white text-zinc-950 text-[10.5px] font-bold">
@@ -916,6 +1052,61 @@ export function AdminHeroButtonsSection({
             );
           })}
         </div>
+
+        {/* Per-Button Theme Assignment Panel (shown when 4th theme is active) */}
+        {selectedTheme === 'custom-5-themes' && (
+          <div className="rounded-2xl bg-[#0e0f13] border border-violet-400/35 p-4 sm:p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div>
+                <h4 className="font-display text-sm sm:text-base font-bold text-white">
+                  Choose a Theme for Each Hero Button Separately
+                </h4>
+                <p className="text-xs text-zinc-400">
+                  Pick any of the 5 gradient capsule themes independently for each of the 5 buttons below.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {HERO_BUTTON_SLOT_META.map((slot) => {
+                const picked = selectedCustomThemes[slot.key];
+                return (
+                  <div
+                    key={slot.key}
+                    className="rounded-xl bg-[#09090d] border border-white/[0.08] p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5"
+                  >
+                    <span className="font-display text-xs sm:text-sm font-bold text-zinc-100 shrink-0 min-w-[165px]">
+                      {slot.label}
+                    </span>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-1">
+                      {SNAPSHOT_AUTO_GRADIENT_THEMES.map((theme) => {
+                        const isPicked = picked === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            onClick={() => handleSelectSlotTheme(slot.key, theme.id)}
+                            title={theme.label}
+                            style={theme.style}
+                            className={`rounded-full px-2.5 py-1.5 text-[11px] font-bold flex items-center justify-between gap-1 cursor-pointer transition-all ${
+                              isPicked
+                                ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#09090d] scale-[1.02]'
+                                : 'opacity-80 hover:opacity-100'
+                            } ${theme.isLightSurface ? 'text-zinc-950' : 'text-white'}`}
+                          >
+                            <span className="truncate">{theme.label.split(' ')[0]}</span>
+                            {isPicked && <Check className="w-3 h-3 shrink-0 stroke-[3]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Inline Live Preview Box */}
@@ -948,6 +1139,7 @@ export function AdminHeroButtonsSection({
           <HeroButtonsDockPreview
             themeId={selectedTheme}
             institutePng={selectedInstitutePng}
+            customThemes={selectedCustomThemes}
           />
         </div>
 
@@ -1047,6 +1239,7 @@ export function AdminHeroButtonsSection({
               <HeroButtonsDockPreview
                 themeId={selectedTheme}
                 institutePng={selectedInstitutePng}
+                customThemes={selectedCustomThemes}
                 mobileMode={previewMobile}
               />
             </div>

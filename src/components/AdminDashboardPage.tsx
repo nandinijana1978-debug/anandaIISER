@@ -76,6 +76,11 @@ import {
   loadSnapshotThemeConfig,
   type SnapshotThemeConfig,
 } from '../services/snapshotTheme';
+import {
+  DEFAULT_SNAPSHOT_QUICK_ACCESS,
+  loadSnapshotQuickAccessConfig,
+  type SnapshotQuickAccessConfig,
+} from '../services/snapshotQuickAccess';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
@@ -83,6 +88,7 @@ import { AdminInternshipSection } from './AdminInternshipSection';
 import { AdminResourceCardsSection } from './AdminResourceCardsSection';
 import { AdminNavbarSection } from './AdminNavbarSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
+import { AdminSnapshotQuickAccessSection } from './AdminSnapshotQuickAccessSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
 import {
@@ -194,6 +200,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [popupAdConfig, setPopupAdConfig] = useState<PopupAdConfig>(DEFAULT_POPUP_AD_CONFIG);
   const [snapshotThemeConfig, setSnapshotThemeConfig] =
     useState<SnapshotThemeConfig>(DEFAULT_SNAPSHOT_THEME);
+  const [snapshotQuickAccessConfig, setSnapshotQuickAccessConfig] =
+    useState<SnapshotQuickAccessConfig>(DEFAULT_SNAPSHOT_QUICK_ACCESS);
   const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
@@ -328,6 +336,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         orgLogoRows,
         adConfig,
         cardThemeConfig,
+        quickAccessConfig,
         heroThemeConfig,
         reqRows,
         failureRows,
@@ -338,6 +347,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         loadAllOrganizationLogos(),
         loadPopupAdConfig().catch(() => DEFAULT_POPUP_AD_CONFIG),
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
+        loadSnapshotQuickAccessConfig().catch(() => DEFAULT_SNAPSHOT_QUICK_ACCESS),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
         adminListCounsellingRequests(300).catch(() => []),
         adminLoadArchiveFailures().catch(() => []),
@@ -356,6 +366,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setOrgLogos(orgLogoRows);
       setPopupAdConfig(adConfig);
       setSnapshotThemeConfig(cardThemeConfig);
+      setSnapshotQuickAccessConfig(quickAccessConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
       setCounsellingRequests(reqRows);
       setArchiveFailures(failureRows);
@@ -2181,14 +2192,22 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             onNavigatePage={onNavigatePage}
           />
         )}
-        {/* HOMEPAGE SNAPSHOT CARD FESTIVE DESIGN */}
+        {/* HOMEPAGE SNAPSHOT CARD FESTIVE DESIGN & QUICK ACCESS */}
         {tab === 'card-design' && (
-          <AdminSnapshotThemeSection
-            adminUid={user.uid}
-            initialConfig={snapshotThemeConfig}
-            onConfigSaved={(saved) => setSnapshotThemeConfig(saved)}
-            onNotify={notify}
-          />
+          <div className="space-y-6">
+            <AdminSnapshotThemeSection
+              adminUid={user.uid}
+              initialConfig={snapshotThemeConfig}
+              onConfigSaved={(saved) => setSnapshotThemeConfig(saved)}
+              onNotify={notify}
+            />
+            <AdminSnapshotQuickAccessSection
+              adminUid={user.uid}
+              initialConfig={snapshotQuickAccessConfig}
+              onConfigSaved={(saved) => setSnapshotQuickAccessConfig(saved)}
+              onNotify={notify}
+            />
+          </div>
         )}
         {/* HOMEPAGE HERO BUTTONS CUSTOMIZATION */}
         {tab === 'hero-buttons' && (

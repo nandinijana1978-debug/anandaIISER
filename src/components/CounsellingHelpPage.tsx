@@ -312,18 +312,30 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
     <div className="min-h-screen bg-[#09090B]">
       {/* Hero: Clean Editorial Product Pitch + Pure CSS/SVG ₹139 Price Artwork Card */}
       <section className="bg-obsidian-grid border-b border-white/[0.06]">
-        <div className={`${THEME_CLASSES.container} py-8 sm:py-16 lg:py-20`}>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 items-center">
+        <div className={`${THEME_CLASSES.container} pt-5 pb-8 sm:pt-8 sm:pb-12 lg:pt-[38px] lg:pb-14`}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 items-center lg:items-start">
             {/* Left: Clear Product Explanation & Action Buttons */}
-            <div className="lg:col-span-5 space-y-6">
-              <div className="space-y-4">
-                <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white leading-[1.06] [text-wrap:balance]">
-                  NSICGP Counselling Help Program
-                </h1>
-                <p className="text-[15.5px] sm:text-[17px] text-zinc-300 leading-relaxed max-w-[54ch]">
-                  Free IAT &amp; NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027.
-                </p>
+            <div className="lg:col-span-5">
+              {/* Mobile-only opening illustration above the main headline */}
+              <div className="flex lg:hidden w-full items-center justify-center mb-4">
+                <img
+                  src={publicAsset('assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png')}
+                  alt="Virtual classroom growth and mentoring"
+                  className="w-full max-w-[320px] sm:max-w-[400px] h-auto object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
+                  loading="eager"
+                  decoding="async"
+                />
               </div>
+
+              <div className="space-y-6">
+                <div className="space-y-4">
+                  <h1 className="font-display text-3xl sm:text-5xl font-bold tracking-[-0.03em] text-white leading-[1.06] [text-wrap:balance]">
+                    NSICGP Counselling Help Program
+                  </h1>
+                  <p className="text-[15.5px] sm:text-[17px] text-zinc-300 leading-relaxed max-w-[54ch]">
+                    Free IAT &amp; NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027.
+                  </p>
+                </div>
 
               <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2 text-sm text-zinc-400">
                 <span>
@@ -372,6 +384,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   <span>Free vs. Paid Guide</span>
                   <ArrowRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
                 </button>
+              </div>
               </div>
             </div>
 

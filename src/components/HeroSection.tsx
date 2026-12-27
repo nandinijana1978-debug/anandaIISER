@@ -6,12 +6,16 @@ import {
   Award,
   Bell,
   Briefcase,
+  Building2,
   Calculator,
   Check,
   Compass,
   Eye,
   GraduationCap,
+  Layers,
   ListVideo,
+  Send,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -20,15 +24,32 @@ import {
   HERO_HIGHLIGHTS,
   OTHER_VIDEOS,
 } from '../data/channelData';
-import { BRAND_INFO, INSTITUTES, type InstituteRecord } from '../data/iatxPortalData';
+import {
+  BRAND_INFO,
+  INSTITUTES,
+  type InstituteRecord,
+  type PageId,
+} from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import {
   getHeroInstitutePngOption,
+  resolveHeroButtonCustomThemeMeta,
   resolveHeroInstitutePngUrl,
+  type HeroButtonCustomThemesMap,
   type HeroButtonsThemeId,
   type HeroHeadlineMode,
   type HeroInstitutePngId,
 } from '../services/heroButtonsTheme';
+import {
+  DEFAULT_SNAPSHOT_QUICK_ACCESS,
+  getTileGridFrWeight,
+  normalizeTelegramUrl,
+  resolveBottomButtonAppearance,
+  resolveQuickTileAppearance,
+  type SnapshotQuickAccessConfig,
+  type SnapshotQuickAccessTargetPage,
+  type SnapshotQuickTileConfig,
+} from '../services/snapshotQuickAccess';
 import {
   isSnapshotThemeActive,
   resolveSnapshotBackgroundStyle,
@@ -46,7 +67,9 @@ interface HeroSectionProps {
   noticeCount: number;
   internshipCount: number;
   snapshotTheme?: SnapshotThemeConfig;
+  quickAccessConfig?: SnapshotQuickAccessConfig;
   heroButtonsTheme?: HeroButtonsThemeId;
+  heroButtonCustomThemes?: HeroButtonCustomThemesMap;
   heroInstitutePng?: HeroInstitutePngId;
   heroHeadlineMode?: HeroHeadlineMode;
   showHeroIiserLogos?: boolean;
@@ -58,6 +81,7 @@ interface HeroSectionProps {
   onOpenOtherVideos: () => void;
   onOpenRankPredictor?: () => void;
   onOpenSubscription?: () => void;
+  onNavigatePage?: (page: PageId) => void;
 }
 
 const HERO_IISER_INSTITUTES: InstituteRecord[] = INSTITUTES.filter(
@@ -260,11 +284,64 @@ function HighlightIcon({ id }: { id: string }) {
   }
 }
 
+function SnapshotTileIcon({
+  page,
+  className = 'w-3.5 h-3.5',
+  auroraAccent = false,
+  lightSurface = false,
+}: {
+  page: SnapshotQuickAccessTargetPage;
+  className?: string;
+  auroraAccent?: boolean;
+  lightSurface?: boolean;
+}) {
+  const neutralCls = lightSurface
+    ? `${className} text-zinc-900 shrink-0`
+    : `${className} text-zinc-200 shrink-0`;
+  switch (page) {
+    case 'internship-hunt':
+      return (
+        <Briefcase
+          className={`${className} ${lightSurface ? 'text-zinc-900' : 'text-zinc-300'} shrink-0`}
+          aria-hidden="true"
+        />
+      );
+    case 'college-decider':
+      return <Sparkles className={neutralCls} aria-hidden="true" />;
+    case 'institutes':
+      return <Building2 className={neutralCls} aria-hidden="true" />;
+    case 'counselling':
+      return <Check className={neutralCls} aria-hidden="true" />;
+    case 'rank-predictor':
+      return <Calculator className={neutralCls} aria-hidden="true" />;
+    case 'notice-board':
+      return <Bell className={neutralCls} aria-hidden="true" />;
+    case 'subscription':
+      return <Layers className={neutralCls} aria-hidden="true" />;
+    case 'college-space':
+    default:
+      return (
+        <Compass
+          className={`${className} ${
+            lightSurface
+              ? 'text-zinc-900'
+              : auroraAccent
+                ? 'text-blue-200'
+                : 'text-zinc-200'
+          } shrink-0`}
+          aria-hidden="true"
+        />
+      );
+  }
+}
+
 export function HeroSection({
   noticeCount,
   internshipCount,
   snapshotTheme,
+  quickAccessConfig = DEFAULT_SNAPSHOT_QUICK_ACCESS,
   heroButtonsTheme = 'status-badges',
+  heroButtonCustomThemes,
   heroInstitutePng = 'iisc',
   heroHeadlineMode = 'default',
   showHeroIiserLogos = true,
@@ -276,6 +353,7 @@ export function HeroSection({
   onOpenOtherVideos,
   onOpenRankPredictor,
   onOpenSubscription,
+  onNavigatePage,
 }: HeroSectionProps) {
   const [imgError, setImgError] = useState(false);
   const [bannerError, setBannerError] = useState(false);
@@ -287,10 +365,552 @@ export function HeroSection({
     festiveActive && snapshotTheme ? resolveSnapshotBackgroundStyle(snapshotTheme) : undefined;
   const institutePngOpt = getHeroInstitutePngOption(heroInstitutePng);
   const institutePngUrl = resolveHeroInstitutePngUrl(heroInstitutePng);
+  const isCustom5HeroTheme = heroButtonsTheme === 'custom-5-themes';
+  const heroBtnMeta1 = resolveHeroButtonCustomThemeMeta('counselling', heroButtonCustomThemes);
+  const heroBtnMeta2 = resolveHeroButtonCustomThemeMeta('rankPredictor', heroButtonCustomThemes);
+  const heroBtnMeta3 = resolveHeroButtonCustomThemeMeta('collegeSpace', heroButtonCustomThemes);
+  const heroBtnMeta4 = resolveHeroButtonCustomThemeMeta('videoGuides', heroButtonCustomThemes);
+  const heroBtnMeta5 = resolveHeroButtonCustomThemeMeta('noticeBoard', heroButtonCustomThemes);
   const priceDropLabel =
     nsicgpConfig.discountPercent > 0
       ? `-${nsicgpConfig.discountPercent}% price drop`
       : 'Price Drop';
+
+  const qaShape = quickAccessConfig.tilesShape ?? 'cards';
+  const qaTile1 = quickAccessConfig.tile1;
+  const qaTile2 = quickAccessConfig.tile2;
+  const qaBottom = quickAccessConfig.bottom;
+  const qaGridStyle =
+    qaTile1.size !== qaTile2.size
+      ? {
+          gridTemplateColumns: `${getTileGridFrWeight(qaTile1.size)}fr ${getTileGridFrWeight(qaTile2.size)}fr`,
+        }
+      : undefined;
+
+  const handleQuickTileNavigate = (target: SnapshotQuickAccessTargetPage) => {
+    switch (target) {
+      case 'internship-hunt':
+        onOpenInternshipHunt();
+        return;
+      case 'college-space':
+        onOpenCollegeSpace();
+        return;
+      case 'counselling':
+        onOpenCounselling();
+        return;
+      case 'rank-predictor':
+        if (onOpenRankPredictor) onOpenRankPredictor();
+        else onNavigatePage?.('rank-predictor');
+        return;
+      case 'subscription':
+        if (onOpenSubscription) onOpenSubscription();
+        else onNavigatePage?.('subscription');
+        return;
+      case 'notice-board':
+        onOpenNoticeBoard();
+        return;
+      case 'college-decider':
+      case 'institutes':
+        onNavigatePage?.(target);
+        return;
+    }
+  };
+
+  const renderMobileQuickTile = (tile: SnapshotQuickTileConfig, slotIndex: 1 | 2) => {
+    const isDefaultAurora = slotIndex === 2 && tile.colorMode === 'default';
+    const { style: customStyle, isLightSurface } = resolveQuickTileAppearance(tile);
+
+    if (qaShape === 'pill') {
+      const pillContainerClass = customStyle
+        ? 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all min-w-0'
+        : isDefaultAurora
+          ? 'group relative overflow-hidden rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0'
+          : 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all min-w-0';
+
+      return (
+        <button
+          key={`mobile-qa-${slotIndex}`}
+          type="button"
+          style={customStyle}
+          onClick={() => handleQuickTileNavigate(tile.targetPage)}
+          className={pillContainerClass}
+        >
+          {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+              >
+                {internshipCount}
+              </span>
+              <span className="sr-only"> ({internshipCount} open internships)</span>
+            </>
+          )}
+          {isDefaultAurora && (
+            <CspAuroraBackdrop idPrefix="heroMobilePillCsp" watermarkClass="hidden" />
+          )}
+          <span className="relative z-10 inline-flex items-center gap-1.5 min-w-0">
+            <SnapshotTileIcon
+              page={tile.targetPage}
+              className="w-4 h-4"
+              auroraAccent={isDefaultAurora}
+              lightSurface={isLightSurface}
+            />
+            <span
+              className={`font-display text-[13px] font-bold truncate ${
+                isLightSurface ? 'text-zinc-950' : 'text-white'
+              }`}
+            >
+              {tile.title}
+            </span>
+          </span>
+          <ArrowUpRight
+            className={`relative z-10 w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+              isLightSurface
+                ? 'text-zinc-800'
+                : isDefaultAurora
+                  ? 'text-white/85'
+                  : 'text-zinc-300 group-hover:text-white'
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+      );
+    }
+
+    const sizeClasses =
+      tile.size === 'sm'
+        ? 'p-2.5 gap-1'
+        : tile.size === 'lg'
+          ? 'p-3.5 gap-2'
+          : 'p-3 gap-1.5';
+    const titleSizeClasses =
+      tile.size === 'sm'
+        ? 'text-[15px] leading-tight'
+        : tile.size === 'lg'
+          ? 'text-[22px] leading-tight'
+          : slotIndex === 1 && tile.preset === 'default'
+            ? 'text-xl leading-tight'
+            : 'text-[17px] leading-tight';
+
+    const containerClass = customStyle
+      ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all min-w-0 ${sizeClasses}`
+      : isDefaultAurora
+        ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0 ${sizeClasses}`
+        : `group relative mobile-glass-tile flex flex-col justify-between text-left cursor-pointer hover:border-white/25 transition-colors min-w-0 ${sizeClasses}`;
+
+    const showMobileKicker =
+      tile.preset !== 'default' ||
+      (slotIndex === 1 && tile.kickerLabel !== 'Internships') ||
+      (slotIndex === 2 && tile.kickerLabel !== 'Free Hub');
+
+    return (
+      <button
+        key={`mobile-qa-${slotIndex}`}
+        type="button"
+        style={customStyle}
+        onClick={() => handleQuickTileNavigate(tile.targetPage)}
+        className={containerClass}
+      >
+        {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+            >
+              {internshipCount}
+            </span>
+            <span className="sr-only"> ({internshipCount} open internships)</span>
+          </>
+        )}
+        {isDefaultAurora && (
+          <CspAuroraBackdrop
+            idPrefix="heroMobileTileCsp"
+            watermarkClass="text-[42px] right-2.5 bottom-1.5 opacity-25"
+          />
+        )}
+        <div className="relative z-10 flex items-center justify-between gap-1 min-w-0 w-full">
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <SnapshotTileIcon
+              page={tile.targetPage}
+              className="w-4 h-4"
+              auroraAccent={isDefaultAurora}
+              lightSurface={isLightSurface}
+            />
+            {showMobileKicker && (
+              <span
+                className={`font-mono text-[10px] font-semibold truncate ${
+                  isLightSurface ? 'text-zinc-800' : 'text-white/85'
+                }`}
+              >
+                {tile.kickerLabel}
+              </span>
+            )}
+          </span>
+          <ArrowUpRight
+            className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+              isLightSurface
+                ? 'text-zinc-800'
+                : isDefaultAurora
+                  ? 'text-white/80'
+                  : 'text-zinc-300 group-hover:text-white'
+            }`}
+            aria-hidden="true"
+          />
+        </div>
+        <span
+          className={`relative z-10 font-display font-extrabold tracking-tight truncate w-full ${titleSizeClasses} ${
+            isLightSurface ? 'text-zinc-950' : 'text-white drop-shadow-sm'
+          }`}
+        >
+          {tile.title}
+        </span>
+        <span
+          className={`relative z-10 text-[11px] leading-tight truncate w-full ${
+            isLightSurface
+              ? 'text-zinc-800/90 font-medium'
+              : isDefaultAurora
+                ? 'font-mono font-semibold text-white/85 drop-shadow-sm'
+                : 'text-zinc-200/90'
+          }`}
+        >
+          {tile.subtitle}
+        </span>
+      </button>
+    );
+  };
+
+  const renderDesktopQuickTile = (tile: SnapshotQuickTileConfig, slotIndex: 1 | 2) => {
+    const isDefaultAurora = slotIndex === 2 && tile.colorMode === 'default';
+    const { style: customStyle, isLightSurface } = resolveQuickTileAppearance(tile);
+
+    if (qaShape === 'pill') {
+      const pillContainerClass = customStyle
+        ? 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0'
+        : isDefaultAurora
+          ? 'group relative overflow-hidden rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0'
+          : 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all hover:-translate-y-0.5 min-w-0';
+
+      return (
+        <button
+          key={`desktop-qa-${slotIndex}`}
+          type="button"
+          style={customStyle}
+          onClick={() => handleQuickTileNavigate(tile.targetPage)}
+          className={pillContainerClass}
+        >
+          {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="absolute -top-2 -right-1 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
+              >
+                {internshipCount}
+              </span>
+              <span className="sr-only"> ({internshipCount} open internships)</span>
+            </>
+          )}
+          {isDefaultAurora && (
+            <CspAuroraBackdrop idPrefix="heroCardPillCsp" watermarkClass="hidden" />
+          )}
+          <span className="relative z-10 inline-flex items-center gap-2 min-w-0">
+            <SnapshotTileIcon
+              page={tile.targetPage}
+              className="w-4 h-4"
+              auroraAccent={isDefaultAurora}
+              lightSurface={isLightSurface}
+            />
+            <span
+              className={`font-display text-[13.5px] font-bold truncate ${
+                isLightSurface ? 'text-zinc-950' : 'text-white'
+              }`}
+            >
+              {tile.title}
+            </span>
+          </span>
+          <ArrowUpRight
+            className={`relative z-10 w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+              isLightSurface
+                ? 'text-zinc-800'
+                : isDefaultAurora
+                  ? 'text-white/85 group-hover:text-white'
+                  : 'text-zinc-300 group-hover:text-white'
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+      );
+    }
+
+    const sizeClasses =
+      tile.size === 'sm'
+        ? 'p-2.5 gap-1.5'
+        : tile.size === 'lg'
+          ? 'p-3.5 sm:p-4 gap-2.5'
+          : 'p-3 gap-2';
+    const titleSizeClasses =
+      tile.size === 'sm'
+        ? 'text-[15px] leading-tight'
+        : tile.size === 'lg'
+          ? 'text-[23px] sm:text-[26px] leading-tight'
+          : slotIndex === 1 && tile.preset === 'default'
+            ? 'text-[25px] font-black leading-none pt-0.5'
+            : 'text-[19px] font-bold leading-tight tracking-tight';
+
+    const containerClass = customStyle
+      ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
+      : isDefaultAurora
+        ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
+        : `group relative glass-tile flex flex-col justify-between text-left cursor-pointer transition-all hover:border-white/25 hover:-translate-y-0.5 min-w-0 ${sizeClasses}`;
+
+    return (
+      <button
+        key={`desktop-qa-${slotIndex}`}
+        type="button"
+        style={customStyle}
+        onClick={() => handleQuickTileNavigate(tile.targetPage)}
+        className={containerClass}
+      >
+        {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute -top-2 -right-2 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
+            >
+              {internshipCount}
+            </span>
+            <span className="sr-only"> ({internshipCount} open internships)</span>
+          </>
+        )}
+        {isDefaultAurora && (
+          <CspAuroraBackdrop
+            idPrefix="heroCardTileCsp"
+            watermarkClass="text-[48px] right-2.5 bottom-7 opacity-25"
+          />
+        )}
+
+        <div className="relative z-10 space-y-1.5 w-full min-w-0">
+          <div className="flex items-center justify-between gap-1 min-w-0">
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono text-[10.5px] min-w-0 ${
+                isLightSurface
+                  ? 'font-semibold text-zinc-800'
+                  : isDefaultAurora
+                    ? 'font-semibold text-white/90'
+                    : 'font-medium text-zinc-200'
+              }`}
+            >
+              <SnapshotTileIcon
+                page={tile.targetPage}
+                className="w-3.5 h-3.5"
+                auroraAccent={isDefaultAurora}
+                lightSurface={isLightSurface}
+              />
+              <span className="truncate">{tile.kickerLabel}</span>
+            </span>
+            <ArrowUpRight
+              className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                isLightSurface
+                  ? 'text-zinc-800'
+                  : isDefaultAurora
+                    ? 'text-white/80 group-hover:text-white'
+                    : 'text-zinc-400 group-hover:text-white'
+              }`}
+              aria-hidden="true"
+            />
+          </div>
+          <span
+            className={`font-display font-extrabold block truncate ${
+              isLightSurface ? 'text-zinc-950' : isDefaultAurora ? 'text-white drop-shadow-sm' : 'text-white'
+            } ${titleSizeClasses}`}
+          >
+            {tile.title}
+          </span>
+          <span
+            className={`text-[11px] block leading-tight truncate ${
+              isLightSurface
+                ? 'text-zinc-800/90 font-medium'
+                : isDefaultAurora
+                  ? 'font-mono font-semibold text-white/85 drop-shadow-sm'
+                  : 'text-zinc-200/90'
+            }`}
+          >
+            {tile.subtitle}
+          </span>
+        </div>
+
+        <div
+          className={`relative z-10 pt-2 mt-0.5 border-t w-full flex items-center justify-between gap-1 text-[10.5px] font-mono font-semibold min-w-0 ${
+            isLightSurface
+              ? 'border-zinc-950/15 text-zinc-900'
+              : isDefaultAurora
+                ? 'border-white/[0.18] text-white drop-shadow-sm'
+                : 'border-white/[0.12] text-zinc-200 group-hover:text-white'
+          }`}
+        >
+          <span className="truncate">{tile.ctaLabel}</span>
+          <ArrowRight
+            className={`w-3 h-3 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 ${
+              isLightSurface
+                ? 'text-zinc-900'
+                : isDefaultAurora
+                  ? 'text-white'
+                  : 'text-zinc-300 group-hover:text-white'
+            }`}
+            aria-hidden="true"
+          />
+        </div>
+      </button>
+    );
+  };
+
+  const renderBottomActionButton = (variant: 'mobile' | 'desktop') => {
+    const telegramUrl = normalizeTelegramUrl(qaBottom.telegramUrl);
+    const isTelegramLink = qaBottom.mode === 'telegram' && Boolean(telegramUrl);
+    const { style: customStyle, isLightSurface } = resolveBottomButtonAppearance(qaBottom);
+    const headline = qaBottom.label.trim()
+      ? qaBottom.label
+      : qaBottom.mode === 'telegram'
+        ? 'Visit us on Telegram'
+        : `Other Videos Archive (${OTHER_VIDEOS.length})`;
+    const subtitle =
+      qaBottom.subtitle.trim() ||
+      (qaBottom.mode === 'telegram'
+        ? 'Join our general Telegram group & live updates'
+        : 'Titles, topics & direct YouTube links');
+
+    const iconEl =
+      qaBottom.mode === 'telegram' ? (
+        <Send className="w-3.5 h-3.5" strokeWidth={2.3} aria-hidden="true" />
+      ) : (
+        <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
+      );
+
+    if (variant === 'mobile') {
+      const mobileClass = `relative z-10 w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px] transition-all ${
+        !customStyle
+          ? 'btn-quick-green-pill'
+          : isLightSurface
+            ? 'rounded-full border text-zinc-950'
+            : 'rounded-full border text-white'
+      }`;
+      const mobileContent = (
+        <>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                isLightSurface ? 'bg-zinc-950 text-white' : 'bg-zinc-200/90 text-[#09090B]'
+              }`}
+            >
+              {iconEl}
+            </span>
+            <span
+              className={`text-xs font-semibold truncate ${
+                isLightSurface ? 'text-zinc-950' : 'text-white'
+              }`}
+            >
+              {headline}
+            </span>
+          </div>
+          <ArrowUpRight
+            className={`w-4 h-4 shrink-0 ${isLightSurface ? 'text-zinc-800' : 'text-zinc-200'}`}
+            aria-hidden="true"
+          />
+        </>
+      );
+
+      if (isTelegramLink) {
+        return (
+          <a
+            href={telegramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            style={customStyle}
+            className={mobileClass}
+          >
+            {mobileContent}
+          </a>
+        );
+      }
+      return (
+        <button
+          type="button"
+          style={customStyle}
+          onClick={onOpenOtherVideos}
+          className={mobileClass}
+        >
+          {mobileContent}
+        </button>
+      );
+    }
+
+    const desktopClass = `group relative z-10 w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px] transition-all ${
+      !customStyle
+        ? 'btn-quick-green-pill'
+        : isLightSurface
+          ? 'rounded-full border text-zinc-950 hover:-translate-y-0.5'
+          : 'rounded-full border text-white hover:-translate-y-0.5'
+    }`;
+    const desktopContent = (
+      <>
+        <div className="flex items-center gap-3 min-w-0 text-left">
+          <span
+            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(255,255,255,0.18)] ${
+              isLightSurface ? 'bg-zinc-950 text-white' : 'bg-zinc-200/90 text-[#09090B]'
+            }`}
+          >
+            {iconEl}
+          </span>
+          <div className="min-w-0">
+            <span
+              className={`text-[13.5px] font-semibold block leading-tight truncate ${
+                isLightSurface ? 'text-zinc-950' : 'text-white'
+              }`}
+            >
+              {headline}
+            </span>
+            <span
+              className={`text-[10.5px] block truncate mt-0.5 ${
+                isLightSurface ? 'text-zinc-800/90' : 'text-zinc-300/85'
+              }`}
+            >
+              {subtitle}
+            </span>
+          </div>
+        </div>
+        <ArrowUpRight
+          className={`w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+            isLightSurface ? 'text-zinc-800' : 'text-zinc-200 group-hover:text-white'
+          }`}
+          aria-hidden="true"
+        />
+      </>
+    );
+
+    if (isTelegramLink) {
+      return (
+        <a
+          href={telegramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={customStyle}
+          className={desktopClass}
+        >
+          {desktopContent}
+        </a>
+      );
+    }
+    return (
+      <button
+        type="button"
+        style={customStyle}
+        onClick={onOpenOtherVideos}
+        className={desktopClass}
+      >
+        {desktopContent}
+      </button>
+    );
+  };
 
   return (
     <section
@@ -354,72 +974,15 @@ export function HeroSection({
                 </div>
               </div>
 
-              <div className="relative z-10 grid grid-cols-2 gap-2.5 items-stretch">
-                <button
-                  type="button"
-                  onClick={onOpenInternshipHunt}
-                  className="group relative mobile-glass-tile flex flex-col justify-between gap-1.5 p-3 text-left cursor-pointer hover:border-white/25 transition-colors"
-                >
-                  {internshipCount > 0 && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
-                      >
-                        {internshipCount}
-                      </span>
-                      <span className="sr-only"> ({internshipCount} open internships)</span>
-                    </>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <Briefcase className="w-4 h-4 text-zinc-200 shrink-0" aria-hidden="true" />
-                    <ArrowUpRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                  </div>
-                  <span className="font-display text-xl font-extrabold tracking-tight text-white leading-tight">
-                    IN-HUNT
-                  </span>
-                  <span className="text-[11px] text-zinc-300 leading-tight">
-                    See open internships
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={onOpenCollegeSpace}
-                  className="group relative overflow-hidden rounded-[14px] flex flex-col gap-1.5 p-3 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all"
-                >
-                  <CspAuroraBackdrop
-                    idPrefix="heroMobileTileCsp"
-                    watermarkClass="text-[42px] right-2.5 bottom-1.5 opacity-25"
-                  />
-                  <div className="relative z-10 flex items-center justify-between">
-                    <Compass className="w-4 h-4 text-blue-200 shrink-0" aria-hidden="true" />
-                    <ArrowUpRight className="w-3.5 h-3.5 text-white/80 shrink-0" aria-hidden="true" />
-                  </div>
-                  <span className="relative z-10 font-display text-[17px] font-bold text-white leading-tight drop-shadow-sm">
-                    College Space
-                  </span>
-                  <span className="relative z-10 text-[11px] font-mono font-semibold text-white/85 leading-tight drop-shadow-sm">
-                    CSP · Free Hub
-                  </span>
-                </button>
+              <div
+                className="relative z-10 grid grid-cols-2 gap-2.5 items-stretch"
+                style={qaGridStyle}
+              >
+                {renderMobileQuickTile(qaTile1, 1)}
+                {renderMobileQuickTile(qaTile2, 2)}
               </div>
 
-              <button
-                type="button"
-                onClick={onOpenOtherVideos}
-                className="relative z-10 btn-quick-green-pill w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px]"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-6 h-6 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0">
-                    <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
-                  </span>
-                  <span className="text-xs font-semibold text-white truncate">
-                    Other Videos Archive ({OTHER_VIDEOS.length})
-                  </span>
-                </div>
-                <ArrowUpRight className="w-4 h-4 text-zinc-300 shrink-0" aria-hidden="true" />
-              </button>
+              {renderBottomActionButton('mobile')}
             </div>
 
             {/* Left Column: Hero Headline, Proof Stats & Pushed-Down Button Dock with IISER Sticker */}
@@ -613,17 +1176,30 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={onOpenCounselling}
+                        style={isCustom5HeroTheme ? heroBtnMeta1.style : undefined}
                         className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
                           !onOpenRankPredictor ? 'col-span-2 sm:col-span-1' : ''
                         } ${
-                          heroButtonsTheme === 'glow-pills'
-                            ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
-                            : heroButtonsTheme === 'status-badges'
-                              ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
-                              : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
+                          isCustom5HeroTheme
+                            ? 'rounded-full hover:brightness-105'
+                            : heroButtonsTheme === 'glow-pills'
+                              ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
+                                : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
                         }`}
                       >
-                        {heroButtonsTheme === 'glow-pills' ? (
+                        {isCustom5HeroTheme ? (
+                          <span
+                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                              heroBtnMeta1.isLightSurface
+                                ? 'bg-zinc-950 text-white'
+                                : 'bg-white/15 text-white'
+                            }`}
+                          >
+                            <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
+                          </span>
+                        ) : heroButtonsTheme === 'glow-pills' ? (
                           <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
                             <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
                           </span>
@@ -636,9 +1212,11 @@ export function HeroSection({
                         )}
                         <span
                           className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'font-semibold text-[#f4f4f5]'
-                              : 'font-bold text-[#09090B]'
+                            isCustom5HeroTheme
+                              ? `font-semibold ${heroBtnMeta1.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'font-semibold text-[#f4f4f5]'
+                                : 'font-bold text-[#09090B]'
                           }`}
                         >
                           Counselling Help
@@ -650,15 +1228,28 @@ export function HeroSection({
                         <button
                           type="button"
                           onClick={onOpenRankPredictor}
+                          style={isCustom5HeroTheme ? heroBtnMeta2.style : undefined}
                           className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                            isCustom5HeroTheme
+                              ? 'rounded-full hover:brightness-105'
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                           }`}
                         >
-                          {heroButtonsTheme === 'glow-pills' ? (
+                          {isCustom5HeroTheme ? (
+                            <span
+                              className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                heroBtnMeta2.isLightSurface
+                                  ? 'bg-zinc-950 text-white'
+                                  : 'bg-white/15 text-white'
+                              }`}
+                            >
+                              <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : heroButtonsTheme === 'glow-pills' ? (
                             <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
                               <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
                             </span>
@@ -674,11 +1265,13 @@ export function HeroSection({
                           )}
                           <span
                             className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                              heroButtonsTheme === 'glow-pills'
-                                ? 'font-semibold text-[#f4f4f5]'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'font-bold text-[#34d399]'
-                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                              isCustom5HeroTheme
+                                ? `font-semibold ${heroBtnMeta2.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'font-semibold text-[#f4f4f5]'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'font-bold text-[#34d399]'
+                                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                             }`}
                           >
                             Rank Predictor
@@ -693,15 +1286,28 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={onOpenCollegeSpace}
+                        style={isCustom5HeroTheme ? heroBtnMeta3.style : undefined}
                         className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
-                          heroButtonsTheme === 'glow-pills'
-                            ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
-                            : heroButtonsTheme === 'status-badges'
-                              ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                              : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
+                          isCustom5HeroTheme
+                            ? 'rounded-full hover:brightness-105'
+                            : heroButtonsTheme === 'glow-pills'
+                              ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                                : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
                         }`}
                       >
-                        {heroButtonsTheme === 'glow-pills' ? (
+                        {isCustom5HeroTheme ? (
+                          <span
+                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                              heroBtnMeta3.isLightSurface
+                                ? 'bg-zinc-950 text-white'
+                                : 'bg-white/15 text-white'
+                            }`}
+                          >
+                            <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                          </span>
+                        ) : heroButtonsTheme === 'glow-pills' ? (
                           <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
                             <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
                           </span>
@@ -717,22 +1323,28 @@ export function HeroSection({
                         )}
                         <span
                           className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'font-semibold text-[#f4f4f5]'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'font-bold text-[#c084fc]'
-                                : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                            isCustom5HeroTheme
+                              ? `font-semibold ${heroBtnMeta3.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'font-semibold text-[#f4f4f5]'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'font-bold text-[#c084fc]'
+                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                           }`}
                         >
                           College Space
                         </span>
                         <ArrowRight
                           className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'text-[#ddd6fe]/80'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'text-[#c084fc]/70'
-                                : 'text-zinc-200'
+                            isCustom5HeroTheme
+                              ? heroBtnMeta3.isLightSurface
+                                ? 'text-zinc-800'
+                                : 'text-white/80'
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'text-[#ddd6fe]/80'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'text-[#c084fc]/70'
+                                  : 'text-zinc-200'
                           }`}
                           aria-hidden="true"
                         />
@@ -742,15 +1354,26 @@ export function HeroSection({
                       <button
                         type="button"
                         onClick={onExploreVideos}
+                        style={isCustom5HeroTheme ? heroBtnMeta4.style : undefined}
                         className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
-                          heroButtonsTheme === 'glow-pills'
-                            ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
-                            : heroButtonsTheme === 'status-badges'
-                              ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                              : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                          isCustom5HeroTheme
+                            ? 'rounded-full hover:brightness-105'
+                            : heroButtonsTheme === 'glow-pills'
+                              ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
+                              : heroButtonsTheme === 'status-badges'
+                                ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                         }`}
                       >
-                        {heroButtonsTheme === 'glow-pills' ? (
+                        {isCustom5HeroTheme ? (
+                          <span
+                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                              heroBtnMeta4.isLightSurface ? 'bg-zinc-950' : 'bg-white/90'
+                            }`}
+                          >
+                            <YouTubeLogo className="w-3 h-2" />
+                          </span>
+                        ) : heroButtonsTheme === 'glow-pills' ? (
                           <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
                             <YouTubeLogo className="w-3 h-2" />
                           </span>
@@ -759,11 +1382,13 @@ export function HeroSection({
                         )}
                         <span
                           className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'font-semibold text-[#f4f4f5]'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'font-bold text-[#f87171]'
-                                : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                            isCustom5HeroTheme
+                              ? `font-semibold ${heroBtnMeta4.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'font-semibold text-[#f4f4f5]'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'font-bold text-[#f87171]'
+                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                           }`}
                         >
                           Video Guides
@@ -775,15 +1400,28 @@ export function HeroSection({
                         <button
                           type="button"
                           onClick={onOpenNoticeBoard}
+                          style={isCustom5HeroTheme ? heroBtnMeta5.style : undefined}
                           className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
-                            heroButtonsTheme === 'glow-pills'
-                              ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                            isCustom5HeroTheme
+                              ? 'rounded-full hover:brightness-105'
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
                           }`}
                         >
-                          {heroButtonsTheme === 'glow-pills' ? (
+                          {isCustom5HeroTheme ? (
+                            <span
+                              className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                heroBtnMeta5.isLightSurface
+                                  ? 'bg-zinc-950 text-white'
+                                  : 'bg-white/15 text-white'
+                              }`}
+                            >
+                              <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : heroButtonsTheme === 'glow-pills' ? (
                             <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
                               <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
                             </span>
@@ -799,22 +1437,28 @@ export function HeroSection({
                           )}
                           <span
                             className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                              heroButtonsTheme === 'glow-pills'
-                                ? 'font-semibold text-[#f4f4f5]'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'font-bold text-[#60a5fa]'
-                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                              isCustom5HeroTheme
+                                ? `font-semibold ${heroBtnMeta5.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'font-semibold text-[#f4f4f5]'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'font-bold text-[#60a5fa]'
+                                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                             }`}
                           >
                             Notice Board
                           </span>
                           <ArrowUpRight
                             className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                              heroButtonsTheme === 'glow-pills'
-                                ? 'text-[#bfdbfe]/80'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'text-[#60a5fa]/70'
-                                  : 'text-zinc-200'
+                              isCustom5HeroTheme
+                                ? heroBtnMeta5.isLightSurface
+                                  ? 'text-zinc-800'
+                                  : 'text-white/80'
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'text-[#bfdbfe]/80'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'text-[#60a5fa]/70'
+                                    : 'text-zinc-200'
                             }`}
                             aria-hidden="true"
                           />
@@ -924,118 +1568,17 @@ export function HeroSection({
                     <span className="font-mono">Live</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5 items-stretch">
-                    {/* IN-HUNT Internship Hunt Tile */}
-                    <button
-                      type="button"
-                      onClick={onOpenInternshipHunt}
-                      className="group relative glass-tile p-3 flex flex-col justify-between gap-2 text-left cursor-pointer transition-all hover:border-white/25 hover:-translate-y-0.5"
-                    >
-                      {internshipCount > 0 && (
-                        <>
-                          <span
-                            aria-hidden="true"
-                            className="absolute -top-2 -right-2 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
-                          >
-                            {internshipCount}
-                          </span>
-                          <span className="sr-only"> ({internshipCount} open internships)</span>
-                        </>
-                      )}
-
-                      <div className="space-y-1.5 w-full">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-medium text-zinc-200">
-                            <Briefcase className="w-3.5 h-3.5 text-zinc-300 shrink-0" aria-hidden="true" />
-                            <span>Internships</span>
-                          </span>
-                          <ArrowUpRight
-                            className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <span className="font-display text-[25px] font-black tracking-tight text-white block leading-none pt-0.5">
-                          IN-HUNT
-                        </span>
-                        <span className="text-[11px] text-zinc-300 block leading-tight">
-                          See open internships
-                        </span>
-                      </div>
-
-                      <div className="pt-2 mt-0.5 border-t border-white/[0.08] w-full flex items-center justify-between gap-1 text-[10.5px] font-mono text-zinc-300 group-hover:text-white font-semibold">
-                        <span>Explore Listings</span>
-                        <ArrowRight
-                          className="w-3 h-3 text-zinc-400 group-hover:text-white transition-transform duration-150 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </button>
-
-                    {/* College Space Access Tile with Aurora Border & Background Highlight */}
-                    <button
-                      type="button"
-                      onClick={onOpenCollegeSpace}
-                      className="group relative overflow-hidden rounded-[14px] p-3 flex flex-col justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5"
-                    >
-                      <CspAuroraBackdrop
-                        idPrefix="heroCardTileCsp"
-                        watermarkClass="text-[48px] right-2.5 bottom-7 opacity-25"
-                      />
-
-                      <div className="relative z-10 space-y-1.5 w-full">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-white/90">
-                            <Compass className="w-3.5 h-3.5 text-blue-200 shrink-0" aria-hidden="true" />
-                            <span>Free Hub</span>
-                          </span>
-                          <ArrowUpRight
-                            className="w-3.5 h-3.5 text-white/80 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <span className="font-display text-[19px] font-bold text-white block leading-tight tracking-tight drop-shadow-sm">
-                          College Space
-                        </span>
-                        <span className="text-[11px] font-mono font-semibold text-white/85 block leading-tight drop-shadow-sm">
-                          CSP · Workspace
-                        </span>
-                      </div>
-
-                      <div className="relative z-10 pt-2 mt-0.5 border-t border-white/[0.18] w-full flex items-center justify-between gap-1 text-[10.5px] font-mono text-white font-semibold drop-shadow-sm">
-                        <span>Open Resource Hub</span>
-                        <ArrowRight
-                          className="w-3 h-3 text-white transition-transform duration-150 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </button>
+                  <div
+                    className="grid grid-cols-2 gap-2.5 items-stretch"
+                    style={qaGridStyle}
+                  >
+                    {renderDesktopQuickTile(qaTile1, 1)}
+                    {renderDesktopQuickTile(qaTile2, 2)}
                   </div>
                 </div>
 
-                {/* Glassmorphic Quick Archive Trigger */}
-                <button
-                  type="button"
-                  onClick={onOpenOtherVideos}
-                  className="group relative z-10 btn-quick-green-pill w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px]"
-                >
-                  <div className="flex items-center gap-3 min-w-0 text-left">
-                    <span className="w-7 h-7 rounded-full bg-zinc-200/90 text-[#09090B] flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(255,255,255,0.18)]">
-                      <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                      <span className="text-[13.5px] font-semibold text-white block leading-tight">
-                        Other Videos Archive ({OTHER_VIDEOS.length})
-                      </span>
-                      <span className="text-[10.5px] text-zinc-300/85 block truncate mt-0.5">
-                        Titles, topics &amp; direct YouTube links
-                      </span>
-                    </div>
-                  </div>
-                  <ArrowUpRight
-                    className="w-4 h-4 text-zinc-300 group-hover:text-white shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-                    aria-hidden="true"
-                  />
-                </button>
+                {/* Quick Archive / Telegram Trigger */}
+                {renderBottomActionButton('desktop')}
               </div>
             </div>
           </div>

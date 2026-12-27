@@ -6,10 +6,99 @@ import {
 } from 'firebase/firestore';
 import { publicAsset } from '../data/channelData';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  SNAPSHOT_AUTO_GRADIENT_THEMES,
+  getAutoGradientThemeMeta,
+  type SnapshotAutoGradientThemeId,
+  type SnapshotAutoGradientThemeMeta,
+} from './snapshotQuickAccess';
 
-export type HeroButtonsThemeId = 'status-badges' | 'halftone-silver' | 'glow-pills';
+export type HeroButtonsThemeId =
+  | 'status-badges'
+  | 'halftone-silver'
+  | 'glow-pills'
+  | 'custom-5-themes';
 export type HeroInstitutePngId = 'iisc' | 'iiser-tvm' | 'iiser-tvm-festive';
 export type HeroHeadlineMode = 'default' | 'counselling-live';
+
+export type HeroButtonSlotKey =
+  | 'counselling'
+  | 'rankPredictor'
+  | 'collegeSpace'
+  | 'videoGuides'
+  | 'noticeBoard';
+
+export type HeroButtonCustomThemesMap = Record<
+  HeroButtonSlotKey,
+  SnapshotAutoGradientThemeId
+>;
+
+export const HERO_BUTTON_SLOT_META: {
+  key: HeroButtonSlotKey;
+  label: string;
+}[] = [
+  { key: 'counselling', label: '1. Counselling Help' },
+  { key: 'rankPredictor', label: '2. Rank Predictor' },
+  { key: 'collegeSpace', label: '3. College Space' },
+  { key: 'videoGuides', label: '4. Video Guides' },
+  { key: 'noticeBoard', label: '5. Notice Board' },
+];
+
+export const DEFAULT_HERO_BUTTON_CUSTOM_THEMES: HeroButtonCustomThemesMap = {
+  counselling: 'frost-sky',
+  rankPredictor: 'neon-prism-rim',
+  collegeSpace: 'cosmic-nebula',
+  videoGuides: 'smoked-amber-mist',
+  noticeBoard: 'pastel-aurora',
+};
+
+const VALID_AUTO_THEME_IDS = new Set<SnapshotAutoGradientThemeId>(
+  SNAPSHOT_AUTO_GRADIENT_THEMES.map((t) => t.id)
+);
+
+function mapSingleButtonAutoTheme(
+  val: unknown,
+  fallback: SnapshotAutoGradientThemeId
+): SnapshotAutoGradientThemeId {
+  if (typeof val === 'string' && VALID_AUTO_THEME_IDS.has(val as SnapshotAutoGradientThemeId)) {
+    return val as SnapshotAutoGradientThemeId;
+  }
+  return fallback;
+}
+
+export function sanitizeHeroButtonCustomThemes(raw: unknown): HeroButtonCustomThemesMap {
+  const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    counselling: mapSingleButtonAutoTheme(
+      obj.counselling,
+      DEFAULT_HERO_BUTTON_CUSTOM_THEMES.counselling
+    ),
+    rankPredictor: mapSingleButtonAutoTheme(
+      obj.rankPredictor,
+      DEFAULT_HERO_BUTTON_CUSTOM_THEMES.rankPredictor
+    ),
+    collegeSpace: mapSingleButtonAutoTheme(
+      obj.collegeSpace,
+      DEFAULT_HERO_BUTTON_CUSTOM_THEMES.collegeSpace
+    ),
+    videoGuides: mapSingleButtonAutoTheme(
+      obj.videoGuides,
+      DEFAULT_HERO_BUTTON_CUSTOM_THEMES.videoGuides
+    ),
+    noticeBoard: mapSingleButtonAutoTheme(
+      obj.noticeBoard,
+      DEFAULT_HERO_BUTTON_CUSTOM_THEMES.noticeBoard
+    ),
+  };
+}
+
+export function resolveHeroButtonCustomThemeMeta(
+  slot: HeroButtonSlotKey,
+  customThemes?: HeroButtonCustomThemesMap
+): SnapshotAutoGradientThemeMeta {
+  const id = customThemes?.[slot] ?? DEFAULT_HERO_BUTTON_CUSTOM_THEMES[slot];
+  return getAutoGradientThemeMeta(id);
+}
 
 export interface HeroInstitutePngOption {
   id: HeroInstitutePngId;
@@ -73,6 +162,7 @@ export interface HeroButtonsThemeConfig {
   institutePng: HeroInstitutePngId;
   headlineMode: HeroHeadlineMode;
   showHeadlineIiserLogos: boolean;
+  buttonCustomThemes: HeroButtonCustomThemesMap;
   updatedBy?: string;
   updatedAt?: unknown;
 }
@@ -82,16 +172,19 @@ export const DEFAULT_HERO_BUTTONS_THEME: HeroButtonsThemeConfig = {
   institutePng: 'iisc',
   headlineMode: 'default',
   showHeadlineIiserLogos: true,
+  buttonCustomThemes: { ...DEFAULT_HERO_BUTTON_CUSTOM_THEMES },
 };
 
 const STORAGE_KEY = 'iatx_hero_buttons_theme_id';
 const INSTITUTE_STORAGE_KEY = 'iatx_hero_institute_png_id';
 const HEADLINE_STORAGE_KEY = 'iatx_hero_headline_mode';
 const HEADLINE_LOGOS_STORAGE_KEY = 'iatx_hero_headline_iiser_logos';
+const BUTTON_CUSTOM_THEMES_STORAGE_KEY = 'iatx_hero_button_custom_themes';
 
 function mapThemeId(val: unknown): HeroButtonsThemeId {
   if (val === 'halftone-silver') return 'halftone-silver';
   if (val === 'glow-pills') return 'glow-pills';
+  if (val === 'custom-5-themes') return 'custom-5-themes';
   return 'status-badges';
 }
 
@@ -118,11 +211,16 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
         typeof data.showHeadlineIiserLogos === 'boolean'
           ? data.showHeadlineIiserLogos
           : DEFAULT_HERO_BUTTONS_THEME.showHeadlineIiserLogos;
+      const buttonCustomThemes = sanitizeHeroButtonCustomThemes(data.buttonCustomThemes);
       try {
         localStorage.setItem(STORAGE_KEY, themeId);
         localStorage.setItem(INSTITUTE_STORAGE_KEY, institutePng);
         localStorage.setItem(HEADLINE_STORAGE_KEY, headlineMode);
         localStorage.setItem(HEADLINE_LOGOS_STORAGE_KEY, String(showHeadlineIiserLogos));
+        localStorage.setItem(
+          BUTTON_CUSTOM_THEMES_STORAGE_KEY,
+          JSON.stringify(buttonCustomThemes)
+        );
       } catch {
         // Ignore local storage errors in private browsing
       }
@@ -131,6 +229,7 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
         institutePng,
         headlineMode,
         showHeadlineIiserLogos,
+        buttonCustomThemes,
         updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
         updatedAt: data.updatedAt,
       };
@@ -144,12 +243,16 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
   let fallbackInstitute: HeroInstitutePngId = DEFAULT_HERO_BUTTONS_THEME.institutePng;
   let fallbackHeadline: HeroHeadlineMode = DEFAULT_HERO_BUTTONS_THEME.headlineMode;
   let fallbackLogos: boolean = DEFAULT_HERO_BUTTONS_THEME.showHeadlineIiserLogos;
+  let fallbackCustomThemes: HeroButtonCustomThemesMap = {
+    ...DEFAULT_HERO_BUTTON_CUSTOM_THEMES,
+  };
   try {
     const localTheme = localStorage.getItem(STORAGE_KEY);
     if (
       localTheme === 'halftone-silver' ||
       localTheme === 'status-badges' ||
-      localTheme === 'glow-pills'
+      localTheme === 'glow-pills' ||
+      localTheme === 'custom-5-themes'
     ) {
       fallbackTheme = localTheme;
     }
@@ -165,6 +268,10 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
     if (localLogos === 'true' || localLogos === 'false') {
       fallbackLogos = localLogos === 'true';
     }
+    const localCustomRaw = localStorage.getItem(BUTTON_CUSTOM_THEMES_STORAGE_KEY);
+    if (localCustomRaw) {
+      fallbackCustomThemes = sanitizeHeroButtonCustomThemes(JSON.parse(localCustomRaw));
+    }
   } catch {
     // Ignore storage read error
   }
@@ -174,6 +281,7 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
     institutePng: fallbackInstitute,
     headlineMode: fallbackHeadline,
     showHeadlineIiserLogos: fallbackLogos,
+    buttonCustomThemes: fallbackCustomThemes,
   };
 }
 
@@ -182,12 +290,14 @@ export async function adminSaveHeroButtonsThemeConfig(
   themeId: HeroButtonsThemeId,
   institutePng: HeroInstitutePngId = 'iisc',
   headlineMode: HeroHeadlineMode = 'default',
-  showHeadlineIiserLogos: boolean = true
+  showHeadlineIiserLogos: boolean = true,
+  buttonCustomThemes: HeroButtonCustomThemesMap = DEFAULT_HERO_BUTTON_CUSTOM_THEMES
 ): Promise<HeroButtonsThemeConfig> {
   const validThemeId = mapThemeId(themeId);
   const validInstitutePng = mapInstitutePngId(institutePng);
   const validHeadlineMode = mapHeadlineMode(headlineMode);
   const validShowLogos = Boolean(showHeadlineIiserLogos);
+  const validCustomThemes = sanitizeHeroButtonCustomThemes(buttonCustomThemes);
   const path = 'siteConfig/heroButtonsTheme';
 
   try {
@@ -195,6 +305,10 @@ export async function adminSaveHeroButtonsThemeConfig(
     localStorage.setItem(INSTITUTE_STORAGE_KEY, validInstitutePng);
     localStorage.setItem(HEADLINE_STORAGE_KEY, validHeadlineMode);
     localStorage.setItem(HEADLINE_LOGOS_STORAGE_KEY, String(validShowLogos));
+    localStorage.setItem(
+      BUTTON_CUSTOM_THEMES_STORAGE_KEY,
+      JSON.stringify(validCustomThemes)
+    );
   } catch {
     // Ignore local storage errors
   }
@@ -208,6 +322,7 @@ export async function adminSaveHeroButtonsThemeConfig(
         institutePng: validInstitutePng,
         headlineMode: validHeadlineMode,
         showHeadlineIiserLogos: validShowLogos,
+        buttonCustomThemes: validCustomThemes,
         updatedBy: adminUid,
         updatedAt: serverTimestamp(),
       },
@@ -219,6 +334,7 @@ export async function adminSaveHeroButtonsThemeConfig(
       institutePng: validInstitutePng,
       headlineMode: validHeadlineMode,
       showHeadlineIiserLogos: validShowLogos,
+      buttonCustomThemes: validCustomThemes,
       updatedBy: adminUid,
       updatedAt: new Date(),
     };
@@ -229,6 +345,7 @@ export async function adminSaveHeroButtonsThemeConfig(
       institutePng: validInstitutePng,
       headlineMode: validHeadlineMode,
       showHeadlineIiserLogos: validShowLogos,
+      buttonCustomThemes: validCustomThemes,
       updatedBy: adminUid,
     };
   }

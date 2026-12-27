@@ -313,13 +313,14 @@
     },
     "HeroButtonsThemeConfig": {
       "title": "Hero Buttons Theme & Institute PNG Config",
-      "description": "Single public-read config controlling homepage hero 5-button styling and floating institute cutout PNG (doc ID: heroButtonsTheme).",
+      "description": "Single public-read config controlling homepage hero 5-button styling, per-button 5-gradient theme mapping, and floating institute cutout PNG (doc ID: heroButtonsTheme).",
       "type": "object",
       "properties": {
-        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills"] },
+        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills", "custom-5-themes"] },
         "institutePng": { "type": "string", "enum": ["iisc", "iiser-tvm", "iiser-tvm-festive"] },
         "headlineMode": { "type": "string", "enum": ["default", "counselling-live"] },
         "showHeadlineIiserLogos": { "type": "boolean" },
+        "buttonCustomThemes": { "type": "object" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -526,6 +527,20 @@
         "requestId", "userId", "studentName", "studentEmail", "mode", "counsellingCode",
         "status", "revisionNumber", "modeA", "modeB", "submittedAt", "updatedAt", "sentAt"
       ]
+    },
+    "SnapshotQuickAccessConfig": {
+      "title": "Snapshot Card Quick Access Config",
+      "description": "Single public-read, admin-only-write configuration controlling the two Quick Access tiles (labels, presets, target pages, sizes/50%-pill layout, auto gradient themes, slider colors) and bottom button (Other Videos Archive or Telegram group link with independent auto/slider themes) inside the homepage Platform & Channel Snapshot card (doc ID: snapshotQuickAccess).",
+      "type": "object",
+      "properties": {
+        "tilesShape": { "type": "string", "enum": ["cards", "pill"] },
+        "tile1": { "type": "object" },
+        "tile2": { "type": "object" },
+        "bottom": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tilesShape", "tile1", "tile2", "bottom", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -541,7 +556,7 @@
     "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, snapshotQuickAccess, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },

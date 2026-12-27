@@ -300,11 +300,11 @@ const NSICGP_HERO_STATS = [
 export function NsicgpStatsArtCard() {
   return (
     <div
-      className="w-full rounded-[26px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-4 sm:p-6 space-y-4 select-none overflow-hidden"
+      className="w-full rounded-[26px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-4 sm:p-6 flex flex-col gap-4 select-none overflow-hidden"
       aria-label="NSICGP Season 1 outcomes: 35+ students guided, 20+ studying across the 7 IISERs, 37 verified cohort intake survey responses"
     >
-      {/* Main opening illustration sticker centered above stats */}
-      <div className="w-full flex items-center justify-center py-2 sm:py-3">
+      {/* Main opening illustration sticker centered above stats (desktop only; moved above headline on mobile) */}
+      <div className="hidden lg:flex w-full items-center justify-center py-2 sm:py-3">
         <img
           src="/assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png"
           alt="Virtual classroom growth and mentoring"

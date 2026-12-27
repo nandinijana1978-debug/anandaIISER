@@ -551,13 +551,95 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHeroButtonThemeName(val) {
+      return val is string && val in [
+        'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+      ];
+    }
+
     function isValidHeroButtonsThemeConfig(data) {
       return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos', 'updatedBy', 'updatedAt'])
-        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills']
+        && data.keys().hasOnly([
+          'themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos',
+          'buttonCustomThemes', 'updatedBy', 'updatedAt'
+        ])
+        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills', 'custom-5-themes']
         && (!('institutePng' in data) || (data.institutePng is string && data.institutePng in ['iisc', 'iiser-tvm', 'iiser-tvm-festive']))
         && (!('headlineMode' in data) || (data.headlineMode is string && data.headlineMode in ['default', 'counselling-live']))
         && (!('showHeadlineIiserLogos' in data) || data.showHeadlineIiserLogos is bool)
+        && (!('buttonCustomThemes' in data) || (
+          data.buttonCustomThemes is map
+          && data.buttonCustomThemes.keys().hasAll([
+            'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+          ])
+          && data.buttonCustomThemes.keys().hasOnly([
+            'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+          ])
+          && isValidHeroButtonThemeName(data.buttonCustomThemes.counselling)
+          && isValidHeroButtonThemeName(data.buttonCustomThemes.rankPredictor)
+          && isValidHeroButtonThemeName(data.buttonCustomThemes.collegeSpace)
+          && isValidHeroButtonThemeName(data.buttonCustomThemes.videoGuides)
+          && isValidHeroButtonThemeName(data.buttonCustomThemes.noticeBoard)
+        ))
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSnapshotQuickTile(tile) {
+      return tile is map
+        && tile.keys().hasAll([
+          'preset', 'kickerLabel', 'title', 'subtitle', 'ctaLabel',
+          'targetPage', 'size', 'colorMode', 'autoTheme', 'colorHue', 'colorIntensity'
+        ])
+        && tile.keys().hasOnly([
+          'preset', 'kickerLabel', 'title', 'subtitle', 'ctaLabel',
+          'targetPage', 'size', 'colorMode', 'autoTheme', 'colorHue', 'colorIntensity'
+        ])
+        && tile.preset is string && tile.preset in ['default', 'alternate', 'custom']
+        && tile.kickerLabel is string && tile.kickerLabel.size() >= 1 && tile.kickerLabel.size() <= 40
+        && tile.title is string && tile.title.size() >= 1 && tile.title.size() <= 48
+        && tile.subtitle is string && tile.subtitle.size() >= 1 && tile.subtitle.size() <= 80
+        && tile.ctaLabel is string && tile.ctaLabel.size() >= 1 && tile.ctaLabel.size() <= 40
+        && tile.targetPage is string && tile.targetPage in [
+          'internship-hunt', 'college-space', 'college-decider', 'institutes',
+          'counselling', 'rank-predictor', 'notice-board', 'subscription'
+        ]
+        && tile.size is string && tile.size in ['sm', 'md', 'lg']
+        && tile.colorMode is string && tile.colorMode in ['default', 'auto-theme', 'custom']
+        && tile.autoTheme is string && tile.autoTheme in [
+          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+        ]
+        && (tile.colorHue is int || tile.colorHue is float) && tile.colorHue >= 0 && tile.colorHue <= 360
+        && (tile.colorIntensity is int || tile.colorIntensity is float) && tile.colorIntensity >= 20 && tile.colorIntensity <= 95;
+    }
+
+    function isValidSnapshotBottomButton(btn) {
+      return btn is map
+        && btn.keys().hasAll([
+          'mode', 'label', 'subtitle', 'telegramUrl', 'colorMode', 'autoTheme', 'colorHue', 'colorIntensity'
+        ])
+        && btn.keys().hasOnly([
+          'mode', 'label', 'subtitle', 'telegramUrl', 'colorMode', 'autoTheme', 'colorHue', 'colorIntensity'
+        ])
+        && btn.mode is string && btn.mode in ['archive', 'telegram']
+        && btn.label is string && btn.label.size() <= 60
+        && btn.subtitle is string && btn.subtitle.size() <= 120
+        && isValidOptionalUrl(btn.telegramUrl)
+        && btn.colorMode is string && btn.colorMode in ['default', 'telegram-blue', 'auto-theme', 'custom']
+        && btn.autoTheme is string && btn.autoTheme in [
+          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+        ]
+        && (btn.colorHue is int || btn.colorHue is float) && btn.colorHue >= 0 && btn.colorHue <= 360
+        && (btn.colorIntensity is int || btn.colorIntensity is float) && btn.colorIntensity >= 20 && btn.colorIntensity <= 95;
+    }
+
+    function isValidSnapshotQuickAccessConfig(data) {
+      return data.keys().hasAll(['tilesShape', 'tile1', 'tile2', 'bottom', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['tilesShape', 'tile1', 'tile2', 'bottom', 'updatedBy', 'updatedAt'])
+        && data.tilesShape is string && data.tilesShape in ['cards', 'pill']
+        && isValidSnapshotQuickTile(data.tile1)
+        && isValidSnapshotQuickTile(data.tile2)
+        && isValidSnapshotBottomButton(data.bottom)
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
@@ -1133,7 +1215,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'collegeDeciderAccess', 'navbarConfig']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'snapshotQuickAccess', 'collegeDeciderAccess', 'navbarConfig']
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
       allow list: if false;
@@ -1145,6 +1227,7 @@ service cloud.firestore {
           || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
           || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
           || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
+          || (configId == 'snapshotQuickAccess' && isValidSnapshotQuickAccessConfig(incoming()))
           || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
           || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
           || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
