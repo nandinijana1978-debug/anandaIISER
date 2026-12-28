@@ -13,6 +13,7 @@ import {
   Monitor,
   RotateCcw,
   Save,
+  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Type,
@@ -21,18 +22,23 @@ import {
 import {
   adminSaveHeroButtonsThemeConfig,
   DEFAULT_HERO_BUTTON_CUSTOM_THEMES,
+  DEFAULT_HERO_WIDE_CARDS_SETTINGS,
   getHeroInstitutePngOption,
   HERO_BUTTON_SLOT_META,
   HERO_INSTITUTE_PNG_OPTIONS,
+  HERO_WIDE_CARD_SURFACE_THEMES,
   resolveHeroButtonCustomThemeMeta,
   resolveHeroInstitutePngUrl,
   sanitizeHeroButtonCustomThemes,
+  sanitizeHeroWideCardsSettings,
   type HeroButtonCustomThemesMap,
   type HeroButtonSlotKey,
   type HeroButtonsThemeConfig,
   type HeroButtonsThemeId,
   type HeroHeadlineMode,
   type HeroInstitutePngId,
+  type HeroWideCardsSettings,
+  type HeroWideCardSurfaceThemeId,
 } from '../services/heroButtonsTheme';
 import {
   SNAPSHOT_AUTO_GRADIENT_THEMES,
@@ -41,6 +47,7 @@ import {
 import { INSTITUTES } from '../data/iatxPortalData';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { THEME_CLASSES } from '../theme/cardTheme';
+import { HeroWideCardsGrid } from './HeroWideCardsGrid';
 import { YouTubeLogo } from './YouTubeIcons';
 
 const ADMIN_IISER_LOGOS = INSTITUTES.filter((inst) => inst.category === 'iiser');
@@ -114,11 +121,20 @@ const THEME_OPTIONS: ThemeOption[] = [
   {
     id: 'custom-5-themes',
     name: '5 Gradient Capsule Themes (Per-Button)',
-    badge: 'New Theme 4',
+    badge: 'Theme 4',
     tagline: 'Select a separate gradient theme for each of the 5 buttons',
     description:
       'Borrows the 5 gradient themes (Frost Sky Aura, Neon Spectrum Rim, Pastel Mint Orchid, Cosmic Nebula Glass, Smoked Dusk Mist) to style each hero button independently.',
     accentColor: 'violet',
+  },
+  {
+    id: 'full-width-cards',
+    name: 'Full-Width Bento Cards (Theme 5)',
+    badge: 'New Theme 5',
+    tagline: 'Full desktop width (3 + 2 rows), invisible box, <=8px radius & custom copy',
+    description:
+      'Spans full desktop width under the institute PNG with an invisible container, Frost Sky + Matte Dark Bento styling by default (320×130px, 8px radius), custom per-card themes, descriptions, and pixel controls.',
+    accentColor: 'emerald',
   },
 ];
 
@@ -126,6 +142,7 @@ function getThemeLabel(id: HeroButtonsThemeId): string {
   if (id === 'status-badges') return 'Status Badges';
   if (id === 'glow-pills') return 'Glow Pills';
   if (id === 'custom-5-themes') return '5 Gradient Capsule Themes';
+  if (id === 'full-width-cards') return 'Full-Width Cards';
   return 'Halftone Silver';
 }
 
@@ -133,21 +150,60 @@ function HeroButtonsDockPreview({
   themeId,
   institutePng,
   customThemes,
+  wideCardsSettings,
   mobileMode = false,
 }: {
   themeId: HeroButtonsThemeId;
   institutePng: HeroInstitutePngId;
   customThemes?: HeroButtonCustomThemesMap;
+  wideCardsSettings?: HeroWideCardsSettings;
   mobileMode?: boolean;
 }) {
   const opt = getHeroInstitutePngOption(institutePng);
   const url = resolveHeroInstitutePngUrl(institutePng);
   const isCustom5 = themeId === 'custom-5-themes';
+  const isWideCards = themeId === 'full-width-cards';
+  const resolvedWide = sanitizeHeroWideCardsSettings(wideCardsSettings);
   const meta1 = resolveHeroButtonCustomThemeMeta('counselling', customThemes);
   const meta2 = resolveHeroButtonCustomThemeMeta('rankPredictor', customThemes);
   const meta3 = resolveHeroButtonCustomThemeMeta('collegeSpace', customThemes);
   const meta4 = resolveHeroButtonCustomThemeMeta('videoGuides', customThemes);
   const meta5 = resolveHeroButtonCustomThemeMeta('noticeBoard', customThemes);
+
+  if (isWideCards) {
+    return (
+      <div
+        className={`relative flex flex-col ${
+          mobileMode ? 'w-full max-w-[356px] mx-auto items-center' : 'w-full items-start'
+        }`}
+      >
+        <img
+          src={url}
+          alt={`${opt.label} — ${opt.subtitle}`}
+          referrerPolicy="no-referrer"
+          className={`pointer-events-none select-none relative z-0 max-w-[92%] h-auto drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)] ${
+            mobileMode
+              ? institutePng === 'iiser-tvm'
+                ? 'w-[260px] -mb-5'
+                : institutePng === 'iiser-tvm-festive'
+                  ? 'w-[260px] -mb-2'
+                  : 'w-[250px] -mb-2'
+              : `${opt.sizeClass} ${opt.overlapClass}`
+          }`}
+        />
+
+        <div className="relative z-10 w-full bg-transparent border-0 shadow-none p-0">
+          <HeroWideCardsGrid
+            layout={mobileMode ? 'mobile' : 'desktop'}
+            settings={resolvedWide}
+            noticeCount={3}
+            showRankPredictor
+            interactive={false}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -508,6 +564,7 @@ export function AdminHeroButtonsSection({
   const { config: nsicgpConfig } = useNsicgpConfig();
 
   const initialCustomThemes = sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes);
+  const initialWideCards = sanitizeHeroWideCardsSettings(initialConfig.wideCardsSettings);
   const [selectedTheme, setSelectedTheme] = useState<HeroButtonsThemeId>(
     initialConfig.themeId || 'status-badges'
   );
@@ -518,6 +575,8 @@ export function AdminHeroButtonsSection({
   const [selectedShowLogos, setSelectedShowLogos] = useState<boolean>(initialShowLogos);
   const [selectedCustomThemes, setSelectedCustomThemes] =
     useState<HeroButtonCustomThemesMap>(initialCustomThemes);
+  const [selectedWideCards, setSelectedWideCards] =
+    useState<HeroWideCardsSettings>(initialWideCards);
   const [saving, setSaving] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMobile, setPreviewMobile] = useState(false);
@@ -533,12 +592,14 @@ export function AdminHeroButtonsSection({
         : true
     );
     setSelectedCustomThemes(sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes));
+    setSelectedWideCards(sanitizeHeroWideCardsSettings(initialConfig.wideCardsSettings));
   }, [
     initialConfig.themeId,
     initialConfig.institutePng,
     initialConfig.headlineMode,
     initialConfig.showHeadlineIiserLogos,
     initialConfig.buttonCustomThemes,
+    initialConfig.wideCardsSettings,
   ]);
 
   // Allow closing preview modal with Escape
@@ -558,8 +619,66 @@ export function AdminHeroButtonsSection({
     setSelectedCustomThemes((prev) => ({ ...prev, [slot]: themeId }));
   };
 
+  const handleWideCardFieldChange = (
+    slot: HeroButtonSlotKey,
+    patch: Partial<{
+      title: string;
+      description: string;
+      surfaceTheme: HeroWideCardSurfaceThemeId;
+    }>
+  ) => {
+    setSelectedWideCards((prev) => ({
+      ...prev,
+      cards: {
+        ...prev.cards,
+        [slot]: {
+          ...prev.cards[slot],
+          ...patch,
+        },
+      },
+    }));
+  };
+
+  const handleApplyWidePreset = (
+    preset: 'theme5-default' | 'attached-dark' | 'mixed-monochrome' | 'all-frosted'
+  ) => {
+    setSelectedWideCards((prev) => {
+      const nextCards = { ...prev.cards };
+      if (preset === 'theme5-default') {
+        HERO_BUTTON_SLOT_META.forEach((s) => {
+          nextCards[s.key] = {
+            ...nextCards[s.key],
+            surfaceTheme: s.key === 'counselling' ? 'frost-sky' : 'obsidian-bento',
+          };
+        });
+      } else if (preset === 'attached-dark') {
+        HERO_BUTTON_SLOT_META.forEach((s) => {
+          nextCards[s.key] = { ...nextCards[s.key], surfaceTheme: 'obsidian-bento' };
+        });
+      } else if (preset === 'all-frosted') {
+        HERO_BUTTON_SLOT_META.forEach((s) => {
+          nextCards[s.key] = { ...nextCards[s.key], surfaceTheme: 'frosted-glass' };
+        });
+      } else {
+        const map: Record<HeroButtonSlotKey, HeroWideCardSurfaceThemeId> = {
+          counselling: 'light-gray',
+          rankPredictor: 'frosted-glass',
+          collegeSpace: 'black-to-gray',
+          videoGuides: 'frosted-glass',
+          noticeBoard: 'black-to-gray',
+        };
+        HERO_BUTTON_SLOT_META.forEach((s) => {
+          nextCards[s.key] = { ...nextCards[s.key], surfaceTheme: map[s.key] };
+        });
+      }
+      return { ...prev, cards: nextCards };
+    });
+  };
+
   const handleSave = async () => {
     setSaving(true);
+    const sanitizedWide = sanitizeHeroWideCardsSettings(selectedWideCards);
+    setSelectedWideCards(sanitizedWide);
     try {
       const saved = await adminSaveHeroButtonsThemeConfig(
         adminUid,
@@ -567,7 +686,8 @@ export function AdminHeroButtonsSection({
         selectedInstitutePng,
         selectedHeadlineMode,
         selectedShowLogos,
-        selectedCustomThemes
+        selectedCustomThemes,
+        sanitizedWide
       );
       onConfigSaved(saved);
       onNotify(
@@ -590,6 +710,7 @@ export function AdminHeroButtonsSection({
     setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
     setSelectedShowLogos(initialShowLogos);
     setSelectedCustomThemes(initialCustomThemes);
+    setSelectedWideCards(initialWideCards);
   };
 
   const customThemesDirty = HERO_BUTTON_SLOT_META.some(
@@ -598,12 +719,27 @@ export function AdminHeroButtonsSection({
       (initialCustomThemes[s.key] ?? DEFAULT_HERO_BUTTON_CUSTOM_THEMES[s.key])
   );
 
+  const wideCardsDirty =
+    selectedWideCards.cardHeightPx !== initialWideCards.cardHeightPx ||
+    selectedWideCards.cardMinWidthPx !== initialWideCards.cardMinWidthPx ||
+    selectedWideCards.borderRadiusPx !== initialWideCards.borderRadiusPx ||
+    HERO_BUTTON_SLOT_META.some((s) => {
+      const cur = selectedWideCards.cards[s.key];
+      const orig = initialWideCards.cards[s.key];
+      return (
+        cur.title !== orig.title ||
+        cur.description !== orig.description ||
+        cur.surfaceTheme !== orig.surfaceTheme
+      );
+    });
+
   const isDirty =
     selectedTheme !== initialConfig.themeId ||
     selectedInstitutePng !== initialInstitute ||
     selectedHeadlineMode !== initialHeadline ||
     selectedShowLogos !== initialShowLogos ||
-    customThemesDirty;
+    customThemesDirty ||
+    wideCardsDirty;
 
   const selectedPngOpt = getHeroInstitutePngOption(selectedInstitutePng);
   const priceDropPreview =
@@ -923,7 +1059,7 @@ export function AdminHeroButtonsSection({
           Button Color Theme
         </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
           {THEME_OPTIONS.map((opt) => {
             const isSelected = selectedTheme === opt.id;
             const isLive = initialConfig.themeId === opt.id;
@@ -1031,6 +1167,21 @@ export function AdminHeroButtonsSection({
                         </span>
                       ))}
                     </>
+                  ) : opt.id === 'full-width-cards' ? (
+                    <>
+                      <span className="px-2 py-1 rounded-[5px] bg-[#141519] text-white border border-white/15 text-[10px] font-semibold">
+                        Matte Dark
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-white/10 text-white border border-white/20 text-[10px] font-semibold">
+                        Frosted
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-zinc-200 text-zinc-950 text-[10px] font-bold">
+                        Light Gray
+                      </span>
+                      <span className="px-2 py-1 rounded-[5px] bg-gradient-to-r from-zinc-950 to-zinc-400 text-white border border-white/20 text-[10px] font-semibold">
+                        Black→Gray
+                      </span>
+                    </>
                   ) : (
                     <>
                       <span className="px-2 py-1 rounded-[5px] bg-white text-zinc-950 text-[10.5px] font-bold">
@@ -1107,6 +1258,277 @@ export function AdminHeroButtonsSection({
             </div>
           </div>
         )}
+        {/* Full-Width Rectangular Bento Cards Studio (shown when 5th theme is selected) */}
+        {selectedTheme === 'full-width-cards' && (
+          <div className="rounded-2xl bg-[#0e0f13] border border-emerald-400/35 p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+                  <h4 className="font-display text-sm sm:text-base font-bold text-white">
+                    Theme 5: Full-Width Bento Cards Studio
+                  </h4>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  Outer container becomes invisible across full desktop width (3 buttons row 1 + 2 buttons row 2 by default). Customize size, max 8px corner radius, descriptions, and surface theme per button.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedWideCards(
+                    sanitizeHeroWideCardsSettings(DEFAULT_HERO_WIDE_CARDS_SETTINGS)
+                  )
+                }
+                className="self-start sm:self-auto px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.14] text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer transition-colors shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset Theme 5 Defaults</span>
+              </button>
+            </div>
+
+            {/* Quick Style Presets for all 5 cards */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono text-zinc-400 mr-1">Quick Surface Preset:</span>
+              <button
+                type="button"
+                onClick={() => handleApplyWidePreset('theme5-default')}
+                className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[11.5px] font-semibold text-sky-200 cursor-pointer transition-colors"
+              >
+                Frost Sky + Matte Dark (Default)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApplyWidePreset('attached-dark')}
+                className="px-3 py-1.5 rounded-lg bg-[#16171b] hover:bg-[#1f2127] border border-white/15 text-[11.5px] font-semibold text-white cursor-pointer transition-colors"
+              >
+                All Matte Dark Bento
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApplyWidePreset('mixed-monochrome')}
+                className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11.5px] font-semibold text-zinc-200 cursor-pointer transition-colors"
+              >
+                Mixed Light Gray / Frosted / Black→Gray
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApplyWidePreset('all-frosted')}
+                className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11.5px] font-semibold text-zinc-200 cursor-pointer transition-colors"
+              >
+                All Frosted Glass
+              </button>
+            </div>
+
+            {/* Global Dimensions & Radius Sliders */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="rounded-xl bg-[#09090d] border border-white/[0.08] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="wide-card-height-slider"
+                    className="text-xs font-semibold text-zinc-200"
+                  >
+                    Card Height
+                  </label>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/30 font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
+                    {selectedWideCards.cardHeightPx}px
+                  </span>
+                </div>
+                <input
+                  id="wide-card-height-slider"
+                  type="range"
+                  min={80}
+                  max={150}
+                  step={2}
+                  value={selectedWideCards.cardHeightPx}
+                  onChange={(e) =>
+                    setSelectedWideCards((prev) => ({
+                      ...prev,
+                      cardHeightPx: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-emerald-400 cursor-pointer"
+                />
+                <div className="flex justify-between text-[10.5px] font-mono text-zinc-500 tabular-nums">
+                  <span>80px</span>
+                  <span className="text-zinc-300">130px (default)</span>
+                  <span>150px</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#09090d] border border-white/[0.08] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="wide-card-width-slider"
+                    className="text-xs font-semibold text-zinc-200"
+                  >
+                    Desktop Card Width
+                  </label>
+                  <span className="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-400/30 font-mono text-[11px] font-bold text-blue-300 tabular-nums">
+                    {selectedWideCards.cardMinWidthPx}px
+                  </span>
+                </div>
+                <input
+                  id="wide-card-width-slider"
+                  type="range"
+                  min={200}
+                  max={420}
+                  step={5}
+                  value={selectedWideCards.cardMinWidthPx}
+                  onChange={(e) =>
+                    setSelectedWideCards((prev) => ({
+                      ...prev,
+                      cardMinWidthPx: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-blue-400 cursor-pointer"
+                />
+                <div className="flex justify-between text-[10.5px] font-mono text-zinc-500 tabular-nums">
+                  <span>≤235px: 5-row</span>
+                  <span className="text-zinc-300">320px default (3+2)</span>
+                  <span>420px</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#09090d] border border-white/[0.08] p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="wide-card-radius-slider"
+                    className="text-xs font-semibold text-zinc-200"
+                  >
+                    Corner Border Radius (Max 8px)
+                  </label>
+                  <span className="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/30 font-mono text-[11px] font-bold text-violet-300 tabular-nums">
+                    {selectedWideCards.borderRadiusPx}px
+                  </span>
+                </div>
+                <input
+                  id="wide-card-radius-slider"
+                  type="range"
+                  min={0}
+                  max={8}
+                  step={1}
+                  value={selectedWideCards.borderRadiusPx}
+                  onChange={(e) =>
+                    setSelectedWideCards((prev) => ({
+                      ...prev,
+                      borderRadiusPx: Number(e.target.value),
+                    }))
+                  }
+                  className="w-full accent-violet-400 cursor-pointer"
+                />
+                <div className="flex justify-between text-[10.5px] font-mono text-zinc-500 tabular-nums">
+                  <span>0px (sharp)</span>
+                  <span>6px</span>
+                  <span>8px (max)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Per-Button Content & Surface Theme Editors */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              {HERO_BUTTON_SLOT_META.map((slot, index) => {
+                const cardCfg = selectedWideCards.cards[slot.key];
+                return (
+                  <div
+                    key={slot.key}
+                    className={`rounded-xl bg-[#09090d] border border-white/[0.09] p-4 space-y-3.5 ${
+                      index === 4 ? 'lg:col-span-2' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-2.5">
+                      <span className="font-display text-xs sm:text-sm font-bold text-white">
+                        {slot.label}
+                      </span>
+                      <span className="text-[10.5px] font-mono text-zinc-400">
+                        Row {index < 3 ? '1' : '2'} in 3+2 mode
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`wide-title-${slot.key}`}
+                          className="block text-[11px] font-medium text-zinc-300"
+                        >
+                          Card Title
+                        </label>
+                        <input
+                          id={`wide-title-${slot.key}`}
+                          type="text"
+                          maxLength={40}
+                          value={cardCfg.title}
+                          onChange={(e) =>
+                            handleWideCardFieldChange(slot.key, { title: e.target.value })
+                          }
+                          placeholder="Button title"
+                          className="w-full px-3 py-2 rounded-lg bg-[#121318] border border-white/[0.12] focus:border-emerald-400/60 focus:outline-none text-xs text-white placeholder:text-zinc-500"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label
+                          htmlFor={`wide-desc-${slot.key}`}
+                          className="block text-[11px] font-medium text-zinc-300"
+                        >
+                          What This Button Does (Description)
+                        </label>
+                        <input
+                          id={`wide-desc-${slot.key}`}
+                          type="text"
+                          maxLength={140}
+                          value={cardCfg.description}
+                          onChange={(e) =>
+                            handleWideCardFieldChange(slot.key, {
+                              description: e.target.value,
+                            })
+                          }
+                          placeholder="Short explanation shown inside the card..."
+                          className="w-full px-3 py-2 rounded-lg bg-[#121318] border border-white/[0.12] focus:border-emerald-400/60 focus:outline-none text-xs text-white placeholder:text-zinc-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-medium text-zinc-300">
+                        Card Surface Theme
+                      </span>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {HERO_WIDE_CARD_SURFACE_THEMES.map((theme) => {
+                          const isPicked = cardCfg.surfaceTheme === theme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              type="button"
+                              onClick={() =>
+                                handleWideCardFieldChange(slot.key, {
+                                  surfaceTheme: theme.id,
+                                })
+                              }
+                              title={theme.tagline}
+                              style={{
+                                ...theme.style,
+                                borderRadius: `${selectedWideCards.borderRadiusPx}px`,
+                              }}
+                              className={`min-h-[38px] px-2.5 py-1.5 text-[11px] font-semibold flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                                isPicked
+                                  ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#09090d]'
+                                  : 'opacity-80 hover:opacity-100'
+                              } ${theme.isLightSurface ? 'text-zinc-950' : 'text-white'}`}
+                            >
+                              <span className="truncate">{theme.label}</span>
+                              {isPicked && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Inline Live Preview Box */}
@@ -1135,11 +1557,16 @@ export function AdminHeroButtonsSection({
           </button>
         </div>
 
-        <div className="p-5 sm:p-8 rounded-2xl bg-[#08080b] border border-white/[0.08] flex items-center justify-center sm:justify-start overflow-x-auto">
+        <div
+          className={`p-5 sm:p-8 rounded-2xl bg-[#08080b] border border-white/[0.08] flex items-center overflow-x-auto ${
+            selectedTheme === 'full-width-cards' ? 'justify-stretch' : 'justify-center sm:justify-start'
+          }`}
+        >
           <HeroButtonsDockPreview
             themeId={selectedTheme}
             institutePng={selectedInstitutePng}
             customThemes={selectedCustomThemes}
+            wideCardsSettings={selectedWideCards}
           />
         </div>
 
@@ -1161,7 +1588,9 @@ export function AdminHeroButtonsSection({
           onClick={() => setPreviewOpen(false)}
         >
           <div
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#101015] border border-white/[0.12] shadow-[0_32px_80px_-20px_rgba(0,0,0,0.95)] flex flex-col"
+            className={`w-full max-h-[90vh] overflow-y-auto rounded-2xl bg-[#101015] border border-white/[0.12] shadow-[0_32px_80px_-20px_rgba(0,0,0,0.95)] flex flex-col ${
+              selectedTheme === 'full-width-cards' && !previewMobile ? 'max-w-5xl' : 'max-w-3xl'
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -1240,6 +1669,7 @@ export function AdminHeroButtonsSection({
                 themeId={selectedTheme}
                 institutePng={selectedInstitutePng}
                 customThemes={selectedCustomThemes}
+                wideCardsSettings={selectedWideCards}
                 mobileMode={previewMobile}
               />
             </div>

@@ -32,14 +32,18 @@ import {
 } from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import {
+  DEFAULT_HERO_WIDE_CARDS_SETTINGS,
   getHeroInstitutePngOption,
   resolveHeroButtonCustomThemeMeta,
   resolveHeroInstitutePngUrl,
+  sanitizeHeroWideCardsSettings,
   type HeroButtonCustomThemesMap,
   type HeroButtonsThemeId,
   type HeroHeadlineMode,
   type HeroInstitutePngId,
+  type HeroWideCardsSettings,
 } from '../services/heroButtonsTheme';
+import { HeroWideCardsGrid } from './HeroWideCardsGrid';
 import {
   DEFAULT_SNAPSHOT_QUICK_ACCESS,
   getTileGridFrWeight,
@@ -70,6 +74,7 @@ interface HeroSectionProps {
   quickAccessConfig?: SnapshotQuickAccessConfig;
   heroButtonsTheme?: HeroButtonsThemeId;
   heroButtonCustomThemes?: HeroButtonCustomThemesMap;
+  heroWideCardsSettings?: HeroWideCardsSettings;
   heroInstitutePng?: HeroInstitutePngId;
   heroHeadlineMode?: HeroHeadlineMode;
   showHeroIiserLogos?: boolean;
@@ -342,6 +347,7 @@ export function HeroSection({
   quickAccessConfig = DEFAULT_SNAPSHOT_QUICK_ACCESS,
   heroButtonsTheme = 'status-badges',
   heroButtonCustomThemes,
+  heroWideCardsSettings,
   heroInstitutePng = 'iisc',
   heroHeadlineMode = 'default',
   showHeroIiserLogos = true,
@@ -366,6 +372,10 @@ export function HeroSection({
   const institutePngOpt = getHeroInstitutePngOption(heroInstitutePng);
   const institutePngUrl = resolveHeroInstitutePngUrl(heroInstitutePng);
   const isCustom5HeroTheme = heroButtonsTheme === 'custom-5-themes';
+  const isFullWidthCardsTheme = heroButtonsTheme === 'full-width-cards';
+  const wideSettings = sanitizeHeroWideCardsSettings(
+    heroWideCardsSettings ?? DEFAULT_HERO_WIDE_CARDS_SETTINGS
+  );
   const heroBtnMeta1 = resolveHeroButtonCustomThemeMeta('counselling', heroButtonCustomThemes);
   const heroBtnMeta2 = resolveHeroButtonCustomThemeMeta('rankPredictor', heroButtonCustomThemes);
   const heroBtnMeta3 = resolveHeroButtonCustomThemeMeta('collegeSpace', heroButtonCustomThemes);
@@ -912,6 +922,7 @@ export function HeroSection({
     );
   };
 
+
   return (
     <section
       id="top"
@@ -986,7 +997,11 @@ export function HeroSection({
             </div>
 
             {/* Left Column: Hero Headline, Proof Stats & Pushed-Down Button Dock with IISER Sticker */}
-            <div className="order-1 lg:order-none lg:col-span-7 flex flex-col justify-start gap-4 sm:gap-5 lg:gap-5">
+            <div
+              className={`order-1 lg:order-none lg:col-span-7 flex flex-col gap-4 sm:gap-5 ${
+                isFullWidthCardsTheme ? 'lg:justify-between lg:h-full' : 'lg:justify-start lg:gap-5'
+              }`}
+            >
               <div className="space-y-3 sm:space-y-4 lg:space-y-4">
                 {/* Quiet unboxed eyebrow line */}
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-medium text-zinc-400">
@@ -1157,279 +1172,216 @@ export function HeroSection({
                 </p>
               </div>
 
-              {/* Pushed-Downward 5-Button Dock with Separate IISER Complex Sticker Emerging Behind */}
-              <div className="pt-2 sm:pt-6 lg:pt-8 space-y-3">
-                <div className="relative flex flex-col items-center w-full sm:w-fit max-w-full">
-                  {/* Cartoon Institute Sticker Illustration Emerging Behind Top Edge of Dock */}
-                  <img
-                    src={institutePngUrl}
-                    alt={`${institutePngOpt.label} — ${institutePngOpt.subtitle} illustration`}
-                    referrerPolicy="no-referrer"
-                    className={`pointer-events-none select-none relative z-0 ${institutePngOpt.sizeClass} max-w-[92%] h-auto ${institutePngOpt.overlapClass} drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)]`}
-                  />
+              {isFullWidthCardsTheme ? (
+                <>
+                  {/* Desktop: Keep Institute Cutout PNG at bottom-left of col-span-7 right above the full-width 5 cards */}
+                  <div className="hidden lg:flex flex-col items-start pt-4">
+                    <img
+                      src={institutePngUrl}
+                      alt={`${institutePngOpt.label} — ${institutePngOpt.subtitle} illustration`}
+                      referrerPolicy="no-referrer"
+                      className={`pointer-events-none select-none relative z-0 ${institutePngOpt.sizeClass} max-w-[92%] h-auto ${institutePngOpt.overlapClass} drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)]`}
+                    />
+                  </div>
 
-                  {/* Solid dark button dock container */}
-                  <div className="relative z-10 w-full sm:w-fit p-1.5 sm:p-2.5 rounded-[10px] sm:rounded-[12px] bg-[#0e0f13] border border-white/[0.1] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] max-w-full flex flex-col gap-1.5 sm:gap-2.5">
-                    {/* Row 1: 2 bigger horizontal rectangular buttons (Counselling Help + Rank Predictor) */}
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
-                      {/* 1. Counselling Help */}
-                      <button
-                        type="button"
-                        onClick={onOpenCounselling}
-                        style={isCustom5HeroTheme ? heroBtnMeta1.style : undefined}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
-                          !onOpenRankPredictor ? 'col-span-2 sm:col-span-1' : ''
-                        } ${
-                          isCustom5HeroTheme
-                            ? 'rounded-full hover:brightness-105'
-                            : heroButtonsTheme === 'glow-pills'
-                              ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
-                                : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
-                        }`}
-                      >
-                        {isCustom5HeroTheme ? (
-                          <span
-                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
-                              heroBtnMeta1.isLightSurface
-                                ? 'bg-zinc-950 text-white'
-                                : 'bg-white/15 text-white'
-                            }`}
-                          >
-                            <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
-                          </span>
-                        ) : heroButtonsTheme === 'glow-pills' ? (
-                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
-                            <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
-                          </span>
-                        ) : (
-                          <Check
-                            className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
-                            strokeWidth={2.8}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span
-                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            isCustom5HeroTheme
-                              ? `font-semibold ${heroBtnMeta1.isLightSurface ? 'text-zinc-950' : 'text-white'}`
-                              : heroButtonsTheme === 'glow-pills'
-                                ? 'font-semibold text-[#f4f4f5]'
-                                : 'font-bold text-[#09090B]'
-                          }`}
-                        >
-                          Counselling Help
-                        </span>
-                      </button>
-
-                      {/* 2. Rank Predictor */}
-                      {onOpenRankPredictor && (
-                        <button
-                          type="button"
-                          onClick={onOpenRankPredictor}
-                          style={isCustom5HeroTheme ? heroBtnMeta2.style : undefined}
-                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
-                            isCustom5HeroTheme
-                              ? 'rounded-full hover:brightness-105'
-                              : heroButtonsTheme === 'glow-pills'
-                                ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
-                                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
-                          }`}
-                        >
-                          {isCustom5HeroTheme ? (
-                            <span
-                              className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
-                                heroBtnMeta2.isLightSurface
-                                  ? 'bg-zinc-950 text-white'
-                                  : 'bg-white/15 text-white'
-                              }`}
-                            >
-                              <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
-                            </span>
-                          ) : heroButtonsTheme === 'glow-pills' ? (
-                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
-                              <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
-                            </span>
-                          ) : (
-                            <Calculator
-                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                                heroButtonsTheme === 'status-badges'
-                                  ? 'text-[#34d399]'
-                                  : 'text-emerald-400'
-                              }`}
-                              aria-hidden="true"
-                            />
-                          )}
-                          <span
-                            className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                              isCustom5HeroTheme
-                                ? `font-semibold ${heroBtnMeta2.isLightSurface ? 'text-zinc-950' : 'text-white'}`
-                                : heroButtonsTheme === 'glow-pills'
-                                  ? 'font-semibold text-[#f4f4f5]'
-                                  : heroButtonsTheme === 'status-badges'
-                                    ? 'font-bold text-[#34d399]'
-                                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
-                            }`}
-                          >
-                            Rank Predictor
-                          </span>
-                        </button>
-                      )}
+                  {/* Mobile / Tablet (< lg): PNG + Invisible container holding the 5 rectangular cards */}
+                  <div className="lg:hidden pt-2 sm:pt-4 space-y-3">
+                    <div className="relative flex flex-col items-center w-full">
+                      <img
+                        src={institutePngUrl}
+                        alt={`${institutePngOpt.label} — ${institutePngOpt.subtitle} illustration`}
+                        referrerPolicy="no-referrer"
+                        className={`pointer-events-none select-none relative z-0 ${institutePngOpt.sizeClass} max-w-[92%] h-auto ${institutePngOpt.overlapClass} drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)]`}
+                      />
+                      <div className="relative z-10 w-full bg-transparent border-0 shadow-none p-0">
+                        <HeroWideCardsGrid
+                          layout="mobile"
+                          settings={wideSettings}
+                          noticeCount={noticeCount}
+                          showRankPredictor={Boolean(onOpenRankPredictor)}
+                          onOpenCounselling={onOpenCounselling}
+                          onOpenRankPredictor={onOpenRankPredictor}
+                          onOpenCollegeSpace={onOpenCollegeSpace}
+                          onExploreVideos={onExploreVideos}
+                          onOpenNoticeBoard={onOpenNoticeBoard}
+                        />
+                      </div>
                     </div>
 
-                    {/* Row 2: 3 bigger horizontal rectangular buttons (College Space + Video Guides + Notice Board) */}
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
-                      {/* 3. College Space */}
-                      <button
-                        type="button"
-                        onClick={onOpenCollegeSpace}
-                        style={isCustom5HeroTheme ? heroBtnMeta3.style : undefined}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
-                          isCustom5HeroTheme
-                            ? 'rounded-full hover:brightness-105'
-                            : heroButtonsTheme === 'glow-pills'
-                              ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
-                                : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
-                        }`}
+                    <div className="flex items-center justify-start gap-2 pl-1">
+                      <a
+                        href={CHANNEL.channelUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Open Anand IISERwallah on YouTube"
+                        title="Watch on YouTube"
+                        className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 hover:text-red-500 transition-colors"
                       >
-                        {isCustom5HeroTheme ? (
-                          <span
-                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
-                              heroBtnMeta3.isLightSurface
-                                ? 'bg-zinc-950 text-white'
-                                : 'bg-white/15 text-white'
-                            }`}
-                          >
-                            <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
-                          </span>
-                        ) : heroButtonsTheme === 'glow-pills' ? (
-                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
-                            <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
-                          </span>
-                        ) : (
-                          <Compass
-                            className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
-                              heroButtonsTheme === 'status-badges'
-                                ? 'text-[#c084fc]'
-                                : 'text-zinc-200'
-                            }`}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span
-                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            isCustom5HeroTheme
-                              ? `font-semibold ${heroBtnMeta3.isLightSurface ? 'text-zinc-950' : 'text-white'}`
-                              : heroButtonsTheme === 'glow-pills'
-                                ? 'font-semibold text-[#f4f4f5]'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'font-bold text-[#c084fc]'
-                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
-                          }`}
-                        >
-                          College Space
-                        </span>
-                        <ArrowRight
-                          className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
-                            isCustom5HeroTheme
-                              ? heroBtnMeta3.isLightSurface
-                                ? 'text-zinc-800'
-                                : 'text-white/80'
-                              : heroButtonsTheme === 'glow-pills'
-                                ? 'text-[#ddd6fe]/80'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'text-[#c084fc]/70'
-                                  : 'text-zinc-200'
-                          }`}
-                          aria-hidden="true"
-                        />
-                      </button>
+                        <YouTubeMonoIcon className="w-4 h-3" />
+                      </a>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                /* Pushed-Downward 5-Button Dock with Separate IISER Complex Sticker Emerging Behind */
+                <div className="pt-2 sm:pt-6 lg:pt-8 space-y-3">
+                  <div className="relative flex flex-col items-center w-full sm:w-fit max-w-full">
+                    {/* Cartoon Institute Sticker Illustration Emerging Behind Top Edge of Dock */}
+                    <img
+                      src={institutePngUrl}
+                      alt={`${institutePngOpt.label} — ${institutePngOpt.subtitle} illustration`}
+                      referrerPolicy="no-referrer"
+                      className={`pointer-events-none select-none relative z-0 ${institutePngOpt.sizeClass} max-w-[92%] h-auto ${institutePngOpt.overlapClass} drop-shadow-[0_14px_28px_rgba(0,0,0,0.78)]`}
+                    />
 
-                      {/* 4. Video Guides with YouTube Logo */}
-                      <button
-                        type="button"
-                        onClick={onExploreVideos}
-                        style={isCustom5HeroTheme ? heroBtnMeta4.style : undefined}
-                        className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
-                          isCustom5HeroTheme
-                            ? 'rounded-full hover:brightness-105'
-                            : heroButtonsTheme === 'glow-pills'
-                              ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
-                              : heroButtonsTheme === 'status-badges'
-                                ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
-                                : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
-                        }`}
-                      >
-                        {isCustom5HeroTheme ? (
-                          <span
-                            className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
-                              heroBtnMeta4.isLightSurface ? 'bg-zinc-950' : 'bg-white/90'
-                            }`}
-                          >
-                            <YouTubeLogo className="w-3 h-2" />
-                          </span>
-                        ) : heroButtonsTheme === 'glow-pills' ? (
-                          <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
-                            <YouTubeLogo className="w-3 h-2" />
-                          </span>
-                        ) : (
-                          <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
-                        )}
-                        <span
-                          className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
-                            isCustom5HeroTheme
-                              ? `font-semibold ${heroBtnMeta4.isLightSurface ? 'text-zinc-950' : 'text-white'}`
-                              : heroButtonsTheme === 'glow-pills'
-                                ? 'font-semibold text-[#f4f4f5]'
-                                : heroButtonsTheme === 'status-badges'
-                                  ? 'font-bold text-[#f87171]'
-                                  : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
-                          }`}
-                        >
-                          Video Guides
-                        </span>
-                      </button>
-
-                      {/* 5. Notice Board with Red Dot Notification System */}
-                      <div className="relative col-span-2 sm:col-span-1 w-full sm:w-auto">
+                    {/* Solid dark button dock container */}
+                    <div className="relative z-10 w-full sm:w-fit p-1.5 sm:p-2.5 rounded-[10px] sm:rounded-[12px] bg-[#0e0f13] border border-white/[0.1] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.95)] max-w-full flex flex-col gap-1.5 sm:gap-2.5">
+                      {/* Row 1: 2 bigger horizontal rectangular buttons (Counselling Help + Rank Predictor) */}
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
+                        {/* 1. Counselling Help */}
                         <button
                           type="button"
-                          onClick={onOpenNoticeBoard}
-                          style={isCustom5HeroTheme ? heroBtnMeta5.style : undefined}
-                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
+                          onClick={onOpenCounselling}
+                          style={isCustom5HeroTheme ? heroBtnMeta1.style : undefined}
+                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+                            !onOpenRankPredictor ? 'col-span-2 sm:col-span-1' : ''
+                          } ${
                             isCustom5HeroTheme
                               ? 'rounded-full hover:brightness-105'
                               : heroButtonsTheme === 'glow-pills'
-                                ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                                ? 'hero-glow-pill hero-glow-pill--emerald rounded-full'
                                 : heroButtonsTheme === 'status-badges'
-                                  ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
-                                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                                  ? 'rounded-[6px] bg-white text-[#09090B] border border-white/90 shadow-[0_4px_14px_rgba(255,255,255,0.18)] hover:bg-zinc-100 hover:shadow-[0_6px_20px_rgba(255,255,255,0.26)]'
+                                  : `rounded-[6px] ${THEME_CLASSES.heroSilverButton}`
                           }`}
                         >
                           {isCustom5HeroTheme ? (
                             <span
                               className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
-                                heroBtnMeta5.isLightSurface
+                                heroBtnMeta1.isLightSurface
                                   ? 'bg-zinc-950 text-white'
                                   : 'bg-white/15 text-white'
                               }`}
                             >
-                              <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                              <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
                             </span>
                           ) : heroButtonsTheme === 'glow-pills' ? (
-                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
-                              <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#86efac] text-[#050806] flex items-center justify-center shrink-0">
+                              <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" strokeWidth={3} aria-hidden="true" />
                             </span>
                           ) : (
-                            <Bell
-                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
+                            <Check
+                              className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0"
+                              strokeWidth={2.8}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span
+                            className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                              isCustom5HeroTheme
+                                ? `font-semibold ${heroBtnMeta1.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'font-semibold text-[#f4f4f5]'
+                                  : 'font-bold text-[#09090B]'
+                            }`}
+                          >
+                            Counselling Help
+                          </span>
+                        </button>
+
+                        {/* 2. Rank Predictor */}
+                        {onOpenRankPredictor && (
+                          <button
+                            type="button"
+                            onClick={onOpenRankPredictor}
+                            style={isCustom5HeroTheme ? heroBtnMeta2.style : undefined}
+                            className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400 ${
+                              isCustom5HeroTheme
+                                ? 'rounded-full hover:brightness-105'
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'hero-glow-pill hero-glow-pill--cyan rounded-full'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'rounded-[6px] bg-[#122416] text-[#34d399] border border-[#34d399]/30 hover:bg-[#183020] hover:border-[#34d399]/55 hover:text-[#4ade80] shadow-[0_4px_14px_rgba(16,185,129,0.15)]'
+                                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                            }`}
+                          >
+                            {isCustom5HeroTheme ? (
+                              <span
+                                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                  heroBtnMeta2.isLightSurface
+                                    ? 'bg-zinc-950 text-white'
+                                    : 'bg-white/15 text-white'
+                                }`}
+                              >
+                                <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                              </span>
+                            ) : heroButtonsTheme === 'glow-pills' ? (
+                              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#67e8f9] text-[#04090b] flex items-center justify-center shrink-0">
+                                <Calculator className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <Calculator
+                                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
+                                  heroButtonsTheme === 'status-badges'
+                                    ? 'text-[#34d399]'
+                                    : 'text-emerald-400'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span
+                              className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                                isCustom5HeroTheme
+                                  ? `font-semibold ${heroBtnMeta2.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                  : heroButtonsTheme === 'glow-pills'
+                                    ? 'font-semibold text-[#f4f4f5]'
+                                    : heroButtonsTheme === 'status-badges'
+                                      ? 'font-bold text-[#34d399]'
+                                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                              }`}
+                            >
+                              Rank Predictor
+                            </span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Row 2: 3 bigger horizontal rectangular buttons (College Space + Video Guides + Notice Board) */}
+                      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-1.5 sm:gap-2.5 w-full sm:w-auto">
+                        {/* 3. College Space */}
+                        <button
+                          type="button"
+                          onClick={onOpenCollegeSpace}
+                          style={isCustom5HeroTheme ? heroBtnMeta3.style : undefined}
+                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-300 ${
+                            isCustom5HeroTheme
+                              ? 'rounded-full hover:brightness-105'
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'hero-glow-pill hero-glow-pill--violet rounded-full'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'rounded-[6px] bg-[#1b152e] text-[#c084fc] border border-[#c084fc]/30 hover:bg-[#251b40] hover:border-[#c084fc]/55 hover:text-[#d8b4fe] shadow-[0_4px_14px_rgba(192,132,252,0.15)]'
+                                  : `rounded-[6px] ${THEME_CLASSES.studioHalftoneSilverButton}`
+                          }`}
+                        >
+                          {isCustom5HeroTheme ? (
+                            <span
+                              className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                heroBtnMeta3.isLightSurface
+                                  ? 'bg-zinc-950 text-white'
+                                  : 'bg-white/15 text-white'
+                              }`}
+                            >
+                              <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : heroButtonsTheme === 'glow-pills' ? (
+                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#ddd6fe] text-[#110824] flex items-center justify-center shrink-0">
+                              <Compass className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                            </span>
+                          ) : (
+                            <Compass
+                              className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${
                                 heroButtonsTheme === 'status-badges'
-                                  ? 'text-[#60a5fa]'
+                                  ? 'text-[#c084fc]'
                                   : 'text-zinc-200'
                               }`}
                               aria-hidden="true"
@@ -1438,67 +1390,182 @@ export function HeroSection({
                           <span
                             className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
                               isCustom5HeroTheme
-                                ? `font-semibold ${heroBtnMeta5.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                ? `font-semibold ${heroBtnMeta3.isLightSurface ? 'text-zinc-950' : 'text-white'}`
                                 : heroButtonsTheme === 'glow-pills'
                                   ? 'font-semibold text-[#f4f4f5]'
                                   : heroButtonsTheme === 'status-badges'
-                                    ? 'font-bold text-[#60a5fa]'
+                                    ? 'font-bold text-[#c084fc]'
                                     : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
                             }`}
                           >
-                            Notice Board
+                            College Space
                           </span>
-                          <ArrowUpRight
-                            className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                          <ArrowRight
+                            className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 ${
                               isCustom5HeroTheme
-                                ? heroBtnMeta5.isLightSurface
+                                ? heroBtnMeta3.isLightSurface
                                   ? 'text-zinc-800'
                                   : 'text-white/80'
                                 : heroButtonsTheme === 'glow-pills'
-                                  ? 'text-[#bfdbfe]/80'
+                                  ? 'text-[#ddd6fe]/80'
                                   : heroButtonsTheme === 'status-badges'
-                                    ? 'text-[#60a5fa]/70'
+                                    ? 'text-[#c084fc]/70'
                                     : 'text-zinc-200'
                             }`}
                             aria-hidden="true"
                           />
-                          {noticeCount > 0 && (
-                            <span className="sr-only"> ({noticeCount} active notices)</span>
-                          )}
                         </button>
 
-                        {/* Red Dot Notification Counter Badge */}
-                        {noticeCount > 0 && (
+                        {/* 4. Video Guides with YouTube Logo */}
+                        <button
+                          type="button"
+                          onClick={onExploreVideos}
+                          style={isCustom5HeroTheme ? heroBtnMeta4.style : undefined}
+                          className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400 ${
+                            isCustom5HeroTheme
+                              ? 'rounded-full hover:brightness-105'
+                              : heroButtonsTheme === 'glow-pills'
+                                ? 'hero-glow-pill hero-glow-pill--rose rounded-full'
+                                : heroButtonsTheme === 'status-badges'
+                                  ? 'rounded-[6px] bg-[#261318] text-[#f87171] border border-[#f87171]/30 hover:bg-[#331820] hover:border-[#f87171]/55 hover:text-[#fca5a5] shadow-[0_4px_14px_rgba(248,113,113,0.15)]'
+                                  : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                          }`}
+                        >
+                          {isCustom5HeroTheme ? (
+                            <span
+                              className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                heroBtnMeta4.isLightSurface ? 'bg-zinc-950' : 'bg-white/90'
+                              }`}
+                            >
+                              <YouTubeLogo className="w-3 h-2" />
+                            </span>
+                          ) : heroButtonsTheme === 'glow-pills' ? (
+                            <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#fda4af] flex items-center justify-center shrink-0">
+                              <YouTubeLogo className="w-3 h-2" />
+                            </span>
+                          ) : (
+                            <YouTubeLogo className="w-3.5 h-2.5 sm:w-4 sm:h-3 shrink-0" />
+                          )}
                           <span
-                            aria-hidden="true"
-                            className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#0e0f13,0_2px_8px_rgba(239,68,68,0.7)] pointer-events-none"
+                            className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                              isCustom5HeroTheme
+                                ? `font-semibold ${heroBtnMeta4.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'font-semibold text-[#f4f4f5]'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'font-bold text-[#f87171]'
+                                    : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                            }`}
                           >
-                            {noticeCount}
+                            Video Guides
                           </span>
-                        )}
+                        </button>
+
+                        {/* 5. Notice Board with Red Dot Notification System */}
+                        <div className="relative col-span-2 sm:col-span-1 w-full sm:w-auto">
+                          <button
+                            type="button"
+                            onClick={onOpenNoticeBoard}
+                            style={isCustom5HeroTheme ? heroBtnMeta5.style : undefined}
+                            className={`group inline-flex w-full sm:w-auto items-center justify-center gap-1.5 sm:gap-2.5 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] cursor-pointer transition-all duration-200 select-none whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-400 ${
+                              isCustom5HeroTheme
+                                ? 'rounded-full hover:brightness-105'
+                                : heroButtonsTheme === 'glow-pills'
+                                  ? 'hero-glow-pill hero-glow-pill--blue rounded-full'
+                                  : heroButtonsTheme === 'status-badges'
+                                    ? 'rounded-[6px] bg-[#101c33] text-[#60a5fa] border border-[#60a5fa]/30 hover:bg-[#162747] hover:border-[#60a5fa]/55 hover:text-[#93c5fd] shadow-[0_4px_14px_rgba(96,165,250,0.15)]'
+                                    : `rounded-[6px] ${THEME_CLASSES.obsidianHalftoneSilverButton}`
+                            }`}
+                          >
+                            {isCustom5HeroTheme ? (
+                              <span
+                                className={`w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full flex items-center justify-center shrink-0 ${
+                                  heroBtnMeta5.isLightSurface
+                                    ? 'bg-zinc-950 text-white'
+                                    : 'bg-white/15 text-white'
+                                }`}
+                              >
+                                <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                              </span>
+                            ) : heroButtonsTheme === 'glow-pills' ? (
+                              <span className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px] rounded-full bg-[#bfdbfe] text-[#081226] flex items-center justify-center shrink-0">
+                                <Bell className="w-3 h-3" strokeWidth={2.6} aria-hidden="true" />
+                              </span>
+                            ) : (
+                              <Bell
+                                className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 transition-transform duration-300 group-hover:rotate-12 ${
+                                  heroButtonsTheme === 'status-badges'
+                                    ? 'text-[#60a5fa]'
+                                    : 'text-zinc-200'
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span
+                              className={`font-display text-[12.5px] sm:text-[14.5px] tracking-tight ${
+                                isCustom5HeroTheme
+                                  ? `font-semibold ${heroBtnMeta5.isLightSurface ? 'text-zinc-950' : 'text-white'}`
+                                  : heroButtonsTheme === 'glow-pills'
+                                    ? 'font-semibold text-[#f4f4f5]'
+                                    : heroButtonsTheme === 'status-badges'
+                                      ? 'font-bold text-[#60a5fa]'
+                                      : `font-bold ${THEME_CLASSES.studioHalftoneSilverLabel}`
+                              }`}
+                            >
+                              Notice Board
+                            </span>
+                            <ArrowUpRight
+                              className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                                isCustom5HeroTheme
+                                  ? heroBtnMeta5.isLightSurface
+                                    ? 'text-zinc-800'
+                                    : 'text-white/80'
+                                  : heroButtonsTheme === 'glow-pills'
+                                    ? 'text-[#bfdbfe]/80'
+                                    : heroButtonsTheme === 'status-badges'
+                                      ? 'text-[#60a5fa]/70'
+                                      : 'text-zinc-200'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            {noticeCount > 0 && (
+                              <span className="sr-only"> ({noticeCount} active notices)</span>
+                            )}
+                          </button>
+
+                          {/* Red Dot Notification Counter Badge */}
+                          {noticeCount > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-red-500 text-white text-[10px] sm:text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#0e0f13,0_2px_8px_rgba(239,68,68,0.7)] pointer-events-none"
+                            >
+                              {noticeCount}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Minimal YouTube Icon Link */}
-                <div className="flex items-center justify-start gap-2 pl-1">
-                  <a
-                    href={CHANNEL.channelUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Open Anand IISERwallah on YouTube"
-                    title="Watch on YouTube"
-                    className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] lg:bg-transparent lg:border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 lg:text-zinc-400 hover:text-red-500 transition-colors"
-                  >
-                    <YouTubeMonoIcon className="w-4 h-3" />
-                  </a>
+                  {/* Minimal YouTube Icon Link */}
+                  <div className="flex items-center justify-start gap-2 pl-1">
+                    <a
+                      href={CHANNEL.channelUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open Anand IISERwallah on YouTube"
+                      title="Watch on YouTube"
+                      className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-white/15 bg-white/[0.05] lg:bg-transparent lg:border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-300 lg:text-zinc-400 hover:text-red-500 transition-colors"
+                    >
+                      <YouTubeMonoIcon className="w-4 h-3" />
+                    </a>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Desktop Right Column: Smoked Glassmorphic Platform & YouTube Card */}
-            <div className="hidden lg:flex lg:col-span-5 lg:items-start">
+            <div className={`hidden lg:flex lg:col-span-5 lg:items-start ${isFullWidthCardsTheme ? 'lg:pb-5' : ''}`}>
               <div
                 className="relative glass-profile-card w-full p-5 flex flex-col justify-between gap-3.5"
                 style={festiveStyle}
@@ -1582,6 +1649,37 @@ export function HeroSection({
               </div>
             </div>
           </div>
+
+          {/* Desktop Theme 5: Full-width invisible container holding the 5 rectangular action cards */}
+          {isFullWidthCardsTheme && (
+            <div className="hidden lg:block w-full relative z-10 space-y-3">
+              <div className="w-full bg-transparent border-0 shadow-none p-0">
+                <HeroWideCardsGrid
+                  layout="desktop"
+                  settings={wideSettings}
+                  noticeCount={noticeCount}
+                  showRankPredictor={Boolean(onOpenRankPredictor)}
+                  onOpenCounselling={onOpenCounselling}
+                  onOpenRankPredictor={onOpenRankPredictor}
+                  onOpenCollegeSpace={onOpenCollegeSpace}
+                  onExploreVideos={onExploreVideos}
+                  onOpenNoticeBoard={onOpenNoticeBoard}
+                />
+              </div>
+              <div className="flex items-center justify-start gap-2 pl-1">
+                <a
+                  href={CHANNEL.channelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open Anand IISERwallah on YouTube"
+                  title="Watch on YouTube"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-transparent hover:border-white/25 hover:bg-white/[0.1] text-zinc-400 hover:text-red-500 transition-colors"
+                >
+                  <YouTubeMonoIcon className="w-4 h-3" />
+                </a>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Full-Width Lifetime KPI Strip — Stacked Vertical Cards (Desktop & Mobile) */}

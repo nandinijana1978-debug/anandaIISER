@@ -1161,7 +1161,11 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                     ? 'Status Badges'
                     : heroButtonsThemeConfig.themeId === 'glow-pills'
                       ? 'Glow Pills'
-                      : 'Classic'
+                      : heroButtonsThemeConfig.themeId === 'custom-5-themes'
+                        ? '5 Capsules'
+                        : heroButtonsThemeConfig.themeId === 'full-width-cards'
+                          ? 'Full-Width Cards'
+                          : 'Classic'
                 })`,
               },
               {

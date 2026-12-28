@@ -565,6 +565,7 @@ export default function App() {
               quickAccessConfig={snapshotQuickAccess}
               heroButtonsTheme={heroButtonsTheme.themeId}
               heroButtonCustomThemes={heroButtonsTheme.buttonCustomThemes}
+              heroWideCardsSettings={heroButtonsTheme.wideCardsSettings}
               heroInstitutePng={heroButtonsTheme.institutePng}
               heroHeadlineMode={heroButtonsTheme.headlineMode}
               showHeroIiserLogos={heroButtonsTheme.showHeadlineIiserLogos}

@@ -313,14 +313,15 @@
     },
     "HeroButtonsThemeConfig": {
       "title": "Hero Buttons Theme & Institute PNG Config",
-      "description": "Single public-read config controlling homepage hero 5-button styling, per-button 5-gradient theme mapping, and floating institute cutout PNG (doc ID: heroButtonsTheme).",
+      "description": "Single public-read config controlling homepage hero 5-button styling, per-button 5-gradient theme mapping, Theme 5 full-width rectangular cards settings, and floating institute cutout PNG (doc ID: heroButtonsTheme).",
       "type": "object",
       "properties": {
-        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills", "custom-5-themes"] },
+        "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills", "custom-5-themes", "full-width-cards"] },
         "institutePng": { "type": "string", "enum": ["iisc", "iiser-tvm", "iiser-tvm-festive"] },
         "headlineMode": { "type": "string", "enum": ["default", "counselling-live"] },
         "showHeadlineIiserLogos": { "type": "boolean" },
         "buttonCustomThemes": { "type": "object" },
+        "wideCardsSettings": { "type": "object" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -541,7 +542,7 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["tilesShape", "tile1", "tile2", "bottom", "updatedBy", "updatedAt"]
-    }
+    },
     "PeakCounsellingConfig": {
       "title": "Peak Counselling Site Config",
       "description": "Public-read configuration controlling the Peak Counselling view, IST scheduling, dynamic copy, tools placement, card priority, and floating enroll popup on the Counselling Help page.",

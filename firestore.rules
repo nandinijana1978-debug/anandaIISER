@@ -557,13 +557,50 @@ service cloud.firestore {
       ];
     }
 
+    function isValidHeroWideCardSurfaceTheme(val) {
+      return val is string && val in [
+        'obsidian-bento', 'frosted-glass', 'light-gray', 'black-to-gray',
+        'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+      ];
+    }
+
+    function isValidHeroWideCardItem(item) {
+      return item is map
+        && item.keys().hasAll(['title', 'description', 'surfaceTheme'])
+        && item.keys().hasOnly(['title', 'description', 'surfaceTheme'])
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 40
+        && item.description is string && item.description.size() <= 140
+        && isValidHeroWideCardSurfaceTheme(item.surfaceTheme);
+    }
+
+    function isValidHeroWideCardsSettings(ws) {
+      return ws is map
+        && ws.keys().hasAll(['cardHeightPx', 'cardMinWidthPx', 'borderRadiusPx', 'cards'])
+        && ws.keys().hasOnly(['cardHeightPx', 'cardMinWidthPx', 'borderRadiusPx', 'cards'])
+        && ws.cardHeightPx is int && ws.cardHeightPx >= 80 && ws.cardHeightPx <= 150
+        && ws.cardMinWidthPx is int && ws.cardMinWidthPx >= 200 && ws.cardMinWidthPx <= 420
+        && ws.borderRadiusPx is int && ws.borderRadiusPx >= 0 && ws.borderRadiusPx <= 8
+        && ws.cards is map
+        && ws.cards.keys().hasAll([
+          'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+        ])
+        && ws.cards.keys().hasOnly([
+          'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+        ])
+        && isValidHeroWideCardItem(ws.cards.counselling)
+        && isValidHeroWideCardItem(ws.cards.rankPredictor)
+        && isValidHeroWideCardItem(ws.cards.collegeSpace)
+        && isValidHeroWideCardItem(ws.cards.videoGuides)
+        && isValidHeroWideCardItem(ws.cards.noticeBoard);
+    }
+
     function isValidHeroButtonsThemeConfig(data) {
       return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly([
           'themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos',
-          'buttonCustomThemes', 'updatedBy', 'updatedAt'
+          'buttonCustomThemes', 'wideCardsSettings', 'updatedBy', 'updatedAt'
         ])
-        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills', 'custom-5-themes']
+        && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills', 'custom-5-themes', 'full-width-cards']
         && (!('institutePng' in data) || (data.institutePng is string && data.institutePng in ['iisc', 'iiser-tvm', 'iiser-tvm-festive']))
         && (!('headlineMode' in data) || (data.headlineMode is string && data.headlineMode in ['default', 'counselling-live']))
         && (!('showHeadlineIiserLogos' in data) || data.showHeadlineIiserLogos is bool)
@@ -581,6 +618,7 @@ service cloud.firestore {
           && isValidHeroButtonThemeName(data.buttonCustomThemes.videoGuides)
           && isValidHeroButtonThemeName(data.buttonCustomThemes.noticeBoard)
         ))
+        && (!('wideCardsSettings' in data) || isValidHeroWideCardsSettings(data.wideCardsSettings))
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
