@@ -403,17 +403,59 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidNoticeButton(btn) {
+      return btn is map
+        && btn.keys().hasAll(['label', 'targetType', 'target', 'variant'])
+        && btn.keys().hasOnly(['label', 'targetType', 'target', 'variant'])
+        && btn.label is string && btn.label.size() >= 1 && btn.label.size() <= 36
+        && btn.targetType is string && btn.targetType in ['internal', 'external']
+        && btn.variant is string && btn.variant in ['primary', 'secondary', 'outline']
+        && btn.target is string && btn.target.size() >= 1 && btn.target.size() <= 512
+        && (
+          (btn.targetType == 'internal' && btn.target in [
+            'home', 'counselling', 'rank-predictor', 'college-decider', 'college-space',
+            'institutes', 'internship-hunt', 'subscription', 'notice-board', 'my-account'
+          ])
+          || (btn.targetType == 'external' && btn.target.matches('^https://.*'))
+        );
+    }
+
+    function isValidNoticeButtons(list) {
+      return list is list
+        && list.size() <= 3
+        && (list.size() < 1 || isValidNoticeButton(list[0]))
+        && (list.size() < 2 || isValidNoticeButton(list[1]))
+        && (list.size() < 3 || isValidNoticeButton(list[2]));
+    }
+
     function isValidNotice(data) {
       return data.keys().hasAll([
           'title', 'description', 'link', 'theme', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'title', 'description', 'link', 'theme', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt', 'likesCount', 'dislikesCount'
+          'title', 'description', 'link', 'theme', 'expiresAt', 'createdBy', 'createdAt', 'updatedAt',
+          'likesCount', 'dislikesCount',
+          'audience', 'isOffer', 'offerLabel', 'buttons',
+          'cardSpan', 'cardRadius', 'cardLayout',
+          'imageAssetKey', 'imageFit', 'imageSize', 'imagePosition'
         ])
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
         && data.description is string && data.description.size() >= 5 && data.description.size() <= 3000
         && isValidOptionalUrl(data.link)
-        && data.theme is string && data.theme in ['purple', 'silver', 'orange']
+        && data.theme is string && data.theme in [
+          'purple', 'silver', 'orange', 'obsidian-bento', 'frosted-glass', 'frost-sky', 'neon-prism-rim'
+        ]
+        && (!('audience' in data) || (data.audience is string && data.audience in ['all', 'signed_in', 'subscribers']))
+        && (!('isOffer' in data) || data.isOffer is bool)
+        && (!('offerLabel' in data) || (data.offerLabel is string && data.offerLabel.size() <= 40))
+        && (!('buttons' in data) || isValidNoticeButtons(data.buttons))
+        && (!('cardSpan' in data) || (data.cardSpan is string && data.cardSpan in ['auto', 'compact', 'wide', 'full']))
+        && (!('cardRadius' in data) || (data.cardRadius is string && data.cardRadius in ['sharp', 'rounded', 'soft']))
+        && (!('cardLayout' in data) || (data.cardLayout is string && data.cardLayout in ['standard', 'split-right', 'banner-top', 'sticker-corner']))
+        && (!('imageAssetKey' in data) || (data.imageAssetKey is string && data.imageAssetKey.size() <= 120 && data.imageAssetKey.matches('^[a-zA-Z0-9._\\-]*$')))
+        && (!('imageFit' in data) || (data.imageFit is string && data.imageFit in ['contain', 'cover']))
+        && (!('imageSize' in data) || (data.imageSize is string && data.imageSize in ['sm', 'md', 'lg']))
+        && (!('imagePosition' in data) || (data.imagePosition is string && data.imagePosition in ['center', 'top', 'bottom-right']))
         && data.expiresAt is timestamp
         && (!('likesCount' in data) || (data.likesCount is int && data.likesCount >= 0))
         && (!('dislikesCount' in data) || (data.dislikesCount is int && data.dislikesCount >= 0))
@@ -1230,7 +1272,7 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
-    // Public Notice Board (Auto-expiring; Admin edits content, anyone can react ±1)
+    // Public Notice Board (Auto-expiring; audience all or legacy)
     // ---------------------------------------------------------
     match /notices/{noticeId} {
       allow get: if isValidId(noticeId) && (isAdmin() || existing().expiresAt > request.time);
@@ -1238,6 +1280,7 @@ service cloud.firestore {
 
       allow create: if isAdmin() && isValidId(noticeId)
         && isValidNotice(incoming())
+        && (!('audience' in incoming()) || incoming().audience == 'all')
         && incoming().createdBy == request.auth.uid
         && incoming().expiresAt > request.time
         && isValidTimestamp(incoming().createdAt)
@@ -1247,13 +1290,84 @@ service cloud.firestore {
         (
           isAdmin()
           && isValidNotice(incoming())
+          && (!('audience' in incoming()) || incoming().audience == 'all')
           && incoming().createdBy == existing().createdBy
           && incoming().createdAt == existing().createdAt
           && isValidTimestamp(incoming().updatedAt)
-          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'link', 'theme', 'expiresAt', 'updatedAt'])
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'link', 'theme', 'expiresAt', 'updatedAt',
+            'audience', 'isOffer', 'offerLabel', 'buttons',
+            'cardSpan', 'cardRadius', 'cardLayout',
+            'imageAssetKey', 'imageFit', 'imageSize', 'imagePosition'
+          ])
         )
         || (
           existing().expiresAt > request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'dislikesCount'])
+          && incoming().diff(existing()).affectedKeys().size() >= 1
+          && isValidNoticeReactionField('likesCount')
+          && isValidNoticeReactionField('dislikesCount')
+        )
+      );
+
+      allow delete: if isAdmin() && isValidId(noticeId);
+    }
+
+    // ---------------------------------------------------------
+    // Restricted Notice Board Offers (signed_in or subscribers only)
+    // ---------------------------------------------------------
+    match /restrictedNotices/{noticeId} {
+      allow get: if isValidId(noticeId) && (
+        isAdmin()
+        || (
+          existing().expiresAt > request.time
+          && (
+            (existing().audience == 'signed_in' && isVerifiedUser() && isNotSuspended())
+            || (existing().audience == 'subscribers' && hasActiveNsicgpSubscription())
+          )
+        )
+      );
+
+      allow list: if isAdmin() || (
+        request.query.limit != null
+        && request.query.limit <= 100
+        && (
+          (resource.data.audience == 'signed_in' && isVerifiedUser() && isNotSuspended())
+          || (resource.data.audience == 'subscribers' && hasActiveNsicgpSubscription())
+        )
+      );
+
+      allow create: if isAdmin() && isValidId(noticeId)
+        && isValidNotice(incoming())
+        && ('audience' in incoming())
+        && incoming().audience in ['signed_in', 'subscribers']
+        && incoming().createdBy == request.auth.uid
+        && incoming().expiresAt > request.time
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isValidId(noticeId) && (
+        (
+          isAdmin()
+          && isValidNotice(incoming())
+          && ('audience' in incoming())
+          && incoming().audience in ['signed_in', 'subscribers']
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && isValidTimestamp(incoming().updatedAt)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'link', 'theme', 'expiresAt', 'updatedAt',
+            'audience', 'isOffer', 'offerLabel', 'buttons',
+            'cardSpan', 'cardRadius', 'cardLayout',
+            'imageAssetKey', 'imageFit', 'imageSize', 'imagePosition'
+          ])
+        )
+        || (
+          existing().expiresAt > request.time
+          && (
+            (existing().audience == 'signed_in' && isVerifiedUser() && isNotSuspended())
+            || (existing().audience == 'subscribers' && hasActiveNsicgpSubscription())
+          )
           && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'dislikesCount'])
           && incoming().diff(existing()).affectedKeys().size() >= 1
           && isValidNoticeReactionField('likesCount')

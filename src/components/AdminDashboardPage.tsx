@@ -35,11 +35,9 @@ import { PAYMENT_CONFIG } from '../config/paymentConfig';
 import { PageId } from '../data/iatxPortalData';
 import {
   adminDeleteAnnouncement,
-  adminDeleteNotice,
   adminDeleteResource,
   adminReviewPaymentClaim,
   adminSaveAnnouncement,
-  adminSaveNotice,
   adminSaveNsicgpConfig,
   adminSaveResource,
   adminToggleUserStatus,
@@ -54,7 +52,6 @@ import {
   type AnnouncementEntry,
   type ManagedSubscription,
   type NoticeRecord,
-  type NoticeTheme,
   type PaymentClaimRecord,
   type ResourceCategory,
   type ResourceEntry,
@@ -90,6 +87,7 @@ import { AdminResourceCardsSection } from './AdminResourceCardsSection';
 import { AdminNavbarSection } from './AdminNavbarSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
 import { AdminSnapshotQuickAccessSection } from './AdminSnapshotQuickAccessSection';
+import { NoticeControlSupremityPanel } from './NoticeControlSupremityPanel';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
 import {
@@ -227,19 +225,6 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     Record<string, { subscribed: boolean; expiryDate: string }>
   >({});
   const [savingUserUid, setSavingUserUid] = useState<string | null>(null);
-
-  // Notice Board form
-  const [noticeTitle, setNoticeTitle] = useState('');
-  const [noticeDesc, setNoticeDesc] = useState('');
-  const [noticeLink, setNoticeLink] = useState('');
-  const [noticeTheme, setNoticeTheme] = useState<NoticeTheme>('purple');
-  const [noticeExpiryMode, setNoticeExpiryMode] = useState<'days' | 'date'>('days');
-  const [noticeDays, setNoticeDays] = useState('7');
-  const [noticeDate, setNoticeDate] = useState(() => {
-    const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
-  const [noticeBusy, setNoticeBusy] = useState(false);
 
   // Resource form
   const [resTitle, setResTitle] = useState('');
@@ -768,43 +753,6 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       notify(formatAdminError(err, 'Could not update user subscription.'), 'err');
     } finally {
       setSavingUserUid(null);
-    }
-  };
-
-  const handleSaveNotice = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    setNoticeBusy(true);
-    try {
-      let expiresAtDate: Date;
-      if (noticeExpiryMode === 'days') {
-        const daysNum = Number(noticeDays);
-        if (!Number.isFinite(daysNum) || daysNum < 1 || daysNum > 365) {
-          throw new Error('Validity days must be between 1 and 365.');
-        }
-        expiresAtDate = new Date(Date.now() + daysNum * 24 * 60 * 60 * 1000);
-      } else {
-        if (!noticeDate) throw new Error('Please pick an expiry date.');
-        expiresAtDate = new Date(`${noticeDate}T23:59:59`);
-      }
-
-      await adminSaveNotice(user.uid, {
-        title: noticeTitle,
-        description: noticeDesc,
-        link: noticeLink,
-        theme: noticeTheme,
-        expiresAtDate,
-      });
-
-      setNoticeTitle('');
-      setNoticeDesc('');
-      setNoticeLink('');
-      notify('Notice published to /notice-board.');
-      await loadAll();
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not publish notice.');
-    } finally {
-      setNoticeBusy(false);
     }
   };
 
@@ -1401,231 +1349,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
         {/* NOTICE BOARD MANAGER */}
         {tab === 'notices' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-5 rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
-                    <Bell className="w-4 h-4" aria-hidden="true" />
-                    <span>Publish IISER Notice</span>
-                  </h2>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Text-only cards on <code className="text-zinc-200">/notice-board</code> that vanish automatically after expiry.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('notice-board')}
-                  className="text-[11px] text-zinc-200 underline underline-offset-2 hover:text-white shrink-0 cursor-pointer"
-                >
-                  Open Board
-                </button>
-              </div>
-
-              <form onSubmit={(e) => void handleSaveNotice(e)} className="space-y-3">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-zinc-300">
-                    Notice Title <span className="text-red-300">*</span>
-                  </label>
-                  <input
-                    required
-                    minLength={2}
-                    maxLength={160}
-                    value={noticeTitle}
-                    onChange={(e) => setNoticeTitle(e.target.value)}
-                    placeholder="e.g. IAT 2027 Registration Date Announced"
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-zinc-300">
-                    Description <span className="text-red-300">*</span>
-                  </label>
-                  <textarea
-                    required
-                    minLength={5}
-                    maxLength={3000}
-                    rows={4}
-                    value={noticeDesc}
-                    onChange={(e) => setNoticeDesc(e.target.value)}
-                    placeholder="Write dates, instructions, or IISER update details… (longer notices automatically get a wider card)"
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 resize-y"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-medium text-zinc-300">
-                    Optional Official Link (https://)
-                  </label>
-                  <input
-                    type="url"
-                    value={noticeLink}
-                    onChange={(e) => setNoticeLink(e.target.value)}
-                    placeholder="https://iiseradmission.in (leave blank if none)"
-                    className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-[11px] font-medium text-zinc-300">Card Theme</label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(
-                      [
-                        {
-                          id: 'purple',
-                          label: 'Purple',
-                          cls: 'home-halftone-purple notice-halftone-border-purple',
-                        },
-                        {
-                          id: 'silver',
-                          label: 'Silver',
-                          cls: 'home-halftone-silver notice-halftone-border-silver',
-                        },
-                        {
-                          id: 'orange',
-                          label: 'Orange',
-                          cls: 'notice-halftone-orange notice-halftone-border-orange',
-                        },
-                      ] as { id: NoticeTheme; label: string; cls: string }[]
-                    ).map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setNoticeTheme(t.id)}
-                        className={`${t.cls} rounded-xl border p-2.5 text-center text-[11px] font-semibold text-white cursor-pointer transition-all ${
-                          noticeTheme === t.id ? 'ring-2 ring-white scale-[1.02]' : 'opacity-70 hover:opacity-100'
-                        }`}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-1">
-                  <label className="text-[11px] font-medium text-zinc-300">Auto-Expiry</label>
-                  <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-white/[0.05] border border-white/[0.08]">
-                    <button
-                      type="button"
-                      onClick={() => setNoticeExpiryMode('days')}
-                      className={`py-1.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                        noticeExpiryMode === 'days' ? 'bg-white text-zinc-950' : 'text-zinc-400'
-                      }`}
-                    >
-                      Valid for Days
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setNoticeExpiryMode('date')}
-                      className={`py-1.5 rounded-md text-[11px] font-semibold cursor-pointer ${
-                        noticeExpiryMode === 'date' ? 'bg-white text-zinc-950' : 'text-zinc-400'
-                      }`}
-                    >
-                      Expiry Date
-                    </button>
-                  </div>
-
-                  {noticeExpiryMode === 'days' ? (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        required
-                        value={noticeDays}
-                        onChange={(e) => setNoticeDays(e.target.value)}
-                        className="w-24 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white"
-                      />
-                      <span className="text-xs text-zinc-400">days from now (max 365)</span>
-                    </div>
-                  ) : (
-                    <input
-                      type="date"
-                      required
-                      value={noticeDate}
-                      onChange={(e) => setNoticeDate(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
-                    />
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={noticeBusy}
-                  className="w-full py-2.5 rounded-xl bg-white text-zinc-950 text-xs font-semibold hover:bg-zinc-200 cursor-pointer disabled:opacity-50"
-                >
-                  {noticeBusy ? 'Publishing…' : 'Publish Notice'}
-                </button>
-              </form>
-            </div>
-
-            <div className="lg:col-span-7 rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-3 min-w-0">
-              <h2 className="font-display text-base sm:text-lg font-bold text-white">
-                Published Notices ({notices.length})
-              </h2>
-              {notices.length === 0 ? (
-                <p className="text-xs text-zinc-400">
-                  No notices published yet. Create one using the form to show it live on /notice-board.
-                </p>
-              ) : (
-                <div className="space-y-2.5">
-                  {notices.map((n) => {
-                    const isExpired = !n.expiresAt || n.expiresAt.toMillis() <= Date.now();
-                    const themeClass =
-                      n.theme === 'purple'
-                        ? 'home-halftone-purple notice-halftone-border-purple'
-                        : n.theme === 'orange'
-                          ? 'notice-halftone-orange notice-halftone-border-orange'
-                          : 'home-halftone-silver notice-halftone-border-silver';
-                    return (
-                      <div
-                        key={n.id}
-                        className={`${themeClass} rounded-xl border p-3.5 sm:p-4 flex items-start justify-between gap-2.5 sm:gap-3 text-xs min-w-0 ${
-                          isExpired ? 'opacity-55' : ''
-                        }`}
-                      >
-                        <div className="space-y-1 min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <p className="font-display font-bold text-white text-sm break-words">{n.title}</p>
-                            <span className="font-mono text-[10px] uppercase px-2 py-0.5 rounded-full bg-black/35 border border-white/15 text-zinc-200">
-                              {n.theme}
-                            </span>
-                            <span
-                              className={`font-mono text-[10px] uppercase px-2 py-0.5 rounded-full border ${
-                                isExpired
-                                  ? 'bg-red-500/20 border-red-400/30 text-red-200'
-                                  : 'bg-emerald-500/20 border-emerald-400/30 text-emerald-200'
-                              }`}
-                            >
-                              {isExpired ? 'Expired' : 'Active'}
-                            </span>
-                          </div>
-                          <p className="text-zinc-200/85 line-clamp-2 break-words">{n.description}</p>
-                          <p className="font-mono text-[10.5px] text-zinc-300/80 break-all line-clamp-1">
-                            Expires: {formatFirestoreDate(n.expiresAt)}
-                            {n.link ? ` · ${n.link}` : ''}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await adminDeleteNotice(user.uid, n.id, n.title);
-                            notify('Notice deleted.');
-                            await loadAll();
-                          }}
-                          aria-label={`Delete notice ${n.title}`}
-                          className="p-2 min-w-[38px] min-h-[38px] flex items-center justify-center rounded-lg bg-black/30 hover:bg-red-500/25 text-red-200 shrink-0 cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" aria-hidden="true" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
+          <NoticeControlSupremityPanel
+            adminUid={user.uid}
+            notices={notices}
+            onRefresh={loadAll}
+            onNavigatePage={onNavigatePage}
+            notify={notify}
+          />
         )}
 
         {/* PAYMENT CLAIMS */}

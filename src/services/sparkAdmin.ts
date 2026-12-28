@@ -15,7 +15,42 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { PAYMENT_CONFIG } from '../config/paymentConfig';
+import {
+  sanitizeNoticeAssetKey,
+  sanitizeNoticeAudience,
+  sanitizeNoticeButtons,
+  sanitizeNoticeCardLayout,
+  sanitizeNoticeCardRadius,
+  sanitizeNoticeCardSpan,
+  sanitizeNoticeImageFit,
+  sanitizeNoticeImagePosition,
+  sanitizeNoticeImageSize,
+  sanitizeNoticeTheme,
+  type NoticeActionButton,
+  type NoticeAudience,
+  type NoticeCardLayout,
+  type NoticeCardRadius,
+  type NoticeCardSpan,
+  type NoticeImageFit,
+  type NoticeImagePosition,
+  type NoticeImageSize,
+  type NoticeTheme,
+} from '../config/noticeControlConfig';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+
+export type {
+  NoticeActionButton,
+  NoticeAudience,
+  NoticeCardLayout,
+  NoticeCardRadius,
+  NoticeCardSpan,
+  NoticeImageFit,
+  NoticeImagePosition,
+  NoticeImageSize,
+  NoticeTheme,
+};
+
+export type NoticeCollectionName = 'notices' | 'restrictedNotices';
 
 export type SubscriptionStatus = 'pending' | 'active' | 'expired' | 'rejected' | 'suspended';
 export type AccountStatus = 'pending_verification' | 'active' | 'suspended';
@@ -27,7 +62,6 @@ export type ResourceCategory =
   | 'announcement'
   | 'template';
 export type PaymentMethod = 'google_form' | 'razorpay_link' | 'upi_qr' | 'razorpay_checkout';
-export type NoticeTheme = 'purple' | 'silver' | 'orange';
 
 export interface AdminUserRow {
   uid: string;
@@ -93,10 +127,22 @@ export interface AnnouncementEntry {
 
 export interface NoticeRecord {
   id: string;
+  collectionName: NoticeCollectionName;
   title: string;
   description: string;
   link: string;
   theme: NoticeTheme;
+  audience: NoticeAudience;
+  isOffer: boolean;
+  offerLabel: string;
+  buttons: NoticeActionButton[];
+  cardSpan: NoticeCardSpan;
+  cardRadius: NoticeCardRadius;
+  cardLayout: NoticeCardLayout;
+  imageAssetKey: string;
+  imageFit: NoticeImageFit;
+  imageSize: NoticeImageSize;
+  imagePosition: NoticeImagePosition;
   expiresAt: Timestamp | null;
   likesCount: number;
   dislikesCount: number;
@@ -323,11 +369,64 @@ export async function loadStudentAnnouncements(
   }
 }
 
+function parseNoticeDoc(
+  id: string,
+  x: Record<string, unknown>,
+  collectionName: NoticeCollectionName
+): NoticeRecord {
+  const exp = x.expiresAt instanceof Timestamp ? x.expiresAt : null;
+  const fallbackAudience: NoticeAudience =
+    collectionName === 'restrictedNotices' ? 'signed_in' : 'all';
+  const rawAudience = sanitizeNoticeAudience(x.audience);
+  const audience: NoticeAudience =
+    collectionName === 'restrictedNotices'
+      ? rawAudience === 'subscribers'
+        ? 'subscribers'
+        : 'signed_in'
+      : 'all';
+
+  return {
+    id,
+    collectionName,
+    title: String(x.title ?? ''),
+    description: String(x.description ?? ''),
+    link: String(x.link ?? ''),
+    theme: sanitizeNoticeTheme(x.theme),
+    audience: x.audience ? audience : fallbackAudience,
+    isOffer: Boolean(x.isOffer),
+    offerLabel: String(x.offerLabel ?? '').trim().slice(0, 40),
+    buttons: sanitizeNoticeButtons(x.buttons),
+    cardSpan: sanitizeNoticeCardSpan(x.cardSpan),
+    cardRadius: sanitizeNoticeCardRadius(x.cardRadius),
+    cardLayout: sanitizeNoticeCardLayout(x.cardLayout),
+    imageAssetKey: sanitizeNoticeAssetKey(x.imageAssetKey),
+    imageFit: sanitizeNoticeImageFit(x.imageFit),
+    imageSize: sanitizeNoticeImageSize(x.imageSize),
+    imagePosition: sanitizeNoticeImagePosition(x.imagePosition),
+    expiresAt: exp,
+    likesCount: typeof x.likesCount === 'number' && x.likesCount >= 0 ? Math.floor(x.likesCount) : 0,
+    dislikesCount: typeof x.dislikesCount === 'number' && x.dislikesCount >= 0 ? Math.floor(x.dislikesCount) : 0,
+    createdBy: String(x.createdBy ?? ''),
+    createdAt: x.createdAt,
+    updatedAt: x.updatedAt,
+  };
+}
+
+function sortNoticesNewestFirst(rows: NoticeRecord[]): NoticeRecord[] {
+  return [...rows].sort((a, b) => {
+    const am = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : 0;
+    const bm = b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : 0;
+    return bm - am;
+  });
+}
+
+/**
+ * Loads ONLY public active notices (`notices` collection).
+ * Safe for anonymous visitors and the public homepage NoticeRibbon.
+ */
 export async function loadActiveNotices(): Promise<NoticeRecord[]> {
   const path = 'notices';
   try {
-    // Query against epoch timestamp + descending order so Firestore rules pass
-    // regardless of client/server clock skew; active filtering happens below.
     const q = query(
       collection(db, path),
       where('expiresAt', '>', Timestamp.fromMillis(0)),
@@ -336,35 +435,71 @@ export async function loadActiveNotices(): Promise<NoticeRecord[]> {
     );
     const snap = await getDocs(q);
     const nowMs = Date.now();
-    const rows: NoticeRecord[] = snap.docs
-      .map((d) => {
-        const x = d.data();
-        const exp = x.expiresAt instanceof Timestamp ? x.expiresAt : null;
-        return {
-          id: d.id,
-          title: String(x.title ?? ''),
-          description: String(x.description ?? ''),
-          link: String(x.link ?? ''),
-          theme: (x.theme === 'purple' || x.theme === 'orange' ? x.theme : 'silver') as NoticeTheme,
-          expiresAt: exp,
-          likesCount: typeof x.likesCount === 'number' && x.likesCount >= 0 ? Math.floor(x.likesCount) : 0,
-          dislikesCount: typeof x.dislikesCount === 'number' && x.dislikesCount >= 0 ? Math.floor(x.dislikesCount) : 0,
-          createdBy: String(x.createdBy ?? ''),
-          createdAt: x.createdAt,
-          updatedAt: x.updatedAt,
-        };
-      })
+    const rows = snap.docs
+      .map((d) => parseNoticeDoc(d.id, d.data() as Record<string, unknown>, 'notices'))
       .filter((n) => n.expiresAt !== null && n.expiresAt.toMillis() > nowMs);
 
-    rows.sort((a, b) => {
-      const am = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : 0;
-      const bm = b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : 0;
-      return bm - am;
-    });
-    return rows;
+    return sortNoticesNewestFirst(rows);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }
+}
+
+/**
+ * Loads public notices PLUS any restricted offer notices the viewer is permitted to read
+ * (enforced by Firestore Security Rules on /restrictedNotices).
+ */
+export async function loadBoardNotices(options: {
+  includeSignedIn: boolean;
+  includeSubscribers: boolean;
+}): Promise<NoticeRecord[]> {
+  const nowMs = Date.now();
+  const tasks: Promise<NoticeRecord[]>[] = [loadActiveNotices()];
+
+  if (options.includeSignedIn) {
+    tasks.push(
+      getDocs(
+        query(
+          collection(db, 'restrictedNotices'),
+          where('audience', '==', 'signed_in'),
+          limit(50)
+        )
+      )
+        .then((snap) =>
+          snap.docs
+            .map((d) => parseNoticeDoc(d.id, d.data() as Record<string, unknown>, 'restrictedNotices'))
+            .filter((n) => n.expiresAt !== null && n.expiresAt.toMillis() > nowMs)
+        )
+        .catch(() => [])
+    );
+  }
+
+  if (options.includeSubscribers) {
+    tasks.push(
+      getDocs(
+        query(
+          collection(db, 'restrictedNotices'),
+          where('audience', '==', 'subscribers'),
+          limit(50)
+        )
+      )
+        .then((snap) =>
+          snap.docs
+            .map((d) => parseNoticeDoc(d.id, d.data() as Record<string, unknown>, 'restrictedNotices'))
+            .filter((n) => n.expiresAt !== null && n.expiresAt.toMillis() > nowMs)
+        )
+        .catch(() => [])
+    );
+  }
+
+  const results = await Promise.all(tasks);
+  const dedup = new Map<string, NoticeRecord>();
+  for (const list of results) {
+    for (const item of list) {
+      dedup.set(`${item.collectionName}:${item.id}`, item);
+    }
+  }
+  return sortNoticesNewestFirst(Array.from(dedup.values()));
 }
 
 // ---------- Admin Operations (Enforced strictly by Firestore Rules isAdmin()) ----------
@@ -380,18 +515,29 @@ export async function loadAdminOverviewData(): Promise<{
   feedback: AdminFeedbackRow[];
   logs: AdminLogRow[];
 }> {
-  const [usersSnap, claimsSnap, subsSnap, resSnap, annSnap, noticeSnap, enqSnap, fbSnap, logSnap] =
-    await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(250))),
-      getDocs(query(collection(db, 'paymentClaims'), limit(250))),
-      getDocs(query(collection(db, 'subscriptions'), limit(250))),
-      getDocs(query(collection(db, 'resources'), limit(100))),
-      getDocs(query(collection(db, 'announcements'), limit(50))),
-      getDocs(query(collection(db, 'notices'), limit(100))),
-      getDocs(query(collection(db, 'enquiries'), limit(100))),
-      getDocs(query(collection(db, 'feedback'), limit(100))),
-      getDocs(query(collection(db, 'adminLogs'), limit(50))),
-    ]);
+  const [
+    usersSnap,
+    claimsSnap,
+    subsSnap,
+    resSnap,
+    annSnap,
+    noticeSnap,
+    restrictedNoticeSnap,
+    enqSnap,
+    fbSnap,
+    logSnap,
+  ] = await Promise.all([
+    getDocs(query(collection(db, 'users'), limit(250))),
+    getDocs(query(collection(db, 'paymentClaims'), limit(250))),
+    getDocs(query(collection(db, 'subscriptions'), limit(250))),
+    getDocs(query(collection(db, 'resources'), limit(100))),
+    getDocs(query(collection(db, 'announcements'), limit(50))),
+    getDocs(query(collection(db, 'notices'), limit(100))),
+    getDocs(query(collection(db, 'restrictedNotices'), limit(100))),
+    getDocs(query(collection(db, 'enquiries'), limit(100))),
+    getDocs(query(collection(db, 'feedback'), limit(100))),
+    getDocs(query(collection(db, 'adminLogs'), limit(50))),
+  ]);
 
   return {
     users: usersSnap.docs.map((d) => {
@@ -466,28 +612,12 @@ export async function loadAdminOverviewData(): Promise<{
         createdAt: x.createdAt,
       };
     }),
-    notices: noticeSnap.docs
-      .map((d) => {
-        const x = d.data();
-        return {
-          id: d.id,
-          title: String(x.title ?? ''),
-          description: String(x.description ?? ''),
-          link: String(x.link ?? ''),
-          theme: (x.theme === 'purple' || x.theme === 'orange' ? x.theme : 'silver') as NoticeTheme,
-          expiresAt: x.expiresAt instanceof Timestamp ? x.expiresAt : null,
-          likesCount: typeof x.likesCount === 'number' && x.likesCount >= 0 ? Math.floor(x.likesCount) : 0,
-          dislikesCount: typeof x.dislikesCount === 'number' && x.dislikesCount >= 0 ? Math.floor(x.dislikesCount) : 0,
-          createdBy: String(x.createdBy ?? ''),
-          createdAt: x.createdAt,
-          updatedAt: x.updatedAt,
-        };
-      })
-      .sort((a, b) => {
-        const am = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : 0;
-        const bm = b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : 0;
-        return bm - am;
-      }),
+    notices: sortNoticesNewestFirst([
+      ...noticeSnap.docs.map((d) => parseNoticeDoc(d.id, d.data() as Record<string, unknown>, 'notices')),
+      ...restrictedNoticeSnap.docs.map((d) =>
+        parseNoticeDoc(d.id, d.data() as Record<string, unknown>, 'restrictedNotices')
+      ),
+    ]),
     enquiries: enqSnap.docs.map((d) => {
       const x = d.data();
       return {
@@ -742,20 +872,51 @@ export async function adminDeleteAnnouncement(id: string): Promise<void> {
   await deleteDoc(doc(db, 'announcements', id));
 }
 
+export interface NoticeSavePayload {
+  title: string;
+  description: string;
+  link: string;
+  theme: NoticeTheme;
+  audience: NoticeAudience;
+  isOffer: boolean;
+  offerLabel: string;
+  buttons: NoticeActionButton[];
+  cardSpan: NoticeCardSpan;
+  cardRadius: NoticeCardRadius;
+  cardLayout: NoticeCardLayout;
+  imageAssetKey: string;
+  imageFit: NoticeImageFit;
+  imageSize: NoticeImageSize;
+  imagePosition: NoticeImagePosition;
+  expiresAtDate: Date;
+}
+
 export async function adminSaveNotice(
   adminUid: string,
-  payload: {
-    title: string;
-    description: string;
-    link: string;
-    theme: NoticeTheme;
-    expiresAtDate: Date;
-  },
-  existingId?: string
+  payload: NoticeSavePayload,
+  existing?: {
+    id: string;
+    collectionName: NoticeCollectionName;
+    likesCount: number;
+    dislikesCount: number;
+  }
 ): Promise<void> {
   const title = payload.title.trim().slice(0, 160);
   const description = payload.description.trim().slice(0, 3000);
   const link = payload.link.trim().slice(0, 512);
+  const audience = sanitizeNoticeAudience(payload.audience);
+  const theme = sanitizeNoticeTheme(payload.theme);
+  const isOffer = Boolean(payload.isOffer);
+  const offerLabel = isOffer ? payload.offerLabel.trim().slice(0, 40) : '';
+  const buttons = sanitizeNoticeButtons(payload.buttons);
+  const cardSpan = sanitizeNoticeCardSpan(payload.cardSpan);
+  const cardRadius = sanitizeNoticeCardRadius(payload.cardRadius);
+  const cardLayout = sanitizeNoticeCardLayout(payload.cardLayout);
+  const imageAssetKey = sanitizeNoticeAssetKey(payload.imageAssetKey);
+  const imageFit = sanitizeNoticeImageFit(payload.imageFit);
+  const imageSize = sanitizeNoticeImageSize(payload.imageSize);
+  const imagePosition = sanitizeNoticeImagePosition(payload.imagePosition);
+
   if (title.length < 2) throw new Error('Notice title is required (min 2 characters).');
   if (description.length < 5) throw new Error('Notice description is required (min 5 characters).');
   if (link && !link.startsWith('https://')) {
@@ -764,53 +925,70 @@ export async function adminSaveNotice(
   if (!(payload.expiresAtDate instanceof Date) || Number.isNaN(payload.expiresAtDate.getTime())) {
     throw new Error('Please choose a valid expiry date or duration.');
   }
-  if (!existingId && payload.expiresAtDate.getTime() <= Date.now()) {
+  const targetCollection: NoticeCollectionName =
+    audience === 'all' ? 'notices' : 'restrictedNotices';
+  const isMovingCollection = Boolean(existing && existing.collectionName !== targetCollection);
+
+  if ((!existing || isMovingCollection) && payload.expiresAtDate.getTime() <= Date.now()) {
     throw new Error('Expiry date must be in the future.');
   }
 
   const expiresAt = Timestamp.fromDate(payload.expiresAtDate);
-  const id = existingId || makeDocId('notice');
+  const id = existing?.id || makeDocId('notice');
 
-  if (existingId) {
-    await updateDoc(doc(db, 'notices', id), {
-      title,
-      description,
-      link,
-      theme: payload.theme,
-      expiresAt,
-      updatedAt: serverTimestamp(),
-    });
-  } else {
-    const batch = writeBatch(db);
-    batch.set(doc(db, 'notices', id), {
-      title,
-      description,
-      link,
-      theme: payload.theme,
-      expiresAt,
-      likesCount: 0,
-      dislikesCount: 0,
-      createdBy: adminUid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const logId = makeDocId('log');
-    batch.set(doc(db, 'adminLogs', logId), {
-      adminUid,
-      action: 'publish_notice',
-      targetType: 'notice',
-      targetId: id,
-      note: `${title} (${payload.theme}, expires ${payload.expiresAtDate.toISOString().slice(0, 10)})`.slice(0, 400),
-      createdAt: serverTimestamp(),
-    });
-    await batch.commit();
+  const contentFields = {
+    title,
+    description,
+    link,
+    theme,
+    audience,
+    isOffer,
+    offerLabel,
+    buttons,
+    cardSpan,
+    cardRadius,
+    cardLayout,
+    imageAssetKey,
+    imageFit,
+    imageSize,
+    imagePosition,
+    expiresAt,
+    updatedAt: serverTimestamp(),
+  };
+
+  if (existing && !isMovingCollection) {
+    await updateDoc(doc(db, targetCollection, id), contentFields);
+    return;
   }
+
+  const batch = writeBatch(db);
+  if (existing && isMovingCollection) {
+    batch.delete(doc(db, existing.collectionName, existing.id));
+  }
+  batch.set(doc(db, targetCollection, id), {
+    ...contentFields,
+    likesCount: existing ? Math.max(0, Math.floor(existing.likesCount)) : 0,
+    dislikesCount: existing ? Math.max(0, Math.floor(existing.dislikesCount)) : 0,
+    createdBy: adminUid,
+    createdAt: serverTimestamp(),
+  });
+  const logId = makeDocId('log');
+  batch.set(doc(db, 'adminLogs', logId), {
+    adminUid,
+    action: existing ? 'update_notice_audience' : 'publish_notice',
+    targetType: 'notice',
+    targetId: id,
+    note: `${title} (${theme}, ${audience}, expires ${payload.expiresAtDate.toISOString().slice(0, 10)})`.slice(0, 400),
+    createdAt: serverTimestamp(),
+  });
+  await batch.commit();
 }
 
 export async function reactToNotice(
   noticeId: string,
   likeDelta: -1 | 0 | 1,
-  dislikeDelta: -1 | 0 | 1
+  dislikeDelta: -1 | 0 | 1,
+  collectionName: NoticeCollectionName = 'notices'
 ): Promise<void> {
   const patch: Record<string, ReturnType<typeof increment>> = {};
   if (likeDelta !== 0) patch.likesCount = increment(likeDelta);
@@ -818,15 +996,20 @@ export async function reactToNotice(
   if (Object.keys(patch).length === 0) return;
 
   try {
-    await updateDoc(doc(db, 'notices', noticeId), patch);
+    await updateDoc(doc(db, collectionName, noticeId), patch);
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, `notices/${noticeId}`);
+    handleFirestoreError(error, OperationType.UPDATE, `${collectionName}/${noticeId}`);
   }
 }
 
-export async function adminDeleteNotice(adminUid: string, id: string, title?: string): Promise<void> {
+export async function adminDeleteNotice(
+  adminUid: string,
+  id: string,
+  title?: string,
+  collectionName: NoticeCollectionName = 'notices'
+): Promise<void> {
   const batch = writeBatch(db);
-  batch.delete(doc(db, 'notices', id));
+  batch.delete(doc(db, collectionName, id));
   const logId = makeDocId('log');
   batch.set(doc(db, 'adminLogs', logId), {
     adminUid,

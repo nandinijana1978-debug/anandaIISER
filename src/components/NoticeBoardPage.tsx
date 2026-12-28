@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bell, CalendarClock, ExternalLink, RefreshCw, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Bell, RefreshCw } from 'lucide-react';
+import { PAYMENT_CONFIG } from '../config/paymentConfig';
 import { PageId } from '../data/iatxPortalData';
 import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
+import { useFirebase } from './FirebaseProvider';
+import { NoticeCard, getNoticeSpanClass } from './NoticeCard';
 import {
-  formatFirestoreDate,
-  loadActiveNotices,
+  loadBoardNotices,
   reactToNotice,
   type NoticeReaction,
   type NoticeRecord,
-  type NoticeTheme,
 } from '../services/sparkAdmin';
 import { type PopupAdConfig } from '../services/popupAd';
 import { THEME_CLASSES } from '../theme/cardTheme';
@@ -44,47 +45,23 @@ function writeStoredReactions(map: Record<string, Exclude<NoticeReaction, null>>
   }
 }
 
-const THEME_SURFACE: Record<NoticeTheme, string> = {
-  purple: 'home-halftone-card home-halftone-purple notice-halftone-border-purple',
-  silver: 'home-halftone-card home-halftone-silver notice-halftone-border-silver',
-  orange: 'home-halftone-card notice-halftone-orange notice-halftone-border-orange',
-};
-
-const THEME_META_COLOR: Record<NoticeTheme, string> = {
-  purple: 'text-purple-200/90',
-  silver: 'text-zinc-300',
-  orange: 'text-orange-200/90',
-};
-
-function isLargeNotice(notice: NoticeRecord): boolean {
-  return notice.description.length > 220 || notice.title.length > 68;
-}
-
-function formatExpiryCountdown(expiresAt: NoticeRecord['expiresAt']): string {
-  if (!expiresAt) return 'Active';
-  const expDate = expiresAt.toDate();
-  const diffMs = expDate.getTime() - Date.now();
-  if (diffMs <= 0) return 'Expired';
-  const diffHours = Math.ceil(diffMs / (1000 * 60 * 60));
-  if (diffHours <= 24) return `${diffHours}h left`;
-  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
-  return `Valid until ${expDate.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })} (${diffDays}d)`;
-}
-
 export function NoticeBoardPage({
   onNavigatePage,
   popupAdConfig,
 }: NoticeBoardPageProps) {
+  const { user, authReady, hasActiveSubscription } = useFirebase();
   const activeAdType =
     popupAdConfig &&
     popupAdConfig.activeAdType !== 'none' &&
     popupAdConfig.showOnNoticeBoard !== false
       ? popupAdConfig.activeAdType
       : null;
+
+  const includeSignedIn = Boolean(user && user.emailVerified);
+  const includeSubscribers = Boolean(
+    user && user.emailVerified && hasActiveSubscription(PAYMENT_CONFIG.product.id)
+  );
+
   const [notices, setNotices] = useState<NoticeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -98,21 +75,25 @@ export function NoticeBoardPage({
     setLoading(true);
     setError(null);
     try {
-      const active = await loadActiveNotices();
+      const active = await loadBoardNotices({
+        includeSignedIn: authReady ? includeSignedIn : false,
+        includeSubscribers: authReady ? includeSubscribers : false,
+      });
       setNotices(active);
     } catch {
       setError('Unable to load notices right now. Please try again shortly.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [authReady, includeSignedIn, includeSubscribers]);
 
   useEffect(() => {
     void fetchNotices();
   }, [fetchNotices]);
 
   const handleReact = async (notice: NoticeRecord, target: Exclude<NoticeReaction, null>) => {
-    if (pendingId === notice.id) return;
+    const noticeKey = `${notice.collectionName}:${notice.id}`;
+    if (pendingId === noticeKey) return;
     if (!notice.expiresAt || notice.expiresAt.toMillis() <= Date.now()) return;
 
     const prev: NoticeReaction = myReactions[notice.id] ?? null;
@@ -120,13 +101,11 @@ export function NoticeBoardPage({
 
     const rawLikeDelta = (next === 'like' ? 1 : 0) - (prev === 'like' ? 1 : 0);
     const rawDislikeDelta = (next === 'dislike' ? 1 : 0) - (prev === 'dislike' ? 1 : 0);
-    // Clamp negative decrements against current count so stale localStorage never drives counts below 0
     const likeDelta: -1 | 0 | 1 =
       rawLikeDelta < 0 && notice.likesCount <= 0 ? 0 : (rawLikeDelta as -1 | 0 | 1);
     const dislikeDelta: -1 | 0 | 1 =
       rawDislikeDelta < 0 && notice.dislikesCount <= 0 ? 0 : (rawDislikeDelta as -1 | 0 | 1);
 
-    // Optimistic zero-read update
     const nextReactions = { ...myReactions };
     if (next) nextReactions[notice.id] = next;
     else delete nextReactions[notice.id];
@@ -134,7 +113,7 @@ export function NoticeBoardPage({
     setMyReactions(nextReactions);
     setNotices((cur) =>
       cur.map((item) =>
-        item.id === notice.id
+        item.id === notice.id && item.collectionName === notice.collectionName
           ? {
               ...item,
               likesCount: Math.max(0, item.likesCount + likeDelta),
@@ -149,17 +128,16 @@ export function NoticeBoardPage({
       return;
     }
 
-    setPendingId(notice.id);
+    setPendingId(noticeKey);
 
     try {
-      await reactToNotice(notice.id, likeDelta, dislikeDelta);
+      await reactToNotice(notice.id, likeDelta, dislikeDelta, notice.collectionName);
       writeStoredReactions(nextReactions);
     } catch {
-      // Revert UI cleanly if rejected (e.g., notice expired or network/rules error)
       setMyReactions(myReactions);
       setNotices((cur) =>
         cur.map((item) =>
-          item.id === notice.id
+          item.id === notice.id && item.collectionName === notice.collectionName
             ? {
                 ...item,
                 likesCount: notice.likesCount,
@@ -270,90 +248,17 @@ export function NoticeBoardPage({
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
             {notices.map((notice) => {
-              const large = isLargeNotice(notice);
-              const safeLink = notice.link.startsWith('https://') ? notice.link : '';
-              const activeReaction = myReactions[notice.id] ?? null;
-              const isBusy = pendingId === notice.id;
-
+              const noticeKey = `${notice.collectionName}:${notice.id}`;
               return (
-                <article
-                  key={notice.id}
-                  className={`${THEME_SURFACE[notice.theme]} border p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all duration-200 ${
-                    large ? 'md:col-span-2' : 'col-span-1'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-                      <span className={THEME_META_COLOR[notice.theme]}>
-                        Posted {formatFirestoreDate(notice.createdAt)}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-zinc-300/90">
-                        <CalendarClock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{formatExpiryCountdown(notice.expiresAt)}</span>
-                      </span>
-                    </div>
-
-                    <h2
-                      className={`font-display font-bold text-white leading-snug tracking-[-0.02em] ${
-                        large ? 'text-xl sm:text-2xl' : 'text-lg sm:text-[19px]'
-                      }`}
-                    >
-                      {notice.title}
-                    </h2>
-
-                    <p className="text-[13.5px] sm:text-sm text-zinc-200/90 leading-relaxed whitespace-pre-line">
-                      {notice.description}
-                    </p>
-                  </div>
-
-                  <div className="home-halftone-divider pt-3.5 flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        aria-pressed={activeReaction === 'like'}
-                        aria-label={`Like notice: ${notice.title}`}
-                        onClick={() => void handleReact(notice, 'like')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium tabular-nums cursor-pointer transition-colors disabled:opacity-60 ${
-                          activeReaction === 'like'
-                            ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100'
-                            : 'bg-black/25 border-white/15 text-zinc-200 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <ThumbsUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{notice.likesCount}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        aria-pressed={activeReaction === 'dislike'}
-                        aria-label={`Dislike notice: ${notice.title}`}
-                        onClick={() => void handleReact(notice, 'dislike')}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium tabular-nums cursor-pointer transition-colors disabled:opacity-60 ${
-                          activeReaction === 'dislike'
-                            ? 'bg-rose-500/20 border-rose-400/45 text-rose-100'
-                            : 'bg-black/25 border-white/15 text-zinc-200 hover:bg-white/10 hover:text-white'
-                        }`}
-                      >
-                        <ThumbsDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{notice.dislikesCount}</span>
-                      </button>
-                    </div>
-
-                    {safeLink && (
-                      <a
-                        href={safeLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="home-halftone-btn-secondary inline-flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold"
-                      >
-                        <span>Open Official Link</span>
-                        <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                </article>
+                <NoticeCard
+                  key={noticeKey}
+                  notice={notice}
+                  onNavigatePage={onNavigatePage}
+                  activeReaction={myReactions[notice.id] ?? null}
+                  isBusy={pendingId === noticeKey}
+                  onReact={(target) => void handleReact(notice, target)}
+                  className={getNoticeSpanClass(notice)}
+                />
               );
             })}
             {activeAdType && popupAdConfig && (
