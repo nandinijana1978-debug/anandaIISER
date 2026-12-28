@@ -58,45 +58,45 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
     {
       id: 'shorts',
       topMetric: '152 Shorts',
-      title: 'YouTube Shorts',
-      subtitle: 'Bite-sized cutoff alerts, campus glimpses & rapid exam updates',
-      bigNumber: formats.shorts.views,
-      bigUnit: 'views',
-      shareNote: `${formats.shorts.shareLabel} of channel views`,
+      title: 'Preparing for IAT?',
+      subtitle: 'Biology for PCM students, eligibility checks and exam updates, in short videos.',
+      bigNumber: 'Biology',
+      bigUnit: 'first',
+      shareNote: 'Then the PCB eligibility video',
       progressPct: 63,
       barColor: 'bg-emerald-400',
       activeDot: 0,
-      footerLabel: 'Fast Cutoff & Round Alerts',
+      footerLabel: 'IAT preparation path',
       icon: <YouTubeShortsMark className="w-5 h-5 shrink-0" />,
       pillarTarget: 'admissions' as PillarId,
     },
     {
       id: 'longform',
       topMetric: '141 Videos',
-      title: 'Long-Form Videos',
-      subtitle: 'In-depth counselling strategies, syllabus breakdowns & DSA tutorials',
-      bigNumber: `${formats.longForm.watchHours}h`,
-      bigUnit: 'watch time',
-      shareNote: `${formats.longForm.watchShareLabel} of total watch hours`,
+      title: 'Choosing a College?',
+      subtitle: 'Rank to seat doubts, college comparisons and placement talk, with Q&A replays.',
+      bigNumber: 'Placement',
+      bigUnit: '',
+      shareNote: 'Then IISER vs IACS',
       progressPct: 68,
       barColor: 'bg-emerald-400',
       activeDot: 1,
-      footerLabel: 'Deep Strategy & Coding Guides',
+      footerLabel: 'Counselling path',
       icon: <YouTubeLogo className="w-6 h-4 shrink-0" />,
       pillarTarget: 'datascience' as PillarId,
     },
     {
       id: 'live',
       topMetric: `${formats.live.count} Streams`,
-      title: 'Live Streams',
-      subtitle: 'Interactive counselling sessions answering student and parent questions',
-      bigNumber: formats.live.views,
-      bigUnit: 'views',
-      shareNote: `${formats.live.count} live Q&A sessions`,
+      title: 'Starting in Tech?',
+      subtitle: 'From Python basics to a finished data science project.',
+      bigNumber: 'PyTorch',
+      bigUnit: 'first',
+      shareNote: 'Then the DSA series',
       progressPct: 34,
       barColor: 'bg-white/75',
       activeDot: 2,
-      footerLabel: 'Live Counselling Q&A',
+      footerLabel: 'Tech beginner path',
       icon: <YouTubeLogo className="w-6 h-4 shrink-0" />,
       pillarTarget: 'admissions' as PillarId,
     },
@@ -158,7 +158,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
                             isPurple ? 'text-indigo-100/90' : 'text-zinc-200'
                           }`}
                         >
-                          {pillar.keyStats[0].value} {pillar.keyStats[0].label.toLowerCase()}
+                          {pillar.topLabel ?? `${pillar.keyStats[0].value} ${pillar.keyStats[0].label.toLowerCase()}`}
                         </span>
                         <Bookmark
                           className={`w-5 h-5 shrink-0 ${
@@ -247,7 +247,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
                               isPurple ? 'text-indigo-200/70' : 'text-zinc-400'
                             }`}
                           >
-                            {pillar.topics.slice(0, 2).join(' · ')}
+                            {pillar.footerNote ?? pillar.topics.slice(0, 2).join(' · ')}
                           </span>
                         </div>
                       </div>

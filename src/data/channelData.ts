@@ -33,7 +33,9 @@ export interface ContentPillar {
   id: Exclude<PillarId, 'all'>;
   index: string;
   auroraClass: string;
+  topLabel?: string;
   label: string;
+  footerNote?: string;
   title: string;
   leadSentence: string;
   mutedSentence: string;
@@ -219,14 +221,16 @@ export const CONTENT_PILLARS: ContentPillar[] = [
     id: 'admissions',
     index: '01',
     auroraClass: 'aurora-ml',
-    label: 'Exam & Subject Strategy',
-    title: 'IISER, IAT & NEST Strategy',
-    leadSentence: 'Evergreen subject prep tricks, high-weightage chapter guides, and eligibility breakdowns',
+    topLabel: 'IISER roadmaps',
+    label: 'Start here',
+    footerNote: 'Chapters in BIOLOGY',
+    title: 'Your IISER Roadmap',
+    leadSentence: 'What to study for IAT and NEST, who is eligible, and how counselling works.',
     mutedSentence: 'so aspirants and parents have reliable guidance any time of year.',
     keyStats: [
-      { label: 'Top Short', value: '21,000' },
-      { label: 'Top Video', value: '8,400' },
-      { label: 'Peak Stayed', value: '94.1%' },
+      { label: 'Chapters for PCM', value: 'Biology' },
+      { label: 'Eligibility', value: 'PCB' },
+      { label: 'NISER & CEBS', value: 'NEST' },
     ],
     offerMatch: 'Subject prep strategy, exam tricks & evergreen guides.',
     topics: ['IAT Biology', 'Chemistry Weightage', 'PCB Eligibility', 'Exam Strategy', 'Score 180+'],
@@ -236,14 +240,16 @@ export const CONTENT_PILLARS: ContentPillar[] = [
     id: 'campus',
     index: '02',
     auroraClass: 'aurora-cv',
-    label: 'Campus Reality Series',
-    title: 'Campus Life & Student Reality',
-    leadSentence: 'Unfiltered looks inside IISER TVM — labs, library, hostel essentials, placements',
+    topLabel: 'Career paths',
+    label: 'Start here',
+    footerNote: 'Placement Reality',
+    title: 'Careers After IISER',
+    leadSentence: 'Honest talks on placements, fees and how IISER compares with IACS, IIT and IIM.',
     mutedSentence: 'and first-year syllabus breakdowns so you know what college life is really like.',
     keyStats: [
-      { label: 'Top Campus', value: '5,050' },
-      { label: 'Stayed Rate', value: '87.7%' },
-      { label: 'Top Likes', value: '82 likes' },
+      { label: 'Reality check', value: 'Career' },
+      { label: 'Fees compared', value: 'IACS' },
+      { label: 'Quick comparison', value: 'IIT, IIM' },
     ],
     offerMatch: 'Campus tours, syllabus walkthroughs & college onboarding guides.',
     topics: ['IISER TVM Campus', 'Hostel Essentials', 'Placements Truth', 'Sem-1 Syllabus', 'SGPA Hacks'],
@@ -253,14 +259,16 @@ export const CONTENT_PILLARS: ContentPillar[] = [
     id: 'datascience',
     index: '03',
     auroraClass: 'aurora-graph',
-    label: 'Tech & Coding Series',
-    title: 'Data Science, DSA & Projects',
-    leadSentence: 'Beginner-friendly coding lessons, career reality checks, and PyTorch tutorials',
+    topLabel: 'Tech and data science',
+    label: 'Start here',
+    footerNote: 'PyTorch for Beginners',
+    title: 'Tech, DSA & Projects',
+    leadSentence: 'Beginner Python and C lessons, PyTorch basics and a real IISER data science project.',
     mutedSentence: 'built for incoming BS-MS, B.Tech, and science undergraduates.',
     keyStats: [
-      { label: 'Top 28d Video', value: '373' },
-      { label: '28d Watch Hrs', value: '7.66h' },
-      { label: '28d CTR', value: '5.0%' },
+      { label: 'DSA lessons', value: '5' },
+      { label: 'Tensor basics', value: 'PyTorch' },
+      { label: 'Full walkthrough', value: 'Project' },
     ],
     offerMatch: 'DSA tutorials, Python/PyTorch walkthroughs & project showcases.',
     topics: ['Data Science Careers', 'DSA in Python & C', 'Linked Lists', 'PyTorch', 'Algorithms'],
