@@ -482,7 +482,24 @@ export const RoadmapA4Sheet: React.FC<RoadmapA4SheetProps> = ({
           </div>
         </section>
 
-        <footer className="border-t-2 border-zinc-900 pt-3 text-[11px] text-zinc-600 space-y-2 break-inside-avoid">
+        {/* =============================================================== */}
+        {/* SECTION 8: MANDATORY DISCLAIMER & STUDENT RESPONSIBILITY NOTICE */}
+        {/* =============================================================== */}
+        <section className="mb-5 break-inside-avoid">
+          <h2 className="text-sm font-black uppercase tracking-wider text-zinc-950 border-b-2 border-zinc-900 pb-1.5 mb-3">
+            8. Mandatory Disclaimer &amp; Student Responsibility Notice
+          </h2>
+          <div className="rounded-md border-2 border-zinc-900 bg-zinc-50 px-4 py-3.5 text-[13.5px] sm:text-sm text-zinc-950 leading-relaxed space-y-2">
+            <p className="font-bold text-zinc-950 uppercase tracking-wide text-xs sm:text-[13px]">
+              Heuristic Suggestions Only · No Guarantee · Outcome Is Strictly Student Responsibility
+            </p>
+            <p className="font-medium text-zinc-900">
+              {model.disclaimer}
+            </p>
+          </div>
+        </section>
+
+        <footer className="border-t border-zinc-300 pt-3 text-[11px] text-zinc-600 space-y-2 break-inside-avoid">
           {model.syllabusStatusNotes.length > 0 && (
             <div className="rounded bg-zinc-100 px-3 py-2 text-zinc-800">
               <strong>Syllabus &amp; Exam Date Status: </strong>
@@ -490,14 +507,7 @@ export const RoadmapA4Sheet: React.FC<RoadmapA4SheetProps> = ({
             </div>
           )}
 
-          <div>
-            <strong className="text-zinc-900 uppercase tracking-wide text-[10px]">
-              Academic Transparency &amp; Safety Disclaimer:{' '}
-            </strong>
-            <span>{model.disclaimer}</span>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-zinc-200 text-[10.5px]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-[10.5px]">
             <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono">
               <strong className="text-zinc-900 font-sans">Official Portals:</strong>
               {model.officialLinks.map((link) => (

@@ -572,15 +572,63 @@ export async function buildRoadmapPdf(params: {
     .map((l) => `${l.label}: ${l.url.replace(/^https?:\/\//, '')}`)
     .join('  |  ');
 
-  drawCalloutBox(
-    'Safety & Academic Transparency Disclaimer',
-    `${model.disclaimer}\n\nOfficial Portals: ${portalsText}`,
-    {
-      fill: COLOR_FILL_LIGHT,
-      border: COLOR_BORDER,
-      textColor: COLOR_TEXT,
+  drawCalloutBox('Official Authority Portals', portalsText, {
+    fill: COLOR_FILL_LIGHT,
+    border: COLOR_BORDER,
+    textColor: COLOR_TEXT,
+  });
+
+  // =====================================================================
+  // SECTION 8: MANDATORY DISCLAIMER & STUDENT RESPONSIBILITY NOTICE
+  // =====================================================================
+  drawSectionTitle('8. Mandatory Disclaimer & Student Responsibility Notice', 130);
+
+  {
+    const padX = 11;
+    const padY = 9;
+    const titleStr = pdfSafe(
+      'HEURISTIC SUGGESTIONS ONLY | NO GUARANTEE | OUTCOME IS STRICTLY STUDENT RESPONSIBILITY'
+    );
+    const bodyStr = pdfSafe(model.disclaimer);
+
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(9.5);
+    const titleLines = pdf.splitTextToSize(titleStr, CONTENT_W - padX * 2) as string[];
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(10);
+    const bodyLines = pdf.splitTextToSize(bodyStr, CONTENT_W - padX * 2) as string[];
+
+    const titleLineH = 13;
+    const bodyLineH = 14.2;
+    const boxH = padY * 2 + titleLines.length * titleLineH + 6 + bodyLines.length * bodyLineH;
+    ensureSpace(boxH + 8);
+
+    pdf.setFillColor(...COLOR_FILL_LIGHT);
+    pdf.setDrawColor(...COLOR_BLACK);
+    pdf.setLineWidth(1.2);
+    pdf.rect(MARGIN_X, y, CONTENT_W, boxH, 'FD');
+
+    let cy = y + padY + 9;
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(9.5);
+    pdf.setTextColor(...COLOR_BLACK);
+    for (const line of titleLines) {
+      pdf.text(line, MARGIN_X + padX, cy);
+      cy += titleLineH;
     }
-  );
+
+    cy += 4;
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(10);
+    pdf.setTextColor(...COLOR_BLACK);
+    for (const line of bodyLines) {
+      pdf.text(line, MARGIN_X + padX, cy);
+      cy += bodyLineH;
+    }
+
+    y += boxH + 10;
+  }
 
   // Page numbers footer across all pages
   const totalPages = pdf.getNumberOfPages();

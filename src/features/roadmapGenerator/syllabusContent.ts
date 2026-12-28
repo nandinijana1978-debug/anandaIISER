@@ -6,7 +6,7 @@
 import { RoadmapFeatureConfig } from './types';
 
 export const MANDATORY_DISCLAIMER_TEXT =
-  'SURFACE-LEVEL ROADMAP · SUGGESTION ONLY. This document is a rule-based study planning suggestion generated solely from your self-reported academic confidence, chosen track, and available hours. It does not predict marks, ranks, or cut-offs, does not evaluate individual potential, and does not guarantee admission or selection into any institute or programme. Syllabus lists are drafts based on official 2026 brochures and rationalized NCERT syllabi; verify official 2027 bulletins when published. The student holds sole accountability for their study decisions and exam choices.';
+  'HEURISTIC STUDY SUGGESTION ONLY — NO GUARANTEE & SOLE STUDENT RESPONSIBILITY: This roadmap is solely a rule-based, heuristic study planning suggestion generated from your self-reported inputs. These suggestions are not final, authoritative, or a substitute for your own judgment, and they do not predict scores, ranks, cut-offs, or guarantee selection or admission into any IISER, NISER, IIT, or medical institution. Every preparation decision and every examination outcome — whether favourable or unfavourable — belongs strictly and solely to the student. NSICGP, IATX Edge, and the Anand IISERwallah Team provide this tool strictly as an informational study planning aid and assume zero responsibility or liability for any academic, counselling, or examination outcome arising from following or relying upon these suggestions. Verify all official 2027 dates and syllabi directly from official conducting authorities.';
 
 export const DEFAULT_ROADMAP_FEATURE_CONFIG: RoadmapFeatureConfig = {
   enabled: false,
