@@ -354,11 +354,18 @@ service cloud.firestore {
     function isValidResourceButton(btn) {
       return btn is map
         && btn.keys().hasAll(['id', 'label', 'note', 'url'])
-        && btn.keys().hasOnly(['id', 'label', 'note', 'url'])
+        && btn.keys().hasOnly(['id', 'label', 'note', 'url', 'targetType'])
         && btn.id is string && btn.id.size() >= 1 && btn.id.size() <= 40
         && btn.label is string && btn.label.size() >= 1 && btn.label.size() <= 60
         && btn.note is string && btn.note.size() <= 200
-        && isValidHttpsUrl(btn.url);
+        && (!('targetType' in btn) || (btn.targetType is string && btn.targetType in ['external', 'internal']))
+        && (
+          (('targetType' in btn) && btn.targetType == 'internal' && btn.url is string && btn.url in [
+            'home', 'counselling', 'rank-predictor', 'college-decider', 'college-space',
+            'institutes', 'internship-hunt', 'subscription', 'notice-board', 'my-account'
+          ])
+          || ((!('targetType' in btn) || btn.targetType == 'external') && isValidHttpsUrl(btn.url))
+        );
     }
 
     function isValidResourceButtonList(items) {
@@ -377,16 +384,33 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'title', 'description', 'design', 'theme', 'audience',
-          'recipientIds', 'buttons', 'createdBy', 'createdAt'
+          'recipientIds', 'buttons', 'createdBy', 'createdAt',
+          'badgeLabel', 'expiresAt',
+          'cardSpan', 'cardRadius', 'cardLayout',
+          'imageAssetKey', 'imageFit', 'imageSize', 'imagePosition',
+          'updatedAt'
         ])
         && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
         && data.description is string && data.description.size() <= 600
         && data.design is string && data.design in ['banner', 'compact', 'split', 'toggle']
-        && data.theme is string && data.theme in ['white', 'dark']
+        && data.theme is string && data.theme in [
+          'white', 'dark', 'purple', 'silver', 'orange',
+          'obsidian-bento', 'frosted-glass', 'frost-sky', 'neon-prism-rim'
+        ]
         && data.audience is string && data.audience in ['selected', 'all_users', 'all_subscribers']
         && isValidStringList(data.recipientIds, 500)
         && (data.audience != 'selected' || data.recipientIds.size() >= 1)
         && isValidResourceButtonList(data.buttons)
+        && (!('badgeLabel' in data) || (data.badgeLabel is string && data.badgeLabel.size() <= 40))
+        && (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp)
+        && (!('cardSpan' in data) || (data.cardSpan is string && data.cardSpan in ['auto', 'compact', 'wide', 'full']))
+        && (!('cardRadius' in data) || (data.cardRadius is string && data.cardRadius in ['sharp', 'rounded', 'soft']))
+        && (!('cardLayout' in data) || (data.cardLayout is string && data.cardLayout in ['standard', 'split-right', 'banner-top', 'sticker-corner']))
+        && (!('imageAssetKey' in data) || (data.imageAssetKey is string && data.imageAssetKey.size() <= 120 && data.imageAssetKey.matches('^[a-zA-Z0-9._\\-]*$')))
+        && (!('imageFit' in data) || (data.imageFit is string && data.imageFit in ['contain', 'cover']))
+        && (!('imageSize' in data) || (data.imageSize is string && data.imageSize in ['sm', 'md', 'lg']))
+        && (!('imagePosition' in data) || (data.imagePosition is string && data.imagePosition in ['center', 'top', 'bottom-right']))
+        && (!('updatedAt' in data) || data.updatedAt is timestamp)
         && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
         && data.createdAt is timestamp;
     }
@@ -1240,7 +1264,15 @@ service cloud.firestore {
         && isValidSharedResourceCard(incoming())
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['audience', 'recipientIds']);
+        && (!('updatedAt' in incoming().diff(existing()).affectedKeys()) || isValidTimestamp(incoming().updatedAt))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'design', 'theme', 'audience',
+          'recipientIds', 'buttons',
+          'badgeLabel', 'expiresAt',
+          'cardSpan', 'cardRadius', 'cardLayout',
+          'imageAssetKey', 'imageFit', 'imageSize', 'imagePosition',
+          'updatedAt'
+        ]);
       allow delete: if isAdmin() && isValidId(cardId);
     }
 

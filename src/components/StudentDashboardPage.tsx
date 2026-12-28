@@ -63,7 +63,10 @@ import { RedCountBadge } from './RedCountBadge';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { isSubscriptionUnexpired, useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
-import { SharedResourceCardView } from './SharedResourceCardView';
+import {
+  SharedResourceCardView,
+  getResourceCardSpanClass,
+} from './SharedResourceCardView';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface StudentDashboardPageProps {
@@ -693,7 +696,17 @@ export function StudentDashboardPage({
                   design={card.design}
                   theme={card.theme}
                   buttons={card.buttons}
+                  badgeLabel={card.badgeLabel}
+                  expiresAt={card.expiresAt}
+                  cardRadius={card.cardRadius}
+                  cardLayout={card.cardLayout}
+                  imageAssetKey={card.imageAssetKey}
+                  imageFit={card.imageFit}
+                  imageSize={card.imageSize}
+                  imagePosition={card.imagePosition}
                   metaLabel={formatFirestoreDate(card.createdAt)}
+                  onNavigatePage={onNavigatePage}
+                  className={getResourceCardSpanClass(card.cardSpan)}
                 />
               ))}
             </div>
