@@ -8,6 +8,7 @@ import {
   ListVideo,
   Play,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   CHANNEL,
@@ -54,19 +55,19 @@ function matchesFilters(video: ChannelVideo, pillar: PillarId, topic: string): b
   return pillarOk && topicOk;
 }
 
-/** Compact smaller long-form video card with title-focused clean content */
+/** Compact smaller long-form video card — horizontal row on mobile (<640px), vertical card on sm:+ */
 function LongFormVideoCard({ video }: { video: ChannelVideo }) {
   const [thumbFailed, setThumbFailed] = useState(false);
 
   return (
-    <article className="group obsidian-card obsidian-card-interactive flex flex-col overflow-hidden h-full">
+    <article className="group obsidian-card obsidian-card-interactive flex flex-row sm:flex-col items-stretch overflow-hidden h-full">
       {/* Thumbnail Preview */}
       <a
         href={video.url}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Watch "${video.title}" on YouTube`}
-        className={`relative block aspect-video w-full overflow-hidden border-b border-white/[0.06] ${getPillarGradient(
+        className={`relative block w-[124px] self-stretch sm:self-auto min-h-[84px] sm:min-h-0 sm:w-full sm:aspect-video shrink-0 overflow-hidden border-r sm:border-r-0 sm:border-b border-white/[0.06] ${getPillarGradient(
           video.pillar
         )}`}
       >
@@ -80,9 +81,9 @@ function LongFormVideoCard({ video }: { video: ChannelVideo }) {
             className="w-full h-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-3 text-center">
-            <YouTubeLogo className="w-10 h-7" />
-            <span className="font-mono text-[11px] text-zinc-300">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-3 text-center">
+            <YouTubeLogo className="w-8 h-5 sm:w-10 sm:h-7" />
+            <span className="font-mono text-[10px] sm:text-[11px] text-zinc-300 line-clamp-1">
               {video.pillarLabel}
             </span>
           </div>
@@ -97,12 +98,19 @@ function LongFormVideoCard({ video }: { video: ChannelVideo }) {
           aria-hidden="true"
           className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200"
         >
-          <span className="w-10 h-10 rounded-full bg-[#FF0000] text-white flex items-center justify-center shadow-2xl">
+          <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-[#FF0000] text-white flex items-center justify-center shadow-2xl">
             <Play className="w-4 h-4 fill-white ml-0.5" />
           </span>
         </span>
 
-        <div className="absolute inset-x-0 bottom-0 px-3 py-2 flex items-end justify-between gap-2">
+        {/* Mobile compact format badge (avoids repeating views inside 124px thumb) */}
+        <span className="sm:hidden absolute left-2 bottom-2 inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-white drop-shadow">
+          <YouTubeLogo className="w-3.5 h-2.5 shrink-0" />
+          <span>Video</span>
+        </span>
+
+        {/* Desktop / tablet bottom bar */}
+        <div className="hidden sm:flex absolute inset-x-0 bottom-0 px-3 py-2 items-end justify-between gap-2">
           <span className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-white">
             <YouTubeLogo className="w-3.5 h-2.5 shrink-0" />
             <span>Video</span>
@@ -113,9 +121,9 @@ function LongFormVideoCard({ video }: { video: ChannelVideo }) {
         </div>
       </a>
 
-      {/* Card Body: Title only (clean and compact) */}
-      <div className="p-4 flex flex-col flex-1 justify-between gap-2.5">
-        <h4 className="font-display text-[15px] sm:text-[15.5px] font-bold text-white leading-snug tracking-tight line-clamp-2">
+      {/* Card Body: Title + views/watch row */}
+      <div className="p-3 sm:p-4 flex flex-col flex-1 min-w-0 justify-between gap-2 sm:gap-2.5">
+        <h4 className="font-display text-[14px] sm:text-[15.5px] font-bold text-white leading-snug tracking-tight line-clamp-2">
           <a
             href={video.url}
             target="_blank"
@@ -126,15 +134,15 @@ function LongFormVideoCard({ video }: { video: ChannelVideo }) {
           </a>
         </h4>
 
-        <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between text-xs">
-          <span className="font-mono text-zinc-400 text-[11.5px]">
+        <div className="pt-1.5 sm:pt-2 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+          <span className="font-mono text-zinc-400 text-[11px] sm:text-[11.5px] tabular-nums truncate">
             {video.viewsFormatted} views
           </span>
           <a
             href={video.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-semibold text-white hover:text-red-400 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1 font-semibold text-white hover:text-red-400 transition-colors whitespace-nowrap shrink-0"
           >
             <span>Watch</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -157,7 +165,7 @@ function CompactShortCard({ video }: { video: ChannelVideo }) {
         target="_blank"
         rel="noopener noreferrer"
         aria-label={`Watch Short "${video.title}" on YouTube`}
-        className={`relative block w-[112px] sm:w-[120px] shrink-0 overflow-hidden border-r border-white/[0.06] ${getPillarGradient(
+        className={`relative block w-[108px] sm:w-[120px] shrink-0 overflow-hidden border-r border-white/[0.06] ${getPillarGradient(
           video.pillar
         )}`}
       >
@@ -198,12 +206,12 @@ function CompactShortCard({ video }: { video: ChannelVideo }) {
       </a>
 
       {/* Body with full-size readable typography */}
-      <div className="p-3.5 sm:p-4 flex flex-col flex-1 min-w-0 justify-between gap-2">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex flex-wrap items-center gap-x-1.5 text-[11.5px] font-mono text-zinc-400">
+      <div className="p-3 sm:p-4 flex flex-col flex-1 min-w-0 justify-between gap-1.5 sm:gap-2">
+        <div className="space-y-1 sm:space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] sm:text-[11.5px] font-mono text-zinc-400">
             <span className={getPillarAccentText(video.pillar)}>{video.pillarLabel}</span>
           </div>
-          <h4 className="font-display text-[16px] sm:text-[16.5px] font-bold text-white leading-snug tracking-tight line-clamp-2">
+          <h4 className="font-display text-[14.5px] sm:text-[16.5px] font-bold text-white leading-snug tracking-tight line-clamp-2">
             <a
               href={video.url}
               target="_blank"
@@ -215,24 +223,24 @@ function CompactShortCard({ video }: { video: ChannelVideo }) {
           </h4>
         </div>
 
-        <div className="space-y-1.5 pt-1">
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 font-mono">
-            <span className="text-[15.5px] font-bold text-white tabular-nums">
+        <div className="space-y-1 sm:space-y-1.5 pt-0.5 sm:pt-1">
+          <div className="flex flex-wrap items-baseline gap-x-1.5 sm:gap-x-2 gap-y-0.5 font-mono">
+            <span className="text-[14px] sm:text-[15.5px] font-bold text-white tabular-nums">
               {video.viewsFormatted}
             </span>
-            <span className="text-xs text-zinc-400">views</span>
+            <span className="text-[11px] sm:text-xs text-zinc-400">views</span>
             {video.primaryMetric && (
               <>
                 <span aria-hidden="true" className="text-zinc-600">·</span>
-                <span className="text-[12.5px] font-semibold text-zinc-200 tabular-nums">
+                <span className="text-[11.5px] sm:text-[12.5px] font-semibold text-zinc-200 tabular-nums">
                   {video.primaryMetric}
                 </span>
               </>
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06]">
-            <span className="text-xs text-zinc-500 truncate">
+          <div className="flex items-center justify-between gap-2 pt-1 sm:pt-1.5 border-t border-white/[0.06]">
+            <span className="text-[11px] sm:text-xs text-zinc-500 truncate">
               {video.topics.slice(0, 2).join(' · ')}
             </span>
             <a
@@ -260,6 +268,7 @@ export function TopVideosSection({
   const [sortBy, setSortBy] = useState<VideoSortOption>('views');
   const [longFormExpanded, setLongFormExpanded] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const pillarButtons: { id: PillarId; label: string }[] = [
     { id: 'all', label: 'All Pillars' },
@@ -296,6 +305,11 @@ export function TopVideosSection({
   );
 
   const hasActiveFilter = filter !== 'all' || topicFilter !== 'all';
+  const hasAnyFilterOrSort = hasActiveFilter || sortBy !== 'views';
+  const activeFilterCount = (filter !== 'all' ? 1 : 0) + (topicFilter !== 'all' ? 1 : 0);
+  const activeSortLabel = SORT_OPTIONS.find((opt) => opt.id === sortBy)?.label ?? 'Most Viewed';
+  const activePillarLabel = pillarButtons.find((btn) => btn.id === filter)?.label ?? 'All Pillars';
+  const activeTopicLabel = TOPIC_FILTERS.find((t) => t.id === topicFilter)?.label ?? 'All Topics';
   const totalFeaturedVisible = visibleLongForm.length + visibleShorts.length;
 
   const resetFilters = () => {
@@ -329,8 +343,8 @@ export function TopVideosSection({
                 </p>
               </div>
 
-              {/* Sort Dropdown Control */}
-              <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-auto">
+              {/* Desktop / Tablet Sort Dropdown Control (unchanged) */}
+              <div className="hidden sm:flex items-center gap-2.5 shrink-0 self-start lg:self-auto">
                 <label
                   htmlFor="video-sort-select"
                   className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 whitespace-nowrap"
@@ -353,8 +367,196 @@ export function TopVideosSection({
               </div>
             </div>
 
-            {/* Pillar Buttons + Topic Filter Bar */}
-            <div className="space-y-3 pt-4 border-t border-white/[0.06]">
+            {/* Mobile (< 640px) Single Collapsed Filters & Sort Panel */}
+            <div className="sm:hidden pt-3 border-t border-white/[0.06] space-y-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMobileFiltersOpen((prev) => !prev)}
+                  aria-expanded={mobileFiltersOpen}
+                  aria-controls="mobile-video-filters-panel"
+                  className="flex-1 min-w-0 min-h-[48px] px-3.5 py-2.5 rounded-xl bg-[#111114] border border-white/15 hover:border-white/30 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <SlidersHorizontal className="w-4 h-4 text-zinc-300 shrink-0" aria-hidden="true" />
+                    <span className="text-[13.5px] font-semibold text-white whitespace-nowrap">
+                      Filters &amp; Sort
+                    </span>
+                    {activeFilterCount > 0 && (
+                      <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-b from-[#ef1818] to-[#b90e0e] text-[11px] font-mono font-bold text-white tabular-nums shrink-0">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </span>
+
+                  <span className="inline-flex items-center gap-1.5 min-w-0 shrink-0">
+                    <span className="text-[11px] font-mono text-zinc-400 truncate max-w-[96px]">
+                      {activeSortLabel.replace(' / Retention', '')}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-zinc-300 shrink-0 transition-transform duration-200 ${
+                        mobileFiltersOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    aria-label="Reset video filters"
+                    className="min-h-[48px] px-3 rounded-xl bg-[#111114] border border-white/15 text-xs font-mono text-zinc-300 hover:text-white hover:border-white/30 inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Active summary strip when collapsed & filtered */}
+              {!mobileFiltersOpen && hasActiveFilter && (
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-zinc-400 px-0.5">
+                  <span className="text-zinc-500">Active:</span>
+                  {filter !== 'all' && (
+                    <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-zinc-200">
+                      {activePillarLabel}
+                    </span>
+                  )}
+                  {topicFilter !== 'all' && (
+                    <span className="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-zinc-200">
+                      {activeTopicLabel}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Smooth Accordion Panel */}
+              <div
+                id="mobile-video-filters-panel"
+                aria-hidden={!mobileFiltersOpen}
+                className={`grid transition-[grid-template-rows,opacity,visibility] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  mobileFiltersOpen
+                    ? 'grid-rows-[1fr] opacity-100 visible'
+                    : 'grid-rows-[0fr] opacity-0 invisible'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="rounded-2xl bg-[#111114] border border-white/15 p-4 space-y-4">
+                    {/* Group 1: Sort By */}
+                    <div className="space-y-2">
+                      <label
+                        htmlFor="mobile-video-sort-select"
+                        className="flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-zinc-400"
+                      >
+                        <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" aria-hidden="true" />
+                        <span>Sort By</span>
+                      </label>
+                      <select
+                        id="mobile-video-sort-select"
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value as VideoSortOption)}
+                        className="w-full min-h-[44px] rounded-xl bg-[#09090B] border border-white/15 px-3.5 py-2.5 text-[13.5px] font-medium text-white focus:outline-none focus:border-white/40 cursor-pointer"
+                      >
+                        {SORT_OPTIONS.map((opt) => (
+                          <option key={opt.id} value={opt.id} className="bg-[#111114] text-white">
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Group 2: Series / Pillar */}
+                    <div className="space-y-2 pt-3 border-t border-white/[0.06]">
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                        Series / Pillar
+                      </p>
+                      <div
+                        role="group"
+                        aria-label="Filter videos by content pillar"
+                        className="flex flex-wrap gap-2"
+                      >
+                        {pillarButtons.map((btn) => {
+                          const active = filter === btn.id;
+                          return (
+                            <button
+                              key={btn.id}
+                              type="button"
+                              onClick={() => onFilterChange(btn.id)}
+                              className={`min-h-[44px] px-3.5 py-2 text-[13px] font-medium rounded-xl transition-all cursor-pointer border ${
+                                active
+                                  ? 'bg-gradient-to-b from-[#ef1818] to-[#b90e0e] text-white border-red-300/45 font-semibold shadow-[0_6px_16px_-6px_rgba(239,24,24,0.5)]'
+                                  : 'bg-[#09090B] text-zinc-300 border-white/15 hover:text-white hover:border-white/30'
+                              }`}
+                            >
+                              {btn.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Group 3: Topic */}
+                    <div className="space-y-2 pt-3 border-t border-white/[0.06]">
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                        Topic
+                      </p>
+                      <div
+                        role="group"
+                        aria-label="Filter videos by topic"
+                        className="flex flex-wrap gap-2"
+                      >
+                        {TOPIC_FILTERS.map((topic) => {
+                          const active = topicFilter === topic.id;
+                          return (
+                            <button
+                              key={topic.id}
+                              type="button"
+                              onClick={() => setTopicFilter(topic.id)}
+                              className={`min-h-[44px] px-3.5 py-2 text-[12.5px] font-medium rounded-xl transition-colors cursor-pointer border ${
+                                active
+                                  ? 'bg-white text-[#09090B] border-white font-semibold'
+                                  : 'bg-[#09090B] text-zinc-300 border-white/15 hover:text-white hover:border-white/30'
+                              }`}
+                            >
+                              {topic.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Panel Footer Actions */}
+                    <div className="pt-3 border-t border-white/[0.08] flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        disabled={!hasAnyFilterOrSort}
+                        className={`flex-1 min-h-[44px] px-3 py-2 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                          hasAnyFilterOrSort
+                            ? 'bg-[#09090B] border-white/20 text-zinc-200 hover:text-white cursor-pointer'
+                            : 'bg-[#09090B]/50 border-white/10 text-zinc-600 cursor-not-allowed'
+                        }`}
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Reset All</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMobileFiltersOpen(false)}
+                        className="flex-[1.4] min-h-[44px] px-4 py-2 rounded-xl bg-white text-[#09090B] text-[13px] font-bold inline-flex items-center justify-center tabular-nums cursor-pointer hover:bg-zinc-200 transition-colors"
+                      >
+                        Done ({totalFeaturedVisible})
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop / Tablet Pillar Buttons + Topic Filter Bar (unchanged) */}
+            <div className="hidden sm:block space-y-3 pt-4 border-t border-white/[0.06]">
               {/* Primary Pillar Switcher */}
               <div
                 role="group"
@@ -456,34 +658,53 @@ export function TopVideosSection({
                   ({visibleLongForm.length})
                 </span>
               </div>
-              <p className="text-xs sm:text-[13px] text-zinc-400">
-                Deep strategy &amp; walkthroughs · Showing {Math.min(6, visibleLongForm.length)} of {visibleLongForm.length}
+              <p className="text-xs sm:text-[13px] text-zinc-400 tabular-nums">
+                <span className="sm:hidden">
+                  Showing {longFormExpanded ? visibleLongForm.length : Math.min(4, visibleLongForm.length)} of {visibleLongForm.length}
+                </span>
+                <span className="hidden sm:inline">
+                  Deep strategy &amp; walkthroughs · Showing {longFormExpanded ? visibleLongForm.length : Math.min(6, visibleLongForm.length)} of {visibleLongForm.length}
+                </span>
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+            <div
+              id="other-longform-videos-grid"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-5"
+            >
               {displayedLongForm.map((video, index) => (
                 <Reveal
                   key={video.id}
                   delay={Math.min(index * 45, 200)}
                   variant="scale"
-                  className="h-full"
+                  className={`h-full ${
+                    !longFormExpanded && index >= 4 ? 'hidden sm:block' : ''
+                  }`}
                 >
                   <LongFormVideoCard video={video} />
                 </Reveal>
               ))}
             </div>
 
-            {visibleLongForm.length > 6 && (
-              <div className="pt-3 text-center">
+            {visibleLongForm.length > 4 && (
+              <div
+                className={`pt-2 sm:pt-3 text-center ${
+                  visibleLongForm.length <= 6 ? 'sm:hidden' : ''
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => setLongFormExpanded((prev) => !prev)}
                   aria-expanded={longFormExpanded}
                   aria-controls="other-longform-videos-grid"
-                  className="btn-outline-pill inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[46px]"
+                  className="btn-outline-pill w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[46px]"
                 >
-                  <span>
+                  <span className="sm:hidden">
+                    {longFormExpanded
+                      ? 'Show Less Videos'
+                      : `Show More Videos (${visibleLongForm.length - 4} more)`}
+                  </span>
+                  <span className="hidden sm:inline">
                     {longFormExpanded
                       ? 'Show Less Long-Form Videos'
                       : `Other Videos (${visibleLongForm.length - 6} more)`}
@@ -518,7 +739,7 @@ export function TopVideosSection({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               {visibleShorts.map((video, index) => (
                 <Reveal
                   key={video.id}

@@ -63,6 +63,7 @@ import {
   type InternshipRecord,
   type OrganizationLogoRecord,
 } from '../services/internships';
+import { adminSubscribeUnseenCount } from '../features/roadmapGenerator/storage';
 import {
   DEFAULT_POPUP_AD_CONFIG,
   loadPopupAdConfig,
@@ -145,11 +146,18 @@ const AdminCounsellingRequestsSection = lazyWithRetry(() =>
   }))
 );
 
+const AdminRoadmapSection = lazyWithRetry(() =>
+  import('../features/roadmapGenerator/AdminRoadmapSection').then((m) => ({
+    default: m.AdminRoadmapSection,
+  }))
+);
+
 type AdminTab =
   | 'overview'
   | 'users'
   | 'resource-cards'
   | 'college-decider'
+  | 'roadmap-generator'
   | 'counselling-requests'
   | 'counselling-archive'
   | 'navbar'
@@ -216,6 +224,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [counsellingRequests, setCounsellingRequests] = useState<CounsellingRequestRecord[]>([]);
   const [archiveFailures, setArchiveFailures] = useState<ArchiveFailureRecord[]>([]);
   const [deciderUsage, setDeciderUsage] = useState<DeciderUsageRecord[]>([]);
+  const [unseenRoadmapsCount, setUnseenRoadmapsCount] = useState<number>(0);
   const [notifTick, setNotifTick] = useState(0);
 
   const [userSearch, setUserSearch] = useState('');
@@ -412,6 +421,14 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     return () => window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, onNotif);
   }, [user]);
 
+  useEffect(() => {
+    if (!user || user.email !== 'ajana2006@gmail.com') return;
+    const unsub = adminSubscribeUnseenCount((count) => {
+      setUnseenRoadmapsCount(count);
+    });
+    return () => unsub();
+  }, [user]);
+
   const adminUnreadEvents = useMemo(() => {
     if (!user) {
       return {
@@ -471,6 +488,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     users: adminUnreadEvents.users.length,
     'counselling-archive': adminUnreadEvents.archiveFailures.length,
     'college-decider': adminUnreadEvents.deciderUsage.length,
+    'roadmap-generator': unseenRoadmapsCount,
   };
 
   const handleSelectTab = useCallback(
@@ -582,6 +600,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       label: 'College Decider',
       shortLabel: 'Decider',
       icon: ShieldCheck,
+    },
+    {
+      id: 'roadmap-generator',
+      group: 'counselling',
+      label: 'Roadmap Generator',
+      shortLabel: 'Roadmap',
+      icon: Compass,
     },
     {
       id: 'counselling-archive',
@@ -977,7 +1002,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         {item.count}
                       </span>
                     )}
-                    <RedCountBadge count={unread} ring="dark" />
+                    <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
                   </button>
                 );
               })}
@@ -1070,7 +1095,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                                   </span>
                                 )}
                               </span>
-                              <RedCountBadge count={unread} ring="dark" />
+                              <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
                             </button>
                           );
                         })}
@@ -1113,6 +1138,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         : 'Counselling Requests',
                   },
                   { id: 'college-decider', label: 'College Decider' },
+                  { id: 'roadmap-generator', label: 'Roadmap Generator' },
                   { id: 'counselling-archive', label: 'Counselling Archive' },
                   {
                     id: 'peak-counselling',
@@ -1207,7 +1233,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       }`}
                     >
                       {item.label}
-                      <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" />
+                      <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
                     </button>
                   );
                 })}
@@ -2086,6 +2112,29 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 onNotify={notify}
                 pendingRequestsCount={pendingRequestsCount}
                 onOpenRequests={() => handleSelectTab('counselling-requests')}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
+        )}
+        {/* ROADMAP GENERATOR (SPARK ISOLATED) */}
+        {tab === 'roadmap-generator' && (
+          <SectionErrorBoundary
+            sectionTitle="Roadmap Generator Admin"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                  Loading Roadmap Generator controls...
+                </div>
+              }
+            >
+              <AdminRoadmapSection
+                adminEmail={user.email || 'admin'}
+                onNotify={notify}
               />
             </Suspense>
           </SectionErrorBoundary>

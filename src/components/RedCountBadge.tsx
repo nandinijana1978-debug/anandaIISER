@@ -1,5 +1,6 @@
 interface RedCountBadgeProps {
   count: number;
+  maxDisplay?: number;
   ring?: 'dark' | 'light' | 'none';
   position?: 'corner' | 'inline';
   className?: string;
@@ -8,13 +9,14 @@ interface RedCountBadgeProps {
 
 export function RedCountBadge({
   count,
+  maxDisplay = 99,
   ring = 'dark',
   position = 'corner',
   className = '',
   label,
 }: RedCountBadgeProps) {
   if (!Number.isFinite(count) || count <= 0) return null;
-  const text = count > 99 ? '99+' : String(Math.floor(count));
+  const text = count > maxDisplay ? `${maxDisplay}+` : String(Math.floor(count));
   const ringClass =
     ring === 'light'
       ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(220,38,38,0.45)]'

@@ -5,6 +5,7 @@ import {
   Calculator,
   ChevronDown,
   ChevronUp,
+  Compass,
   ExternalLink,
   Lock,
   Search,
@@ -29,6 +30,7 @@ import {
   loadDeciderAccessConfig,
 } from '../features/collegeDecider/storage';
 import type { DeciderAccessConfig } from '../features/collegeDecider/types';
+import { subscribeRoadmapConfig } from '../features/roadmapGenerator/storage';
 
 interface RankPredictorPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -289,6 +291,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     profileReady,
     subscriptionsLoaded,
     accountStatus,
+    isAdmin,
     hasActiveSubscription,
     openAuthModal,
     refreshSubscriptions,
@@ -344,6 +347,17 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     if (!isEligibleForDecider) return;
     onNavigatePage('college-decider');
   };
+
+  const [roadmapConfig, setRoadmapConfig] = useState<{ enabled: boolean }>({ enabled: false });
+
+  useEffect(() => {
+    const unsub = subscribeRoadmapConfig((cfg) => {
+      setRoadmapConfig({ enabled: cfg.enabled });
+    });
+    return () => unsub();
+  }, []);
+
+  const showRoadmapBtn = roadmapConfig.enabled || isAdmin;
 
   const [activeTab, setActiveTab] = useState<TabId>('score');
 
@@ -644,72 +658,75 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       ]
     : [];
 
+  const creatorIiserStrip = (
+    <div className="inline-flex flex-nowrap items-center justify-between sm:justify-start gap-2 sm:gap-3 rounded-full bg-white/88 backdrop-blur-xl border border-white/95 shadow-[0_8px_22px_-12px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] p-1.5 pr-2 sm:pr-2.5 w-full sm:w-auto max-w-full">
+      <div className="inline-flex items-center gap-2 min-w-0 shrink-0">
+        <div className="w-[34px] h-[34px] sm:w-10 sm:h-10 rounded-full overflow-hidden ring-[1.5px] sm:ring-2 ring-white bg-zinc-200 shrink-0 shadow-[0_3px_10px_rgba(15,23,42,0.16)]">
+          {!avatarError ? (
+            <img
+              src={CHANNEL.mentorAvatarUrl}
+              alt={CHANNEL.creatorName}
+              referrerPolicy="no-referrer"
+              onError={() => setAvatarError(true)}
+              className="w-full h-full object-cover object-top"
+            />
+          ) : (
+            <span className="w-full h-full flex items-center justify-center text-[10px] sm:text-[11px] font-bold text-[#0F171E]">
+              AJ
+            </span>
+          )}
+        </div>
+        <span className="hidden min-[430px]:inline text-xs sm:text-[13px] font-semibold text-[#0F171E] whitespace-nowrap leading-none">
+          {CHANNEL.creatorName}
+        </span>
+      </div>
+
+      <span aria-hidden="true" className="h-5 w-px bg-zinc-300/80 shrink-0" />
+
+      <div
+        className="flex flex-nowrap items-center -space-x-2 sm:-space-x-2.5 py-0.5 pr-0.5"
+        aria-label="All 7 IISER institutes"
+      >
+        {IISER_INSTITUTES.map((inst, idx) => (
+          <IiserLogoChip
+            key={inst.id}
+            institute={inst}
+            zIndex={IISER_INSTITUTES.length - idx}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-16 sm:pb-24 overflow-x-clip">
+    <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-14 sm:pb-24 overflow-x-clip">
       {/* Subtle soft ambient wash so the frosted glassmorphic navbar blurs light tone smoothly */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
       />
-      <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-6 sm:space-y-8">
+      <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-10 flex flex-col gap-4 sm:block sm:space-y-8">
         {/* Short Header */}
-        <header className="space-y-3">
-          <div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <header className="order-1 space-y-2.5 sm:space-y-3">
+          {/* Desktop / Tablet top bar (hidden on mobile — trust strip moves below active tool) */}
+          <div className="hidden sm:flex flex-row items-center justify-between gap-2.5">
             <button
               type="button"
               onClick={() => onNavigatePage('home')}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-[#0F171E] transition-colors cursor-pointer"
+              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-[#0F171E] transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Home</span>
             </button>
-
-            {/* Compact Glassmorphic Creator Face + Overlapping 7 IISER Logos Strip */}
-            <div className="inline-flex flex-nowrap items-center justify-between sm:justify-start gap-2 sm:gap-3 rounded-full bg-white/88 backdrop-blur-xl border border-white/95 shadow-[0_8px_22px_-12px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] p-1.5 pr-2 sm:pr-2.5 w-full sm:w-auto max-w-full">
-              <div className="inline-flex items-center gap-2 min-w-0 shrink-0">
-                <div className="w-[34px] h-[34px] sm:w-10 sm:h-10 rounded-full overflow-hidden ring-[1.5px] sm:ring-2 ring-white bg-zinc-200 shrink-0 shadow-[0_3px_10px_rgba(15,23,42,0.16)]">
-                  {!avatarError ? (
-                    <img
-                      src={CHANNEL.mentorAvatarUrl}
-                      alt={CHANNEL.creatorName}
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarError(true)}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  ) : (
-                    <span className="w-full h-full flex items-center justify-center text-[10px] sm:text-[11px] font-bold text-[#0F171E]">
-                      AJ
-                    </span>
-                  )}
-                </div>
-                <span className="hidden min-[430px]:inline text-xs sm:text-[13px] font-semibold text-[#0F171E] whitespace-nowrap leading-none">
-                  {CHANNEL.creatorName}
-                </span>
-              </div>
-
-              <span aria-hidden="true" className="h-5 w-px bg-zinc-300/80 shrink-0" />
-
-              <div
-                className="flex flex-nowrap items-center -space-x-2 sm:-space-x-2.5 py-0.5 pr-0.5"
-                aria-label="All 7 IISER institutes"
-              >
-                {IISER_INSTITUTES.map((inst, idx) => (
-                  <IiserLogoChip
-                    key={inst.id}
-                    institute={inst}
-                    zIndex={IISER_INSTITUTES.length - idx}
-                  />
-                ))}
-              </div>
-            </div>
+            {creatorIiserStrip}
           </div>
 
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-            <div className="space-y-1.5">
-              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-6">
+            <div className="space-y-1 sm:space-y-1.5">
+              <h1 className="font-display text-[21px] sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
                 IAT 2027 Marks &amp; Rank Predictor
               </h1>
-              <p className="text-sm sm:text-[15px] text-zinc-600 max-w-xl leading-relaxed">
+              <p className="hidden sm:block text-sm sm:text-[15px] text-zinc-600 max-w-xl leading-relaxed">
                 Check your score, explore category targets, or get simple study suggestions.
               </p>
             </div>
@@ -725,10 +742,62 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             </div>
           </div>
 
-          {/* Pill-Shaped Tabs + Highlighted College Decider CTA */}
+          {/* Mobile (< 640px): Compact single row of 3 tabs + wrapped College Decider CTA */}
+          <div aria-label="Rank predictor sections" className="sm:hidden space-y-2 pt-0.5">
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'score', label: 'Check Score' },
+                  { id: 'explore', label: 'Explore' },
+                  { id: 'guidance', label: 'Guidance' },
+                ] as { id: TabId; label: string }[]
+              ).map((tab) => {
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`min-h-[42px] px-2 py-2 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#0F171E] text-white shadow-sm'
+                        : 'bg-white text-zinc-700 border border-[#DFE3E8]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigatePage('college-decider')}
+              aria-label="Open College Decider"
+              className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#065F46] hover:bg-[#044E3A] text-white border border-[#047857] shadow-[0_6px_16px_-6px_rgba(6,95,70,0.45)] text-[12.5px] font-bold whitespace-nowrap transition-all cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Open College Decider</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+            {showRoadmapBtn && (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('roadmap-generator')}
+                aria-label="Open 2027 Roadmap Generator"
+                className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 shadow-sm text-[12.5px] font-bold whitespace-nowrap transition-all cursor-pointer mt-1.5"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>IAT 2027 Roadmap Generator</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {/* Desktop / Tablet: Original inline Pill-Shaped Tabs + College Decider CTA */}
           <div
             aria-label="Rank predictor sections"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-1 px-0.5"
+            className="hidden sm:flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-1 px-0.5"
           >
             <button
               type="button"
@@ -753,6 +822,19 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               <span>College Decider</span>
               <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             </button>
+
+            {showRoadmapBtn && (
+              <button
+                type="button"
+                onClick={() => onNavigatePage('roadmap-generator')}
+                aria-label="Open 2027 Roadmap Generator"
+                className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 shadow-sm text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+              >
+                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Roadmap Generator</span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </button>
+            )}
 
             {(
               [
@@ -782,38 +864,41 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
         {/* TAB 1: Two Separate Features (Left: Target Marks & Closing Rank | Right: Marks to Rank) */}
         {activeTab === 'score' && (
-          <div role="tabpanel" className="space-y-6">
-            {/* Left & Right Feature Switcher Buttons */}
+          <div role="tabpanel" className="order-2 space-y-3.5 sm:space-y-6">
+            {/* Left & Right Feature Switcher Buttons (compact 2-col toggle on mobile) */}
             <div
               role="group"
               aria-label="Choose predictor tool"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+              className="grid grid-cols-2 gap-2 sm:gap-3"
             >
               <button
                 type="button"
                 aria-pressed={scoreMode === 'target'}
                 onClick={() => setScoreMode('target')}
-                className={`group text-left rounded-[24px] p-4 sm:p-5 border transition-all cursor-pointer flex items-start gap-3.5 ${
+                className={`group text-left rounded-2xl sm:rounded-[24px] p-2.5 sm:p-5 border transition-all cursor-pointer flex items-center sm:items-start gap-2 sm:gap-3.5 min-h-[54px] sm:min-h-0 ${
                   scoreMode === 'target'
                     ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-[0_14px_30px_-18px_rgba(15,23,30,0.65)]'
                     : 'bg-white border-[#E5E7EB] text-[#0F171E] hover:border-zinc-400'
                 }`}
               >
                 <span
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                  className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
                     scoreMode === 'target'
                       ? 'bg-white/15 text-white'
                       : 'bg-[#F4F5F7] text-[#0F171E] group-hover:bg-zinc-200'
                   }`}
                 >
-                  <Target className="w-5 h-5" aria-hidden="true" />
+                  <Target className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 space-y-0.5">
-                  <span className="font-display text-sm sm:text-[15px] font-bold block leading-snug">
+                  <span className="sm:hidden font-display text-[12px] font-bold block leading-tight">
+                    Required Marks &amp; Rank
+                  </span>
+                  <span className="hidden sm:block font-display text-[15px] font-bold leading-snug">
                     Required Marks &amp; Closing Rank
                   </span>
                   <span
-                    className={`text-xs block leading-relaxed ${
+                    className={`hidden sm:block text-xs leading-relaxed ${
                       scoreMode === 'target' ? 'text-zinc-300' : 'text-zinc-500'
                     }`}
                   >
@@ -826,27 +911,30 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 type="button"
                 aria-pressed={scoreMode === 'marks'}
                 onClick={() => setScoreMode('marks')}
-                className={`group text-left rounded-[24px] p-4 sm:p-5 border transition-all cursor-pointer flex items-start gap-3.5 ${
+                className={`group text-left rounded-2xl sm:rounded-[24px] p-2.5 sm:p-5 border transition-all cursor-pointer flex items-center sm:items-start gap-2 sm:gap-3.5 min-h-[54px] sm:min-h-0 ${
                   scoreMode === 'marks'
                     ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-[0_14px_30px_-18px_rgba(15,23,30,0.65)]'
                     : 'bg-white border-[#E5E7EB] text-[#0F171E] hover:border-zinc-400'
                 }`}
               >
                 <span
-                  className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                  className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
                     scoreMode === 'marks'
                       ? 'bg-white/15 text-white'
                       : 'bg-[#F4F5F7] text-[#0F171E] group-hover:bg-zinc-200'
                   }`}
                 >
-                  <Calculator className="w-5 h-5" aria-hidden="true" />
+                  <Calculator className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 </span>
                 <div className="min-w-0 space-y-0.5">
-                  <span className="font-display text-sm sm:text-[15px] font-bold block leading-snug">
+                  <span className="sm:hidden font-display text-[12px] font-bold block leading-tight">
+                    Marks to Rank
+                  </span>
+                  <span className="hidden sm:block font-display text-[15px] font-bold leading-snug">
                     Marks to Rank
                   </span>
                   <span
-                    className={`text-xs block leading-relaxed ${
+                    className={`hidden sm:block text-xs leading-relaxed ${
                       scoreMode === 'marks' ? 'text-zinc-300' : 'text-zinc-500'
                     }`}
                   >
@@ -858,13 +946,13 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
             {/* LEFT FEATURE: Category + Programme Only -> VERY BIG Target Marks & Closing Rank */}
             {scoreMode === 'target' && (
-              <div className="space-y-5">
-                <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
+              <div className="space-y-3.5 sm:space-y-5">
+                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-3.5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3 sm:space-y-4">
+                  <div className="grid grid-cols-[minmax(108px,0.75fr)_1.25fr] sm:grid-cols-2 gap-2.5 sm:gap-4">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
                       <label
                         htmlFor="lookup-category"
-                        className="block text-xs font-semibold text-zinc-700"
+                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                       >
                         Category
                       </label>
@@ -876,7 +964,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setLookupCategory(e.target.value as PredictorCategory);
                             setShowLookupPastYears(false);
                           }}
-                          className="w-full min-h-[48px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] sm:min-h-[48px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
                         >
                           {PREDICTOR_CATEGORIES.map((cat) => (
                             <option key={cat.id} value={cat.id}>
@@ -885,16 +973,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
                       <label
                         htmlFor="lookup-programme"
-                        className="block text-xs font-semibold text-zinc-700"
+                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                       >
                         Programme
                       </label>
@@ -906,7 +994,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setLookupProgramId(parseInt(e.target.value, 10));
                             setShowLookupPastYears(false);
                           }}
-                          className="w-full min-h-[48px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] sm:min-h-[48px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer truncate"
                         >
                           {PREDICTOR_PROGRAMS.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -915,7 +1003,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
@@ -933,50 +1021,52 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     const wideRange = hasAsterisk(closingRank);
 
                     return (
-                      <section className="bg-white rounded-[32px] border border-[#E5E7EB] p-6 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-6">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div className="space-y-1 min-w-0">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
+                      <section className="bg-white rounded-[24px] sm:rounded-[32px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-4 sm:space-y-6">
+                        <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+                          <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
                               {lookupProgram.shortCampus} · {lookupProgram.degreeType}
                             </span>
-                            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-snug">
+                            <h2 className="font-display text-[17px] sm:text-2xl font-bold text-[#0F171E] leading-snug">
                               {lookupProgram.name}
                             </h2>
                           </div>
-                          <span className="px-3.5 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold shrink-0">
+                          <span className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] sm:text-xs font-bold shrink-0">
                             {cat}
                           </span>
                         </div>
 
-                        {/* VERY BIG Hero Numbers: Exact Marks Required & Closing Rank */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div className="rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-6 sm:p-7 flex flex-col justify-between gap-3 min-w-0">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                              2027 Marks Required ({cat})
+                        {/* VERY BIG Hero Numbers: side-by-side 2-col on mobile as well as desktop */}
+                        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
+                          <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-3.5 sm:p-7 flex flex-col justify-between gap-1.5 sm:gap-3 min-w-0">
+                            <span className="text-[10.5px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 leading-tight">
+                              <span className="sm:hidden">Marks Req. ({cat})</span>
+                              <span className="hidden sm:inline">2027 Marks Required ({cat})</span>
                             </span>
-                            <div className="font-display text-[clamp(2.75rem,7vw,4.5rem)] font-bold tracking-[-0.04em] leading-[1.02] text-[#0F171E] tabular-nums break-words">
+                            <div className="font-display text-[clamp(1.9rem,8vw,4.5rem)] sm:text-[clamp(2.75rem,7vw,4.5rem)] font-bold tracking-[-0.04em] leading-[1.02] text-[#0F171E] tabular-nums break-words">
                               {displayValue(targetMarks)}
                             </div>
-                            <span className="text-xs sm:text-sm font-medium text-zinc-600">
-                              out of 240 marks
+                            <span className="text-[11px] sm:text-sm font-medium text-zinc-600">
+                              out of 240
                             </span>
                           </div>
 
-                          <div className="rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-6 sm:p-7 flex flex-col justify-between gap-3 min-w-0">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                              2027 Est. Closing Rank
+                          <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-3.5 sm:p-7 flex flex-col justify-between gap-1.5 sm:gap-3 min-w-0">
+                            <span className="text-[10.5px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 leading-tight">
+                              <span className="sm:hidden">Est. Closing Rank</span>
+                              <span className="hidden sm:inline">2027 Est. Closing Rank</span>
                             </span>
-                            <div className="font-display text-[clamp(2.2rem,5.4vw,3.75rem)] font-bold tracking-[-0.035em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
+                            <div className="font-display text-[clamp(1.45rem,6.2vw,3.75rem)] sm:text-[clamp(2.2rem,5.4vw,3.75rem)] font-bold tracking-[-0.035em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
                               {formatClosingRank(closingRank)}
                             </div>
-                            <span className="text-xs sm:text-sm font-medium text-zinc-600">
-                              Overall CRL{wideRange ? ' · * wider estimated range' : ''}
+                            <span className="text-[11px] sm:text-sm font-medium text-zinc-600 leading-tight">
+                              Overall CRL{wideRange ? ' · * wide' : ''}
                             </span>
                           </div>
                         </div>
 
                         {/* Optional collapsible past-year records */}
-                        <div className="pt-2 border-t border-[#ECEEF1] space-y-3">
+                        <div className="pt-2 border-t border-[#ECEEF1] space-y-2.5 sm:space-y-3">
                           <button
                             type="button"
                             aria-expanded={showLookupPastYears}
@@ -1005,14 +1095,14 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           )}
                         </div>
 
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#ECEEF1]">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-[#ECEEF1]">
                           <p className="text-xs text-zinc-500">
                             Want to check what rank a specific mark could get?
                           </p>
                           <button
                             type="button"
                             onClick={() => setScoreMode('marks')}
-                            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#D4D8DF] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer shrink-0"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-white border border-[#D4D8DF] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer shrink-0"
                           >
                             <span>Open Marks to Rank</span>
                             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1029,11 +1119,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
             {/* RIGHT FEATURE: Marks to Rank (Separate Tool + Optional Programme Check) */}
             {scoreMode === 'marks' && (
-              <div className="space-y-6">
+              <div className="space-y-4 sm:space-y-6">
                 {/* Primary Marks -> Rank Estimator Card */}
-                <section className="bg-white rounded-[32px] border border-[#E5E7EB] p-6 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-6">
-                  <div className="space-y-1">
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F171E]">
+                <section className="bg-white rounded-[24px] sm:rounded-[32px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-4 sm:space-y-6">
+                  <div className="space-y-0.5 sm:space-y-1">
+                    <h2 className="font-display text-base sm:text-xl font-bold text-[#0F171E]">
                       Marks to Rank
                     </h2>
                     <p className="text-xs sm:text-sm text-zinc-500">
@@ -1041,11 +1131,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-4 items-center">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-3 sm:gap-4 items-center">
+                    <div className="space-y-1 sm:space-y-1.5">
                       <label
                         htmlFor="tab1-marks"
-                        className="block text-xs font-semibold text-zinc-700"
+                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                       >
                         Target marks (0–240)
                       </label>
@@ -1061,11 +1151,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           invalidateScoreResult();
                         }}
                         placeholder="e.g. 145"
-                        className="w-full min-h-[52px] rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 text-xl font-bold text-[#0F171E] placeholder-zinc-400 tabular-nums focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                        className="w-full min-h-[46px] sm:min-h-[52px] rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 sm:px-4 text-lg sm:text-xl font-bold text-[#0F171E] placeholder-zinc-400 tabular-nums focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
                       />
                     </div>
 
-                    <div className="space-y-2 sm:pt-5">
+                    <div className="space-y-1.5 sm:space-y-2 sm:pt-5">
                       <input
                         type="range"
                         min={0}
@@ -1089,22 +1179,22 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-6 sm:p-8 text-center space-y-2">
+                  <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-4 sm:p-8 text-center space-y-1.5 sm:space-y-2">
                     {liveOverallRank && liveParsedMarks !== null ? (
                       <>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
+                        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
                           Estimated Overall Rank (CRL)
                         </span>
-                        <div className="font-display text-[clamp(2.5rem,6.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
+                        <div className="font-display text-[clamp(2rem,9vw,4.25rem)] sm:text-[clamp(2.5rem,6.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
                           {liveOverallRank.estimateText}
                         </div>
-                        <p className="text-xs sm:text-sm text-zinc-600 pt-1">
+                        <p className="text-xs sm:text-sm text-zinc-600 pt-0.5 sm:pt-1">
                           At <strong className="text-[#0F171E] tabular-nums">{liveParsedMarks} / 240</strong> marks. This is an{' '}
                           <strong className="text-[#0F171E]">overall rank (CRL)</strong>, not a category rank.
                         </p>
                       </>
                     ) : (
-                      <p className="text-sm font-medium text-zinc-500 py-4">
+                      <p className="text-xs sm:text-sm font-medium text-zinc-500 py-2.5 sm:py-4">
                         Type your target marks above or drag the slider to see the estimated rank.
                       </p>
                     )}
@@ -1112,9 +1202,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 </section>
 
                 {/* Optional: Match those marks against programmes */}
-                <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-5">
-                  <div className="space-y-1">
-                    <h3 className="font-display text-base sm:text-lg font-bold text-[#0F171E]">
+                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3.5 sm:space-y-5">
+                  <div className="space-y-0.5 sm:space-y-1">
+                    <h3 className="font-display text-[15px] sm:text-lg font-bold text-[#0F171E]">
                       Compare this mark with programmes
                     </h3>
                     <p className="text-xs sm:text-sm text-zinc-500">
@@ -1122,11 +1212,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-[minmax(108px,0.75fr)_1.25fr] sm:grid-cols-2 gap-2.5 sm:gap-4">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
                       <label
                         htmlFor="tab1-category"
-                        className="block text-xs font-semibold text-zinc-700"
+                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                       >
                         Category
                       </label>
@@ -1138,9 +1228,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setScoreCategory(e.target.value as PredictorCategory | '');
                             invalidateScoreResult();
                           }}
-                          className="w-full min-h-[46px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
                         >
-                          <option value="">Select category</option>
+                          <option value="">Select</option>
                           {PREDICTOR_CATEGORIES.map((cat) => (
                             <option key={cat.id} value={cat.id}>
                               {cat.label}
@@ -1148,16 +1238,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
                       <label
                         htmlFor="tab1-programme"
-                        className="block text-xs font-semibold text-zinc-700"
+                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                       >
                         Programme
                       </label>
@@ -1170,7 +1260,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setScoreProgramId(val === 'all' ? 'all' : parseInt(val, 10));
                             invalidateScoreResult();
                           }}
-                          className="w-full min-h-[46px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
+                          className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer truncate"
                         >
                           <option value="all">All programmes</option>
                           {PREDICTOR_PROGRAMS.map((p) => (
@@ -1180,7 +1270,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
@@ -1260,7 +1350,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               </div>
                             </div>
 
-                            <div className="space-y-2.5">
+                            <div className="space-y-2 sm:space-y-2.5">
                               {visibleItems.map(({ program, targetMarks, closingRank, standing }) => {
                                 const isExpanded = Boolean(expandedScoreIds[program.id]);
                                 const gapText =
@@ -1273,7 +1363,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                 return (
                                   <div
                                     key={program.id}
-                                    className={`rounded-[22px] border transition-colors overflow-hidden ${group.cardClass}`}
+                                    className={`rounded-[18px] sm:rounded-[22px] border transition-colors overflow-hidden ${group.cardClass}`}
                                   >
                                     <button
                                       type="button"
@@ -1284,13 +1374,13 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                           [program.id]: !prev[program.id],
                                         }))
                                       }
-                                      className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left cursor-pointer"
+                                      className="w-full p-3.5 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-3 text-left cursor-pointer"
                                     >
-                                      <div className="min-w-0 space-y-1">
-                                        <h3 className="font-display text-[15px] sm:text-base font-bold text-[#0F171E] leading-snug">
+                                      <div className="min-w-0 space-y-0.5 sm:space-y-1">
+                                        <h3 className="font-display text-[14px] sm:text-base font-bold text-[#0F171E] leading-snug">
                                           {program.name}
                                         </h3>
-                                        <p className="text-xs text-zinc-700 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                        <p className="text-[11.5px] sm:text-xs text-zinc-700 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                           <span>
                                             Target: <strong className="tabular-nums">{displayValue(targetMarks)}</strong> / 240
                                           </span>
@@ -1298,7 +1388,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                           <span className="font-medium">{gapText}</span>
                                         </p>
                                       </div>
-                                      <span className="w-8 h-8 rounded-full bg-white/80 flex items-center justify-center text-zinc-700 shrink-0">
+                                      <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 flex items-center justify-center text-zinc-700 shrink-0">
                                         {isExpanded ? (
                                           <ChevronUp className="w-4 h-4" aria-hidden="true" />
                                         ) : (
@@ -1308,9 +1398,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                     </button>
 
                                     {isExpanded && (
-                                      <div className="bg-white/95 border-t border-black/[0.06] px-4 py-4 sm:px-5 space-y-3">
+                                      <div className="bg-white/95 border-t border-black/[0.06] px-3.5 py-3.5 sm:px-5 sm:py-4 space-y-2.5 sm:space-y-3">
                                         <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                          <span className="text-xs font-medium text-zinc-500">
+                                          <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
                                             2027 Est. Closing Rank · Overall CRL ({scoreEvaluation.category})
                                           </span>
                                           <span className="text-sm font-bold text-[#0F171E] tabular-nums">
@@ -1347,7 +1437,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                     [group.key]: !prev[group.key],
                                   }))
                                 }
-                                className="px-4 py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
+                                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
                               >
                                 {showingAll ? 'Show less' : `Show more (${hiddenCount})`}
                               </button>
@@ -1378,14 +1468,14 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
         {/* TAB 2: Explore Targets */}
         {activeTab === 'explore' && (
-          <div role="tabpanel" className="space-y-6">
+          <div role="tabpanel" className="order-2 space-y-4 sm:space-y-6">
             {/* Filters */}
-            <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+            <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-3.5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3 sm:space-y-4">
+              <div className="grid grid-cols-[1.25fr_minmax(108px,0.75fr)] sm:grid-cols-2 gap-2.5 sm:gap-4">
+                <div className="space-y-1 sm:space-y-1.5 min-w-0">
                   <label
                     htmlFor="explore-programme"
-                    className="block text-xs font-semibold text-zinc-700"
+                    className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                   >
                     Programme
                   </label>
@@ -1398,7 +1488,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setExploreProgramId(val === 'all' ? 'all' : parseInt(val, 10));
                         setExpandedExploreIds({});
                       }}
-                      className="w-full min-h-[46px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer"
+                      className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer truncate"
                     >
                       <option value="all">All programmes</option>
                       {PREDICTOR_PROGRAMS.map((p) => (
@@ -1408,16 +1498,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1 sm:space-y-1.5 min-w-0">
                   <label
                     htmlFor="explore-category"
-                    className="block text-xs font-semibold text-zinc-700"
+                    className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
                   >
                     Category
                   </label>
@@ -1429,9 +1519,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setExploreCategory(e.target.value as PredictorCategory | 'all');
                         setExpandedExploreIds({});
                       }}
-                      className="w-full min-h-[46px] appearance-none rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-4 pr-10 text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer"
+                      className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer"
                     >
-                      <option value="all">All categories</option>
+                      <option value="all">All</option>
                       {PREDICTOR_CATEGORIES.map((cat) => (
                         <option key={cat.id} value={cat.id}>
                           {cat.label}
@@ -1439,7 +1529,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
@@ -1474,49 +1564,49 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 if (!prog) return null;
                 const cat = exploreCategory as SupportedCategory;
                 return (
-                  <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
-                    <div className="space-y-1">
-                      <span className="text-xs font-medium text-zinc-500">
+                  <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 space-y-4 sm:space-y-5">
+                    <div className="space-y-0.5 sm:space-y-1">
+                      <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
                         {prog.shortCampus} · {cat}
                       </span>
-                      <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
+                      <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
                         {prog.name}
                       </h2>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <div className="rounded-2xl bg-[#F4F5F7] p-4 space-y-1">
-                        <span className="text-xs font-medium text-zinc-500 block">
-                          2027 target marks ({cat})
-                        </span>
-                        <span className="font-display text-3xl font-bold text-[#0F171E] tabular-nums block">
-                          {displayValue(prog.targetMarks[cat])}
-                        </span>
-                        <span className="text-xs text-zinc-500">out of 240</span>
-                      </div>
-
-                      <div className="rounded-2xl bg-[#F4F5F7] p-4 space-y-1">
-                        <span className="text-xs font-medium text-zinc-500 block">
-                          2027 est. closing rank · Overall CRL
+                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
+                      <div className="rounded-2xl bg-[#F4F5F7] p-3.5 sm:p-4 space-y-0.5 sm:space-y-1 min-w-0">
+                        <span className="text-[11px] sm:text-xs font-medium text-zinc-500 block leading-tight">
+                          Target marks ({cat})
                         </span>
                         <span className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] tabular-nums block">
+                          {displayValue(prog.targetMarks[cat])}
+                        </span>
+                        <span className="text-[11px] sm:text-xs text-zinc-500">out of 240</span>
+                      </div>
+
+                      <div className="rounded-2xl bg-[#F4F5F7] p-3.5 sm:p-4 space-y-0.5 sm:space-y-1 min-w-0">
+                        <span className="text-[11px] sm:text-xs font-medium text-zinc-500 block leading-tight">
+                          Est. closing rank
+                        </span>
+                        <span className="font-display text-xl sm:text-3xl font-bold text-[#0F171E] tabular-nums block break-words">
                           {formatClosingRank(prog.closingRank[cat])}
                         </span>
-                        <span className="text-xs text-zinc-500">
+                        <span className="text-[11px] sm:text-xs text-zinc-500 leading-tight block">
                           {hasAsterisk(prog.closingRank[cat])
-                            ? 'Overall CRL (* wider estimated range)'
+                            ? 'Overall CRL (* wide)'
                             : 'Overall CRL'}
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-[#ECEEF1] space-y-2.5">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] space-y-2 sm:space-y-2.5">
+                      <h3 className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500">
                         Past years
                       </h3>
                       <PastYearRows program={prog} category={cat} />
                       {cat === 'General' && (
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-[11px] sm:text-xs text-zinc-500">
                           2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them as the same rank type.
                         </p>
                       )}
@@ -1530,28 +1620,28 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 const prog = PREDICTOR_PROGRAMS.find((p) => p.id === exploreProgramId);
                 if (!prog) return null;
                 return (
-                  <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-6 sm:p-8 space-y-5">
-                    <div className="space-y-1">
-                      <span className="text-xs font-medium text-zinc-500">
+                  <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 space-y-4 sm:space-y-5">
+                    <div className="space-y-0.5 sm:space-y-1">
+                      <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
                         {prog.shortCampus} · Category comparison
                       </span>
-                      <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
+                      <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
                         {prog.name}
                       </h2>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2 sm:gap-3">
                       {SUPPORTED_CATEGORIES.map((cat) => (
                         <div
                           key={cat}
-                          className="rounded-2xl bg-[#F4F5F7] border border-[#E6E8EC] p-4 flex md:flex-col justify-between gap-2"
+                          className="rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E6E8EC] p-3 sm:p-4 flex md:flex-col justify-between gap-2"
                         >
-                          <div className="space-y-1">
+                          <div className="space-y-0.5 sm:space-y-1">
                             <span className="text-xs font-bold text-[#0F171E] block">{cat}</span>
-                            <span className="text-[11px] text-zinc-500 block">
+                            <span className="text-[10.5px] sm:text-[11px] text-zinc-500 block">
                               2027 target marks
                             </span>
-                            <span className="font-display text-xl font-bold text-[#0F171E] tabular-nums block">
+                            <span className="font-display text-lg sm:text-xl font-bold text-[#0F171E] tabular-nums block">
                               {displayValue(prog.targetMarks[cat])}
                             </span>
                           </div>
@@ -1608,22 +1698,22 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               [prog.id]: !prev[prog.id],
                             }))
                           }
-                          className="w-full px-5 py-4 flex items-center justify-between gap-4 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
+                          className="w-full px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
                         >
                           <div className="min-w-0">
-                            <h3 className="font-display text-[15px] font-bold text-[#0F171E] truncate">
+                            <h3 className="font-display text-[14px] sm:text-[15px] font-bold text-[#0F171E] truncate">
                               {prog.name}
                             </h3>
-                            <p className="text-xs text-zinc-500 mt-0.5 tabular-nums">
+                            <p className="text-[11px] sm:text-xs text-zinc-500 mt-0.5 tabular-nums">
                               2027 Overall CRL: {formatClosingRank(prog.closingRank[cat])}
                             </p>
                           </div>
-                          <div className="flex items-center gap-3 shrink-0">
+                          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                             <div className="text-right">
                               <span className="text-sm sm:text-base font-bold text-[#0F171E] tabular-nums block">
                                 {displayValue(prog.targetMarks[cat])}
                               </span>
-                              <span className="text-[11px] text-zinc-500">marks ({cat})</span>
+                              <span className="text-[10.5px] sm:text-[11px] text-zinc-500">marks ({cat})</span>
                             </div>
                             {expanded ? (
                               <ChevronUp className="w-4 h-4 text-zinc-500" aria-hidden="true" />
@@ -1633,7 +1723,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           </div>
                         </button>
                         {expanded && (
-                          <div className="px-5 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-2.5">
+                          <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-2 sm:space-y-2.5">
                             <PastYearRows program={prog} category={cat} />
                             {cat === 'General' && (
                               <p className="text-[11px] text-zinc-500">
@@ -1649,9 +1739,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               </section>
             ) : (
               /* VIEW 4: All programmes + all categories (expand each programme to see its categories) */
-              <section className="space-y-2.5">
+              <section className="space-y-2 sm:space-y-2.5">
                 {exploreFilteredPrograms.length === 0 ? (
-                  <div className="bg-white rounded-[24px] border border-[#E5E7EB] p-8 text-center text-sm text-zinc-500">
+                  <div className="bg-white rounded-[22px] sm:rounded-[24px] border border-[#E5E7EB] p-6 sm:p-8 text-center text-sm text-zinc-500">
                     No matching programmes found.
                   </div>
                 ) : (
@@ -1660,7 +1750,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     return (
                       <div
                         key={prog.id}
-                        className="bg-white rounded-[22px] border border-[#E5E7EB] overflow-hidden"
+                        className="bg-white rounded-[18px] sm:rounded-[22px] border border-[#E5E7EB] overflow-hidden"
                       >
                         <button
                           type="button"
@@ -1671,13 +1761,13 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               [prog.id]: !prev[prog.id],
                             }))
                           }
-                          className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
+                          className="w-full px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
                         >
                           <div className="min-w-0">
-                            <h3 className="font-display text-[15px] sm:text-base font-bold text-[#0F171E] truncate">
+                            <h3 className="font-display text-[14px] sm:text-base font-bold text-[#0F171E] truncate">
                               {prog.name}
                             </h3>
-                            <p className="text-xs text-zinc-500 mt-0.5">
+                            <p className="text-[11px] sm:text-xs text-zinc-500 mt-0.5">
                               {expanded ? 'Hide category targets' : 'Tap to view all categories'}
                             </p>
                           </div>
@@ -1688,12 +1778,12 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           )}
                         </button>
                         {expanded && (
-                          <div className="px-5 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                          <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-2.5 sm:space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5">
                               {SUPPORTED_CATEGORIES.map((cat) => (
                                 <div
                                   key={cat}
-                                  className="rounded-2xl bg-white border border-[#E5E7EB] p-3 flex sm:flex-col justify-between gap-1.5"
+                                  className="rounded-xl sm:rounded-2xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 flex sm:flex-col justify-between gap-1.5"
                                 >
                                   <div>
                                     <span className="text-xs font-bold text-[#0F171E] block">
@@ -1704,7 +1794,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                     </span>
                                   </div>
                                   <div className="text-right sm:text-left">
-                                    <span className="text-[11px] text-zinc-500 block">
+                                    <span className="text-[10.5px] sm:text-[11px] text-zinc-500 block">
                                       2027 Overall CRL
                                     </span>
                                     <span className="text-xs font-semibold text-zinc-800 tabular-nums">
@@ -1727,7 +1817,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             )}
 
             {/* Small Marks to Rank Slider */}
-            <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-5 sm:p-7 space-y-4">
+            <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-7 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-base sm:text-lg font-bold text-[#0F171E]">
@@ -1769,11 +1859,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
         {/* TAB 3: My Guidance */}
         {activeTab === 'guidance' && (
-          <div role="tabpanel" className="space-y-6">
+          <div role="tabpanel" className="order-2 space-y-4 sm:space-y-6">
             {!showSuggestions ? (
-              <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-6 sm:p-9 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-6">
+              <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4 sm:space-y-6">
                 {/* Progress Indicator */}
-                <div className="space-y-2">
+                <div className="space-y-1.5 sm:space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
                     <span>
                       Question {guidanceStep + 1} of {GUIDANCE_QUESTIONS.length}
@@ -1793,12 +1883,12 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 </div>
 
                 {/* Single Question */}
-                <div className="space-y-4">
-                  <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-snug">
+                <div className="space-y-3 sm:space-y-4">
+                  <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
                     {currentQuestion.question}
                   </h2>
 
-                  <div className="flex flex-wrap gap-2.5">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-2.5">
                     {currentQuestion.options.map((opt) => {
                       const selected = guidanceAnswers[currentQuestion.id] === opt.value;
                       return (
@@ -1814,7 +1904,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               setGuidanceStep((s) => s + 1);
                             }
                           }}
-                          className={`px-4 py-3 min-h-[46px] rounded-2xl text-sm font-semibold transition-colors cursor-pointer ${
+                          className={`w-full sm:w-auto text-left sm:text-center px-4 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-xl sm:rounded-2xl text-[13.5px] sm:text-sm font-semibold transition-colors cursor-pointer ${
                             selected
                               ? 'bg-[#0F171E] text-white'
                               : 'bg-[#F4F5F7] text-zinc-800 border border-[#E2E5EA] hover:border-zinc-400'
@@ -1828,13 +1918,13 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 </div>
 
                 {/* Navigation Controls: Back, Skip, See my suggestions */}
-                <div className="pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-3">
+                <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={guidanceStep === 0}
                       onClick={() => setGuidanceStep((s) => Math.max(0, s - 1))}
-                      className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] text-xs sm:text-sm font-semibold text-zinc-700 hover:border-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      className="px-4 py-2.5 min-h-[42px] rounded-full bg-white border border-[#DFE3E8] text-xs sm:text-sm font-semibold text-zinc-700 hover:border-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                     >
                       Back
                     </button>
@@ -1842,7 +1932,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       <button
                         type="button"
                         onClick={() => setGuidanceStep((s) => s + 1)}
-                        className="px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-zinc-600 hover:text-[#0F171E] cursor-pointer transition-colors"
+                        className="px-4 py-2.5 min-h-[42px] rounded-full text-xs sm:text-sm font-semibold text-zinc-600 hover:text-[#0F171E] cursor-pointer transition-colors"
                       >
                         Skip
                       </button>
@@ -1850,11 +1940,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                   </div>
 
                   {isLastQuestion && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => setShowSuggestions(true)}
-                        className="px-6 py-3 min-h-[46px] rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
+                        className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
                       >
                         See my suggestions
                       </button>
@@ -1863,10 +1953,10 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 </div>
               </section>
             ) : (
-              <div className="space-y-5">
-                <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-6 sm:p-8 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-5">
+              <div className="space-y-4 sm:space-y-5">
+                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4 sm:space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
+                    <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E]">
                       Your suggestions
                     </h2>
                     <button
@@ -1875,31 +1965,31 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setShowSuggestions(false);
                         setGuidanceStep(0);
                       }}
-                      className="px-3.5 py-2 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
+                      className="px-3.5 py-2 min-h-[38px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
                     >
                       Edit answers
                     </button>
                   </div>
 
-                  <ul className="space-y-3">
+                  <ul className="space-y-2 sm:space-y-3">
                     {guidanceResult.suggestions.map((text, idx) => (
                       <li
                         key={idx}
-                        className="rounded-2xl bg-[#F4F5F7] p-4 flex items-start gap-3"
+                        className="rounded-xl sm:rounded-2xl bg-[#F4F5F7] p-3 sm:p-4 flex items-start gap-2.5 sm:gap-3"
                       >
-                        <span className="w-6 h-6 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                        <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#0F171E] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                           {idx + 1}
                         </span>
-                        <p className="text-sm text-zinc-800 leading-relaxed">{text}</p>
+                        <p className="text-[13px] sm:text-sm text-zinc-800 leading-relaxed">{text}</p>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="rounded-2xl bg-[#ECFDF5] border border-[#B7EBCD] p-5 space-y-1.5">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#065F46] block">
+                  <div className="rounded-xl sm:rounded-2xl bg-[#ECFDF5] border border-[#B7EBCD] p-4 sm:p-5 space-y-1 sm:space-y-1.5">
+                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#065F46] block">
                       Start this week
                     </span>
-                    <p className="text-sm sm:text-[15px] font-medium text-[#064E3B] leading-relaxed">
+                    <p className="text-[13.5px] sm:text-[15px] font-medium text-[#064E3B] leading-relaxed">
                       {guidanceResult.startThisWeek}
                     </p>
                   </div>
@@ -1911,10 +2001,18 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
           </div>
         )}
 
+        {/* Mobile-only (< 640px) Secondary Chrome tucked neatly below active tool */}
+        <div className="sm:hidden order-3 space-y-2.5 pt-1">
+          {creatorIiserStrip}
+          <p className="text-xs text-zinc-600 leading-relaxed px-0.5">
+            Check your score, explore category targets, or get simple study suggestions.
+          </p>
+        </div>
+
         {/* IATX EDGE: COLLEGE DECIDER + AFTER-EXAM COUNSELLING ENTRY CARD (Positioned below predictor cards & above footer) */}
         <section
           onClick={isEligibleForDecider ? handleOpenDecider : undefined}
-          className={`bg-gradient-to-br from-[#ECFDF5] via-[#E3FAE9] to-[#D1FAE5] rounded-[28px] border-[2.5px] border-[#065F46] p-5 sm:p-6 shadow-[0_14px_34px_-16px_rgba(6,95,70,0.32)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all ${
+          className={`order-4 bg-gradient-to-br from-[#ECFDF5] via-[#E3FAE9] to-[#D1FAE5] rounded-[22px] sm:rounded-[28px] border-[2.5px] border-[#065F46] p-4 sm:p-6 shadow-[0_14px_34px_-16px_rgba(6,95,70,0.32)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all ${
             isEligibleForDecider
               ? 'cursor-pointer hover:shadow-[0_18px_38px_-14px_rgba(6,95,70,0.44)] hover:border-[#044E3A]'
               : ''
@@ -2011,7 +2109,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 ? 'Open College Decider'
                 : 'College Decider locked for non-subscribers'
             }
-            className={`inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
+            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
               isEligibleForDecider
                 ? 'bg-[#065F46] hover:bg-[#044E3A] text-white shadow-sm cursor-pointer'
                 : 'bg-[#065F46]/45 text-white/95 border border-emerald-700/30 opacity-65 cursor-not-allowed'

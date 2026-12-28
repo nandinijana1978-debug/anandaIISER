@@ -134,15 +134,15 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
           </div>
         </Reveal>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
           {items.map((item, idx) => (
             <Reveal key={item.id} delay={idx * 60} variant="scale" className="h-full">
               <button
                 type="button"
                 onClick={() => onNavigatePage(item.page)}
-                className="group w-full h-full p-2.5 sm:p-3 flex flex-col text-left cursor-pointer rounded-[8px] bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] hover:from-[#2B2E38] hover:via-[#16181F] hover:to-[#07070A] border border-zinc-600/45 hover:border-zinc-500/70 shadow-[0_20px_42px_-16px_rgba(0,0,0,0.9)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                className="group w-full h-full p-2.5 sm:p-3 flex flex-row sm:flex-col items-stretch gap-2.5 min-[400px]:gap-3 sm:gap-0 text-left cursor-pointer rounded-[8px] bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] hover:from-[#2B2E38] hover:via-[#16181F] hover:to-[#07070A] border border-zinc-600/45 hover:border-zinc-500/70 shadow-[0_20px_42px_-16px_rgba(0,0,0,0.9)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
               >
-                <div className="relative w-full aspect-[16/9] rounded-[7px] overflow-hidden bg-[#101116] border border-zinc-700/40 shrink-0">
+                <div className="relative w-[104px] min-[400px]:w-[112px] sm:w-full self-stretch sm:self-auto min-h-[104px] sm:min-h-0 sm:aspect-[16/9] rounded-[7px] overflow-hidden bg-[#101116] border border-zinc-700/40 shrink-0">
                   <img
                     src={item.imageSrc}
                     alt={item.imageAlt}
@@ -156,26 +156,28 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
                   />
                 </div>
 
-                <div className="pt-3.5 px-0.5 flex flex-col flex-1">
-                  <div className="flex items-start justify-between gap-1.5">
-                    <h3 className="font-display text-[15px] xl:text-[16px] font-bold text-white tracking-tight leading-snug">
-                      {item.title}
-                    </h3>
-                    <span className="shrink-0 whitespace-nowrap px-1.5 xl:px-2 py-0.5 rounded-[7px] bg-white/[0.08] border border-zinc-600/45 text-[10.5px] xl:text-[11px] font-semibold text-zinc-100">
-                      {item.priceTag}
-                    </span>
+                <div className="pt-0.5 sm:pt-3.5 px-0.5 flex flex-col flex-1 min-w-0 justify-between sm:justify-start">
+                  <div className="min-w-0">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <h3 className="font-display text-[13.5px] min-[400px]:text-[14.5px] sm:text-[15px] xl:text-[16px] font-bold text-white tracking-tight leading-snug line-clamp-2 sm:line-clamp-none">
+                        {item.title}
+                      </h3>
+                      <span className="shrink-0 whitespace-nowrap px-1.5 xl:px-2 py-0.5 rounded-[7px] bg-white/[0.08] border border-zinc-600/45 text-[10px] sm:text-[10.5px] xl:text-[11px] font-semibold text-zinc-100">
+                        {item.priceTag}
+                      </span>
+                    </div>
+
+                    <p className="mt-0.5 sm:mt-1 text-[11px] sm:text-[11.5px] font-medium text-zinc-400 leading-tight line-clamp-1 sm:line-clamp-none">
+                      {item.subline}
+                    </p>
+
+                    <p className="mt-1.5 sm:mt-2.5 text-[11.5px] sm:text-[12px] xl:text-[12.5px] text-zinc-300/90 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none sm:flex-1">
+                      {item.subtitle}
+                    </p>
                   </div>
 
-                  <p className="mt-1 text-[11.5px] font-medium text-zinc-400 leading-tight">
-                    {item.subline}
-                  </p>
-
-                  <p className="mt-2.5 text-[12px] xl:text-[12.5px] text-zinc-300/90 leading-relaxed flex-1">
-                    {item.subtitle}
-                  </p>
-
-                  <div className="mt-4 pt-1">
-                    <span className="w-full py-2.5 px-3 rounded-[7px] bg-white text-black group-hover:bg-zinc-200 font-display text-[12.5px] xl:text-[13px] font-bold tracking-tight flex items-center justify-center transition-colors">
+                  <div className="mt-2.5 sm:mt-4 sm:pt-1">
+                    <span className="w-full py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-[7px] bg-white text-black group-hover:bg-zinc-200 font-display text-[12px] sm:text-[12.5px] xl:text-[13px] font-bold tracking-tight flex items-center justify-center transition-colors">
                       {item.ctaLabel}
                     </span>
                   </div>

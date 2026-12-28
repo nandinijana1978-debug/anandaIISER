@@ -1793,5 +1793,44 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) && isValidTimestamp(incoming().createdAt);
       allow update, delete: if false;
     }
+
+    // ---------------------------------------------------------
+    // Personalized Roadmap Generator (Spark-Only Isolated Feature)
+    // ---------------------------------------------------------
+    match /config/roadmapFeature {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /roadmaps/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && incoming().v == 1
+        && incoming().a is string && incoming().a.size() == 13
+        && incoming().d is string && incoming().d.size() <= 10
+        && incoming().seen == false
+        && incoming().p is string;
+      allow update: if isValidId(userId)
+        && (
+          // Student retaking questionnaire (resets seen: false)
+          (
+            isOwner(userId)
+            && isVerifiedUser()
+            && incoming().v == 1
+            && incoming().a is string && incoming().a.size() == 13
+            && incoming().d is string && incoming().d.size() <= 10
+            && incoming().seen == false
+            && incoming().p is string
+          )
+          // Admin marking seen: true
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['seen']))
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
   }
 }

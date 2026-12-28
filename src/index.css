@@ -1872,17 +1872,24 @@
   body:has(.decider-a4-print-root) header,
   body:has(.decider-a4-print-root) footer,
   body:has(.decider-a4-print-root) .decider-no-print,
-  body:has(.decider-a4-print-root) .fixed {
+  body:has(.decider-a4-print-root) .fixed,
+  body:has(.roadmap-a4-print-root) > div > header,
+  body:has(.roadmap-a4-print-root) > div > footer,
+  body:has(.roadmap-a4-print-root) .roadmap-no-print,
+  body:has(.roadmap-a4-print-root) .no-print,
+  body:has(.roadmap-a4-print-root) .fixed {
     display: none !important;
   }
 
-  body:has(.decider-a4-print-root) main {
+  body:has(.decider-a4-print-root) main,
+  body:has(.roadmap-a4-print-root) main {
     padding: 0 !important;
     margin: 0 !important;
     background: #ffffff !important;
   }
 
-  .decider-a4-sheet {
+  .decider-a4-sheet,
+  .roadmap-a4-sheet {
     max-width: none !important;
     width: 100% !important;
     border: 0 !important;
@@ -1893,7 +1900,9 @@
   }
 
   .decider-a4-sheet section,
-  .decider-a4-sheet li {
+  .decider-a4-sheet li,
+  .roadmap-a4-sheet tr,
+  .roadmap-a4-sheet .break-inside-avoid {
     break-inside: avoid;
   }
 }

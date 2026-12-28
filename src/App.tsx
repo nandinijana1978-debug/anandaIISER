@@ -4,7 +4,7 @@
  */
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { FolderKanban, X } from 'lucide-react';
+import { ArrowLeft, FolderKanban, X } from 'lucide-react';
 import { AudienceSection } from './components/AudienceSection';
 import { CollegeSpacePage } from './components/CollegeSpacePage';
 import { ContactFooter } from './components/ContactFooter';
@@ -80,6 +80,12 @@ const CollegeDeciderFlow = lazyWithRetry(() =>
   }))
 );
 
+const RoadmapGeneratorFlow = lazyWithRetry(() =>
+  import('./features/roadmapGenerator/RoadmapGeneratorFlow').then((m) => ({
+    default: m.RoadmapGeneratorFlow,
+  }))
+);
+
 function readPageFromHash(): PageId {
   const hash = window.location.hash.replace('#', '').toLowerCase();
   if (hash === 'home' || hash === 'top') return 'home';
@@ -109,6 +115,14 @@ function readPageFromHash(): PageId {
   if (hash === 'college-decider' || hash === 'decider') {
     return 'college-decider';
   }
+  if (
+    hash === 'roadmap-generator' ||
+    hash === 'roadmap' ||
+    hash === 'roadmaps' ||
+    hash === 'study-plan'
+  ) {
+    return 'roadmap-generator';
+  }
 
   const isGitHubPages = window.location.hostname.endsWith('.github.io');
   if (!isGitHubPages) {
@@ -122,6 +136,9 @@ function readPageFromHash(): PageId {
     if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
     if (path === '/rank-predictor' || path.endsWith('/rank-predictor')) return 'rank-predictor';
     if (path === '/college-decider' || path.endsWith('/college-decider')) return 'college-decider';
+    if (path === '/roadmap-generator' || path.endsWith('/roadmap-generator') || path === '/roadmap') {
+      return 'roadmap-generator';
+    }
   }
 
   return 'home';
@@ -556,6 +573,34 @@ export default function App() {
       />
 
       <main className="flex-1">
+        {activePage !== 'home' && (
+          <div
+            className={`lg:hidden w-full ${
+              activePage === 'rank-predictor' || activePage === 'college-decider' || activePage === 'roadmap-generator'
+                ? 'bg-[#F4F5F7]'
+                : activePage === 'internship-hunt'
+                  ? 'bg-[#04050e]'
+                  : 'bg-[#09090B]'
+            }`}
+          >
+            <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
+              <button
+                type="button"
+                onClick={() => handleNavigatePage('home')}
+                aria-label="Back to home page"
+                className={`inline-flex items-center gap-1 py-1.5 -my-1.5 pr-3 text-[11.5px] font-medium tracking-tight transition-opacity cursor-pointer ${
+                  activePage === 'rank-predictor' || activePage === 'college-decider' || activePage === 'roadmap-generator'
+                    ? 'text-[#0F171E] opacity-50 hover:opacity-90 active:opacity-100'
+                    : 'text-white opacity-45 hover:opacity-90 active:opacity-100'
+                }`}
+              >
+                <ArrowLeft className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>Home</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {activePage === 'home' && (
           <>
             <HeroSection
@@ -640,6 +685,28 @@ export default function App() {
             >
               <CollegeDeciderFlow
                 key={user?.uid ?? 'signed-out'}
+                onNavigatePage={handleNavigatePage}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
+        )}
+
+        {activePage === 'roadmap-generator' && (
+          <SectionErrorBoundary
+            sectionTitle="Roadmap Generator"
+            resetKey={`${activePage}:${user?.uid ?? 'signed-out'}`}
+            onNavigateHome={() => handleNavigatePage('home')}
+            onNavigateBack={() => handleNavigatePage('rank-predictor')}
+            backLabel="Back to Rank Predictor"
+          >
+            <Suspense
+              fallback={
+                <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center p-6 text-sm font-medium text-zinc-600">
+                  Loading Roadmap Generator...
+                </div>
+              }
+            >
+              <RoadmapGeneratorFlow
                 onNavigatePage={handleNavigatePage}
               />
             </Suspense>

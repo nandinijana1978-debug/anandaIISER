@@ -8,6 +8,7 @@ export type PageId =
   | 'college-space'
   | 'rank-predictor'
   | 'college-decider'
+  | 'roadmap-generator'
   | 'my-account'
   | 'admin';
 

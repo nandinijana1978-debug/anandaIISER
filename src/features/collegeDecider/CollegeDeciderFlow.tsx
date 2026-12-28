@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Compass,
   Copy,
   Eye,
   FileText,
@@ -27,6 +28,7 @@ import type { PageId } from '../../data/iatxPortalData';
 import { calculateApproximateOverallRank } from '../../data/rankPredictorData';
 import { trackEvent } from '../../services/analytics';
 import { useFirebase } from '../../components/FirebaseProvider';
+import { subscribeRoadmapConfig } from '../roadmapGenerator/storage';
 import {
   AdmissionAdmitIllo,
   GuidedStartIllo,
@@ -201,10 +203,22 @@ export function CollegeDeciderFlow({
     profileReady,
     subscriptionsLoaded,
     accountStatus,
+    isAdmin,
     hasActiveSubscription,
     openAuthModal,
     refreshSubscriptions,
   } = useFirebase();
+
+  const [roadmapConfig, setRoadmapConfig] = useState<{ enabled: boolean }>({ enabled: false });
+
+  useEffect(() => {
+    const unsub = subscribeRoadmapConfig((cfg) => {
+      setRoadmapConfig({ enabled: cfg.enabled });
+    });
+    return () => unsub();
+  }, []);
+
+  const showRoadmapBtn = roadmapConfig.enabled || isAdmin;
 
   const [accessConfig, setAccessConfig] = useState<DeciderAccessConfig>(DEFAULT_ACCESS_CONFIG);
   const [accessLoaded, setAccessLoaded] = useState(false);
@@ -1129,27 +1143,33 @@ export function CollegeDeciderFlow({
         <button
           type="button"
           onClick={() => onNavigatePage('home')}
-          className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap ${
-            isQuizStage ? 'px-2.5 sm:px-3.5 py-1.5 sm:py-2' : 'px-3 sm:px-3.5 py-1.5 sm:py-2'
+          className={`hidden lg:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap ${
+            isQuizStage ? 'px-3.5 py-2' : 'px-3.5 py-2'
           }`}
         >
           <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            <span className={isQuizStage ? 'hidden sm:inline' : ''}>Back to </span>Home
-          </span>
+          <span>Back to Home</span>
         </button>
         <button
           type="button"
           onClick={() => onNavigatePage('rank-predictor')}
-          className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap ${
-            isQuizStage ? 'px-2.5 sm:px-3.5 py-1.5 sm:py-2' : 'px-3 sm:px-3.5 py-1.5 sm:py-2'
-          }`}
+          className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap"
         >
           <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span>
-            <span className={isQuizStage ? 'hidden sm:inline' : ''}>Back to </span>Rank Predictor
+            <span className="hidden sm:inline">Back to </span>Rank Predictor
           </span>
         </button>
+        {showRoadmapBtn && (
+          <button
+            type="button"
+            onClick={() => onNavigatePage('roadmap-generator')}
+            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+          >
+            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>IAT 2027 Roadmap</span>
+          </button>
+        )}
       </div>
 
       {isEligible && (
@@ -1158,7 +1178,7 @@ export function CollegeDeciderFlow({
             <button
               type="button"
               onClick={() => setPdfPreviewOpen(false)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 sm:py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Back to Results</span>
@@ -1177,7 +1197,7 @@ export function CollegeDeciderFlow({
               <button
                 type="button"
                 onClick={() => setStage('mode_picker')}
-                className="px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
+                className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
               >
                 Switch Mode
               </button>
@@ -1196,9 +1216,9 @@ export function CollegeDeciderFlow({
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
         />
-        <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-6">
+        <div className="relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-10 space-y-3 sm:space-y-6">
           {topNavBar}
-          <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-8 text-center text-sm text-zinc-600 shadow-[0_14px_36px_-22px_rgba(15,23,42,0.12)]">
+          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-5 sm:p-8 text-center text-xs sm:text-sm text-zinc-600 shadow-[0_14px_36px_-22px_rgba(15,23,42,0.12)]">
             Checking your subscriber access...
           </section>
         </div>
@@ -1214,20 +1234,20 @@ export function CollegeDeciderFlow({
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
         />
-        <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 space-y-6">
+        <div className="relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-10 space-y-3 sm:space-y-6">
           {topNavBar}
 
-          <section className="bg-white rounded-[28px] border border-[#E5E7EB] p-6 sm:p-10 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4F5F7] border border-[#E2E5EA] text-xs font-bold text-[#0F171E]">
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-10 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-3.5 sm:space-y-5">
+            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-[#F4F5F7] border border-[#E2E5EA] text-[11px] sm:text-xs font-bold text-[#0F171E]">
+              <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
               <span>Subscriber Feature · Locked</span>
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E]">
+            <h1 className="font-display text-[21px] sm:text-3xl font-bold text-[#0F171E] leading-tight">
               This is a subscriber feature
             </h1>
 
-            <p className="text-sm sm:text-base text-zinc-600 leading-relaxed max-w-xl">
+            <p className="text-[13px] sm:text-base text-zinc-600 leading-relaxed max-w-xl">
               {!user
                 ? 'Sign in with your subscriber account to open College Decider & After-Exam Counselling.'
                 : !user.emailVerified
@@ -1237,14 +1257,14 @@ export function CollegeDeciderFlow({
                     : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
               {!user && (
                 <button
                   type="button"
                   onClick={() =>
                     openAuthModal('login', 'Sign in to check your subscriber access for College Decider.')
                   }
-                  className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer transition-colors"
+                  className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
                 >
                   Sign In
                 </button>
@@ -1253,7 +1273,7 @@ export function CollegeDeciderFlow({
                 <button
                   type="button"
                   onClick={() => onNavigatePage('my-account')}
-                  className="px-5 py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-sm font-semibold text-[#0F171E] cursor-pointer"
+                  className="px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-[13px] sm:text-sm font-semibold text-[#0F171E] cursor-pointer"
                 >
                   Open My Account
                 </button>
@@ -1261,7 +1281,7 @@ export function CollegeDeciderFlow({
               <button
                 type="button"
                 onClick={() => onNavigatePage('subscription')}
-                className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
                 <span>View Subscription Plans</span>
@@ -3078,21 +3098,21 @@ export function CollegeDeciderFlow({
     const isCurrentQ13 = q === 12;
 
     return (
-      <div className={`flex flex-col gap-3 sm:gap-4 ${isCurrentQ13 ? '' : 'sm:flex-1 sm:min-h-0'}`}>
-        <div className="shrink-0 space-y-2 sm:space-y-2.5">
+      <div className={`flex flex-col gap-2.5 sm:gap-4 ${isCurrentQ13 ? '' : 'sm:flex-1 sm:min-h-0'}`}>
+        <div className="shrink-0 space-y-1.5 sm:space-y-2.5">
           <div className="space-y-1 sm:space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-zinc-500">
-              <div className="flex flex-wrap items-center gap-2">
-                <span>
-                  {isAfterExam ? 'Mode B · After-Exam' : 'Mode A · Before-Exam'} · Question {q + 1} of{' '}
-                  {totalSteps}
+            <div className="flex items-center justify-between gap-2 text-[10.5px] sm:text-xs font-semibold text-zinc-500">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
+                <span className="truncate">
+                  {isAfterExam ? 'Mode B · After-Exam' : 'Mode A · Before-Exam'} · Q{q + 1}/{totalSteps}
+                  <span className="hidden sm:inline"> ({totalSteps} total)</span>
                 </span>
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[10px] font-bold text-red-700">
+                <span className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[9.5px] sm:text-[10px] font-bold text-red-700 shrink-0">
                   <span aria-hidden="true">*</span>
                   <span>Required</span>
                 </span>
               </div>
-              <span className="tabular-nums">{progressPct}%</span>
+              <span className="tabular-nums shrink-0">{progressPct}%</span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
               <div
@@ -3102,7 +3122,7 @@ export function CollegeDeciderFlow({
             </div>
           </div>
 
-          <h2 className="font-display text-[17px] sm:text-[22px] font-bold text-[#0F171E] leading-snug">
+          <h2 className="font-display text-[16px] sm:text-[22px] font-bold text-[#0F171E] leading-snug">
             {questionTitle} <span className="text-red-600" aria-hidden="true">*</span>
           </h2>
         </div>
@@ -3118,9 +3138,9 @@ export function CollegeDeciderFlow({
           {body}
         </div>
 
-        <div className="shrink-0 pt-3 border-t border-[#ECEEF1] flex flex-col gap-2">
+        <div className="shrink-0 pt-2.5 sm:pt-3 border-t border-[#ECEEF1] flex flex-col gap-1.5 sm:gap-2">
           {!isStepAnswered && (
-            <p className="text-[11px] sm:text-xs font-medium text-red-700">
+            <p className="text-[11px] sm:text-xs font-medium text-red-700 leading-snug">
               {q13Action?.hint ||
                 q13HintOverride ||
                 'This question is required — please select or fill an answer above to proceed.'}
@@ -3136,7 +3156,7 @@ export function CollegeDeciderFlow({
                 if (q === 0) setStage('mode_picker');
                 else setStep((s) => Math.max(0, s - 1));
               }}
-              className="flex-1 sm:flex-none px-4 sm:px-5 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-700 cursor-pointer text-center"
+              className="flex-1 sm:flex-none px-4 sm:px-5 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[13px] sm:text-sm font-semibold text-zinc-700 cursor-pointer text-center"
             >
               Back
             </button>
@@ -3145,7 +3165,7 @@ export function CollegeDeciderFlow({
               <button
                 type="button"
                 onClick={q13Action.onClick}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
                 <span>{q13Action.label}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -3159,7 +3179,7 @@ export function CollegeDeciderFlow({
                   setSubPopupOpen(false);
                   goNext();
                 }}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2 sm:py-2.5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
               >
                 <span>
                   {isLast ? (isAfterExam ? 'See Counselling Plan' : 'See Predicted Order') : 'Next'}
@@ -3186,8 +3206,8 @@ export function CollegeDeciderFlow({
       <div
         className={`relative z-10 w-full ${
           isQuestion13 ? 'max-w-[1160px]' : 'max-w-[920px]'
-        } mx-auto px-2.5 sm:px-6 lg:px-8 ${
-          isQuizStage ? 'pt-2 sm:pt-3.5 space-y-2 sm:space-y-3' : 'pt-5 sm:pt-10 space-y-5 sm:space-y-6'
+        } mx-auto px-3 sm:px-6 lg:px-8 ${
+          isQuizStage ? 'pt-2 sm:pt-3.5 space-y-2 sm:space-y-3' : 'pt-2.5 sm:pt-10 space-y-3.5 sm:space-y-6'
         } print:max-w-none print:px-0 print:pt-0 print:space-y-0`}
       >
         {/* Top-left Home & Rank Predictor navigation buttons */}
@@ -3195,19 +3215,19 @@ export function CollegeDeciderFlow({
 
         {/* Standalone Header (hidden once the quiz starts so desktop & mobile fit on one screen) */}
         {!isQuizStage && (
-          <header className="decider-no-print space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-[#0F171E] text-white text-xs font-bold">
+          <header className="decider-no-print space-y-1 sm:space-y-1.5">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#0F171E] text-white text-[10px] sm:text-xs font-bold">
                 IATX Edge
               </span>
-              <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold">
+              <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] sm:text-xs font-bold">
                 Subscriber Access Active
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
+            <h1 className="font-display text-[21px] sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
               {pdfPreviewOpen ? 'PDF Report Preview' : 'College Decider & Counselling'}
             </h1>
-            <p className="text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
+            <p className="hidden sm:block text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
               Predict your 1–13 IISER preference order purely from your academic interests and exam marks, with official guidance and a downloadable PDF report.
             </p>
           </header>
@@ -3218,10 +3238,10 @@ export function CollegeDeciderFlow({
           ref={quizCardRef}
           className={`bg-white border border-[#E5E7EB] shadow-[0_16px_40px_-24px_rgba(15,23,42,0.14)] ${
             isQuestion13
-              ? 'rounded-[20px] sm:rounded-[26px] p-4 sm:p-6 lg:p-7'
+              ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-6 lg:p-7'
               : isQuizStage
                 ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 lg:p-6 sm:max-h-[calc(100dvh-136px)] flex flex-col sm:overflow-hidden'
-                : 'rounded-[24px] sm:rounded-[28px] p-4 sm:p-8 space-y-5 sm:space-y-6'
+                : 'rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-8 space-y-4 sm:space-y-6'
           } print:border-0 print:shadow-none print:rounded-none print:p-0 print:bg-white`}
         >
           {/* PDF PREVIEW FULL-PAGE A4 DOCUMENT STATE */}
@@ -3244,7 +3264,7 @@ export function CollegeDeciderFlow({
                       <div
                         key={alert.id}
                         role="status"
-                        className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        className={`rounded-2xl border px-3 sm:px-4 py-2.5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 ${
                           isSent
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
                             : 'bg-sky-50 border-sky-200 text-sky-950'
@@ -3297,47 +3317,60 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 1: MODE PICKER */}
               {stage === 'mode_picker' && (
-                <div className="space-y-6">
-                  <div className="space-y-1.5">
-                    <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#0F171E]">
+                <div className="space-y-3.5 sm:space-y-6">
+                  <div className="space-y-1 sm:space-y-1.5">
+                    <h2 className="font-display text-[19px] sm:text-[26px] font-bold text-[#0F171E] leading-snug">
                       Choose where you are right now
                     </h2>
-                    <p className="text-sm text-zinc-600">
+                    <p className="text-xs sm:text-sm text-zinc-600 leading-snug sm:leading-normal">
                       We predict all 13 IISER options purely from your answers — no college picks required. Marks only add separate chance labels.
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-[11px] sm:text-xs text-zinc-500 leading-snug">
                       {MANDATORY_CONSENT_NOTICE}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4">
                     <button
                       type="button"
                       disabled={resolvedSettings.disableBeforeExam}
                       onClick={() => handleStartChosenMode('before_exam')}
-                      className={`text-left rounded-[24px] p-5 sm:p-6 flex flex-col justify-between gap-4 transition-all ${
+                      className={`text-left rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 transition-all ${
                         resolvedSettings.disableBeforeExam
                           ? 'bg-[#EAEBED] border-[#D0D4DA] opacity-55 cursor-not-allowed select-none'
                           : 'bg-[#F4F5F7] hover:bg-[#ECEEF2] border-[#DFE3E8] cursor-pointer'
                       } border`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-block px-3 py-1 rounded-full bg-white text-xs font-bold text-[#0F171E] shrink-0 shadow-xs">
-                            Mode A · Interest Quiz
-                          </span>
-                          {resolvedSettings.disableBeforeExam && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
-                              <Ban className="w-3 h-3 text-amber-700" />
-                              <span>Closed by Admin</span>
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
+                        <div className="space-y-1.5 sm:space-y-0">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <span className="inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white text-[10.5px] sm:text-xs font-bold text-[#0F171E] shrink-0 shadow-xs">
+                              Mode A · Interest Quiz
                             </span>
-                          )}
+                            {resolvedSettings.disableBeforeExam && (
+                              <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] sm:text-[11px] font-bold">
+                                <Ban className="w-3 h-3 text-amber-700" />
+                                <span>Closed by Admin</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="sm:hidden space-y-0.5">
+                            <h3 className="font-display text-[17px] font-bold text-[#0F171E] leading-tight">Before Exam</h3>
+                            <p className="text-[12px] text-zinc-600 leading-snug line-clamp-3">
+                              {resolvedSettings.disableBeforeExam
+                                ? 'Temporarily closed by the administrator. Use After Exam counselling instead.'
+                                : '18 quick subject, Economics, CDS & B.Tech questions plus optional expected marks.'}
+                            </p>
+                          </div>
                         </div>
-                        <div className={`w-24 sm:w-28 shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
+                        <div className={`hidden sm:block sm:w-28 shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
                           <GuidedStartIllo variant="light" />
                         </div>
                       </div>
-                      <div className="space-y-1.5">
+                      <div className={`sm:hidden w-[72px] shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
+                        <GuidedStartIllo variant="light" />
+                      </div>
+                      <div className="hidden sm:block space-y-1.5">
                         <h3 className="font-display text-xl font-bold text-[#0F171E]">Before Exam</h3>
                         <p className="text-sm text-zinc-600 leading-relaxed">
                           {resolvedSettings.disableBeforeExam
@@ -3350,17 +3383,28 @@ export function CollegeDeciderFlow({
                     <button
                       type="button"
                       onClick={() => handleStartChosenMode('after_exam')}
-                      className="text-left rounded-[24px] p-5 sm:p-6 bg-[#0F171E] hover:bg-zinc-900 text-white flex flex-col justify-between gap-4 transition-colors cursor-pointer"
+                      className="text-left rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 bg-[#0F171E] hover:bg-zinc-900 text-white flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 transition-colors cursor-pointer"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <span className="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-bold text-white shrink-0">
-                          Mode B · Counselling
-                        </span>
-                        <div className="w-24 sm:w-28 shrink-0">
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
+                        <div className="space-y-1.5 sm:space-y-0">
+                          <span className="inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/15 text-[10.5px] sm:text-xs font-bold text-white shrink-0">
+                            Mode B · Counselling
+                          </span>
+                          <div className="sm:hidden space-y-0.5">
+                            <h3 className="font-display text-[17px] font-bold leading-tight">After Exam</h3>
+                            <p className="text-[12px] text-zinc-300 leading-snug line-clamp-3">
+                              Add exact exam marks &amp; category for chance labels and PDF report.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="hidden sm:block sm:w-28 shrink-0">
                           <AdmissionAdmitIllo variant="dark" />
                         </div>
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="sm:hidden w-[72px] shrink-0">
+                        <AdmissionAdmitIllo variant="dark" />
+                      </div>
+                      <div className="hidden sm:block space-y-1.5">
                         <h3 className="font-display text-xl font-bold">After Exam</h3>
                         <p className="text-sm text-zinc-300 leading-relaxed">
                           Same 18 questions adapted for counselling — add exact exam marks, category, chance labels &amp; PDF report.
@@ -3370,7 +3414,7 @@ export function CollegeDeciderFlow({
                   </div>
 
                   {session.modeA.hasClass12Maths && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 sm:px-4 py-2.5 sm:py-3">
                       <span className="text-xs sm:text-sm text-zinc-700 font-medium">
                         You already have saved answers in this session.
                       </span>
@@ -3389,34 +3433,34 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 2: START CONFIRMATION */}
               {stage === 'confirm_session' && (
-                <div className="py-4 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-6">
-                  <div className="space-y-5 max-w-lg flex-1">
-                    <h2 className="font-display text-2xl font-bold text-[#0F171E]">
+                <div className="py-1 sm:py-4 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
+                  <div className="space-y-3 sm:space-y-5 max-w-lg flex-1">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
                       Start your mentoring session?
                     </h2>
-                    <p className="text-sm text-zinc-600 leading-relaxed">
+                    <p className="text-[13px] sm:text-sm text-zinc-600 leading-relaxed">
                       {pendingMode === 'after_exam'
                         ? 'We will go through 18 quick after-exam counselling questions to build your IISER preference order, chance labels, and PDF report.'
                         : 'We will go through 18 quick interest questions to predict your personal IISER preference order.'}
                     </p>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
                       <button
                         type="button"
                         onClick={handleConfirmSessionStart}
-                        className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer"
+                        className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer text-center"
                       >
                         Start
                       </button>
                       <button
                         type="button"
                         onClick={() => setStage('mode_picker')}
-                        className="px-5 py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-sm font-semibold text-zinc-800 cursor-pointer"
+                        className="px-4 sm:px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-[13px] sm:text-sm font-semibold text-zinc-800 cursor-pointer text-center"
                       >
                         Not now
                       </button>
                     </div>
                   </div>
-                  <div className="w-40 sm:w-52 shrink-0 self-center sm:self-auto">
+                  <div className="w-24 sm:w-52 shrink-0 self-center sm:self-auto">
                     <GuidedStartIllo variant="light" />
                   </div>
                 </div>
@@ -3427,24 +3471,24 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 4: MANDATORY UNIFIED PRIVACY & CONSENT GATE */}
               {stage === 'privacy_gate' && (
-                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-6">
-                  <div className="space-y-5 max-w-2xl flex-1">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
+                  <div className="space-y-3 sm:space-y-5 max-w-2xl flex-1">
+                    <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] sm:text-xs font-bold">
                       <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Privacy &amp; Consent</span>
                     </div>
 
-                    <h2 className="font-display text-2xl font-bold text-[#0F171E]">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
                       {pendingMode === 'after_exam' || session.mode === 'after_exam'
                         ? 'Before we begin After-Exam Counselling'
                         : 'Before we begin Before-Exam Counselling'}
                     </h2>
 
-                    <p className="text-base text-zinc-700 leading-relaxed bg-[#F4F5F7] border border-[#E2E5EA] rounded-2xl p-5">
+                    <p className="text-[13px] sm:text-base text-zinc-700 leading-relaxed bg-[#F4F5F7] border border-[#E2E5EA] rounded-2xl p-3.5 sm:p-5">
                       {MANDATORY_CONSENT_NOTICE}
                     </p>
 
-                    <label className="flex items-start gap-3 rounded-xl bg-white border border-[#DFE3E8] p-3.5 cursor-pointer select-none">
+                    <label className="flex items-start gap-2.5 sm:gap-3 rounded-xl bg-white border border-[#DFE3E8] p-3 sm:p-3.5 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={consentChecked}
@@ -3452,9 +3496,9 @@ export function CollegeDeciderFlow({
                           setConsentChecked(e.target.checked);
                           if (consentError) setConsentError(null);
                         }}
-                        className="mt-1 h-4 w-4 rounded border-zinc-400 text-[#0F171E] focus:ring-[#0F171E] shrink-0"
+                        className="mt-0.5 sm:mt-1 h-4 w-4 rounded border-zinc-400 text-[#0F171E] focus:ring-[#0F171E] shrink-0"
                       />
-                      <span className="text-sm text-zinc-800 leading-snug">
+                      <span className="text-[13px] sm:text-sm text-zinc-800 leading-snug">
                         I have read and agree to save my answers, report, and PDF in our database. If I am under 18, my parent or guardian agrees.
                       </span>
                     </label>
@@ -3468,7 +3512,7 @@ export function CollegeDeciderFlow({
                       </div>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3">
                       <button
                         type="button"
                         disabled={!consentChecked || consentBusy}
@@ -3503,7 +3547,7 @@ export function CollegeDeciderFlow({
                             }
                           })();
                         }}
-                        className="px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
                       >
                         {consentBusy ? 'Saving...' : 'I agree and continue'}
                       </button>
@@ -3516,14 +3560,14 @@ export function CollegeDeciderFlow({
                           setConsentError(null);
                           setStage('mode_picker');
                         }}
-                        className="px-5 py-3 min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-sm font-semibold text-zinc-800 cursor-pointer disabled:opacity-50"
+                        className="px-4 sm:px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[13px] sm:text-sm font-semibold text-zinc-800 cursor-pointer disabled:opacity-50"
                       >
                         Back
                       </button>
                     </div>
                   </div>
 
-                  <div className="w-36 sm:w-48 shrink-0 self-center sm:self-auto">
+                  <div className="w-20 sm:w-48 shrink-0 self-center sm:self-auto">
                     <PrivacyShieldIllo variant="light" />
                   </div>
                 </div>
@@ -3574,25 +3618,25 @@ export function CollegeDeciderFlow({
                   }
                 };
                 return (
-                  <div className="max-w-2xl mx-auto py-4 sm:py-6 space-y-6">
-                    <div className="rounded-3xl bg-[#F4F5F7] border border-[#E2E5EA] p-6 sm:p-8 space-y-5">
+                  <div className="max-w-2xl mx-auto py-1 sm:py-6 space-y-4 sm:space-y-6">
+                    <div className="rounded-[20px] sm:rounded-3xl bg-[#F4F5F7] border border-[#E2E5EA] p-4 sm:p-8 space-y-3.5 sm:space-y-5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-xs font-bold">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] sm:text-xs font-bold">
                           <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Manual Admin Review</span>
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-semibold text-zinc-700">
+                        <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white border border-[#DFE3E8] text-[11px] sm:text-xs font-semibold text-zinc-700">
                           {session.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
                         </span>
                       </div>
 
-                      <div className="space-y-2">
-                        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] leading-tight">
+                      <div className="space-y-1.5 sm:space-y-2">
+                        <h2 className="font-display text-xl sm:text-3xl font-bold text-[#0F171E] leading-tight">
                           {approvalJustSubmitted || activeReq
                             ? 'Counselling Guide Request Submitted!'
                             : 'Ready to Submit Your Counselling Guide Request'}
                         </h2>
-                        <p className="text-sm sm:text-[15px] text-zinc-700 leading-relaxed">
+                        <p className="text-[13px] sm:text-[15px] text-zinc-700 leading-relaxed">
                           Your quiz answers are saved in our database for manual review. Please wait up to{' '}
                           <strong className="text-[#0F171E]">
                             {workflowConfig.reviewWindowText || '2 days'}
@@ -3604,16 +3648,16 @@ export function CollegeDeciderFlow({
                       {(activeReq || approvalJustSubmitted) && (
                         <div
                           role="status"
-                          className="rounded-2xl bg-red-50 border-2 border-red-300 px-4 py-3.5 text-center"
+                          className="rounded-2xl bg-red-50 border-2 border-red-300 px-3.5 sm:px-4 py-2.5 sm:py-3.5 text-center"
                         >
-                          <p className="text-[18px] sm:text-[20px] font-bold text-red-600 leading-snug">
+                          <p className="text-[14px] sm:text-[20px] font-bold text-red-600 leading-snug">
                             The admin will send your counselling guide document through email.
                           </p>
                         </div>
                       )}
 
                       {activeReq && (
-                        <div className="rounded-2xl bg-white border border-[#DFE3E8] p-4 sm:p-5 space-y-3">
+                        <div className="rounded-2xl bg-white border border-[#DFE3E8] p-3.5 sm:p-5 space-y-2.5 sm:space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold ${statusClasses}`}>
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -3674,13 +3718,13 @@ export function CollegeDeciderFlow({
                         <p className="text-xs font-medium text-zinc-600">{cloudStatusMsg}</p>
                       )}
 
-                      <div className="pt-1 space-y-3">
+                      <div className="pt-1 space-y-2.5 sm:space-y-3">
                         {!activeReq && (
                           <button
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={() => void handleSubmitApprovalRequest()}
-                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                           >
                             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -3696,7 +3740,7 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={resubmitRequesting}
                             onClick={() => void handleRequestResubmit()}
-                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-amber-600 hover:bg-amber-700 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                           >
                             <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -3711,7 +3755,7 @@ export function CollegeDeciderFlow({
                           <button
                             type="button"
                             disabled
-                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-zinc-200 text-zinc-600 text-sm sm:text-base font-bold cursor-not-allowed"
+                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-zinc-200 text-zinc-600 text-[13px] sm:text-base font-bold cursor-not-allowed"
                           >
                             <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>Resubmit Request Sent — Waiting for Admin Approval</span>
@@ -3723,7 +3767,7 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={() => void handleSubmitApprovalRequest()}
-                            className="w-full inline-flex items-center justify-center gap-2.5 px-6 py-4 min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                           >
                             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -3769,28 +3813,28 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 6: RESULTS & COUNSELLING HELPER */}
               {stage === 'results' && (
-                <div className="space-y-7">
+                <div className="space-y-4 sm:space-y-7">
                   {/* 1. Name + Subscriber Badge + Reported/Exam Marks + Quick Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] p-4 sm:p-5">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] p-3.5 sm:p-5">
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <h2 className="font-display text-[18px] sm:text-2xl font-bold text-[#0F171E] leading-tight">
                           {session.modeB.studentName.trim() ||
                             user?.displayName ||
                             'IAT 2027 Aspirant'}
                         </h2>
-                        <span className="px-3 py-1 rounded-full bg-[#0F171E] text-white text-xs font-bold">
+                        <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#0F171E] text-white text-[10.5px] sm:text-xs font-bold">
                           Subscriber
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-semibold text-zinc-700">
+                        <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white border border-[#DFE3E8] text-[10.5px] sm:text-xs font-semibold text-zinc-700">
                           {session.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
                         </span>
-                        <span className="px-3 py-1 rounded-full bg-white border border-[#DFE3E8] text-xs font-mono font-semibold text-[#0F171E]">
+                        <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white border border-[#DFE3E8] text-[10.5px] sm:text-xs font-mono font-semibold text-[#0F171E]">
                           Code: {generateCounsellingCode(session)}
                         </span>
                       </div>
 
-                      <p className="text-xs font-semibold text-zinc-700">
+                      <p className="text-[11.5px] sm:text-xs font-semibold text-zinc-700">
                         {session.mode === 'before_exam'
                           ? session.modeA.expectedMarksBeforeExam.trim()
                             ? `Expected marks (as reported): ${session.modeA.expectedMarksBeforeExam.trim()} / 240`
@@ -3801,11 +3845,11 @@ export function CollegeDeciderFlow({
                       </p>
 
                       {cloudStatusMsg && (
-                        <p className="text-xs text-zinc-600">{cloudStatusMsg}</p>
+                        <p className="text-[11.5px] sm:text-xs text-zinc-600">{cloudStatusMsg}</p>
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5 sm:pt-0">
                       <button
                         type="button"
                         onClick={() => {
@@ -3830,7 +3874,7 @@ export function CollegeDeciderFlow({
                             setStage('mode_a_quiz');
                           }
                         }}
-                        className="px-3.5 py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer"
+                        className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[11.5px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer"
                       >
                         Edit Answers
                       </button>
@@ -3842,7 +3886,7 @@ export function CollegeDeciderFlow({
                           type="button"
                           disabled={cloudBusy}
                           onClick={() => void handleDeleteCloudAnswers()}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-[11.5px] sm:text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Delete my data</span>
@@ -3853,11 +3897,11 @@ export function CollegeDeciderFlow({
 
                   {/* 2. "What we noticed" (After-Exam only) */}
                   {session.mode === 'after_exam' && (
-                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-5 space-y-3">
-                    <h3 className="font-display text-lg font-bold text-[#0F171E]">
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 sm:p-5 space-y-2 sm:space-y-3">
+                    <h3 className="font-display text-base sm:text-lg font-bold text-[#0F171E]">
                       What we noticed
                     </h3>
-                    <ul className="space-y-2 text-sm text-zinc-700">
+                    <ul className="space-y-1.5 sm:space-y-2 text-[12.5px] sm:text-sm text-zinc-700">
                       {evaluation.notices.map((line, i) => {
                         const displayLine = /minimum of \d+%.*General \/ OBC-NCL \/ EWS/i.test(line)
                           ? formatMinMarksLine(resolvedSettings)
@@ -3894,13 +3938,13 @@ export function CollegeDeciderFlow({
                   )}
 
                   {/* 3. Predicted Preference Order + Expandable College Cards */}
-                  <div className="space-y-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-3 sm:space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                       <div>
-                        <h3 className="font-display text-xl font-bold text-[#0F171E]">
+                        <h3 className="font-display text-[17px] sm:text-xl font-bold text-[#0F171E] leading-snug">
                           Predicted Preference Order (1–{displayRows.length})
                         </h3>
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-[11px] sm:text-xs text-zinc-500 leading-snug">
                           {session.mode === 'before_exam'
                             ? 'Predicted automatically from your choices. Use Up / Down to fine-tune your projected order.'
                             : 'Predicted automatically from your choices. Use Up / Down to fine-tune or expand any card for full details.'}
@@ -3910,7 +3954,7 @@ export function CollegeDeciderFlow({
                         <button
                           type="button"
                           onClick={handleResetSuggestedOrder}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs font-semibold text-[#0F171E] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-[11px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Reset to predicted</span>
@@ -3921,12 +3965,12 @@ export function CollegeDeciderFlow({
                     {session.mode === 'before_exam' && (
                       <div
                         role="note"
-                        className="rounded-xl border-2 border-[#8B0000] bg-[#FEF2F2] px-4 py-3.5 text-[#8B0000] space-y-1.5"
+                        className="rounded-xl border-2 border-[#8B0000] bg-[#FEF2F2] px-3 sm:px-4 py-2.5 sm:py-3.5 text-[#8B0000] space-y-1 sm:space-y-1.5"
                       >
-                        <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-snug">
+                        <p className="text-[12.5px] sm:text-base font-extrabold uppercase tracking-wide leading-snug">
                           {BEFORE_EXAM_NOTICE_HEADING}
                         </p>
-                        <p className="text-xs sm:text-sm font-bold leading-snug">
+                        <p className="text-[11.5px] sm:text-sm font-bold leading-snug">
                           {BEFORE_EXAM_NOTICE_BODY}
                         </p>
                       </div>
@@ -3944,7 +3988,7 @@ export function CollegeDeciderFlow({
                       </div>
                     )}
 
-                    <div className="space-y-2.5">
+                    <div className="space-y-2 sm:space-y-2.5">
                       {displayRows.map((row, idx) => {
                         const primaryProgId = row.programIds[0];
                         const isExpanded = Boolean(expandedCardIds[primaryProgId]);
@@ -3962,13 +4006,13 @@ export function CollegeDeciderFlow({
                         return (
                           <div
                             key={row.key}
-                            className={`rounded-2xl border overflow-hidden transition-colors ${
+                            className={`rounded-xl sm:rounded-2xl border overflow-hidden transition-colors ${
                               !row.eligibleMaths
                                 ? 'bg-red-50/40 border-red-200'
                                 : 'bg-white border-[#E5E7EB]'
                             }`}
                           >
-                            <div className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="p-2.5 sm:p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 sm:gap-3">
                               {session.mode === 'after_exam' ? (
                               <button
                                 type="button"
@@ -3979,15 +4023,15 @@ export function CollegeDeciderFlow({
                                     [primaryProgId]: !prev[primaryProgId],
                                   }))
                                 }
-                                className="flex-1 min-w-[200px] text-left flex items-center gap-3 cursor-pointer"
+                                className="flex-1 min-w-0 sm:min-w-[200px] text-left flex items-start sm:items-center gap-2.5 sm:gap-3 cursor-pointer"
                               >
-                                <span className="w-8 h-8 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0F171E] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 sm:mt-0">
                                   {row.displayRank}
                                 </span>
                                 <div className="min-w-0">
-                                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex flex-wrap items-center gap-1 sm:gap-1.5">
                                     <span
-                                      className={`font-display text-sm sm:text-base font-bold ${
+                                      className={`font-display text-[13.5px] sm:text-base font-bold leading-snug ${
                                         !row.eligibleMaths ? 'text-red-600' : 'text-[#0F171E]'
                                       }`}
                                       style={
@@ -4010,7 +4054,7 @@ export function CollegeDeciderFlow({
                                         key={badge.key}
                                         title={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
                                         aria-label={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
-                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[10px] uppercase tracking-wide shrink-0 leading-none ${
+                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[9.5px] sm:text-[10px] uppercase tracking-wide shrink-0 leading-none ${
                                           badge.tone === 'primary' ? 'bg-[#0F172A]' : 'bg-[#CA8A04]'
                                         }`}
                                       >
@@ -4018,7 +4062,7 @@ export function CollegeDeciderFlow({
                                       </span>
                                     ))}
                                   </span>
-                                  <span className="text-xs text-zinc-500 block">
+                                  <span className="text-[11px] sm:text-xs text-zinc-500 block leading-snug">
                                     {row.state} · {row.region} India
                                     {row.eligibleMaths
                                       ? row.ruleMoved
@@ -4027,21 +4071,21 @@ export function CollegeDeciderFlow({
                                       : ' · Not eligible: needs Class 12 Maths'}
                                   </span>
                                   {row.portalNote && row.eligibleMaths && (
-                                    <span className="text-[11px] italic text-zinc-600 block mt-0.5">
+                                    <span className="text-[10.5px] sm:text-[11px] italic text-zinc-600 block mt-0.5 leading-snug">
                                       {row.portalNote}
                                     </span>
                                   )}
                                 </div>
                               </button>
                               ) : (
-                              <div className="flex-1 min-w-[200px] text-left flex items-center gap-3">
-                                <span className="w-8 h-8 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                              <div className="flex-1 min-w-0 sm:min-w-[200px] text-left flex items-start sm:items-center gap-2.5 sm:gap-3">
+                                <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#0F171E] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 sm:mt-0">
                                   {row.displayRank}
                                 </span>
                                 <div className="min-w-0">
-                                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex flex-wrap items-center gap-1 sm:gap-1.5">
                                     <span
-                                      className={`font-display text-sm sm:text-base font-bold ${
+                                      className={`font-display text-[13.5px] sm:text-base font-bold leading-snug ${
                                         !row.eligibleMaths ? 'text-red-600' : 'text-[#0F171E]'
                                       }`}
                                       style={
@@ -4064,7 +4108,7 @@ export function CollegeDeciderFlow({
                                         key={badge.key}
                                         title={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
                                         aria-label={`${badge.label} (${badge.tone === 'primary' ? '1st' : '2nd'} priority)`}
-                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[10px] uppercase tracking-wide shrink-0 leading-none ${
+                                        className={`inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-white font-bold text-[9.5px] sm:text-[10px] uppercase tracking-wide shrink-0 leading-none ${
                                           badge.tone === 'primary' ? 'bg-[#0F172A]' : 'bg-[#CA8A04]'
                                         }`}
                                       >
@@ -4072,7 +4116,7 @@ export function CollegeDeciderFlow({
                                       </span>
                                     ))}
                                   </span>
-                                  <span className="text-xs text-zinc-500 block">
+                                  <span className="text-[11px] sm:text-xs text-zinc-500 block leading-snug">
                                     {row.state} · {row.region} India
                                     {row.eligibleMaths
                                       ? row.ruleMoved
@@ -4081,7 +4125,7 @@ export function CollegeDeciderFlow({
                                       : ' · Not eligible: needs Class 12 Maths'}
                                   </span>
                                   {row.portalNote && row.eligibleMaths && (
-                                    <span className="text-[11px] italic text-zinc-600 block mt-0.5">
+                                    <span className="text-[10.5px] sm:text-[11px] italic text-zinc-600 block mt-0.5 leading-snug">
                                       {row.portalNote}
                                     </span>
                                   )}
@@ -4089,66 +4133,68 @@ export function CollegeDeciderFlow({
                               </div>
                               )}
 
-                              <div className="flex items-center gap-2 shrink-0">
-                                {!row.eligibleMaths ? (
-                                  <span className="px-2.5 py-1 rounded-full bg-red-100 border border-red-300 text-[11px] font-bold text-red-700">
-                                    Not eligible: needs Class 12 Maths
-                                  </span>
-                                ) : (
-                                  badgeLabel && (
-                                    <span
-                                      className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${chanceBadgeClass}`}
-                                    >
-                                      {badgeLabel}
+                              <div className="flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 pl-9 sm:pl-0 shrink-0">
+                                <div className="min-w-0">
+                                  {!row.eligibleMaths ? (
+                                    <span className="inline-block px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-red-100 border border-red-300 text-[10px] sm:text-[11px] font-bold text-red-700 leading-tight">
+                                      Not eligible: needs Class 12 Maths
                                     </span>
-                                  )
-                                )}
+                                  ) : (
+                                    badgeLabel && (
+                                      <span
+                                        className={`inline-block px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[10px] sm:text-[11px] font-bold leading-tight ${chanceBadgeClass}`}
+                                      >
+                                        {badgeLabel}
+                                      </span>
+                                    )
+                                  )}
+                                </div>
 
-                                <div className="flex items-center gap-1">
+                                <div className="flex items-center gap-1 shrink-0">
                                   <button
                                     type="button"
                                     disabled={idx === 0}
                                     onClick={() => handleMovePreference(idx, -1)}
                                     aria-label={`Move ${row.displayName} up`}
-                                    className="w-8 h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
+                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
-                                    <ArrowUp className="w-4 h-4" />
+                                    <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                   </button>
                                   <button
                                     type="button"
                                     disabled={idx === displayRows.length - 1}
                                     onClick={() => handleMovePreference(idx, 1)}
                                     aria-label={`Move ${row.displayName} down`}
-                                    className="w-8 h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
+                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
-                                    <ArrowDown className="w-4 h-4" />
+                                    <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                                   </button>
-                                </div>
 
-                                {session.mode === 'after_exam' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedCardIds((prev) => ({
-                                      ...prev,
-                                      [primaryProgId]: !prev[primaryProgId],
-                                    }))
-                                  }
-                                  aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
-                                  className="w-8 h-8 rounded-lg hover:bg-[#F4F5F7] flex items-center justify-center text-zinc-600 cursor-pointer"
-                                >
-                                  {isExpanded ? (
-                                    <ChevronUp className="w-4 h-4" />
-                                  ) : (
-                                    <ChevronDown className="w-4 h-4" />
+                                  {session.mode === 'after_exam' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedCardIds((prev) => ({
+                                        ...prev,
+                                        [primaryProgId]: !prev[primaryProgId],
+                                      }))
+                                    }
+                                    aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-[#F4F5F7] flex items-center justify-center text-zinc-600 cursor-pointer"
+                                  >
+                                    {isExpanded ? (
+                                      <ChevronUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                    ) : (
+                                      <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                    )}
+                                  </button>
                                   )}
-                                </button>
-                                )}
+                                </div>
                               </div>
                             </div>
 
                             {session.mode === 'after_exam' && isExpanded && (
-                              <div className="px-4 py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-4 text-xs sm:text-sm">
+                              <div className="px-3 sm:px-4 py-3 sm:py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-3 sm:space-y-4 text-xs sm:text-sm">
                                 <div className="space-y-1">
                                   <span className="font-bold text-[#0F171E] block">Why this rank</span>
                                   <ul className="space-y-1 text-zinc-700 list-disc pl-4">
@@ -4165,8 +4211,8 @@ export function CollegeDeciderFlow({
                                       key={subItem.program.id}
                                       className={
                                         row.isGroupedBtech
-                                          ? 'space-y-2.5 pt-3 border-t border-[#E2E5EA]'
-                                          : 'space-y-2.5'
+                                          ? 'space-y-2 sm:space-y-2.5 pt-2.5 sm:pt-3 border-t border-[#E2E5EA]'
+                                          : 'space-y-2 sm:space-y-2.5'
                                       }
                                     >
                                       {row.isGroupedBtech && (
@@ -4179,7 +4225,7 @@ export function CollegeDeciderFlow({
                                       )}
 
                                       {subItem.eligibleMaths && subItem.chanceDetail && (
-                                        <div className="rounded-xl bg-white border border-[#E2E5EA] p-3 text-xs text-zinc-700 space-y-1">
+                                        <div className="rounded-xl bg-white border border-[#E2E5EA] p-2.5 sm:p-3 text-[11.5px] sm:text-xs text-zinc-700 space-y-1">
                                           <div>
                                             <strong className="text-[#0F171E]">Chance note:</strong>{' '}
                                             {subItem.chanceDetail}
@@ -4191,8 +4237,8 @@ export function CollegeDeciderFlow({
                                       )}
 
                                       {cardDetails ? (
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 sm:gap-3 pt-1">
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 space-y-1">
                                             <span className="font-bold text-[#0F171E] block">
                                               What it offers
                                             </span>
@@ -4200,7 +4246,7 @@ export function CollegeDeciderFlow({
                                               {cardDetails.whatItOffers}
                                             </p>
                                           </div>
-                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 space-y-1">
                                             <span className="font-bold text-[#0F171E] block">
                                               Research areas
                                             </span>
@@ -4210,7 +4256,7 @@ export function CollegeDeciderFlow({
                                               ))}
                                             </ul>
                                           </div>
-                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 space-y-1">
                                             <span className="font-bold text-[#0F171E] block">
                                               Good for
                                             </span>
@@ -4218,7 +4264,7 @@ export function CollegeDeciderFlow({
                                               {cardDetails.goodFor}
                                             </p>
                                           </div>
-                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 space-y-1">
+                                          <div className="rounded-xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 space-y-1">
                                             <span className="font-bold text-[#0F171E] block">
                                               Check before choosing
                                             </span>
@@ -4352,20 +4398,20 @@ export function CollegeDeciderFlow({
                   </div>
 
                   {/* 4. Next Steps + Mode B After-Exam Counselling Helper */}
-                  <div className="rounded-[24px] bg-[#F4F5F7] border border-[#E2E5EA] p-5 sm:p-6 space-y-5">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="rounded-[20px] sm:rounded-[24px] bg-[#F4F5F7] border border-[#E2E5EA] p-3.5 sm:p-6 space-y-3.5 sm:space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                       <div>
-                        <h3 className="font-display text-lg sm:text-xl font-bold text-[#0F171E]">
+                        <h3 className="font-display text-base sm:text-xl font-bold text-[#0F171E]">
                           Next Steps {session.mode === 'after_exam' ? '& Counselling Helper' : ''}
                         </h3>
-                        <p className="text-xs text-zinc-600">
+                        <p className="text-[11px] sm:text-xs text-zinc-600">
                           Estimate, not a guarantee. Living in a state gives no admission advantage.
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => void handleCopyOrder()}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11.5px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer"
                       >
                         {copiedOrder ? (
                           <>
@@ -4382,11 +4428,11 @@ export function CollegeDeciderFlow({
                     </div>
 
                     {session.mode === 'after_exam' && (
-                      <div className="space-y-5">
+                      <div className="space-y-3.5 sm:space-y-5">
                         {!content?.verified2027 ? (
-                          <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 flex items-start gap-3">
+                          <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 sm:p-4 flex items-start gap-2.5 sm:gap-3">
                             <AlertCircle
-                              className="w-5 h-5 text-amber-700 shrink-0 mt-0.5"
+                              className="w-4 h-4 sm:w-5 sm:h-5 text-amber-700 shrink-0 mt-0.5"
                               aria-hidden="true"
                             />
                             <div className="space-y-1">
@@ -4396,12 +4442,12 @@ export function CollegeDeciderFlow({
                             </div>
                           </div>
                         ) : (
-                          <div className="space-y-5">
-                            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-                              <span className="text-sm font-bold text-[#0F171E] block">
+                          <div className="space-y-3.5 sm:space-y-5">
+                            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 sm:p-4 space-y-2.5 sm:space-y-3">
+                              <span className="text-[13px] sm:text-sm font-bold text-[#0F171E] block">
                                 Round Decision Guide
                               </span>
-                              <div className="flex flex-wrap gap-1.5">
+                              <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
                                 {(
                                   [
                                     { id: 'float', label: 'Float' },
@@ -4414,7 +4460,7 @@ export function CollegeDeciderFlow({
                                     key={rt.id}
                                     type="button"
                                     onClick={() => setRoundTab(rt.id)}
-                                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                                    className={`px-1.5 sm:px-3.5 py-1.5 rounded-full text-[11px] sm:text-xs font-bold cursor-pointer text-center ${
                                       roundTab === rt.id
                                         ? 'bg-[#0F171E] text-white'
                                         : 'bg-[#F4F5F7] text-zinc-700'
@@ -4486,8 +4532,8 @@ export function CollegeDeciderFlow({
                         )}
 
                         {content && (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-4 space-y-2.5">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
+                            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3.5 sm:p-4 space-y-2 sm:space-y-2.5">
                               <span className="text-sm font-bold text-[#0F171E] block">
                                 Document Checklist
                               </span>
@@ -4583,13 +4629,13 @@ export function CollegeDeciderFlow({
                         <span>{pdfError}</span>
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
                       <button
                         type="button"
                         onClick={handlePreviewPdf}
-                        className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-white border border-[#0F171E] hover:bg-[#F4F5F7] text-[#0F171E] text-sm font-semibold cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-full bg-white border border-[#0F171E] hover:bg-[#F4F5F7] text-[#0F171E] text-[12px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
                       >
-                        <Eye className="w-4 h-4" aria-hidden="true" />
+                        <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>Preview PDF</span>
                       </button>
 
@@ -4597,23 +4643,23 @@ export function CollegeDeciderFlow({
                         type="button"
                         disabled={pdfGenerating}
                         onClick={() => void handleDownloadPdf()}
-                        className="inline-flex items-center gap-2 px-6 py-3 min-h-[48px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[12px] sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
                       >
-                        <FileText className="w-4 h-4" aria-hidden="true" />
-                        <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
+                        <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{pdfGenerating ? 'Generating...' : 'Download PDF'}</span>
                       </button>
                     </div>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-[11px] sm:text-xs text-zinc-500 leading-snug">
                       Your answers, report and PDF are saved in our database and can be seen by the admin. They are deleted after 12 months or when you ask.
                     </p>
                   </div>
 
                   {/* 6. Helpfulness Feedback ("Did this help you decide?") */}
-                  <div className="pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-sm font-semibold text-[#0F171E]">
+                  <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                    <span className="text-xs sm:text-sm font-semibold text-[#0F171E]">
                       Did this help you decide?
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       {(['yes', 'partly', 'no'] as const).map((opt) => {
                         const label = opt === 'yes' ? 'Yes' : opt === 'partly' ? 'Partly' : 'No';
                         const active = session.helpfulFeedback === opt;
@@ -4622,7 +4668,7 @@ export function CollegeDeciderFlow({
                             key={opt}
                             type="button"
                             onClick={() => handleHelpfulVote(opt)}
-                            className={`px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                            className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-bold cursor-pointer transition-colors ${
                               active
                                 ? 'bg-[#0F171E] text-white'
                                 : 'bg-[#F4F5F7] text-zinc-700 hover:bg-zinc-200'

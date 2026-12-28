@@ -589,6 +589,34 @@
         "publishedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["activeView", "publishedBy", "publishedAt"]
+    },
+    "RoadmapFeatureConfig": {
+      "title": "Roadmap Feature Configuration",
+      "description": "Global switch and seasonal exam dates for the Personalized Roadmap Generator.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "seasonLabel": { "type": "string" },
+        "contentVersionLabel": { "type": "string" },
+        "examDates": { "type": "object" },
+        "updatedBy": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["enabled"]
+    },
+    "StudentRoadmap": {
+      "title": "Student Roadmap Record",
+      "description": "Minimal student survey code and start date for isolated roadmap generation.",
+      "type": "object",
+      "properties": {
+        "v": { "type": "number" },
+        "a": { "type": "string", "minLength": 13, "maxLength": 13 },
+        "d": { "type": "string", "maxLength": 10 },
+        "t": { "type": "string", "format": "date-time" },
+        "seen": { "type": "boolean" },
+        "p": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["v", "a", "d", "seen"]
     }
   },
   "firestore": {
@@ -616,6 +644,8 @@
     "/collegeDeciderCodes/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderCodeRecord" }, "description": "Per-student immutable BE/AE base codes, revision counters, and optional legacy code." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
-    "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." }
+    "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." },
+    "/config/roadmapFeature": { "schema": { "$ref": "#/entities/RoadmapFeatureConfig" }, "description": "Global roadmap feature toggle and exam dates." },
+    "/roadmaps/{userId}": { "schema": { "$ref": "#/entities/StudentRoadmap" }, "description": "Minimal student roadmap answer code and generation date." }
   }
 }
