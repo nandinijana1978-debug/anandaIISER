@@ -1083,62 +1083,138 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
           )}
         </nav>
 
-        {/* Desktop Tab Bar */}
-        <div className="hidden md:flex flex-wrap gap-2 p-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+        {/* Desktop Grouped Sub-Navigation (5 uncollapsed obsidian cards, all 18 subpages always visible) */}
+        <nav
+          aria-label="Admin sections"
+          className="hidden md:grid md:grid-cols-2 lg:grid-cols-12 gap-3"
+        >
           {(
             [
-              { id: 'overview', label: 'Overview' },
-              { id: 'users', label: `Users (${users.length})` },
-              { id: 'resource-cards', label: 'Resource Cards' },
-              { id: 'college-decider', label: 'College Decider' },
               {
-                id: 'counselling-requests',
-                label: pendingRequestsCount > 0 ? `Counselling Requests (${pendingRequestsCount} pending)` : 'Counselling Requests',
-              },
-              { id: 'counselling-archive', label: 'Counselling Archive' },
-              { id: 'navbar', label: 'Navbar Settings' },
-              { id: 'notices', label: `Notice Board (${notices.length})` },
-              { id: 'internships', label: `Internship Hunt (${internships.length})` },
-              { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
-              { id: 'ads', label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})` },
-              { id: 'card-design', label: `Card Design (${isSnapshotThemeActive(snapshotThemeConfig) ? 'Festive' : 'Default'})` },
-              {
-                id: 'hero-buttons',
-                label: `Hero Buttons (${
-                  heroButtonsThemeConfig.themeId === 'status-badges'
-                    ? 'Status Badges'
-                    : heroButtonsThemeConfig.themeId === 'glow-pills'
-                      ? 'Glow Pills'
-                      : heroButtonsThemeConfig.themeId === 'custom-5-themes'
-                        ? '5 Capsules'
-                        : heroButtonsThemeConfig.themeId === 'full-width-cards'
-                          ? 'Full-Width Cards'
-                          : 'Classic'
-                })`,
+                id: 'core',
+                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'core')?.label ?? 'Core & Users',
+                spanClass: 'md:col-span-1 md:order-1 lg:col-span-4 lg:order-1',
+                items: [
+                  { id: 'overview', label: 'Overview' },
+                  { id: 'users', label: `Users (${users.length})` },
+                  { id: 'inbox', label: `Enquiries & Logs (${enquiries.length})` },
+                ],
               },
               {
-                id: 'peak-counselling',
-                label: `Peak Counselling (${peakCounsellingConfig.activeView === 'peak' ? 'Live' : 'Default'})`,
+                id: 'counselling',
+                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'counselling')?.label ?? 'Counselling',
+                spanClass: 'md:col-span-1 md:order-2 lg:col-span-5 lg:order-2',
+                items: [
+                  {
+                    id: 'counselling-requests',
+                    label:
+                      pendingRequestsCount > 0
+                        ? `Counselling Requests (${pendingRequestsCount} pending)`
+                        : 'Counselling Requests',
+                  },
+                  { id: 'college-decider', label: 'College Decider' },
+                  { id: 'counselling-archive', label: 'Counselling Archive' },
+                  {
+                    id: 'peak-counselling',
+                    label: `Peak Counselling (${peakCounsellingConfig.activeView === 'peak' ? 'Live' : 'Default'})`,
+                  },
+                ],
               },
-              { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
-              { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
-              { id: 'resources', label: `Resources & Ann. (${resources.length})` },
-              { id: 'inbox', label: `Enquiries & Logs (${enquiries.length})` },
-            ] as { id: AdminTab; label: string }[]
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleSelectTab(item.id)}
-              className={`relative px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                tab === item.id ? 'bg-white text-zinc-950' : 'text-zinc-400 hover:text-white'
-              }`}
+              {
+                id: 'billing',
+                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'billing')?.label ?? 'Claims & Subs',
+                spanClass: 'md:col-span-1 md:order-3 lg:col-span-3 lg:order-3',
+                items: [
+                  { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
+                  { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
+                ],
+              },
+              {
+                id: 'content',
+                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'content')?.label ?? 'Portal Content',
+                spanClass: 'md:col-span-2 md:order-5 lg:col-span-7 lg:order-4',
+                items: [
+                  { id: 'resource-cards', label: 'Resource Cards' },
+                  { id: 'resources', label: `Resources & Ann. (${resources.length})` },
+                  { id: 'notices', label: `Notice Board (${notices.length})` },
+                  { id: 'internships', label: `Internship Hunt (${internships.length})` },
+                  { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
+                ],
+              },
+              {
+                id: 'design',
+                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'design')?.label ?? 'Site & Design',
+                spanClass: 'md:col-span-1 md:order-4 lg:col-span-5 lg:order-5',
+                items: [
+                  { id: 'navbar', label: 'Navbar Settings' },
+                  {
+                    id: 'ads',
+                    label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})`,
+                  },
+                  {
+                    id: 'card-design',
+                    label: `Card Design (${isSnapshotThemeActive(snapshotThemeConfig) ? 'Festive' : 'Default'})`,
+                  },
+                  {
+                    id: 'hero-buttons',
+                    label: `Hero Buttons (${
+                      heroButtonsThemeConfig.themeId === 'status-badges'
+                        ? 'Status Badges'
+                        : heroButtonsThemeConfig.themeId === 'glow-pills'
+                          ? 'Glow Pills'
+                          : heroButtonsThemeConfig.themeId === 'custom-5-themes'
+                            ? '5 Capsules'
+                            : heroButtonsThemeConfig.themeId === 'full-width-cards'
+                              ? 'Full-Width Cards'
+                              : 'Classic'
+                    })`,
+                  },
+                ],
+              },
+            ] as {
+              id: MobileNavGroupId;
+              label: string;
+              spanClass: string;
+              items: { id: AdminTab; label: string }[];
+            }[]
+          ).map((group) => (
+            <section
+              key={group.id}
+              aria-label={group.label}
+              className={`${group.spanClass} rounded-2xl bg-[#111114] border border-white/[0.1] p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0`}
             >
-              {item.label}
-              <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" />
-            </button>
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                <h2 className="text-[12px] font-semibold tracking-[0.01em] text-zinc-200 truncate">
+                  {group.label}
+                </h2>
+                <span className="font-mono text-[11px] tabular-nums text-zinc-500 shrink-0">
+                  {group.items.length}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {group.items.map((item) => {
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleSelectTab(item.id)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                        active
+                          ? 'bg-white text-zinc-950'
+                          : 'bg-white/[0.03] text-zinc-300 border border-white/[0.06] hover:bg-white/[0.08] hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                      <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           ))}
-        </div>
+        </nav>
 
         {/* OVERVIEW */}
         {tab === 'overview' && (
