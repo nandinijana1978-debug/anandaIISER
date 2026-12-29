@@ -57,6 +57,7 @@ import {
   adminLoadDeciderModeCounters,
 } from './counsellingCode';
 import { adminDeleteUserRemoteArchives } from './archiveService';
+import { AdminSystem3Directory } from './AdminSystem3Directory';
 import type {
   DeciderAccessConfig,
   DeciderAccessMode,
@@ -2373,6 +2374,8 @@ export function AdminCollegeDeciderSection({
           ]}
         />
       </div>
+
+      <AdminSystem3Directory onNotify={onNotify} />
     </div>
   );
 }

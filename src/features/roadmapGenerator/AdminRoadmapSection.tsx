@@ -19,7 +19,7 @@ import {
 import { DEFAULT_ROADMAP_FEATURE_CONFIG } from './syllabusContent';
 import {
   generateRoadmap,
-  parseAnswersCode,
+  hydrateQuizAnswers,
 } from './engine';
 import { RoadmapA4Sheet } from './RoadmapA4Sheet';
 import { downloadRoadmapPdf } from './roadmapPdfGenerator';
@@ -186,11 +186,10 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
     }
   };
 
-  // Human-readable interpretation of answers code
+  // Human-readable interpretation of answers code + extended v2 payload
   const parsedAnswersInfo = useMemo(() => {
     if (!inspectAnswersRecord || !inspectAnswersRecord.a) return null;
-    const p = parseAnswersCode(inspectAnswersRecord.a);
-    if (!p) return null;
+    const p = hydrateQuizAnswers(inspectAnswersRecord.a, inspectAnswersRecord.p);
 
     const trackName =
       p.examTrack === 1
@@ -199,10 +198,25 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
         ? 'IAT + JEE Main'
         : p.examTrack === 3
         ? 'IAT + JEE Main + JEE Advanced'
-        : 'IAT + NEET';
+        : 'IAT + NEET (Legacy)';
 
-    const confMap = { 1: 'Weak (1)', 2: 'Moderate (2)', 3: 'Strong (3)' };
-    const hoursMap = { 1: '< 2 hrs', 2: '~3 hrs', 3: '~5 hrs', 4: '6+ hrs' };
+    const subNameMap = {
+      physics: 'Physics',
+      chemistry: 'Chemistry',
+      maths: 'Mathematics',
+      biology: 'Biology',
+    } as const;
+    const weakList =
+      p.weakSubjects && p.weakSubjects.length > 0
+        ? p.weakSubjects.map((s) => subNameMap[s]).join(', ')
+        : 'None / Fairly Even';
+
+    const formatMap = {
+      'two-per-day': '2 Subjects / Day',
+      'two-plus-recall': '2 Main + 1 Recall Block',
+      'all-four': 'All 4 Subjects Daily',
+    } as const;
+
     const struggleMap = {
       1: 'Conceptual Clarity',
       2: 'Speed & Time',
@@ -210,22 +224,33 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
       4: 'Consistency',
     };
 
-    return [
+    const rows = [
       { label: 'Exam Track', val: trackName },
       { label: 'Plan Length', val: `${p.planLengthMonths} Months` },
       { label: 'Student Status', val: p.studentStatus === 1 ? 'Class 12' : 'Dropper' },
       { label: 'Stream Studied', val: p.subjectsStudied === 1 ? 'PCM' : p.subjectsStudied === 2 ? 'PCB' : 'PCMB' },
-      { label: 'Physics Confidence', val: confMap[p.physicsConfidence] },
-      { label: 'Chemistry Confidence', val: confMap[p.chemistryConfidence] },
-      { label: 'Maths Confidence', val: confMap[p.mathsConfidence] },
-      { label: 'Biology Confidence', val: confMap[p.biologyConfidence] },
-      { label: 'Weekday Study Hours', val: hoursMap[p.weekdayHours] },
-      { label: 'Weekend Study Hours', val: hoursMap[p.weekendHours] },
+      { label: 'Weak Subject(s)', val: weakList },
+      {
+        label: 'Current → Target Daily',
+        val: `${p.currentDailyHours ?? 5}h → ${(p.targetDailyHours ?? 10) === 11 ? '11h (Intensive)' : `${p.targetDailyHours ?? 10}h / day`}`,
+      },
+      { label: 'Study Days / Week', val: `${p.studyDaysPerWeek ?? 6} days/wk` },
+      { label: 'Preferred Daily Format', val: formatMap[p.preferredFormat ?? 'two-per-day'] },
       { label: 'Mock Experience', val: p.mockExperience === 1 ? 'None (0)' : p.mockExperience === 2 ? 'A few (1–5)' : 'Regular (6+)' },
       { label: 'Main Struggle', val: struggleMap[p.biggestStruggle] },
       { label: 'Weekly Rest / Buffer', val: p.restDay === 1 ? 'None' : p.restDay === 2 ? 'Sunday' : 'Saturday' },
     ];
+
+    if (p.boardExamStart && p.boardExamEnd) {
+      rows.push({ label: 'Board Exam Window', val: `${p.boardExamStart} to ${p.boardExamEnd}` });
+    }
+    if (p.customExamDates?.iatDate) {
+      rows.push({ label: 'Custom IAT Date', val: p.customExamDates.iatDate });
+    }
+    return rows;
   }, [inspectAnswersRecord]);
+
+  const seasonLabel = (config.seasonLabel || '2027').trim() || '2027';
 
   // Generated model for inspecting sheet
   const inspectSheetModel = useMemo(() => {
@@ -233,10 +258,12 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
     return generateRoadmap(
       inspectSheetRecord.v || 1,
       inspectSheetRecord.a,
-      inspectSheetRecord.d || '2027-01-05',
-      config
+      inspectSheetRecord.d || `${seasonLabel}-01-05`,
+      config,
+      inspectSheetRecord.p,
+      inspectSheetRecord.refId
     );
-  }, [inspectSheetRecord, config]);
+  }, [inspectSheetRecord, config, seasonLabel]);
 
   return (
     <div className="space-y-6 text-zinc-100 font-sans">
@@ -322,10 +349,112 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            {/* IAT 2027 */}
+            {/* Season Year */}
             <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
               <label className="block font-bold text-zinc-300 mb-1">
-                IAT 2027 Exam Date (YYYY-MM-DD)
+                Admission Season / Cycle Year
+              </label>
+              <input
+                type="text"
+                maxLength={8}
+                value={config.seasonLabel}
+                onChange={(e) =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    seasonLabel: e.target.value.replace(/[^0-9A-Za-z-]/g, ''),
+                  }))
+                }
+                placeholder="e.g. 2027 or 2028"
+                className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-zinc-100 font-mono"
+              />
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Updates roadmap titles, PDF headers, and the RG-NSI-&lt;YY&gt; reference prefix automatically.
+              </span>
+            </div>
+
+            {/* Mock Sprint Days */}
+            <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+              <label className="block font-bold text-zinc-300 mb-1">
+                IAT Mock Sprint Window (Days Before IAT)
+              </label>
+              <input
+                type="number"
+                min={7}
+                max={45}
+                value={config.examDates.mockSprintDays ?? 21}
+                onChange={(e) => {
+                  const val = Math.max(7, Math.min(45, Number(e.target.value) || 21));
+                  setConfig((prev) => ({
+                    ...prev,
+                    examDates: { ...prev.examDates, mockSprintDays: val },
+                  }));
+                }}
+                className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-zinc-100 font-mono"
+              />
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Controls the final Mock Sprint timeline band and chapter plan mock rows (7–45 days).
+              </span>
+            </div>
+
+            {/* Default Class 12 Board Exam Window */}
+            <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800 md:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label className="block font-bold text-zinc-300">
+                  Default Class 12 Board Exam Window (Optional)
+                </label>
+                {(config.examDates.defaultBoardStart || config.examDates.defaultBoardEnd) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        examDates: {
+                          ...prev.examDates,
+                          defaultBoardStart: '',
+                          defaultBoardEnd: '',
+                        },
+                      }))
+                    }
+                    className="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer"
+                  >
+                    Clear Default Boards
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="date"
+                  value={config.examDates.defaultBoardStart || ''}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      examDates: { ...prev.examDates, defaultBoardStart: e.target.value },
+                    }))
+                  }
+                  className="bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-zinc-100"
+                />
+                <input
+                  type="date"
+                  value={config.examDates.defaultBoardEnd || ''}
+                  min={config.examDates.defaultBoardStart || undefined}
+                  onChange={(e) =>
+                    setConfig((prev) => ({
+                      ...prev,
+                      examDates: { ...prev.examDates, defaultBoardEnd: e.target.value },
+                    }))
+                  }
+                  className="bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-zinc-100"
+                />
+              </div>
+              <span className="text-[11px] text-zinc-500 mt-1 block">
+                Synced automatically for Class 12 students unless they enter custom board dates.
+              </span>
+            </div>
+
+            {/* IAT Exam */}
+            <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+              <label className="block font-bold text-zinc-300 mb-1">
+                IAT {seasonLabel} Exam Date (YYYY-MM-DD)
               </label>
               <input
                 type="date"
@@ -350,7 +479,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                   }
                   className="rounded bg-zinc-800 border-zinc-700"
                 />
-                <span>IAT 2027 Official Syllabus Pending Notification</span>
+                <span>IAT {seasonLabel} Official Syllabus Pending Notification</span>
               </label>
             </div>
 
@@ -365,18 +494,18 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                 onChange={(e) =>
                   setConfig((prev) => ({ ...prev, contentVersionLabel: e.target.value }))
                 }
-                placeholder="e.g. Content v1 · Draft checked 28 Dec 2026"
+                placeholder="e.g. Content v2 · Updated Dec 2026"
                 className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-zinc-100"
               />
               <span className="text-[11px] text-zinc-500 mt-1 block">
-                Printed on the single-page A4 footer.
+                Printed on the A4 &amp; PDF footer.
               </span>
             </div>
 
             {/* JEE Main S1 */}
             <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
               <label className="block font-bold text-zinc-300 mb-1">
-                JEE Main 2027 Session 1 (Start &amp; End)
+                JEE Main {seasonLabel} Session 1 (Start &amp; End)
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -407,7 +536,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
             {/* JEE Main S2 */}
             <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
               <label className="block font-bold text-zinc-300 mb-1">
-                JEE Main 2027 Session 2 (Start &amp; End)
+                JEE Main {seasonLabel} Session 2 (Start &amp; End)
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -438,7 +567,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
             {/* JEE Advanced */}
             <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
               <label className="block font-bold text-zinc-300 mb-1">
-                JEE Advanced 2027 Date &amp; Organizer
+                JEE Advanced {seasonLabel} Date &amp; Organizer
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -467,10 +596,10 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
               </div>
             </div>
 
-            {/* NEET 2027 */}
+            {/* NEET UG */}
             <div className="bg-zinc-950 p-3 rounded-xl border border-zinc-800">
               <label className="block font-bold text-zinc-300 mb-1">
-                NEET UG 2027 Date &amp; Status
+                NEET UG {seasonLabel} Date &amp; Status
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -571,7 +700,8 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                   />
                 </th>
                 <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3">Student UID</th>
+                <th className="py-2.5 px-3">Reference ID</th>
+                <th className="py-2.5 px-3">Student</th>
                 <th className="py-2.5 px-3">Answers Code</th>
                 <th className="py-2.5 px-3">Start Date</th>
                 <th className="py-2.5 px-3">Generated At</th>
@@ -581,7 +711,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
             <tbody className="divide-y divide-zinc-800/60">
               {records.length === 0 && !recordsLoading && (
                 <tr>
-                  <td colSpan={7} className="py-8 text-center text-zinc-500">
+                  <td colSpan={8} className="py-8 text-center text-zinc-500">
                     No student roadmaps submitted yet.
                   </td>
                 </tr>
@@ -594,6 +724,8 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                   dateStr = (rec.t as { toDate: () => Date }).toDate().toLocaleString();
                 }
                 const isSelected = selectedUids.includes(rec.uid);
+                const finalRefId = rec.refId || (rec.a ? `Legacy #${rec.a}` : 'Legacy');
+                const editNum = typeof rec.ed === 'number' ? rec.ed : 0;
 
                 return (
                   <tr
@@ -626,8 +758,32 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                       )}
                     </td>
 
-                    <td className="py-2.5 px-3 font-mono text-zinc-300">
-                      <span className="truncate block max-w-[140px]" title={rec.uid}>
+                    <td className="py-2.5 px-3 font-mono">
+                      <div className="font-bold text-emerald-300 tracking-wide whitespace-nowrap">
+                        {finalRefId}
+                      </div>
+                      <div className="mt-0.5">
+                        {!rec.refId ? (
+                          <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-zinc-800 text-zinc-400 border border-zinc-700">
+                            Legacy
+                          </span>
+                        ) : editNum > 0 ? (
+                          <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-blue-950 text-blue-300 border border-blue-800">
+                            Edit #{editNum}
+                          </span>
+                        ) : (
+                          <span className="inline-block text-[10px] px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
+                            Original
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-zinc-100 truncate max-w-[140px]">
+                        {rec.name || 'Student'}
+                      </div>
+                      <span className="font-mono text-[10.5px] text-zinc-500 truncate block max-w-[140px]" title={rec.uid}>
                         {rec.uid}
                       </span>
                     </td>
@@ -715,8 +871,13 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                 <h3 className="text-base font-bold text-white">
                   Student Survey Answers
                 </h3>
-                <p className="text-xs text-zinc-400 font-mono">
-                  Code: #{inspectAnswersRecord.a} · UID: {inspectAnswersRecord.uid}
+                <p className="text-xs text-zinc-400 font-mono mt-0.5">
+                  Ref: {inspectAnswersRecord.refId || `Legacy #${inspectAnswersRecord.a}`}
+                  {typeof inspectAnswersRecord.ed === 'number' && inspectAnswersRecord.ed > 0
+                    ? ` (Edit #${inspectAnswersRecord.ed})`
+                    : ''}
+                  {' · '}
+                  {inspectAnswersRecord.name || inspectAnswersRecord.uid}
                 </p>
               </div>
               <button
@@ -765,7 +926,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                   Generated A4 Sheet Preview (Admin Mode)
                 </h3>
                 <span className="text-xs text-zinc-400 font-mono">
-                  Student: {inspectSheetRecord.uid} · Marked Seen
+                  Ref: {inspectSheetRecord.refId || `Legacy #${inspectSheetRecord.a}`} · {inspectSheetRecord.name || inspectSheetRecord.uid} · Marked Seen
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -778,7 +939,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
                     try {
                       await downloadRoadmapPdf({
                         model: inspectSheetModel,
-                        studentName: `Student (${inspectSheetRecord.uid.slice(0, 10)}...)`,
+                        studentName: inspectSheetRecord.name || `Student (${inspectSheetRecord.uid.slice(0, 10)}...)`,
                       });
                     } catch (err) {
                       onNotify?.(
@@ -814,7 +975,7 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
             <div className="overflow-y-auto flex-1 flex justify-center py-2">
               <RoadmapA4Sheet
                 model={inspectSheetModel}
-                studentName={`Student (${inspectSheetRecord.uid.slice(0, 10)}...)`}
+                studentName={inspectSheetRecord.name || `Student (${inspectSheetRecord.uid.slice(0, 10)}...)`}
               />
             </div>
           </div>
@@ -856,10 +1017,10 @@ export const AdminRoadmapSection: React.FC<AdminRoadmapSectionProps> = ({
               {pendingDeleteTargets.map((target) => (
                 <div key={target.uid} className="flex items-center justify-between gap-2 text-zinc-300">
                   <span className="truncate" title={target.uid}>
-                    {target.uid}
+                    {target.name ? `${target.name} (${target.uid.slice(0, 8)}...)` : target.uid}
                   </span>
                   <span className="text-zinc-400 shrink-0">
-                    #{target.a || '—'} · {target.d || '—'}
+                    {target.refId || `#${target.a || '—'}`} · {target.d || '—'}
                   </span>
                 </div>
               ))}

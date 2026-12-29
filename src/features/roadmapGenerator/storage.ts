@@ -13,6 +13,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   startAfter,
@@ -22,6 +23,7 @@ import {
   DocumentData,
 } from 'firebase/firestore';
 import { db } from '../../firebase';
+import { formatRoadmapReferenceId } from './engine';
 import { DEFAULT_ROADMAP_FEATURE_CONFIG } from './syllabusContent';
 import {
   RoadmapFeatureConfig,
@@ -33,6 +35,8 @@ import {
 const CONFIG_COLLECTION = 'config';
 const CONFIG_DOC_ID = 'roadmapFeature';
 const ROADMAPS_COLLECTION = 'roadmaps';
+const COUNTER_COLLECTION = 'roadmapCounters';
+const COUNTER_DOC_ID = 'global';
 const LOCAL_DRAFT_KEY = 'iatx_roadmap_quiz_draft_v1';
 const LOCAL_CACHED_ROADMAP_KEY = 'iatx_roadmap_last_saved_v1';
 
@@ -154,6 +158,11 @@ export async function loadMyRoadmap(uid: string): Promise<StudentRoadmapDoc | nu
       t: data.t,
       seen: Boolean(data.seen),
       p: typeof data.p === 'string' ? data.p : '',
+      refId: typeof data.refId === 'string' ? data.refId : undefined,
+      baseRefId: typeof data.baseRefId === 'string' ? data.baseRefId : undefined,
+      seq: typeof data.seq === 'number' ? data.seq : undefined,
+      ed: typeof data.ed === 'number' ? data.ed : undefined,
+      name: typeof data.name === 'string' ? data.name : undefined,
     };
   } catch (err) {
     console.warn('[RoadmapStorage] loadMyRoadmap error:', err);
@@ -161,38 +170,149 @@ export async function loadMyRoadmap(uid: string): Promise<StudentRoadmapDoc | nu
   }
 }
 
+export interface SaveMyRoadmapParams {
+  uid: string;
+  answersCode: string;
+  startDateIso: string;
+  payloadExtension?: string;
+  seasonLabel?: string;
+  studentName?: string | null;
+  studentEmail?: string | null;
+}
+
+export interface SaveMyRoadmapResult {
+  ok: boolean;
+  error?: string;
+  doc?: StudentRoadmapDoc;
+}
+
 /**
- * Saves a student roadmap document to Firestore.
- * Document is minimal (< 150 bytes) to stay safely within Spark plan limits:
- * { v: 1, a: '13-char-code', d: 'YYYY-MM-DD', t: serverTimestamp(), seen: false, p: '' }
+ * Atomically saves a student roadmap document to Firestore using a transaction:
+ * - First submission (or legacy doc upgrade): issues the student's permanent
+ *   sequential base ID (`RG-NSI-<YY>-<NAME4>-<SEQ4>`) with `ed = 0`.
+ * - Subsequent edits/retakes: preserves `baseRefId` and `seq`, increments `ed`
+ *   on the same `roadmaps/{uid}` document, and formats `refId` with `-ED-<N>`.
+ *   Never consumes a new global sequence number on edits or views.
  */
 export async function saveMyRoadmap(
-  uid: string,
-  answersCode: string,
-  startDateIso: string
-): Promise<{ ok: boolean; error?: string }> {
+  params: SaveMyRoadmapParams
+): Promise<SaveMyRoadmapResult> {
+  const {
+    uid,
+    answersCode,
+    startDateIso,
+    payloadExtension = '',
+    seasonLabel = '2027',
+    studentName,
+    studentEmail,
+  } = params;
+
   if (!uid) return { ok: false, error: 'Sign in required' };
+
+  const cleanPayload = payloadExtension.slice(0, 512);
+  const cleanName = (studentName || '').trim().slice(0, 80);
+
   try {
-    const ref = doc(db, ROADMAPS_COLLECTION, uid);
-    const docData: StudentRoadmapDoc = {
-      v: 1,
-      a: answersCode,
-      d: startDateIso,
-      t: serverTimestamp(),
-      seen: false,
-      p: '',
-    };
-    await setDoc(ref, docData);
-    // Also store a local backup in case of offline checks
+    const roadmapRef = doc(db, ROADMAPS_COLLECTION, uid);
+    const counterRef = doc(db, COUNTER_COLLECTION, COUNTER_DOC_ID);
+
+    const savedDoc = await runTransaction(db, async (tx) => {
+      const existingSnap = await tx.get(roadmapRef);
+      const existingData = existingSnap.exists()
+        ? (existingSnap.data() as Partial<StudentRoadmapDoc>)
+        : null;
+
+      const hasPermanentBase =
+        existingData &&
+        typeof existingData.seq === 'number' &&
+        existingData.seq >= 1 &&
+        typeof existingData.baseRefId === 'string' &&
+        existingData.baseRefId.length >= 18;
+
+      if (hasPermanentBase) {
+        const existingSeq = existingData.seq as number;
+        const existingBase = existingData.baseRefId as string;
+        const prevEd =
+          typeof existingData.ed === 'number' && existingData.ed >= 0
+            ? Math.floor(existingData.ed)
+            : 0;
+        const nextEd = prevEd + 1;
+        const nextRefId = `${existingBase}-ED-${nextEd}`;
+        const persistedName =
+          cleanName ||
+          (typeof existingData.name === 'string' ? existingData.name.slice(0, 80) : '');
+
+        const nextDoc: StudentRoadmapDoc = {
+          v: 1,
+          a: answersCode,
+          d: startDateIso,
+          t: serverTimestamp(),
+          seen: false,
+          p: cleanPayload,
+          refId: nextRefId,
+          baseRefId: existingBase,
+          seq: existingSeq,
+          ed: nextEd,
+          name: persistedName,
+        };
+        tx.set(roadmapRef, nextDoc);
+        return nextDoc;
+      }
+
+      // First generation (or migrating a legacy doc lacking seq/baseRefId)
+      const counterSnap = await tx.get(counterRef);
+      const prevIssued = counterSnap.exists()
+        ? Number(counterSnap.data()?.lastIssued ?? 0)
+        : 0;
+      const nextSeq =
+        (Number.isFinite(prevIssued) && prevIssued >= 0 ? Math.floor(prevIssued) : 0) + 1;
+
+      const { baseRefId, refId } = formatRoadmapReferenceId({
+        seasonLabel,
+        studentName: cleanName,
+        studentEmail,
+        sequenceNumber: nextSeq,
+        editCount: 0,
+      });
+
+      tx.set(counterRef, {
+        lastIssued: nextSeq,
+        updatedAt: serverTimestamp(),
+      });
+
+      const nextDoc: StudentRoadmapDoc = {
+        v: 1,
+        a: answersCode,
+        d: startDateIso,
+        t: serverTimestamp(),
+        seen: false,
+        p: cleanPayload,
+        refId,
+        baseRefId,
+        seq: nextSeq,
+        ed: 0,
+        name: cleanName,
+      };
+      tx.set(roadmapRef, nextDoc);
+      return nextDoc;
+    });
+
     try {
       localStorage.setItem(
         LOCAL_CACHED_ROADMAP_KEY,
-        JSON.stringify({ uid, code: answersCode, date: startDateIso, savedAt: Date.now() })
+        JSON.stringify({
+          uid,
+          code: answersCode,
+          date: startDateIso,
+          p: cleanPayload,
+          refId: savedDoc.refId,
+          savedAt: Date.now(),
+        })
       );
     } catch {
       // Ignore localStorage quotas
     }
-    return { ok: true };
+    return { ok: true, doc: savedDoc };
   } catch (err) {
     console.error('[RoadmapStorage] saveMyRoadmap error:', err);
     return {
@@ -232,6 +352,11 @@ export async function adminListRoadmaps(
         t: data.t,
         seen: Boolean(data.seen),
         p: data.p || '',
+        refId: typeof data.refId === 'string' ? data.refId : undefined,
+        baseRefId: typeof data.baseRefId === 'string' ? data.baseRefId : undefined,
+        seq: typeof data.seq === 'number' ? data.seq : undefined,
+        ed: typeof data.ed === 'number' ? data.ed : undefined,
+        name: typeof data.name === 'string' ? data.name : undefined,
       };
     });
 

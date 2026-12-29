@@ -2182,6 +2182,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 adminUid={user.uid}
                 onNotify={notify}
                 onOpenRequests={() => setTab('counselling-requests')}
+                onPendingCountChange={(count) => setPendingRequestsCount(count)}
               />
             </Suspense>
           </SectionErrorBoundary>

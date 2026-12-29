@@ -15,7 +15,7 @@ import { db, handleFirestoreError, OperationType } from '../../firebase';
 import { EMPTY_MODE_A, EMPTY_MODE_B } from './programs';
 import type { DeciderMode, ModeAAnswers, ModeBAnswers } from './types';
 
-export type CounsellingDeliveryMode = 'apps_script' | 'admin_approval';
+export type CounsellingDeliveryMode = 'system_3' | 'apps_script' | 'admin_approval';
 export type CounsellingRequestStatus = 'pending' | 'in_review' | 'sent';
 export type CounsellingResubmitState = 'none' | 'requested' | 'allowed';
 
@@ -51,7 +51,7 @@ export interface CounsellingRequestRecord {
 }
 
 export const DEFAULT_WORKFLOW_CONFIG: CounsellingWorkflowConfig = {
-  deliveryMode: 'apps_script',
+  deliveryMode: 'admin_approval',
   reviewWindowText: '2 days',
 };
 
@@ -205,7 +205,11 @@ export async function loadCounsellingWorkflowConfig(
     if (snap.exists()) {
       const data = snap.data() as Record<string, unknown>;
       const deliveryMode: CounsellingDeliveryMode =
-        data.deliveryMode === 'admin_approval' ? 'admin_approval' : 'apps_script';
+        data.deliveryMode === 'system_3'
+          ? 'system_3'
+          : data.deliveryMode === 'apps_script'
+            ? 'apps_script'
+            : 'admin_approval';
       const reviewWindowText =
         typeof data.reviewWindowText === 'string' && data.reviewWindowText.trim().length > 0
           ? data.reviewWindowText.trim().slice(0, 80)
@@ -219,8 +223,8 @@ export async function loadCounsellingWorkflowConfig(
       return cachedWorkflowConfig;
     }
   } catch (err) {
-    // Gracefully fall back to existing System 1 default if missing or unreadable.
-    console.warn(`Could not read ${path}, defaulting to apps_script:`, err);
+    // Gracefully fall back to System 2 default if missing or unreadable.
+    console.warn(`Could not read ${path}, defaulting to admin_approval:`, err);
   }
   cachedWorkflowConfig = { ...DEFAULT_WORKFLOW_CONFIG };
   return cachedWorkflowConfig;

@@ -41,11 +41,14 @@ import {
   loadCounsellingWorkflowConfig,
   type CounsellingDeliveryMode,
 } from '../features/collegeDecider/workflowService';
+import { AdminCounsellingRequestsSection } from './AdminCounsellingRequestsSection';
+import { AdminSystem3Directory } from '../features/collegeDecider/AdminSystem3Directory';
 
 interface AdminCounsellingArchiveSectionProps {
   adminUid: string;
   onNotify: (msg: string, kind?: 'ok' | 'err') => void;
   onOpenRequests?: () => void;
+  onPendingCountChange?: (count: number) => void;
 }
 
 type ArchiveSubView = 'before_exam' | 'after_exam' | 'failures';
@@ -84,6 +87,7 @@ export function AdminCounsellingArchiveSection({
   adminUid,
   onNotify,
   onOpenRequests,
+  onPendingCountChange,
 }: AdminCounsellingArchiveSectionProps) {
   const [subView, setSubView] = useState<ArchiveSubView>('before_exam');
   const [rows, setRows] = useState<ArchiveSheetRow[]>([]);
@@ -150,6 +154,8 @@ export function AdminCounsellingArchiveSection({
     kind: 'ok' | 'err';
     msg: string;
   } | null>(null);
+  const [workflowLoaded, setWorkflowLoaded] = useState(false);
+  const [activeSystemView, setActiveSystemView] = useState<CounsellingDeliveryMode | null>(null);
 
   const revokeActiveBlobUrl = useCallback(() => {
     if (activeBlobUrlRef.current) {
@@ -166,17 +172,22 @@ export function AdminCounsellingArchiveSection({
   }, [revokeActiveBlobUrl]);
 
   const loadConfig = useCallback(async () => {
-    const [cfg, wf] = await Promise.all([
-      loadArchiveConfig(),
-      loadCounsellingWorkflowConfig(true),
-    ]);
-    if (cfg?.appsScriptUrl) {
-      setAppsScriptUrl(cfg.appsScriptUrl);
+    try {
+      const [cfg, wf] = await Promise.all([
+        loadArchiveConfig(),
+        loadCounsellingWorkflowConfig(true),
+      ]);
+      if (cfg?.appsScriptUrl) {
+        setAppsScriptUrl(cfg.appsScriptUrl);
+      }
+      setSavedDeliveryMode(wf.deliveryMode);
+      setDeliveryModeDraft(wf.deliveryMode);
+      setSavedReviewWindow(wf.reviewWindowText);
+      setReviewWindowDraft(wf.reviewWindowText);
+      setActiveSystemView((prev) => prev ?? wf.deliveryMode);
+    } finally {
+      setWorkflowLoaded(true);
     }
-    setSavedDeliveryMode(wf.deliveryMode);
-    setDeliveryModeDraft(wf.deliveryMode);
-    setSavedReviewWindow(wf.reviewWindowText);
-    setReviewWindowDraft(wf.reviewWindowText);
   }, []);
 
   const handleSaveGlobalWorkflow = async () => {
@@ -212,7 +223,9 @@ export function AdminCounsellingArchiveSection({
       const modeName =
         savedWf.deliveryMode === 'admin_approval'
           ? 'System 2 (Low-Headache Admin Approval)'
-          : 'System 1 (Automatic Apps Script Archive)';
+          : savedWf.deliveryMode === 'system_3'
+            ? 'System 3 (Compact Storage & Admin Directory)'
+            : 'System 1 (Automatic Apps Script Archive)';
       const msg = `Active global system set to ${modeName}${urlNote}.`;
       setWorkflowFeedback({ kind: 'ok', msg });
       onNotify(msg, 'ok');
@@ -261,16 +274,21 @@ export function AdminCounsellingArchiveSection({
 
   useEffect(() => {
     void loadConfig();
-    void loadFailures();
-  }, [loadConfig, loadFailures]);
+  }, [loadConfig]);
 
   useEffect(() => {
+    if (!workflowLoaded || activeSystemView !== 'apps_script') return;
+    void loadFailures();
+  }, [workflowLoaded, activeSystemView, loadFailures]);
+
+  useEffect(() => {
+    if (!workflowLoaded || activeSystemView !== 'apps_script') return;
     if (subView === 'before_exam' || subView === 'after_exam') {
       void loadArchive(subView);
     } else {
       void loadFailures();
     }
-  }, [subView, loadArchive, loadFailures]);
+  }, [workflowLoaded, activeSystemView, subView, loadArchive, loadFailures]);
 
   const filteredRows = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -519,37 +537,34 @@ export function AdminCounsellingArchiveSection({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-3">
+      <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
               <FolderOpen className="w-5 h-5 text-emerald-400" />
-              <span>Counselling Output Archive &amp; Link Settings</span>
+              <span>Counselling Archive &amp; Delivery Systems</span>
             </h2>
             <p className="text-xs text-zinc-400">
-              Inspect archived Google Drive PDFs streamed securely via Apps Script, monitor the 8-column Google Sheet index, manage pending deletions, and update Drive/Sheet destinations with preserved ID history.
+              Manage the active delivery workflow and switch across all three historical student record archives (System 1, System 2, and System 3) from one child navigation bar.
             </p>
           </div>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => {
-              if (subView === 'before_exam' || subView === 'after_exam') {
-                void loadArchive(subView);
-              } else {
-                void loadFailures();
-              }
-            }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-semibold text-zinc-200 hover:bg-white/[0.12] cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        <div className="inline-flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-1.5 text-[11px] font-medium text-amber-200">
-          <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-          <span>Provenance: Every archived PDF is a <strong>copy submitted by the student&apos;s browser</strong>.</span>
+          {activeSystemView === 'apps_script' && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                if (subView === 'before_exam' || subView === 'after_exam') {
+                  void loadArchive(subView);
+                } else {
+                  void loadFailures();
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-semibold text-zinc-200 hover:bg-white/[0.12] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh System 1</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -565,10 +580,12 @@ export function AdminCounsellingArchiveSection({
                 className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border ${
                   savedDeliveryMode === 'admin_approval'
                     ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
-                    : 'bg-sky-500/15 border-sky-400/35 text-sky-300'
+                    : savedDeliveryMode === 'system_3'
+                      ? 'bg-purple-500/15 border-purple-400/35 text-purple-300'
+                      : 'bg-sky-500/15 border-sky-400/35 text-sky-300'
                 }`}
               >
-                Active: {savedDeliveryMode === 'admin_approval' ? 'System 2 — Admin Approval' : 'System 1 — Apps Script'}
+                Active: {savedDeliveryMode === 'admin_approval' ? 'System 2 — Admin Approval (Default)' : savedDeliveryMode === 'system_3' ? 'System 3 — Compact Storage' : 'System 1 — Apps Script'}
               </span>
             </div>
             <p className="text-xs text-zinc-400">
@@ -586,7 +603,34 @@ export function AdminCounsellingArchiveSection({
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <label
+            className={`rounded-xl border p-4 cursor-pointer transition-colors space-y-1.5 ${
+              deliveryModeDraft === 'system_3'
+                ? 'bg-purple-500/10 border-purple-400/50'
+                : 'bg-black/30 border-white/[0.1] hover:border-white/25'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <input
+                type="radio"
+                name="counselling-delivery-mode"
+                checked={deliveryModeDraft === 'system_3'}
+                onChange={() => {
+                  setDeliveryModeDraft('system_3');
+                  setWorkflowFeedback(null);
+                }}
+                className="accent-purple-400"
+              />
+              <span className="text-sm font-bold text-white">
+                System 3: Compact Storage &amp; Admin Directory
+              </span>
+            </div>
+            <p className="text-xs text-zinc-400 pl-6 leading-relaxed">
+              Students see instant results &amp; downloadable PDFs backed by tiny records in Firestore. Admin can view answers and regenerate PDFs instantly in the admin directory.
+            </p>
+          </label>
+
           <label
             className={`rounded-xl border p-4 cursor-pointer transition-colors space-y-1.5 ${
               deliveryModeDraft === 'apps_script'
@@ -633,7 +677,7 @@ export function AdminCounsellingArchiveSection({
                 className="accent-emerald-400"
               />
               <span className="text-sm font-bold text-white">
-                System 2: Low-Headache Admin Approval
+                System 2: Low-Headache Admin Approval (Default)
               </span>
             </div>
             <p className="text-xs text-zinc-400 pl-6 leading-relaxed">
@@ -695,6 +739,97 @@ export function AdminCounsellingArchiveSection({
           </div>
         )}
       </section>
+
+      {/* Unified Child System Navigation (System 1, System 2, System 3) */}
+      <section className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h3 className="font-display text-base font-bold text-white">
+              Student Records Archive by Delivery System
+            </h3>
+            <p className="text-xs text-zinc-400">
+              All three system windows remain available permanently so historical records from prior modes can always be opened on demand.
+            </p>
+          </div>
+
+          <nav
+            aria-label="System archive child navigation"
+            className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-black/40 border border-white/[0.1]"
+          >
+            {(
+              [
+                {
+                  id: 'apps_script' as CounsellingDeliveryMode,
+                  label: 'System 1: Apps Script Archive',
+                },
+                {
+                  id: 'admin_approval' as CounsellingDeliveryMode,
+                  label: 'System 2: Admin Approval Queue',
+                },
+                {
+                  id: 'system_3' as CounsellingDeliveryMode,
+                  label: 'System 3: Compact Directory',
+                },
+              ] as const
+            ).map((sysTab) => {
+              const isSelected = activeSystemView === sysTab.id;
+              const isLiveGlobal = savedDeliveryMode === sysTab.id;
+              return (
+                <button
+                  key={sysTab.id}
+                  type="button"
+                  onClick={() => setActiveSystemView(sysTab.id)}
+                  aria-pressed={isSelected}
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-2 ${
+                    isSelected
+                      ? 'bg-white text-zinc-950 shadow-sm'
+                      : 'text-zinc-300 hover:text-white hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>{sysTab.label}</span>
+                  {isLiveGlobal && (
+                    <span
+                      className={`text-[10px] font-medium ${
+                        isSelected ? 'text-emerald-700' : 'text-emerald-400'
+                      }`}
+                    >
+                      · Active
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {!workflowLoaded && (
+          <div className="py-8 text-center text-xs text-zinc-400 flex items-center justify-center gap-2 border-t border-white/[0.08]">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            <span>Loading active delivery system...</span>
+          </div>
+        )}
+      </section>
+
+      {/* System 2 Window: Admin Approval Queue */}
+      {workflowLoaded && activeSystemView === 'admin_approval' && (
+        <AdminCounsellingRequestsSection
+          onNotify={onNotify}
+          onPendingCountChange={onPendingCountChange}
+        />
+      )}
+
+      {/* System 3 Window: Compact Records Directory */}
+      {workflowLoaded && activeSystemView === 'system_3' && (
+        <AdminSystem3Directory onNotify={onNotify} />
+      )}
+
+      {/* System 1 Window: Drive/Sheet Archive Viewer & Destination Link Settings */}
+      {workflowLoaded && activeSystemView === 'apps_script' && (
+      <>
+      <div className="inline-flex items-center gap-2 rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-1.5 text-[11px] font-medium text-amber-200">
+        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+        <span>System 1 Provenance: Every archived PDF is a <strong>copy submitted by the student&apos;s browser</strong>.</span>
+      </div>
 
       {/* Sub-Section A: Archive Viewer & Failures/Pending Queue */}
       <section className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
@@ -1117,6 +1252,8 @@ export function AdminCounsellingArchiveSection({
           </button>
         </div>
       </section>
+      </>
+      )}
 
       {/* PDF Stream Viewer Modal */}
       {pdfModalOpen && (

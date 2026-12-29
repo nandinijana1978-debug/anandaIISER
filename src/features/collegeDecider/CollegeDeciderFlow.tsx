@@ -89,6 +89,11 @@ import {
   subscribePremiumDeciderContent,
 } from './storage';
 import {
+  loadMyDeciderRecord,
+  saveMyDeciderSlot,
+  reconstructSessionFromSlot,
+} from './system3Storage';
+import {
   archiveGeneratedPdf,
   deleteMyRemoteArchives,
   isValidConsentRecord,
@@ -579,27 +584,35 @@ export function CollegeDeciderFlow({
       setSession((prev) => ({ ...prev, counsellingCode: code }));
     }
     try {
-      await saveMyDeciderSubmission(uid, {
-        studentName: nextSession.modeB.studentName || user?.displayName || 'Aspirant',
-        mode: nextSession.mode,
-        homeState: nextSession.modeA.homeState,
-        hasClass12Maths: nextSession.modeA.hasClass12Maths !== 'no',
-        category: nextSession.modeB.category,
-        marks: parsedMarks,
-        expectedMarks: parsedExpected,
-        crlRank: nextSession.modeB.crlRank,
-        mattersMore: String(nextSession.modeA.mattersMore || 'Equal'),
-        economicsInterest: String(nextSession.modeA.economicsInterest || 'skip'),
-        cdsPreference: String(nextSession.modeA.cdsPreference || 'skip'),
-        btechFallback: String(nextSession.modeA.btechFallback || 'skip'),
-        finalOrderIds: nextEval.activeOrderIds,
-        notes: nextSession.modeB.notes,
-        modeASummary: summarizeModeAForCloud(nextSession.modeA),
-        ratings: nextSession.modeB.ratings,
-        counsellingCode: preservedCounsellingCode,
-        ...(nextSession.beforeExamCode ? { beforeExamCode: nextSession.beforeExamCode } : {}),
-        ...(nextSession.afterExamCode ? { afterExamCode: nextSession.afterExamCode } : {}),
-      });
+      if (workflowConfig.deliveryMode === 'system_3') {
+        await saveMyDeciderSlot({
+          uid,
+          email: user?.email || '',
+          session: nextSession,
+        });
+      } else {
+        await saveMyDeciderSubmission(uid, {
+          studentName: nextSession.modeB.studentName || user?.displayName || 'Aspirant',
+          mode: nextSession.mode,
+          homeState: nextSession.modeA.homeState,
+          hasClass12Maths: nextSession.modeA.hasClass12Maths !== 'no',
+          category: nextSession.modeB.category,
+          marks: parsedMarks,
+          expectedMarks: parsedExpected,
+          crlRank: nextSession.modeB.crlRank,
+          mattersMore: String(nextSession.modeA.mattersMore || 'Equal'),
+          economicsInterest: String(nextSession.modeA.economicsInterest || 'skip'),
+          cdsPreference: String(nextSession.modeA.cdsPreference || 'skip'),
+          btechFallback: String(nextSession.modeA.btechFallback || 'skip'),
+          finalOrderIds: nextEval.activeOrderIds,
+          notes: nextSession.modeB.notes,
+          modeASummary: summarizeModeAForCloud(nextSession.modeA),
+          ratings: nextSession.modeB.ratings,
+          counsellingCode: preservedCounsellingCode,
+          ...(nextSession.beforeExamCode ? { beforeExamCode: nextSession.beforeExamCode } : {}),
+          ...(nextSession.afterExamCode ? { afterExamCode: nextSession.afterExamCode } : {}),
+        });
+      }
       savedCloudCodeRef.current = code;
       setHasCloudRecord(true);
       setCloudStatusMsg('Saved securely to your account.');

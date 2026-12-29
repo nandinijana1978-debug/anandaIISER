@@ -606,7 +606,7 @@
     },
     "StudentRoadmap": {
       "title": "Student Roadmap Record",
-      "description": "Minimal student survey code and start date for isolated roadmap generation.",
+      "description": "Minimal student survey code, start date, and permanent sequential reference ID for isolated roadmap generation.",
       "type": "object",
       "properties": {
         "v": { "type": "number" },
@@ -614,9 +614,41 @@
         "d": { "type": "string", "maxLength": 10 },
         "t": { "type": "string", "format": "date-time" },
         "seen": { "type": "boolean" },
-        "p": { "type": "string", "maxLength": 100 }
+        "p": { "type": "string", "maxLength": 512 },
+        "refId": { "type": "string", "maxLength": 40, "pattern": "^RG-NSI-[0-9]{2}-[A-Z]{4}-[0-9]{4,}(-ED-[1-9][0-9]*)?$" },
+        "baseRefId": { "type": "string", "maxLength": 30, "pattern": "^RG-NSI-[0-9]{2}-[A-Z]{4}-[0-9]{4,}$" },
+        "seq": { "type": "integer", "minimum": 1 },
+        "ed": { "type": "integer", "minimum": 0 },
+        "name": { "type": "string", "maxLength": 80 }
       },
-      "required": ["v", "a", "d", "seen"]
+      "required": ["v", "a", "d", "seen", "p", "refId", "baseRefId", "seq", "ed", "name"]
+    },
+    "RoadmapCounter": {
+      "title": "Roadmap Sequential Reference Counter",
+      "description": "Global atomic sequence counter tracking unique students issued a RG-NSI reference ID.",
+      "type": "object",
+      "properties": {
+        "lastIssued": { "type": "integer", "minimum": 1 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lastIssued", "updatedAt"]
+    },
+    "DeciderRecord": {
+      "title": "Compact System 3 Decider Record",
+      "description": "Per-student document holding before-exam and after-exam compact slots.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "schemaVersion": { "type": "number" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "seen": { "type": "boolean" },
+        "be": { "type": "object" },
+        "ae": { "type": "object" }
+      },
+      "required": ["userId", "schemaVersion", "seen"]
     }
   },
   "firestore": {
@@ -646,6 +678,8 @@
     "/internships/{internshipId}": { "schema": { "$ref": "#/entities/Internship" }, "description": "Curated external internship opportunities." },
     "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Immutable admin action history." },
     "/config/roadmapFeature": { "schema": { "$ref": "#/entities/RoadmapFeatureConfig" }, "description": "Global roadmap feature toggle and exam dates." },
-    "/roadmaps/{userId}": { "schema": { "$ref": "#/entities/StudentRoadmap" }, "description": "Minimal student roadmap answer code and generation date." }
+    "/roadmapCounters/{counterId}": { "schema": { "$ref": "#/entities/RoadmapCounter" }, "description": "Global atomic sequential counter for student roadmap reference IDs." },
+    "/roadmaps/{userId}": { "schema": { "$ref": "#/entities/StudentRoadmap" }, "description": "Minimal student roadmap answer code, start date, and permanent sequential reference ID." },
+    "/deciderRecords/{userId}": { "schema": { "$ref": "#/entities/DeciderRecord" }, "description": "Compact System 3 student college decider records." }
   }
 }

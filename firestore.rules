@@ -820,7 +820,7 @@ service cloud.firestore {
     function isValidCounsellingWorkflowConfig(data) {
       return data.keys().hasAll(['deliveryMode', 'reviewWindowText', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly(['deliveryMode', 'reviewWindowText', 'updatedBy', 'updatedAt'])
-        && data.deliveryMode is string && data.deliveryMode in ['apps_script', 'admin_approval']
+        && data.deliveryMode is string && data.deliveryMode in ['system_3', 'apps_script', 'admin_approval']
         && data.reviewWindowText is string && data.reviewWindowText.size() >= 1 && data.reviewWindowText.size() <= 80
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
@@ -917,6 +917,24 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidDeciderRecord(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'schemaVersion', 'name', 'email', 'createdAt', 'updatedAt', 'seen'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'schemaVersion', 'name', 'email', 'createdAt', 'updatedAt', 'seen', 'be', 'ae'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.schemaVersion is int && data.schemaVersion == 1
+        && data.name is string && data.name.size() <= 120
+        && data.email is string && data.email.size() <= 180
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.seen is bool
+        && (!('be' in data) || data.be == null || data.be is map)
+        && (!('ae' in data) || data.ae == null || data.ae is map);
+    }
+
     function isValidCollegeDeciderUsage(data, userId) {
       return data.keys().hasAll([
           'userId', 'studentName', 'email', 'usedCollegeDecider', 'pdfDownloaded', 'adminSeen', 'lastUsedAt'
@@ -984,6 +1002,32 @@ service cloud.firestore {
         )
         && (!('legacyCode' in data) || (data.legacyCode is string && data.legacyCode.size() <= 40))
         && data.updatedAt is timestamp;
+    }
+
+    function isValidRoadmapCounter(data, counterId) {
+      return counterId == 'global'
+        && data.keys().hasAll(['lastIssued', 'updatedAt'])
+        && data.keys().hasOnly(['lastIssued', 'updatedAt'])
+        && data.lastIssued is int && data.lastIssued >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentRoadmap(data) {
+      return data.keys().hasAll(['v', 'a', 'd', 't', 'seen', 'p', 'refId', 'baseRefId', 'seq', 'ed', 'name'])
+        && data.keys().hasOnly(['v', 'a', 'd', 't', 'seen', 'p', 'refId', 'baseRefId', 'seq', 'ed', 'name'])
+        && data.v == 1
+        && data.a is string && data.a.size() == 13
+        && data.d is string && data.d.size() <= 10
+        && data.t is timestamp
+        && data.seen is bool
+        && data.p is string && data.p.size() <= 512
+        && data.baseRefId is string && data.baseRefId.size() >= 18 && data.baseRefId.size() <= 30
+        && data.baseRefId.matches('^RG-NSI-[0-9]{2}-[A-Z]{4}-[0-9]{4,}$')
+        && data.refId is string && data.refId.size() >= 18 && data.refId.size() <= 40
+        && data.refId.matches('^RG-NSI-[0-9]{2}-[A-Z]{4}-[0-9]{4,}(-ED-[1-9][0-9]*)?$')
+        && data.seq is int && data.seq >= 1
+        && data.ed is int && data.ed >= 0 && data.ed <= 10000
+        && data.name is string && data.name.size() <= 80;
     }
 
     function isValidOrganizationLogo(data) {
@@ -1475,6 +1519,42 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
+    // College Decider System 3 Records (Owner + Admin only)
+    // ---------------------------------------------------------
+    match /deciderRecords/{userId} {
+      allow get: if isValidId(userId) && (isAdmin() || isOwner(userId));
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedUser()
+        && (isAdmin() || hasCollegeDeciderAccess())
+        && isValidDeciderRecord(incoming(), userId)
+        && incoming().seen == false
+        && isValidTimestamp(incoming().createdAt)
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(userId)
+        && isValidDeciderRecord(incoming(), userId)
+        && (
+          (
+            isOwner(userId)
+            && isVerifiedUser()
+            && (isAdmin() || hasCollegeDeciderAccess())
+            && incoming().userId == existing().userId
+            && incoming().createdAt == existing().createdAt
+            && isValidTimestamp(incoming().updatedAt)
+            && incoming().seen == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'updatedAt', 'seen', 'be', 'ae', 'schemaVersion'])
+          )
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['seen'])
+            && incoming().seen is bool
+          )
+        );
+      allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // ---------------------------------------------------------
     // College Decider Usage Tracking (Owner read/upsert, Admin list/mark-seen/delete)
     // ---------------------------------------------------------
     match /collegeDeciderUsage/{userId} {
@@ -1804,31 +1884,65 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /roadmapCounters/{counterId} {
+      allow get: if isValidId(counterId) && counterId == 'global' && (isVerifiedUser() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(counterId)
+        && counterId == 'global'
+        && (isVerifiedUser() || isAdmin())
+        && isValidRoadmapCounter(incoming(), counterId)
+        && incoming().lastIssued == 1
+        && isValidTimestamp(incoming().updatedAt);
+      allow update: if isValidId(counterId)
+        && counterId == 'global'
+        && (isVerifiedUser() || isAdmin())
+        && isValidRoadmapCounter(incoming(), counterId)
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastIssued', 'updatedAt'])
+        && incoming().lastIssued == existing().lastIssued + 1
+        && isValidTimestamp(incoming().updatedAt);
+      allow delete: if false;
+    }
+
     match /roadmaps/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
         && isVerifiedUser()
-        && incoming().v == 1
-        && incoming().a is string && incoming().a.size() == 13
-        && incoming().d is string && incoming().d.size() <= 10
+        && isValidStudentRoadmap(incoming())
         && incoming().seen == false
-        && incoming().p is string;
+        && incoming().ed == 0
+        && incoming().refId == incoming().baseRefId
+        && isValidTimestamp(incoming().t)
+        && getAfter(/databases/$(database)/documents/roadmapCounters/global).data.lastIssued == incoming().seq;
       allow update: if isValidId(userId)
         && (
-          // Student retaking questionnaire (resets seen: false)
+          // Student updating/retaking roadmap: immutable baseRefId/seq, monotonic -ED-N revision
           (
             isOwner(userId)
             && isVerifiedUser()
-            && incoming().v == 1
-            && incoming().a is string && incoming().a.size() == 13
-            && incoming().d is string && incoming().d.size() <= 10
+            && isValidStudentRoadmap(incoming())
             && incoming().seen == false
-            && incoming().p is string
+            && isValidTimestamp(incoming().t)
+            && (
+              (
+                'seq' in existing()
+                && 'baseRefId' in existing()
+                && incoming().seq == existing().seq
+                && incoming().baseRefId == existing().baseRefId
+                && incoming().ed == existing().ed + 1
+                && incoming().refId == existing().baseRefId + '-ED-' + string(incoming().ed)
+              )
+              || (
+                (!('seq' in existing()) || !('baseRefId' in existing()))
+                && incoming().ed == 0
+                && incoming().refId == incoming().baseRefId
+                && getAfter(/databases/$(database)/documents/roadmapCounters/global).data.lastIssued == incoming().seq
+              )
+            )
           )
           // Admin marking seen: true
-          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['seen']))
+          || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['seen']) && incoming().seen is bool)
         );
       allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
     }
