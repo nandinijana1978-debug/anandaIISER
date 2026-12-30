@@ -841,12 +841,21 @@ export async function buildDeciderPdf(params: {
   // PAGE 1 TITLE BLOCK (MATCHING REFERENCE LAYOUT & 2027 BRANDING)
   // =====================================================================
   const docPart = 'NSICGP Doc ';
-  const mainPart = 'MAIN';
-  pdf.setFontSize(36);
+  const mainPart = isBeforeExam ? 'BEFORE-EXAM' : 'MAIN';
+  let titleFontSize = 36;
+  pdf.setFontSize(titleFontSize);
   pdf.setFont(fontFamily, 'bold');
-  const wDoc = pdf.getTextWidth(docPart);
+  let wDoc = pdf.getTextWidth(docPart);
   pdf.setFont(fontFamily, 'italic');
-  const wMain = pdf.getTextWidth(mainPart);
+  let wMain = pdf.getTextWidth(mainPart);
+  if (wDoc + wMain > CONTENT_W) {
+    titleFontSize = Math.floor((titleFontSize * CONTENT_W) / (wDoc + wMain));
+    pdf.setFontSize(titleFontSize);
+    pdf.setFont(fontFamily, 'bold');
+    wDoc = pdf.getTextWidth(docPart);
+    pdf.setFont(fontFamily, 'italic');
+    wMain = pdf.getTextWidth(mainPart);
+  }
   const startTitleX = (PAGE_W - (wDoc + wMain)) / 2;
 
   pdf.setFont(fontFamily, 'bold');
@@ -1170,6 +1179,33 @@ export async function buildDeciderPdf(params: {
 
   writeBulletItem(`${currencySign}${model.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM candidates`, 2.5);
   writeBulletItem(`${currencySign}${model.safReserved.toLocaleString('en-IN')} for SC / ST candidates`, 4);
+
+  {
+    const safNoticeText =
+      "Important Notice: We do not guide, advise, or take responsibility for any student fee payment. Paying the Seat Acceptance Fee (SAF) to retain an allotted seat is entirely the student's own decision. Please verify the exact, latest fee amounts directly on the official website (iiseradmission.in) before making any payment.";
+    const padX = 10;
+    const padY = 8;
+    const fontSize = 9.5;
+    const lineH = 12.8;
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(fontSize);
+    const noticeLines = pdf.splitTextToSize(safNoticeText, CONTENT_W - padX * 2) as string[];
+    const boxH = padY * 2 + noticeLines.length * lineH - 3;
+    ensureSpace(boxH + 8);
+    pdf.setFillColor(254, 242, 242); // #FEF2F2
+    pdf.setDrawColor(254, 202, 202); // #FECACA
+    pdf.setLineWidth(1);
+    pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 4, 4, 'FD');
+    pdf.setTextColor(220, 38, 38); // #DC2626
+    let ty = y + padY + fontSize - 1.5;
+    for (const nl of noticeLines) {
+      pdf.text(nl, MARGIN_X + padX, ty);
+      ty += lineH;
+    }
+    y += boxH + 7;
+    pdf.setTextColor(...COLOR_BLACK);
+    pdf.setFont(fontFamily, 'normal');
+  }
 
   writeWrappedParagraph(
     'Failure to pay the SAF within the prescribed deadline will result in cancellation of the offered seat and removal from subsequent counselling rounds.',

@@ -15,6 +15,7 @@ interface NavbarProps {
   noticeCount: number;
   internshipCount: number;
   sharedResourceCount?: number;
+  collegeDeciderAlertCount?: number;
   onNavigatePage: (page: PageId) => void;
   onNavigateSection: (sectionId: string) => void;
 }
@@ -24,6 +25,7 @@ export function Navbar({
   noticeCount,
   internshipCount,
   sharedResourceCount = 0,
+  collegeDeciderAlertCount = 0,
   onNavigatePage,
   onNavigateSection,
 }: NavbarProps) {
@@ -83,7 +85,9 @@ export function Navbar({
         ? internshipCount
         : item.targetPage === 'notice-board'
           ? noticeCount
-          : undefined,
+          : item.targetPage === 'college-decider'
+            ? collegeDeciderAlertCount
+            : undefined,
     onClick: () => onNavigatePage(item.targetPage),
   }));
 

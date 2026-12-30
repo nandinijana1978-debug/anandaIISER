@@ -43,7 +43,10 @@ import {
 import { NsicgpTermsAccordion } from './NsicgpTermsAccordion';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { YouTubeLogo } from './YouTubeIcons';
-import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
+import {
+  DEFAULT_HERO_WIDE_CARDS_SETTINGS,
+  getHeroWideCardSurfaceThemeMeta,
+} from '../services/heroButtonsTheme';
 import {
   type PeakCounsellingConfig,
   DEFAULT_PEAK_COUNSELLING_CONFIG,
@@ -282,12 +285,25 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
   const [activeTabIndex, setActiveTabIndex] = useState(0);
   const [portraitError, setPortraitError] = useState(false);
   const [mentorImgError, setMentorImgError] = useState(false);
+  const [deciderStickerError, setDeciderStickerError] = useState(false);
+  const [roadmapStickerError, setRoadmapStickerError] = useState(false);
+  const [rankStickerError, setRankStickerError] = useState(false);
   const [showAllMobileGuides, setShowAllMobileGuides] = useState(false);
   const [programDetailsOpen, setProgramDetailsOpen] = useState(false);
   const [peakConfig, setPeakConfig] = useState<PeakCounsellingConfig>(DEFAULT_PEAK_COUNSELLING_CONFIG);
   const [enrollModalOpen, setEnrollModalOpen] = useState(false);
   const [importantDatesModalOpen, setImportantDatesModalOpen] = useState(false);
   const { config: nsicgpConfig, priceLabel } = useNsicgpConfig();
+
+  const bentoSurface = getHeroWideCardSurfaceThemeMeta('obsidian-bento');
+  const bentoCardStyle = {
+    ...bentoSurface.style,
+    backdropFilter: 'blur(14px)',
+    WebkitBackdropFilter: 'blur(14px)',
+    borderColor: 'rgba(255, 255, 255, 0.11)',
+    borderRadius: `${DEFAULT_HERO_WIDE_CARDS_SETTINGS.borderRadiusPx}px`,
+    minHeight: `${Math.max(DEFAULT_HERO_WIDE_CARDS_SETTINGS.cardHeightPx, 138)}px`,
+  };
 
   const isPeak = isPeakViewActive(peakConfig);
   const showAnnouncement = isAnnouncementBarActive(peakConfig);
@@ -428,6 +444,33 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                       ? resolvePlaceholders(peakConfig.hero.subtitle, nsicgpConfig)
                       : `Free IAT & NEST checklists and official portal shortcuts are open below for everyone. For the separate paid NSICGP Starter Package, Season 2 advance booking is open at ${priceLabel}. Counselling begins 7 June 2027.`}
                   </p>
+
+                  {/* Compact first-view NSICGP perks summary */}
+                  <div className="pt-1 space-y-2 max-w-[54ch]">
+                    <p className="text-xs font-mono font-semibold uppercase tracking-wider text-zinc-400">
+                      Included with NSICGP Subscription
+                    </p>
+                    <ul className="space-y-1.5 text-[13.5px] sm:text-[14px] text-zinc-200 leading-snug">
+                      <li className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>
+                          <strong className="font-semibold text-white">Unlimited access to College Decider</strong> for subscribed students
+                        </span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>Preference Order, Freeze &amp; Float Guide Document</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>Physical Verification &amp; Counselling Application Document Checklist</span>
+                      </li>
+                      <li className="flex items-start gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>Alternate Career Options Guide tailored to your interests</span>
+                      </li>
+                    </ul>
+                  </div>
                 </div>
 
                 {isPeak ? (
@@ -578,12 +621,6 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   )}
                 </div>
 
-                {/* Peak Elevated Tools Banner placed prominently below hero actions */}
-                {isPeak && peakConfig.toolsBanner.position === 'hero' && peakConfig.toolsBanner.visible && (
-                  <div className="pt-2">
-                    <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
-                  </div>
-                )}
               </div>
             </div>
 
@@ -630,51 +667,160 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                   <ArrowUpRight className="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
                 </button>
               </div>
-
-              {/* NSICGP Program Mentor Card with Rounded-Rectangle Portrait */}
-              <div className="counselling-card-dark p-4 sm:p-5 flex items-center gap-4 sm:gap-5">
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-[0_12px_28px_-10px_rgba(0,0,0,0.85)]">
-                  {!mentorImgError ? (
-                    <img
-                      src={CHANNEL.mentorAvatarUrl}
-                      alt={`${CHANNEL.creatorName}, Program Mentor for NSICGP`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setMentorImgError(true)}
-                      className="w-full h-full object-cover object-top"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-display text-xl font-bold text-white">
-                      AJ
-                    </div>
-                  )}
-                </div>
-
-                <div className="relative z-10 min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
-                      Program Mentor
-                    </span>
-                    <span className="text-[11px] font-mono text-zinc-500">
-                      · NSICGP Season 1 &amp; 2
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h2 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight truncate">
-                      {CHANNEL.creatorName}
-                    </h2>
-                    <BadgeCheck className="w-4 h-4 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
-                  </div>
-                  <p className="text-[12.5px] sm:text-[13px] text-zinc-300 leading-snug">
-                    Personally mentored 35+ students through Season 1 preference orders, document verification &amp; admission rounds.
-                  </p>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Prominent Aurora Gradient Dropdown for Full NSICGP Program Details, T&Cs, Season 2 Card & Season 1 Proof */}
+      {/* Major Counselling Tools Row — Theme 5 Frosted-Glass Obsidian Bento Cards */}
+      <section
+        aria-labelledby="exclusive-counselling-features-heading"
+        className="border-b border-white/[0.06] bg-obsidian-grid"
+      >
+        <div className={`${THEME_CLASSES.container} py-5 sm:py-6 space-y-3.5`}>
+          <h2
+            id="exclusive-counselling-features-heading"
+            className="font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
+          >
+            EXCLUSIVE Counselling Features
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
+            {/* 1. College Decider (Subscriber Only — Premium Shimmer Border + Solid #1a38ff Badge) */}
+            <div className="bento-decider-shell h-full">
+              <button
+                type="button"
+                onClick={() => onNavigatePage('college-decider')}
+                style={{
+                  ...bentoCardStyle,
+                  borderWidth: 0,
+                  borderStyle: 'none',
+                  borderColor: 'transparent',
+                  borderRadius: `${DEFAULT_HERO_WIDE_CARDS_SETTINGS.borderRadiusPx}px`,
+                }}
+                className="group relative z-10 overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:brightness-[1.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <span aria-hidden="true" className="bento-decider-sheen z-0" />
+
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                >
+                  <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                </span>
+
+                <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[#1a38ff] text-[10.5px] font-mono font-bold uppercase tracking-wider text-white shadow-[0_2px_12px_rgba(26,56,255,0.45)]">
+                      Subscriber Only
+                    </span>
+                  </div>
+                  <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                    College Decider
+                  </span>
+                  <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-300 line-clamp-2">
+                    Mentor-reviewed IISER &amp; IISc choice-filling preference order built from your goals.
+                  </span>
+                </div>
+
+                {!deciderStickerError && (
+                  <img
+                    src={publicAsset('assets/aistudio/Counseling_Guidance_Sticker_Illustration__1__9f1fa9bf.png')}
+                    alt="One-on-one counselling guidance illustration"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDeciderStickerError(true)}
+                    className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[142px] sm:w-[158px] h-auto -bottom-3 -right-4"
+                  />
+                )}
+              </button>
+            </div>
+
+            {/* 2. Free IAT/JEE Roadmap Generator (LIVE + Bigger FREE tag) */}
+            <button
+              type="button"
+              onClick={() => onNavigatePage('roadmap-generator')}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-20 sm:pr-24">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-emerald-400 text-zinc-950 font-display text-[13px] sm:text-[14px] font-black uppercase tracking-wider leading-none shadow-[0_2px_10px_rgba(52,211,153,0.4)]">
+                    FREE
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    LIVE
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  IAT/JEE Roadmap Generator
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Build a personalized study roadmap for IAT &amp; JEE prep at zero cost.
+                </span>
+              </div>
+
+              {!roadmapStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/Neoclassical_University_Hall_Sticker__1__32d368f6.png')}
+                  alt="University hall illustration"
+                  referrerPolicy="no-referrer"
+                  onError={() => setRoadmapStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[96px] sm:w-[108px] h-auto -bottom-3 -right-2"
+                />
+              )}
+            </button>
+
+            {/* 3. FREE IAT-27 Rank Predictor */}
+            <button
+              type="button"
+              onClick={() => onNavigatePage('rank-predictor')}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                    FREE
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  IAT-27 Rank Predictor
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Estimate your IAT 2027 rank &amp; safe IISER campus targets from marks.
+                </span>
+              </div>
+
+              {!rankStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/Rank_Predictor_Achievement_Analytics__1__f35e37d8.png')}
+                  alt="Rank predictor leaderboard and upward growth sticker"
+                  referrerPolicy="no-referrer"
+                  onError={() => setRankStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[124px] sm:w-[138px] h-auto -bottom-2.5 right-2.5"
+                />
+              )}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Matte Black Dropdown for Full NSICGP Program Details, T&Cs, Season 2 Card & Season 1 Proof */}
       <section className="border-b border-white/[0.06] bg-[#09090B]">
         <div className={`${THEME_CLASSES.container} py-6 sm:py-8`}>
           <button
@@ -682,71 +828,26 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
             onClick={() => setProgramDetailsOpen((prev) => !prev)}
             aria-expanded={programDetailsOpen}
             aria-controls="nsicgp-program-details-dropdown"
-            className={`group relative overflow-hidden w-full rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left cursor-pointer transition-all duration-200 bg-[#0b0b0d] border ${
+            className={`group relative overflow-hidden w-full rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-left cursor-pointer transition-all duration-200 bg-[#101114] hover:bg-[#15161a] border ${
               programDetailsOpen
-                ? 'border-pink-300/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_18px_42px_-16px_rgba(139,92,246,0.55)]'
-                : 'border-white/25 hover:border-pink-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_16px_38px_-16px_rgba(139,92,246,0.48)] hover:-translate-y-0.5'
+                ? 'border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_16px_36px_-20px_rgba(0,0,0,0.9)]'
+                : 'border-white/[0.12] hover:border-white/[0.22] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_14px_30px_-18px_rgba(0,0,0,0.88)]'
             }`}
           >
-            {/* Aurora gradient wave backdrop */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
-            >
-              <svg
-                viewBox="0 0 800 220"
-                preserveAspectRatio="none"
-                className="w-full h-full"
-              >
-                <defs>
-                  <radialGradient id="dropBtnBlue" cx="18%" cy="84%" r="52%">
-                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.62" />
-                    <stop offset="60%" stopColor="#6366f1" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
-                  </radialGradient>
-                  <radialGradient id="dropBtnPink" cx="58%" cy="90%" r="54%">
-                    <stop offset="0%" stopColor="#ec4899" stopOpacity="0.58" />
-                    <stop offset="60%" stopColor="#a855f7" stopOpacity="0.26" />
-                    <stop offset="100%" stopColor="#a855f7" stopOpacity="0" />
-                  </radialGradient>
-                  <radialGradient id="dropBtnCoral" cx="88%" cy="96%" r="48%">
-                    <stop offset="0%" stopColor="#fb923c" stopOpacity="0.65" />
-                    <stop offset="60%" stopColor="#f97316" stopOpacity="0.25" />
-                    <stop offset="100%" stopColor="#f97316" stopOpacity="0" />
-                  </radialGradient>
-                  <linearGradient id="dropBtnWave" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.6" />
-                    <stop offset="38%" stopColor="#7c3aed" stopOpacity="0.58" />
-                    <stop offset="72%" stopColor="#ec4899" stopOpacity="0.62" />
-                    <stop offset="100%" stopColor="#fb923c" stopOpacity="0.65" />
-                  </linearGradient>
-                </defs>
-                <rect width="800" height="220" fill="url(#dropBtnBlue)" />
-                <rect width="800" height="220" fill="url(#dropBtnPink)" />
-                <rect width="800" height="220" fill="url(#dropBtnCoral)" />
-                <path
-                  d="M-20 175 C 120 132, 260 198, 410 156 C 550 116, 680 178, 820 138 L820 230 L-20 230 Z"
-                  fill="url(#dropBtnWave)"
-                  opacity="0.72"
-                  style={{ filter: 'blur(18px)' }}
-                />
-              </svg>
-            </div>
-
             <div className="relative z-10 flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-              <span className="w-11 h-11 rounded-xl bg-black/45 border border-white/25 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-inner">
+              <span className="w-11 h-11 rounded-xl bg-white/[0.05] border border-white/[0.12] text-zinc-200 flex items-center justify-center shrink-0">
                 <Layers className="w-5 h-5" aria-hidden="true" />
               </span>
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-blue-200 drop-shadow-sm">
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
                     Full Program Overview
                   </span>
-                  <span className="text-[11px] font-mono text-zinc-200/80">
+                  <span className="text-[11px] font-mono text-zinc-500">
                     · 4 Passes · Terms &amp; Conditions · Season 1 Proof
                   </span>
                 </div>
-                <h2 className="font-display text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug drop-shadow-sm">
+                <h2 className="font-display text-lg sm:text-2xl font-bold text-white tracking-tight leading-snug">
                   {programDetailsOpen
                     ? 'Hide NSICGP Program Details, Terms & Season 1 Proof'
                     : 'Tap to View Full NSICGP Program Details, Terms & Season 1 Proof'}
@@ -754,11 +855,11 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
               </div>
             </div>
 
-            <div className="relative z-10 inline-flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t border-white/[0.14] sm:border-t-0">
-              <span className="px-4 py-2 rounded-full bg-white text-[#09090B] text-xs font-bold tracking-tight group-hover:bg-zinc-100 transition-colors whitespace-nowrap shadow-md">
+            <div className="relative z-10 inline-flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pt-2 sm:pt-0 border-t border-white/[0.1] sm:border-t-0">
+              <span className="px-4 py-2 rounded-full bg-white text-[#09090B] text-xs font-bold tracking-tight group-hover:bg-zinc-200 transition-colors whitespace-nowrap">
                 {programDetailsOpen ? 'Collapse Details' : 'Open Details'}
               </span>
-              <span className="w-9 h-9 rounded-full bg-black/40 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white shrink-0">
+              <span className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/[0.14] flex items-center justify-center text-white shrink-0">
                 <ChevronDown
                   className={`w-4 h-4 transition-transform duration-300 ${
                     programDetailsOpen ? 'rotate-180' : ''
@@ -904,6 +1005,45 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
             </div>
           </div>
 
+          {/* Relocated NSICGP Program Mentor Card */}
+          <div className="counselling-card-dark p-4 sm:p-5 flex items-center gap-4 sm:gap-5">
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-white/20 bg-zinc-900 shrink-0 shadow-[0_12px_28px_-10px_rgba(0,0,0,0.85)]">
+              {!mentorImgError ? (
+                <img
+                  src={CHANNEL.mentorAvatarUrl}
+                  alt={`${CHANNEL.creatorName}, Program Mentor for NSICGP`}
+                  referrerPolicy="no-referrer"
+                  onError={() => setMentorImgError(true)}
+                  className="w-full h-full object-cover object-top"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center font-display text-xl font-bold text-white">
+                  AJ
+                </div>
+              )}
+            </div>
+
+            <div className="relative z-10 min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                  Program Mentor
+                </span>
+                <span className="text-[11px] font-mono text-zinc-500">
+                  · NSICGP Season 1 &amp; 2
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h3 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight truncate">
+                  {CHANNEL.creatorName}
+                </h3>
+                <BadgeCheck className="w-4 h-4 text-white fill-zinc-700 shrink-0" aria-hidden="true" />
+              </div>
+              <p className="text-[12.5px] sm:text-[13px] text-zinc-300 leading-snug">
+                Personally mentored 35+ students through Season 1 preference orders, document verification &amp; admission rounds.
+              </p>
+            </div>
+          </div>
+
           {/* Season 1 Proof Gallery */}
           <div className="space-y-4 pt-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -967,10 +1107,6 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
       {/* Preserved 9 Counselling Resource Cards (Dark Smoked Glassmorphic + 2 Blue Hot Cards) */}
       <section id="counselling-cards" className="bg-obsidian-grid scroll-mt-24">
         <div className={`${THEME_CLASSES.container} py-12 sm:py-16 space-y-8`}>
-          {(!isPeak || peakConfig.toolsBanner.position !== 'hero') && (
-            <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="banner" />
-          )}
-
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
             <div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">

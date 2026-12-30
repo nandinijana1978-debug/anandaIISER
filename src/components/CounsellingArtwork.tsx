@@ -300,42 +300,42 @@ const NSICGP_HERO_STATS = [
 export function NsicgpStatsArtCard() {
   return (
     <div
-      className="w-full rounded-[26px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-4 sm:p-6 flex flex-col gap-4 select-none overflow-hidden"
+      className="w-full rounded-[22px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-3.5 sm:p-4 lg:p-5 flex flex-col gap-3 select-none overflow-hidden"
       aria-label="NSICGP Season 1 outcomes: 35+ students guided, 20+ studying across the 7 IISERs, 37 verified cohort intake survey responses"
     >
       {/* Main opening illustration sticker centered above stats (desktop only; moved above headline on mobile) */}
-      <div className="hidden lg:flex w-full items-center justify-center py-2 sm:py-3">
+      <div className="hidden lg:flex w-full items-center justify-center py-0.5">
         <img
           src="/assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png"
           alt="Virtual classroom growth and mentoring"
-          className="w-full max-w-[340px] sm:max-w-[440px] lg:max-w-[500px] h-auto object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
+          className="w-full max-w-[300px] lg:max-w-[360px] h-auto object-contain drop-shadow-[0_12px_28px_rgba(0,0,0,0.55)]"
           loading="eager"
           decoding="async"
         />
       </div>
 
       {/* 3 Big Season 1 Track-Record Metrics in a solid black rectangular box */}
-      <div className="rounded-2xl bg-black border border-white/[0.12] p-4 sm:p-6 shadow-inner">
+      <div className="rounded-xl bg-black border border-white/[0.12] p-3 sm:p-4 shadow-inner">
         <div className="w-full grid grid-cols-3 divide-x divide-white/[0.16] text-center sm:text-left">
           {NSICGP_HERO_STATS.map((stat, idx) => (
             <div
               key={stat.value}
               className={
                 idx === 0
-                  ? 'px-2 sm:px-0 sm:pr-5'
+                  ? 'px-2 sm:px-0 sm:pr-4'
                   : idx === 1
-                    ? 'px-2 sm:px-5'
-                    : 'px-2 sm:px-0 sm:pl-5'
+                    ? 'px-2 sm:px-4'
+                    : 'px-2 sm:px-0 sm:pl-4'
               }
             >
-              <p className="font-display font-black tracking-[-0.05em] text-[#fafafa] leading-none tabular-nums text-[clamp(2.2rem,8.5vw,4.6rem)] sm:text-[clamp(3rem,4.5vw,4.75rem)]">
+              <p className="font-display font-black tracking-[-0.05em] text-[#fafafa] leading-none tabular-nums text-[clamp(2rem,7.2vw,3.3rem)] sm:text-[clamp(2.4rem,3.6vw,3.75rem)]">
                 <AnimatedCounter
                   valueStr={stat.value}
                   duration={1000}
                   sessionKey={`nsicgp_stat_${stat.value}`}
                 />
               </p>
-              <p className="mt-2 sm:mt-2.5 text-[11px] sm:text-[13px] font-medium text-zinc-300 leading-snug">
+              <p className="mt-1.5 sm:mt-2 text-[11px] sm:text-[12.5px] font-medium text-zinc-300 leading-snug">
                 {stat.label}
               </p>
             </div>
@@ -344,7 +344,7 @@ export function NsicgpStatsArtCard() {
       </div>
 
       {/* Bottom brand & season stamp */}
-      <div className="px-1 flex items-center justify-between text-zinc-400 text-xs font-mono">
+      <div className="px-1 flex items-center justify-between text-zinc-400 text-[11.5px] font-mono">
         <span className="font-display font-bold tracking-tight text-white">
           IATX Edge™
         </span>

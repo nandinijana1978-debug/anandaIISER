@@ -648,7 +648,7 @@ export function AdminHeroButtonsSection({
         HERO_BUTTON_SLOT_META.forEach((s) => {
           nextCards[s.key] = {
             ...nextCards[s.key],
-            surfaceTheme: s.key === 'counselling' ? 'frost-sky' : 'obsidian-bento',
+            surfaceTheme: s.key === 'counselling' ? 'obsidian-blue-shimmer' : 'obsidian-bento',
           };
         });
       } else if (preset === 'attached-dark') {
@@ -697,8 +697,17 @@ export function AdminHeroButtonsSection({
           getHeroInstitutePngOption(saved.institutePng).label
         }.`
       );
-    } catch {
-      onNotify('Hero buttons settings cached locally.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/permission|insufficient/i.test(msg)) {
+        onNotify(
+          'Firestore rejected saving this theme (PERMISSION_DENIED) — ensure updated firestore.rules are deployed, then save again.'
+        );
+      } else {
+        onNotify(
+          `Could not save hero buttons to Firestore${msg ? `: ${msg}` : '. Please check your connection and try again.'}`
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -1293,9 +1302,9 @@ export function AdminHeroButtonsSection({
               <button
                 type="button"
                 onClick={() => handleApplyWidePreset('theme5-default')}
-                className="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-[11.5px] font-semibold text-sky-200 cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-lg bg-[#1a38ff]/25 hover:bg-[#1a38ff]/40 border border-[#1a38ff]/60 text-[11.5px] font-semibold text-blue-100 cursor-pointer transition-colors"
               >
-                Frost Sky + Matte Dark (Default)
+                Blue Shimmer + Matte Dark (Default)
               </button>
               <button
                 type="button"

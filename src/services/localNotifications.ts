@@ -281,7 +281,13 @@ export function buildAdminDeciderUsageEvents(
 export interface StudentBannerAlert {
   id: string;
   tsMs: number;
-  kind: 'counselling_sent' | 'resubmit_allowed' | 'sub_update';
+  kind:
+    | 'counselling_sent'
+    | 'resubmit_allowed'
+    | 'resubmit_applied'
+    | 'resubmit_declined'
+    | 'resubmit_revoked'
+    | 'sub_update';
   title: string;
   message: string;
   mode?: 'before_exam' | 'after_exam';
@@ -309,13 +315,46 @@ export function buildStudentCounsellingAlerts(
       });
     }
     if (r.resubmitState === 'allowed') {
-      const allowTs = extractTsMs(r.resubmitAllowedAt || r.updatedAt);
+      const allowTs = extractTsMs(r.resubmitOutcomeAt || r.resubmitAllowedAt || r.updatedAt);
       alerts.push({
         id: `rallow:${r.requestId}:r${r.revisionNumber}:${allowTs}`,
         tsMs: allowTs,
         kind: 'resubmit_allowed',
         title: `Resubmit Request Approved (${modeLabel})`,
         message: `The admin approved your resubmit request for ${modeLabel}. Open College Decider to edit your quiz answers and resubmit.`,
+        mode: r.mode,
+        counsellingCode: r.counsellingCode,
+      });
+    } else if (r.resubmitState === 'none' && r.resubmitOutcome === 'applied') {
+      const outTs = extractTsMs(r.resubmitOutcomeAt || r.updatedAt);
+      alerts.push({
+        id: `rapplied:${r.requestId}:r${r.revisionNumber}:${outTs}`,
+        tsMs: outTs,
+        kind: 'resubmit_applied',
+        title: `Updated Answers Applied (${modeLabel})`,
+        message: `The admin approved and applied your updated ${modeLabel} answers as Rev #${r.revisionNumber}.`,
+        mode: r.mode,
+        counsellingCode: r.counsellingCode,
+      });
+    } else if (r.resubmitState === 'none' && r.resubmitOutcome === 'declined') {
+      const outTs = extractTsMs(r.resubmitOutcomeAt || r.updatedAt);
+      alerts.push({
+        id: `rdecl:${r.requestId}:r${r.revisionNumber}:${outTs}`,
+        tsMs: outTs,
+        kind: 'resubmit_declined',
+        title: `Resubmit Request Declined (${modeLabel})`,
+        message: `Your resubmit request for ${modeLabel} was declined. Your previous submission (Rev #${r.revisionNumber}) remains active.`,
+        mode: r.mode,
+        counsellingCode: r.counsellingCode,
+      });
+    } else if (r.resubmitState === 'none' && r.resubmitOutcome === 'revoked') {
+      const outTs = extractTsMs(r.resubmitOutcomeAt || r.updatedAt);
+      alerts.push({
+        id: `rrev:${r.requestId}:r${r.revisionNumber}:${outTs}`,
+        tsMs: outTs,
+        kind: 'resubmit_revoked',
+        title: `Resubmit Access Withdrawn (${modeLabel})`,
+        message: `The admin closed the resubmit unlock window for ${modeLabel}. Your previous submission (Rev #${r.revisionNumber}) remains active.`,
         mode: r.mode,
         counsellingCode: r.counsellingCode,
       });

@@ -522,11 +522,17 @@ export function StudentDashboardPage({
             {oneTimeBanners.map((alert) => {
               const isSent = alert.kind === 'counselling_sent';
               const isAllowed = alert.kind === 'resubmit_allowed';
-              const styleClass = isSent
-                ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100'
-                : isAllowed
-                  ? 'bg-sky-500/15 border-sky-400/40 text-sky-100'
-                  : 'bg-amber-500/15 border-amber-400/40 text-amber-100';
+              const isApplied = alert.kind === 'resubmit_applied';
+              const isDeclined = alert.kind === 'resubmit_declined';
+              const isRevoked = alert.kind === 'resubmit_revoked';
+              const styleClass =
+                isSent || isApplied
+                  ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100'
+                  : isAllowed
+                    ? 'bg-sky-500/15 border-sky-400/40 text-sky-100'
+                    : isDeclined || isRevoked
+                      ? 'bg-red-500/15 border-red-400/40 text-red-100'
+                      : 'bg-amber-500/15 border-amber-400/40 text-amber-100';
               return (
                 <div
                   key={alert.id}
@@ -536,28 +542,36 @@ export function StudentDashboardPage({
                     <p className="font-display text-sm sm:text-[15px] font-bold flex items-center gap-2">
                       {isSent ? (
                         <Mail className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                      ) : isApplied ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-300" aria-hidden="true" />
                       ) : isAllowed ? (
                         <CheckCircle2 className="w-4 h-4 shrink-0 text-sky-300" aria-hidden="true" />
                       ) : (
-                        <BadgeCheck className="w-4 h-4 shrink-0 text-amber-300" aria-hidden="true" />
+                        <BadgeCheck
+                          className={`w-4 h-4 shrink-0 ${
+                            isDeclined || isRevoked ? 'text-red-300' : 'text-amber-300'
+                          }`}
+                          aria-hidden="true"
+                        />
                       )}
                       <span>{alert.title}</span>
                     </p>
                     <p className="text-xs leading-relaxed opacity-95">{alert.message}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {(isSent || isAllowed) && isEligibleForDecider && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (user) markEventIdsSeen(user.uid, [alert.id]);
-                          onNavigatePage('college-decider');
-                        }}
-                        className="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-bold hover:bg-zinc-200 cursor-pointer"
-                      >
-                        Open College Decider
-                      </button>
-                    )}
+                    {(isSent || isAllowed || isApplied || isDeclined || isRevoked) &&
+                      isEligibleForDecider && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (user) markEventIdsSeen(user.uid, [alert.id]);
+                            onNavigatePage('college-decider');
+                          }}
+                          className="px-3.5 py-1.5 rounded-lg bg-white text-zinc-950 text-xs font-bold hover:bg-zinc-200 cursor-pointer"
+                        >
+                          Open College Decider
+                        </button>
+                      )}
                     <button
                       type="button"
                       onClick={() => {

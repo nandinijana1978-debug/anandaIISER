@@ -625,7 +625,7 @@ service cloud.firestore {
 
     function isValidHeroWideCardSurfaceTheme(val) {
       return val is string && val in [
-        'obsidian-bento', 'frosted-glass', 'light-gray', 'black-to-gray',
+        'obsidian-bento', 'obsidian-blue-shimmer', 'frosted-glass', 'light-gray', 'black-to-gray',
         'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
       ];
     }
@@ -830,6 +830,35 @@ service cloud.firestore {
       return val == null || (val is list && val.size() <= 13);
     }
 
+    function isValidPendingResubmitData(val) {
+      return val == null || (
+        val is map
+        && val.keys().hasAll(['studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'stagedAt'])
+        && val.keys().hasOnly(['studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'stagedAt'])
+        && val.studentName is string && val.studentName.size() <= 120
+        && val.counsellingCode is string && val.counsellingCode.size() <= 40
+        && val.modeA is map
+        && val.modeB is map
+        && isValidOptionalOrderList(val.customOrderIds)
+        && val.stagedAt is timestamp
+      );
+    }
+
+    function isValidPreviousRevisionSnapshot(val) {
+      return val == null || (
+        val is map
+        && val.keys().hasAll(['revisionNumber', 'studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'archivedAt'])
+        && val.keys().hasOnly(['revisionNumber', 'studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'archivedAt'])
+        && val.revisionNumber is int && val.revisionNumber >= 1 && val.revisionNumber <= 1000
+        && val.studentName is string && val.studentName.size() <= 120
+        && val.counsellingCode is string && val.counsellingCode.size() <= 40
+        && val.modeA is map
+        && val.modeB is map
+        && isValidOptionalOrderList(val.customOrderIds)
+        && val.archivedAt is timestamp
+      );
+    }
+
     function isValidCounsellingRequest(data, requestId) {
       return data.keys().hasAll([
           'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
@@ -838,8 +867,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
           'status', 'revisionNumber', 'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
-          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt', 'schemaVersion',
-          'submittedAt', 'updatedAt', 'sentAt'
+          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
+          'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData', 'previousRevisionSnapshot',
+          'schemaVersion', 'submittedAt', 'updatedAt', 'sentAt'
         ])
         && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
         && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
@@ -858,6 +888,10 @@ service cloud.firestore {
         && (!('resubmitState' in data) || (data.resubmitState is string && data.resubmitState in ['none', 'requested', 'allowed']))
         && (!('resubmitRequestedAt' in data) || data.resubmitRequestedAt == null || data.resubmitRequestedAt is timestamp)
         && (!('resubmitAllowedAt' in data) || data.resubmitAllowedAt == null || data.resubmitAllowedAt is timestamp)
+        && (!('resubmitOutcome' in data) || (data.resubmitOutcome is string && data.resubmitOutcome in ['none', 'allowed', 'applied', 'declined', 'revoked']))
+        && (!('resubmitOutcomeAt' in data) || data.resubmitOutcomeAt == null || data.resubmitOutcomeAt is timestamp)
+        && (!('pendingResubmitData' in data) || isValidPendingResubmitData(data.pendingResubmitData))
+        && (!('previousRevisionSnapshot' in data) || isValidPreviousRevisionSnapshot(data.previousRevisionSnapshot))
         && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100))
         && data.submittedAt is timestamp
         && data.updatedAt is timestamp
@@ -951,6 +985,99 @@ service cloud.firestore {
         && data.lastUsedAt is timestamp;
     }
 
+    function formatBeBaseCode(n) {
+      return n < 10 ? 'NSI27-BE-00' + string(n)
+        : n < 100 ? 'NSI27-BE-0' + string(n)
+        : 'NSI27-BE-' + string(n);
+    }
+
+    function formatAeBaseCode(n) {
+      return n < 10 ? 'NSI27-AE-000' + string(n)
+        : n < 100 ? 'NSI27-AE-00' + string(n)
+        : n < 1000 ? 'NSI27-AE-0' + string(n)
+        : 'NSI27-AE-' + string(n);
+    }
+
+    function formatLatestCode(base, editCount) {
+      return editCount == 0 ? base : base + '-ED-' + string(editCount);
+    }
+
+    function isCounterBoundForNewMode(mode, claimedNumber) {
+      let counterPath = /databases/$(database)/documents/collegeDeciderCounters/$(mode);
+      return existsAfter(counterPath)
+        && getAfter(counterPath).data.mode == mode
+        && getAfter(counterPath).data.lastIssued == claimedNumber
+        && getAfter(counterPath).data.updatedAt == request.time
+        && (
+          (!exists(counterPath) && claimedNumber == 1)
+          || (exists(counterPath) && claimedNumber == get(counterPath).data.lastIssued + 1)
+        );
+    }
+
+    function isCodeDocBoundForCounter(mode, issuedNumber) {
+      let codePath = /databases/$(database)/documents/collegeDeciderCodes/$(request.auth.uid);
+      return existsAfter(codePath)
+        && getAfter(codePath).data.updatedAt == request.time
+        && (
+          (mode == 'before_exam'
+            && ('beforeExamNumber' in getAfter(codePath).data)
+            && getAfter(codePath).data.beforeExamNumber == issuedNumber)
+          || (mode == 'after_exam'
+            && ('afterExamNumber' in getAfter(codePath).data)
+            && getAfter(codePath).data.afterExamNumber == issuedNumber)
+        );
+    }
+
+    function isCounsellingCodeRevisionBound(userId, mode, oldCode, newCode) {
+      let codePath = /databases/$(database)/documents/collegeDeciderCodes/$(userId);
+      return mode == 'before_exam'
+        ? (
+            (exists(codePath) && ('beforeExamBaseCode' in get(codePath).data))
+              ? (
+                  existsAfter(codePath)
+                  && getAfter(codePath).data.updatedAt == request.time
+                  && getAfter(codePath).data.beforeExamEditCount == get(codePath).data.beforeExamEditCount + 1
+                  && getAfter(codePath).data.beforeExamLatestCode == newCode
+                )
+              : newCode == oldCode
+          )
+        : (
+            (exists(codePath) && ('afterExamBaseCode' in get(codePath).data))
+              ? (
+                  existsAfter(codePath)
+                  && getAfter(codePath).data.updatedAt == request.time
+                  && getAfter(codePath).data.afterExamEditCount == get(codePath).data.afterExamEditCount + 1
+                  && getAfter(codePath).data.afterExamLatestCode == newCode
+                )
+              : newCode == oldCode
+          );
+    }
+
+    function isValidAdminCodeRevisionUpdate(userId, oldData, newData) {
+      let bePath = /databases/$(database)/documents/counsellingRequests/$(userId + '_before_exam');
+      let aePath = /databases/$(database)/documents/counsellingRequests/$(userId + '_after_exam');
+      let changed = newData.diff(oldData).affectedKeys();
+      return (
+        changed.hasOnly(['beforeExamEditCount', 'beforeExamLatestCode', 'updatedAt'])
+        && ('beforeExamBaseCode' in oldData)
+        && newData.beforeExamEditCount == oldData.beforeExamEditCount + 1
+        && newData.beforeExamLatestCode == formatLatestCode(oldData.beforeExamBaseCode, newData.beforeExamEditCount)
+        && existsAfter(bePath)
+        && getAfter(bePath).data.resubmitOutcome == 'applied'
+        && getAfter(bePath).data.counsellingCode == newData.beforeExamLatestCode
+        && getAfter(bePath).data.updatedAt == request.time
+      ) || (
+        changed.hasOnly(['afterExamEditCount', 'afterExamLatestCode', 'updatedAt'])
+        && ('afterExamBaseCode' in oldData)
+        && newData.afterExamEditCount == oldData.afterExamEditCount + 1
+        && newData.afterExamLatestCode == formatLatestCode(oldData.afterExamBaseCode, newData.afterExamEditCount)
+        && existsAfter(aePath)
+        && getAfter(aePath).data.resubmitOutcome == 'applied'
+        && getAfter(aePath).data.counsellingCode == newData.afterExamLatestCode
+        && getAfter(aePath).data.updatedAt == request.time
+      );
+    }
+
     function isValidCollegeDeciderCounter(data, mode) {
       return data.keys().hasAll(['mode', 'lastIssued', 'updatedAt'])
         && data.keys().hasOnly(['mode', 'lastIssued', 'updatedAt'])
@@ -967,7 +1094,7 @@ service cloud.firestore {
           'afterExamBaseCode', 'afterExamNumber', 'afterExamEditCount', 'afterExamLatestCode',
           'legacyCode', 'updatedAt'
         ])
-        && data.userId is string && data.userId == request.auth.uid && data.userId == userId
+        && data.userId is string && data.userId == userId
         && (
           !('beforeExamBaseCode' in data)
           || (
@@ -976,11 +1103,13 @@ service cloud.firestore {
             && 'beforeExamLatestCode' in data
             && data.beforeExamBaseCode is string
             && data.beforeExamBaseCode.size() <= 24
-            && data.beforeExamBaseCode.matches('^NSI27-BE-[0-9]{3,}$')
             && data.beforeExamNumber is int && data.beforeExamNumber >= 1
             && data.beforeExamEditCount is int && data.beforeExamEditCount >= 0
+            && data.beforeExamBaseCode == formatBeBaseCode(data.beforeExamNumber)
+            && data.beforeExamBaseCode.matches('^NSI27-BE-[0-9]{3,}$')
             && data.beforeExamLatestCode is string
             && data.beforeExamLatestCode.size() <= 40
+            && data.beforeExamLatestCode == formatLatestCode(data.beforeExamBaseCode, data.beforeExamEditCount)
             && data.beforeExamLatestCode.matches('^NSI27-BE-[0-9]{3,}(-ED-[1-9][0-9]*)?$')
           )
         )
@@ -992,11 +1121,13 @@ service cloud.firestore {
             && 'afterExamLatestCode' in data
             && data.afterExamBaseCode is string
             && data.afterExamBaseCode.size() <= 24
-            && data.afterExamBaseCode.matches('^NSI27-AE-[0-9]{4,}$')
             && data.afterExamNumber is int && data.afterExamNumber >= 1
             && data.afterExamEditCount is int && data.afterExamEditCount >= 0
+            && data.afterExamBaseCode == formatAeBaseCode(data.afterExamNumber)
+            && data.afterExamBaseCode.matches('^NSI27-AE-[0-9]{4,}$')
             && data.afterExamLatestCode is string
             && data.afterExamLatestCode.size() <= 40
+            && data.afterExamLatestCode == formatLatestCode(data.afterExamBaseCode, data.afterExamEditCount)
             && data.afterExamLatestCode.matches('^NSI27-AE-[0-9]{4,}(-ED-[1-9][0-9]*)?$')
           )
         )
@@ -1645,6 +1776,10 @@ service cloud.firestore {
         && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
         && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
         && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
+        && (!('resubmitOutcome' in incoming()) || incoming().resubmitOutcome == 'none')
+        && (!('resubmitOutcomeAt' in incoming()) || incoming().resubmitOutcomeAt == null)
+        && (!('pendingResubmitData' in incoming()) || incoming().pendingResubmitData == null)
+        && (!('previousRevisionSnapshot' in incoming()) || incoming().previousRevisionSnapshot == null)
         && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
         && isValidTimestamp(incoming().submittedAt)
         && isValidTimestamp(incoming().updatedAt);
@@ -1656,20 +1791,30 @@ service cloud.firestore {
         && incoming().requestId == existing().requestId
         && incoming().submittedAt == existing().submittedAt
         && (
+          // Student Branch A: Request resubmit or stage updated answers (NEVER self-approve/apply!)
           (
             isVerifiedUser()
             && isOwner(existing().userId)
             && (isAdmin() || hasCollegeDeciderAccess())
             && hasValidDeciderConsent()
-            && existing().get('resubmitState', 'none') == 'none'
+            && existing().get('resubmitState', 'none') in ['none', 'requested']
             && incoming().resubmitState == 'requested'
             && isValidTimestamp(incoming().resubmitRequestedAt)
+            && incoming().get('resubmitOutcome', 'none') == 'none'
+            && incoming().get('resubmitOutcomeAt', null) == null
             && incoming().revisionNumber == existing().revisionNumber
             && incoming().status == existing().status
+            && (
+              !('pendingResubmitData' in incoming())
+              || incoming().pendingResubmitData == null
+              || incoming().pendingResubmitData.stagedAt == request.time
+            )
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'resubmitState', 'resubmitRequestedAt', 'updatedAt'
+              'resubmitState', 'resubmitRequestedAt', 'pendingResubmitData',
+              'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
             ])
           )
+          // Student Branch B1: Direct submit with changed answers after Admin unlock
           || (
             isVerifiedUser()
             && isOwner(existing().userId)
@@ -1683,24 +1828,76 @@ service cloud.firestore {
             && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
             && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
             && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
+            && incoming().get('resubmitOutcome', 'none') == 'none'
+            && incoming().get('resubmitOutcomeAt', null) == null
+            && incoming().get('pendingResubmitData', null) == null
+            && incoming().previousRevisionSnapshot is map
+            && incoming().previousRevisionSnapshot.revisionNumber == existing().revisionNumber
+            && incoming().previousRevisionSnapshot.studentName == existing().studentName
+            && incoming().previousRevisionSnapshot.counsellingCode == existing().counsellingCode
+            && incoming().previousRevisionSnapshot.modeA == existing().modeA
+            && incoming().previousRevisionSnapshot.modeB == existing().modeB
+            && incoming().previousRevisionSnapshot.customOrderIds == existing().get('customOrderIds', null)
+            && incoming().previousRevisionSnapshot.archivedAt == request.time
+            && isCounsellingCodeRevisionBound(
+              existing().userId,
+              existing().mode,
+              existing().counsellingCode,
+              incoming().counsellingCode
+            )
             && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'studentName', 'studentEmail', 'counsellingCode', 'status',
               'revisionNumber', 'modeA', 'modeB', 'customOrderIds',
               'adminCustomOrderIds', 'resubmitState', 'resubmitRequestedAt',
-              'resubmitAllowedAt', 'schemaVersion', 'updatedAt', 'sentAt'
+              'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt',
+              'pendingResubmitData', 'previousRevisionSnapshot',
+              'schemaVersion', 'updatedAt', 'sentAt'
             ])
           )
+          // Student Branch B2: No-op close after Admin unlock when submitted answers are unchanged
+          || (
+            isVerifiedUser()
+            && isOwner(existing().userId)
+            && (isAdmin() || hasCollegeDeciderAccess())
+            && hasValidDeciderConsent()
+            && existing().get('resubmitState', 'none') == 'allowed'
+            && incoming().resubmitState == 'none'
+            && incoming().resubmitAllowedAt == null
+            && incoming().get('resubmitOutcome', 'none') == 'none'
+            && incoming().get('resubmitOutcomeAt', null) == null
+            && incoming().revisionNumber == existing().revisionNumber
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'resubmitState', 'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
+            ])
+          )
+          // Admin Branch 1: Status transition, unlock (no staged data), decline, or revoke
           || (
             isAdmin()
             && incoming().revisionNumber == existing().revisionNumber
             && incoming().studentEmail == existing().studentEmail
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'status', 'adminCustomOrderIds', 'resubmitState',
-              'resubmitRequestedAt', 'resubmitAllowedAt', 'updatedAt', 'sentAt'
+              'resubmitRequestedAt', 'resubmitAllowedAt',
+              'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData',
+              'updatedAt', 'sentAt'
             ])
-            && (incoming().status != 'sent' || incoming().sentAt is timestamp)
-            && (incoming().status == 'sent' || incoming().sentAt == null)
+            && (
+              !(
+                'status' in incoming().diff(existing()).affectedKeys()
+                || 'sentAt' in incoming().diff(existing()).affectedKeys()
+              )
+              || (
+                (incoming().status != 'sent' || incoming().sentAt is timestamp)
+                && (incoming().status == 'sent' || incoming().sentAt == null)
+              )
+            )
+            && (
+              !('resubmitOutcome' in incoming().diff(existing()).affectedKeys())
+              || (incoming().resubmitOutcome == 'none' && incoming().resubmitOutcomeAt == null)
+              || (incoming().resubmitOutcome in ['allowed', 'declined', 'revoked'] && isValidTimestamp(incoming().resubmitOutcomeAt))
+            )
             && (
               !('resubmitState' in incoming().diff(existing()).affectedKeys())
               || (
@@ -1709,9 +1906,42 @@ service cloud.firestore {
                   incoming().resubmitState == 'none'
                   && incoming().resubmitRequestedAt == null
                   && incoming().resubmitAllowedAt == null
+                  && incoming().get('pendingResubmitData', null) == null
                 )
               )
             )
+          )
+          // Admin Branch 2: Atomic staged promotion (Allow Resubmit when pendingResubmitData exists)
+          || (
+            isAdmin()
+            && existing().get('pendingResubmitData', null) is map
+            && incoming().revisionNumber == existing().revisionNumber + 1
+            && incoming().studentEmail == existing().studentEmail
+            && incoming().status == 'pending'
+            && incoming().sentAt == null
+            && incoming().adminCustomOrderIds == null
+            && incoming().pendingResubmitData == null
+            && incoming().resubmitState == 'none'
+            && incoming().resubmitRequestedAt == null
+            && incoming().resubmitAllowedAt == null
+            && incoming().resubmitOutcome == 'applied'
+            && isValidTimestamp(incoming().resubmitOutcomeAt)
+            && incoming().previousRevisionSnapshot is map
+            && incoming().previousRevisionSnapshot.revisionNumber == existing().revisionNumber
+            && incoming().previousRevisionSnapshot.archivedAt == request.time
+            && isCounsellingCodeRevisionBound(
+              existing().userId,
+              existing().mode,
+              existing().counsellingCode,
+              incoming().counsellingCode
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName', 'counsellingCode', 'status', 'revisionNumber',
+              'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
+              'pendingResubmitData', 'previousRevisionSnapshot',
+              'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
+              'resubmitOutcome', 'resubmitOutcomeAt', 'sentAt', 'updatedAt'
+            ])
           )
         );
       allow delete: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
@@ -1728,14 +1958,16 @@ service cloud.firestore {
         && (isAdmin() || hasCollegeDeciderAccess())
         && isValidCollegeDeciderCounter(incoming(), mode)
         && incoming().lastIssued == 1
-        && isValidTimestamp(incoming().updatedAt);
+        && isValidTimestamp(incoming().updatedAt)
+        && isCodeDocBoundForCounter(mode, incoming().lastIssued);
       allow update: if isValidId(mode)
         && mode in ['before_exam', 'after_exam']
         && (isAdmin() || hasCollegeDeciderAccess())
         && isValidCollegeDeciderCounter(incoming(), mode)
         && incoming().diff(existing()).affectedKeys().hasOnly(['lastIssued', 'updatedAt'])
         && incoming().lastIssued == existing().lastIssued + 1
-        && isValidTimestamp(incoming().updatedAt);
+        && isValidTimestamp(incoming().updatedAt)
+        && isCodeDocBoundForCounter(mode, incoming().lastIssued);
       allow delete: if false;
     }
 
@@ -1747,53 +1979,80 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(userId)
         && isOwner(userId)
+        && incoming().userId == request.auth.uid
         && (isAdmin() || hasCollegeDeciderAccess())
         && isValidCollegeDeciderCodeRecord(incoming(), userId)
         && isValidTimestamp(incoming().updatedAt)
         && (!('beforeExamEditCount' in incoming()) || incoming().beforeExamEditCount == 0)
-        && (!('afterExamEditCount' in incoming()) || incoming().afterExamEditCount == 0);
+        && (!('afterExamEditCount' in incoming()) || incoming().afterExamEditCount == 0)
+        && (
+          !('beforeExamBaseCode' in incoming())
+          || isCounterBoundForNewMode('before_exam', incoming().beforeExamNumber)
+        )
+        && (
+          !('afterExamBaseCode' in incoming())
+          || isCounterBoundForNewMode('after_exam', incoming().afterExamNumber)
+        );
       allow update: if isValidId(userId)
-        && isOwner(userId)
-        && (isAdmin() || hasCollegeDeciderAccess())
         && isValidCollegeDeciderCodeRecord(incoming(), userId)
         && isValidTimestamp(incoming().updatedAt)
         && (
-          !('beforeExamBaseCode' in existing())
-          || (
-            'beforeExamBaseCode' in incoming()
-            && incoming().beforeExamBaseCode == existing().beforeExamBaseCode
-            && incoming().beforeExamNumber == existing().beforeExamNumber
+          // Owner branch: immutable base code/number/legacyCode, +1 edit count, counter-bound first-time mode assignment
+          (
+            isOwner(userId)
+            && incoming().userId == request.auth.uid
+            && (isAdmin() || hasCollegeDeciderAccess())
             && (
-              incoming().beforeExamEditCount == existing().beforeExamEditCount
-              || incoming().beforeExamEditCount == existing().beforeExamEditCount + 1
+              !('beforeExamBaseCode' in existing())
+              || (
+                'beforeExamBaseCode' in incoming()
+                && incoming().beforeExamBaseCode == existing().beforeExamBaseCode
+                && incoming().beforeExamNumber == existing().beforeExamNumber
+                && (
+                  incoming().beforeExamEditCount == existing().beforeExamEditCount
+                  || incoming().beforeExamEditCount == existing().beforeExamEditCount + 1
+                )
+              )
+            )
+            && (
+              ('beforeExamBaseCode' in existing())
+              || !('beforeExamBaseCode' in incoming())
+              || (
+                incoming().beforeExamEditCount == 0
+                && isCounterBoundForNewMode('before_exam', incoming().beforeExamNumber)
+              )
+            )
+            && (
+              !('afterExamBaseCode' in existing())
+              || (
+                'afterExamBaseCode' in incoming()
+                && incoming().afterExamBaseCode == existing().afterExamBaseCode
+                && incoming().afterExamNumber == existing().afterExamNumber
+                && (
+                  incoming().afterExamEditCount == existing().afterExamEditCount
+                  || incoming().afterExamEditCount == existing().afterExamEditCount + 1
+                )
+              )
+            )
+            && (
+              ('afterExamBaseCode' in existing())
+              || !('afterExamBaseCode' in incoming())
+              || (
+                incoming().afterExamEditCount == 0
+                && isCounterBoundForNewMode('after_exam', incoming().afterExamNumber)
+              )
+            )
+            && (
+              !('legacyCode' in existing())
+              || ('legacyCode' in incoming() && incoming().legacyCode == existing().legacyCode)
             )
           )
-        )
-        && (
-          ('beforeExamBaseCode' in existing())
-          || !('beforeExamBaseCode' in incoming())
-          || incoming().beforeExamEditCount == 0
-        )
-        && (
-          !('afterExamBaseCode' in existing())
+          // Admin revision-only branch: bump ONLY editCount + latestCode + updatedAt atomically with Approve & Apply
           || (
-            'afterExamBaseCode' in incoming()
-            && incoming().afterExamBaseCode == existing().afterExamBaseCode
-            && incoming().afterExamNumber == existing().afterExamNumber
-            && (
-              incoming().afterExamEditCount == existing().afterExamEditCount
-              || incoming().afterExamEditCount == existing().afterExamEditCount + 1
-            )
+            isAdmin()
+            && incoming().userId == existing().userId
+            && isValidAdminCodeRevisionUpdate(userId, existing(), incoming())
           )
-        )
-        && (
-          ('afterExamBaseCode' in existing())
-          || !('afterExamBaseCode' in incoming())
-          || incoming().afterExamEditCount == 0
-        )
-        && (
-          !('legacyCode' in existing())
-          || ('legacyCode' in incoming() && incoming().legacyCode == existing().legacyCode)
         );
       allow delete: if isValidId(userId) && isAdmin();
     }

@@ -48,6 +48,7 @@ import {
 } from './services/snapshotQuickAccess';
 import {
   DEFAULT_HERO_BUTTONS_THEME,
+  HERO_BUTTONS_THEME_UPDATED_EVENT,
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
 } from './services/heroButtonsTheme';
@@ -239,8 +240,17 @@ export default function App() {
         // Keep default hero buttons theme silently if unavailable
       });
 
+    const handleHeroButtonsUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<HeroButtonsThemeConfig>).detail;
+      if (!cancelled && detail) {
+        setHeroButtonsTheme(detail);
+      }
+    };
+    window.addEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
+
     return () => {
       cancelled = true;
+      window.removeEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
     };
   }, []);
 
@@ -360,8 +370,8 @@ export default function App() {
     };
   }, [user]);
 
-  const studentUnreadNotifCount = (() => {
-    if (!user) return 0;
+  const studentUnreadCounts = (() => {
+    if (!user) return { total: 0, counselling: 0 };
     void studentNotifTick;
     const counsellingUnread = getUnreadEvents(
       user.uid,
@@ -381,8 +391,13 @@ export default function App() {
       buildStudentAnnouncementEvents(studentAnnouncements),
       true
     ).length;
-    return counsellingUnread + subUnread + annUnread;
+    return {
+      total: counsellingUnread + subUnread + annUnread,
+      counselling: counsellingUnread,
+    };
   })();
+  const studentUnreadNotifCount = studentUnreadCounts.total;
+  const studentCounsellingUnreadCount = studentUnreadCounts.counselling;
 
   useEffect(() => {
     if (!resourceToastVisible) return;
@@ -568,6 +583,7 @@ export default function App() {
         noticeCount={noticeCount}
         internshipCount={internshipCount}
         sharedResourceCount={sharedResourceCount + studentUnreadNotifCount}
+        collegeDeciderAlertCount={studentCounsellingUnreadCount}
         onNavigatePage={handleNavigatePage}
         onNavigateSection={handleJumpToSection}
       />

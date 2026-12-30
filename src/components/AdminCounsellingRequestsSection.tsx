@@ -27,15 +27,21 @@ import {
 import { AdminRequestsCsvModal } from './AdminRequestsCsvModal';
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
-import { CURRENT_DECIDER_RULES_VERSION } from '../features/collegeDecider/programs';
+import {
+  CURRENT_DECIDER_RULES_VERSION,
+  DECIDER_PROGRAMS,
+} from '../features/collegeDecider/programs';
 import { downloadDeciderPdf } from '../features/collegeDecider/reportGenerator';
 import { buildDeciderReportModel } from '../features/collegeDecider/reportModel';
 import { evaluateCollegeDecider } from '../features/collegeDecider/scoring';
 import { loadPremiumDeciderContent } from '../features/collegeDecider/storage';
 import type {
   DeciderSessionState,
+  ModeAAnswers,
+  ModeBAnswers,
   PremiumDeciderContent,
 } from '../features/collegeDecider/types';
+import { adminLoadDeciderCodeRecords } from '../features/collegeDecider/counsellingCode';
 import {
   adminBatchPurgeSentRequests,
   adminDeleteCounsellingRequest,
@@ -44,9 +50,11 @@ import {
   adminSaveRequestCustomOrderAtomic,
   adminSetResubmitStateAtomic,
   adminTransitionRequestStatusAtomic,
+  auditCounsellingCodeMismatches,
   getRequestTimestampMs,
   loadCounsellingWorkflowConfig,
   StaleRevisionError,
+  type CodeMismatchAuditRow,
   type CounsellingRequestRecord,
   type CounsellingRequestStatus,
 } from '../features/collegeDecider/workflowService';
@@ -58,6 +66,152 @@ interface AdminCounsellingRequestsSectionProps {
 
 type PurgeAgeFilter = '90d' | '180d' | '365d' | 'all';
 type QueueTab = CounsellingRequestStatus | 'resubmit_requested';
+
+interface DiffComparableSubmission {
+  studentName: string;
+  counsellingCode: string;
+  modeA: ModeAAnswers;
+  modeB: ModeBAnswers;
+  customOrderIds: number[] | null;
+}
+
+interface AnswerDiffRow {
+  field: string;
+  previousVal: string;
+  nextVal: string;
+}
+
+const PROGRAM_NAME_BY_ID = new Map(DECIDER_PROGRAMS.map((p) => [p.id, p.shortName || p.name]));
+
+function formatVal(val: unknown): string {
+  if (val === undefined || val === null || val === '') return '—';
+  if (Array.isArray(val)) return val.length === 0 ? '—' : val.join(', ');
+  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
+  return String(val);
+}
+
+function formatProgramIdList(ids: number[] | null | undefined): string {
+  if (!ids || ids.length === 0) return '—';
+  return ids.map((id) => PROGRAM_NAME_BY_ID.get(id) ?? `#${id}`).join(' → ');
+}
+
+function formatRatingsMap(map: Record<string, number> | undefined | null): string {
+  if (!map || typeof map !== 'object') return '—';
+  const entries = Object.entries(map)
+    .filter(([, v]) => typeof v === 'number')
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return '—';
+  return entries.map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(', ');
+}
+
+function formatPickRatingsMap(map: Record<number, number> | undefined | null): string {
+  if (!map || typeof map !== 'object') return '—';
+  const entries = Object.entries(map)
+    .filter(([, v]) => typeof v === 'number')
+    .sort(([a], [b]) => Number(a) - Number(b));
+  if (entries.length === 0) return '—';
+  return entries
+    .map(([id, v]) => `${PROGRAM_NAME_BY_ID.get(Number(id)) ?? `#${id}`}: ${v}`)
+    .join(', ');
+}
+
+function buildAnswerDiffRows(
+  prev: DiffComparableSubmission,
+  next: DiffComparableSubmission
+): AnswerDiffRow[] {
+  const rows: AnswerDiffRow[] = [];
+  const push = (field: string, a: string, b: string) => {
+    if (a !== b) rows.push({ field, previousVal: a, nextVal: b });
+  };
+  push('Student Name', formatVal(prev.studentName), formatVal(next.studentName));
+  push('Home State', formatVal(prev.modeA.homeState), formatVal(next.modeA.homeState));
+  push('Class 12 Maths', formatVal(prev.modeA.hasClass12Maths), formatVal(next.modeA.hasClass12Maths));
+  push('Primary Subject', formatVal(prev.modeA.primarySubject), formatVal(next.modeA.primarySubject));
+  push(
+    'Secondary Subjects',
+    formatVal(prev.modeA.secondarySubjects),
+    formatVal(next.modeA.secondarySubjects)
+  );
+  push('Career Goal', formatVal(prev.modeA.careerGoal), formatVal(next.modeA.careerGoal));
+  push('B.Tech Branch', formatVal(prev.modeA.btechBranch), formatVal(next.modeA.btechBranch));
+  push(
+    'B.Tech Strictness',
+    formatVal(prev.modeA.btechBranchStrict),
+    formatVal(next.modeA.btechBranchStrict)
+  );
+  push('B.Tech Fallback', formatVal(prev.modeA.btechFallback), formatVal(next.modeA.btechFallback));
+  push(
+    'Science vs Branch',
+    formatVal(prev.modeA.scienceVsBranchChoice),
+    formatVal(next.modeA.scienceVsBranchChoice)
+  );
+  push('Matters More', formatVal(prev.modeA.mattersMore), formatVal(next.modeA.mattersMore));
+  push(
+    '1st Priority Strength',
+    formatVal(prev.modeA.firstPriorityStrength),
+    formatVal(next.modeA.firstPriorityStrength)
+  );
+  push(
+    'Institute Importance',
+    formatVal(prev.modeA.instituteImportance),
+    formatVal(next.modeA.instituteImportance)
+  );
+  push(
+    'Near Home Importance',
+    formatVal(prev.modeA.nearHomeImportance),
+    formatVal(next.modeA.nearHomeImportance)
+  );
+  push(
+    'Economics Interest',
+    formatVal(prev.modeA.economicsInterest),
+    formatVal(next.modeA.economicsInterest)
+  );
+  push('CDS Preference', formatVal(prev.modeA.cdsPreference), formatVal(next.modeA.cdsPreference));
+  push('Degree Track', formatVal(prev.modeA.degreeTrack), formatVal(next.modeA.degreeTrack));
+  push('Coding Comfort', formatVal(prev.modeA.codingComfort), formatVal(next.modeA.codingComfort));
+  push('Campus Setting', formatVal(prev.modeA.campusSetting), formatVal(next.modeA.campusSetting));
+  push('Preferred Region', formatVal(prev.modeA.preferredRegion), formatVal(next.modeA.preferredRegion));
+  push('Distance Pref', formatVal(prev.modeA.distancePref), formatVal(next.modeA.distancePref));
+  push('Weather Pref', formatVal(prev.modeA.weatherPref), formatVal(next.modeA.weatherPref));
+  push('NIRF Importance', formatVal(prev.modeA.nirfImportance), formatVal(next.modeA.nirfImportance));
+  push('Campus Age Pref', formatVal(prev.modeA.campusAgePref), formatVal(next.modeA.campusAgePref));
+  push(
+    'Explicit Picks',
+    formatProgramIdList(prev.modeA.explicitPicks),
+    formatProgramIdList(next.modeA.explicitPicks)
+  );
+  push(
+    'Explicit Pick Ratings',
+    formatPickRatingsMap(prev.modeA.explicitPickRatings),
+    formatPickRatingsMap(next.modeA.explicitPickRatings)
+  );
+  push(
+    'Subject Interest Ratings',
+    formatRatingsMap(prev.modeA.subjectInterestRatings as Record<string, number> | undefined),
+    formatRatingsMap(next.modeA.subjectInterestRatings as Record<string, number> | undefined)
+  );
+  push(
+    'Expected Marks (Before Exam)',
+    formatVal(prev.modeA.expectedMarksBeforeExam),
+    formatVal(next.modeA.expectedMarksBeforeExam)
+  );
+  push('Category', formatVal(prev.modeB.category), formatVal(next.modeB.category));
+  push('Exam Marks', formatVal(prev.modeB.marks), formatVal(next.modeB.marks));
+  push('CRL Rank', formatVal(prev.modeB.crlRank), formatVal(next.modeB.crlRank));
+  push('Category Rank', formatVal(prev.modeB.categoryRank), formatVal(next.modeB.categoryRank));
+  push(
+    'Subject Ratings (Mode B)',
+    formatRatingsMap(prev.modeB.ratings as Record<string, number>),
+    formatRatingsMap(next.modeB.ratings as Record<string, number>)
+  );
+  push('Student Notes', formatVal(prev.modeB.notes), formatVal(next.modeB.notes));
+  push(
+    'Custom Preference Order',
+    formatProgramIdList(prev.customOrderIds),
+    formatProgramIdList(next.customOrderIds)
+  );
+  return rows;
+}
 
 function formatDateTime(value: unknown): string {
   const ms = getRequestTimestampMs(value);
@@ -131,6 +285,14 @@ export function AdminCounsellingRequestsSection({
   const [reviewWindowText, setReviewWindowText] = useState('2 days');
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [resubmitUpdatingId, setResubmitUpdatingId] = useState<string | null>(null);
+  const [showPrevSnapshot, setShowPrevSnapshot] = useState(false);
+
+  // Read-only code mismatch audit panel state (no repair writes)
+  const [auditOpen, setAuditOpen] = useState(false);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditRows, setAuditRows] = useState<CodeMismatchAuditRow[]>([]);
+  const [auditScannedCodes, setAuditScannedCodes] = useState(0);
+  const [auditHitCap, setAuditHitCap] = useState(false);
 
   // Shared College Decider content for engine/PDF generation
   const [deciderContent, setDeciderContent] = useState<PremiumDeciderContent | null>(null);
@@ -261,9 +423,11 @@ export function AdminCounsellingRequestsSection({
 
   const handleSetResubmitState = async (
     req: CounsellingRequestRecord,
-    nextState: 'allowed' | 'none'
+    adminAction: 'allow' | 'decline' | 'revoke'
   ) => {
     setResubmitUpdatingId(req.requestId);
+    const nextState: 'allowed' | 'none' = adminAction === 'allow' ? 'allowed' : 'none';
+    const hadStaged = Boolean(req.pendingResubmitData);
     try {
       const expectedRev =
         activeRequest?.requestId === req.requestId ? loadedRevision : req.revisionNumber;
@@ -271,17 +435,26 @@ export function AdminCounsellingRequestsSection({
         requestId: req.requestId,
         expectedRevision: expectedRev,
         nextState,
+        adminAction,
       });
       replaceRequestInList(updated);
       if (activeRequest?.requestId === req.requestId) {
         setActiveRequest(updated);
         setLoadedRevision(updated.revisionNumber);
+        setOrderDraft(updated.adminCustomOrderIds ?? updated.customOrderIds ?? undefined);
       }
-      onNotify(
-        nextState === 'allowed'
-          ? `Allowed ${req.studentName || 'student'} to edit and resubmit.`
-          : `Reset resubmit permission for ${req.studentName || 'student'}.`
-      );
+      const studentLabel = req.studentName || 'student';
+      if (adminAction === 'allow' && hadStaged && updated.resubmitOutcome === 'applied') {
+        onNotify(
+          `Approved & applied ${studentLabel}'s staged answers as Rev #${updated.revisionNumber}${updated.counsellingCode ? ` (${updated.counsellingCode})` : ''}.`
+        );
+      } else if (adminAction === 'allow') {
+        onNotify(`Unlocked resubmit access for ${studentLabel}.`);
+      } else if (adminAction === 'decline') {
+        onNotify(`Declined resubmit request for ${studentLabel}. Previous submission stays active.`);
+      } else {
+        onNotify(`Revoked resubmit unlock for ${studentLabel}. Previous submission stays active.`);
+      }
     } catch (err) {
       if (err instanceof StaleRevisionError) {
         replaceRequestInList(err.latestRecord);
@@ -301,6 +474,27 @@ export function AdminCounsellingRequestsSection({
       }
     } finally {
       setResubmitUpdatingId(null);
+    }
+  };
+
+  const handleRunCodeMismatchAudit = async () => {
+    setAuditLoading(true);
+    setAuditOpen(true);
+    try {
+      const codeRecords = await adminLoadDeciderCodeRecords();
+      const found = auditCounsellingCodeMismatches(requests, codeRecords);
+      setAuditRows(found);
+      setAuditScannedCodes(codeRecords.length);
+      setAuditHitCap(codeRecords.length >= 250 || requests.length >= 500);
+      onNotify(
+        found.length === 0
+          ? `Code audit complete: 0 mismatches found across ${requests.length} loaded request(s).`
+          : `Code audit found ${found.length} mismatch(es) (read-only — no data changed).`
+      );
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Failed to run code mismatch audit.', 'err');
+    } finally {
+      setAuditLoading(false);
     }
   };
 
@@ -655,9 +849,22 @@ export function AdminCounsellingRequestsSection({
                 {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
               </span>
               {activeRequest.resubmitState === 'requested' && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200">
-                  Resubmit Requested
-                </span>
+                <>
+                  <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200">
+                    Resubmit Requested
+                  </span>
+                  <span
+                    className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${
+                      activeRequest.pendingResubmitData
+                        ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+                        : 'bg-white/[0.06] border-white/[0.12] text-zinc-300'
+                    }`}
+                  >
+                    {activeRequest.pendingResubmitData
+                      ? 'New Answers Attached'
+                      : 'Unlock Requested'}
+                  </span>
+                </>
               )}
               {activeRequest.resubmitState === 'allowed' && (
                 <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300">
@@ -722,32 +929,36 @@ export function AdminCounsellingRequestsSection({
                 <button
                   type="button"
                   disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'allowed')}
+                  onClick={() => void handleSetResubmitState(activeRequest, 'allow')}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>
-                    {resubmitUpdatingId === activeRequest.requestId ? 'Updating...' : 'Allow Resubmit'}
+                    {resubmitUpdatingId === activeRequest.requestId
+                      ? 'Updating...'
+                      : activeRequest.pendingResubmitData
+                        ? 'Approve & Apply New Answers'
+                        : 'Allow Resubmit'}
                   </span>
                 </button>
               ) : (
                 <button
                   type="button"
                   disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'none')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] border border-white/[0.14] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
+                  onClick={() => void handleSetResubmitState(activeRequest, 'revoke')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
                 >
-                  <span>Lock Resubmit</span>
+                  <span>Revoke Unlock</span>
                 </button>
               )}
               {activeRequest.resubmitState === 'requested' && (
                 <button
                   type="button"
                   disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'none')}
-                  className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer disabled:opacity-45"
+                  onClick={() => void handleSetResubmitState(activeRequest, 'decline')}
+                  className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
                 >
-                  Decline
+                  Decline Resubmit
                 </button>
               )}
               <button
@@ -819,6 +1030,155 @@ export function AdminCounsellingRequestsSection({
               {pdfError}
             </div>
           )}
+
+          {/* Side-by-Side Diff View for Staged Pending Answers */}
+          {activeRequest.pendingResubmitData && (() => {
+            const diffRows = buildAnswerDiffRows(
+              {
+                studentName: activeRequest.studentName,
+                counsellingCode: activeRequest.counsellingCode,
+                modeA: activeRequest.modeA,
+                modeB: activeRequest.modeB,
+                customOrderIds: activeRequest.customOrderIds,
+              },
+              {
+                studentName: activeRequest.pendingResubmitData.studentName,
+                counsellingCode: activeRequest.pendingResubmitData.counsellingCode,
+                modeA: activeRequest.pendingResubmitData.modeA,
+                modeB: activeRequest.pendingResubmitData.modeB,
+                customOrderIds: activeRequest.pendingResubmitData.customOrderIds,
+              }
+            );
+            return (
+              <div className="rounded-xl bg-sky-500/10 border border-sky-400/35 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-bold text-sky-100">
+                      Staged Resubmit Changes — Review Before Approving
+                    </h3>
+                    <p className="text-[11.5px] text-sky-200/85">
+                      Comparing active <strong>Rev #{activeRequest.revisionNumber}</strong> against the student&apos;s staged answers
+                      {activeRequest.pendingResubmitData.stagedAt
+                        ? ` (staged ${formatDateTime(activeRequest.pendingResubmitData.stagedAt)})`
+                        : ''}
+                      . Approving atomically promotes these answers as Rev #{activeRequest.revisionNumber + 1}.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-[11px] font-bold text-sky-100 tabular-nums">
+                    {diffRows.length} {diffRows.length === 1 ? 'change' : 'changes'}
+                  </span>
+                </div>
+                {diffRows.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-sky-400/25 bg-black/35">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-zinc-400">
+                          <th className="py-2 px-3 font-semibold">Field</th>
+                          <th className="py-2 px-3 font-semibold">Previous Active</th>
+                          <th className="py-2 px-3 font-semibold text-sky-200">Staged New</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/[0.06]">
+                        {diffRows.map((row) => (
+                          <tr key={row.field}>
+                            <td className="py-2 px-3 font-semibold text-zinc-200 align-top whitespace-nowrap">
+                              {row.field}
+                            </td>
+                            <td className="py-2 px-3 text-zinc-400 align-top break-words">
+                              {row.previousVal}
+                            </td>
+                            <td className="py-2 px-3 text-sky-100 font-medium align-top break-words bg-sky-500/10">
+                              {row.nextVal}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-xs text-sky-200/80">
+                    No field-level differences detected between the active submission and staged payload.
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* Admin-only Single-Slot Previous Revision Snapshot */}
+          {activeRequest.previousRevisionSnapshot && (() => {
+            const prevSnap = activeRequest.previousRevisionSnapshot;
+            const revDiffRows = buildAnswerDiffRows(
+              {
+                studentName: prevSnap.studentName,
+                counsellingCode: prevSnap.counsellingCode,
+                modeA: prevSnap.modeA,
+                modeB: prevSnap.modeB,
+                customOrderIds: prevSnap.customOrderIds,
+              },
+              {
+                studentName: activeRequest.studentName,
+                counsellingCode: activeRequest.counsellingCode,
+                modeA: activeRequest.modeA,
+                modeB: activeRequest.modeB,
+                customOrderIds: activeRequest.customOrderIds,
+              }
+            );
+            return (
+              <div className="rounded-xl bg-white/[0.04] border border-white/[0.1] p-3.5 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowPrevSnapshot((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                >
+                  <span className="text-xs font-semibold text-zinc-200">
+                    Previous Revision Snapshot (Rev #{prevSnap.revisionNumber}) — {revDiffRows.length}{' '}
+                    {revDiffRows.length === 1 ? 'field changed' : 'fields changed'} in current Rev #
+                    {activeRequest.revisionNumber}
+                  </span>
+                  <span className="text-[11px] font-semibold text-zinc-400">
+                    {showPrevSnapshot ? 'Hide' : 'Inspect'}
+                  </span>
+                </button>
+                {showPrevSnapshot && (
+                  <div className="overflow-x-auto rounded-lg border border-white/10 bg-black/30">
+                    {revDiffRows.length > 0 ? (
+                      <table className="w-full text-left text-xs border-collapse">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-zinc-400">
+                            <th className="py-2 px-3 font-semibold">Field</th>
+                            <th className="py-2 px-3 font-semibold">Rev #{prevSnap.revisionNumber}</th>
+                            <th className="py-2 px-3 font-semibold text-emerald-300">
+                              Current Rev #{activeRequest.revisionNumber}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {revDiffRows.map((row) => (
+                            <tr key={row.field}>
+                              <td className="py-2 px-3 font-semibold text-zinc-200 align-top whitespace-nowrap">
+                                {row.field}
+                              </td>
+                              <td className="py-2 px-3 text-zinc-400 align-top break-words">
+                                {row.previousVal}
+                              </td>
+                              <td className="py-2 px-3 text-emerald-200 font-medium align-top break-words">
+                                {row.nextVal}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    ) : (
+                      <p className="p-3 text-xs text-zinc-400">
+                        No field differences between Rev #{prevSnap.revisionNumber} and Rev #
+                        {activeRequest.revisionNumber}.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         {/* Light A4-Friendly Preference Editor using EXACT existing engine */}
@@ -1018,6 +1378,19 @@ export function AdminCounsellingRequestsSection({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            disabled={auditLoading || loading}
+            onClick={() => void handleRunCodeMismatchAudit()}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 hover:bg-amber-500/25 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
+          >
+            {auditLoading ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <AlertTriangle className="w-3.5 h-3.5" />
+            )}
+            <span>Audit Code Mismatches</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setCsvModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/35 hover:bg-emerald-500/25 text-xs font-bold text-emerald-200 cursor-pointer"
           >
@@ -1035,6 +1408,93 @@ export function AdminCounsellingRequestsSection({
           </button>
         </div>
       </div>
+
+      {/* Read-only Counselling Code Mismatch Audit Panel */}
+      {auditOpen && (
+        <section className="rounded-2xl bg-[#111114] border border-amber-400/30 p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-0.5">
+              <h3 className="text-sm font-bold text-amber-200 flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4" />
+                <span>Read-Only Code Mismatch Audit</span>
+              </h3>
+              <p className="text-[11px] text-zinc-400">
+                Compared {requests.length} loaded request(s) against {auditScannedCodes} code registry doc(s). Strictly read-only — no repair writes performed.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAuditOpen(false)}
+              className="p-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 cursor-pointer"
+              aria-label="Close audit panel"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {auditHitCap && (
+            <div className="rounded-xl bg-amber-500/10 border border-amber-400/35 px-3 py-2 text-xs text-amber-200">
+              Query limit reached ({auditScannedCodes >= 250 ? 'collegeDeciderCodes capped at 250' : ''}{auditScannedCodes >= 250 && requests.length >= 500 ? ', ' : ''}{requests.length >= 500 ? 'counsellingRequests capped at 500' : ''}). Older records beyond this cap were not scanned.
+            </div>
+          )}
+
+          {auditLoading ? (
+            <div className="py-6 text-center text-xs text-zinc-400 flex items-center justify-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Scanning loaded records for -ED-N mismatches...</span>
+            </div>
+          ) : auditRows.length === 0 ? (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/30 px-3.5 py-2.5 text-xs text-emerald-200">
+              No mismatches detected across the loaded requests and code registry records.
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-white/10 bg-black/30">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 text-[10.5px] uppercase tracking-wider text-zinc-400">
+                    <th className="py-2 px-3 font-semibold">Student / Mode</th>
+                    <th className="py-2 px-3 font-semibold">Rev</th>
+                    <th className="py-2 px-3 font-semibold">Request Code</th>
+                    <th className="py-2 px-3 font-semibold">Prev Snapshot</th>
+                    <th className="py-2 px-3 font-semibold">Registry Latest</th>
+                    <th className="py-2 px-3 font-semibold">Proposed Code</th>
+                    <th className="py-2 px-3 font-semibold">Reason</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {auditRows.map((row) => (
+                    <tr key={row.requestId}>
+                      <td className="py-2 px-3 align-top">
+                        <p className="font-semibold text-white">{row.studentName}</p>
+                        <p className="text-[10.5px] text-zinc-500 font-mono">{row.requestId}</p>
+                      </td>
+                      <td className="py-2 px-3 align-top font-mono text-zinc-200">
+                        #{row.revisionNumber}
+                      </td>
+                      <td className="py-2 px-3 align-top font-mono text-amber-200">
+                        {row.reqCode || '—'}
+                      </td>
+                      <td className="py-2 px-3 align-top font-mono text-zinc-400">
+                        {row.prevCode || '—'}
+                      </td>
+                      <td className="py-2 px-3 align-top font-mono text-zinc-300">
+                        {row.registryLatestCode || '—'}
+                        {row.registryEditCount !== null ? ` (ed=${row.registryEditCount})` : ''}
+                      </td>
+                      <td className="py-2 px-3 align-top font-mono text-emerald-300">
+                        {row.proposedLatestCode || '—'}
+                      </td>
+                      <td className="py-2 px-3 align-top text-zinc-300 max-w-xs break-words">
+                        {row.reason}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Status Tabs & Search */}
       <section className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
@@ -1152,9 +1612,20 @@ export function AdminCounsellingRequestsSection({
                         {req.counsellingCode || 'NO_CODE'}
                       </span>
                       {req.resubmitState === 'requested' && (
-                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">
-                          Resubmit Requested
-                        </span>
+                        <>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">
+                            Resubmit Requested
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
+                              req.pendingResubmitData
+                                ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
+                                : 'bg-white/[0.06] border-white/[0.12] text-zinc-300'
+                            }`}
+                          >
+                            {req.pendingResubmitData ? 'New Answers Attached' : 'Unlock Requested'}
+                          </span>
+                        </>
                       )}
                       {req.resubmitState === 'allowed' && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
@@ -1200,32 +1671,36 @@ export function AdminCounsellingRequestsSection({
                       <button
                         type="button"
                         disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'allowed')}
+                        onClick={() => void handleSetResubmitState(req, 'allow')}
                         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>
-                          {resubmitUpdatingId === req.requestId ? 'Updating...' : 'Allow Resubmit'}
+                          {resubmitUpdatingId === req.requestId
+                            ? 'Updating...'
+                            : req.pendingResubmitData
+                              ? 'Approve & Apply'
+                              : 'Allow Resubmit'}
                         </span>
                       </button>
                     ) : (
                       <button
                         type="button"
                         disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'none')}
-                        className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
+                        onClick={() => void handleSetResubmitState(req, 'revoke')}
+                        className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
                       >
-                        Lock Resubmit
+                        Revoke Unlock
                       </button>
                     )}
                     {req.resubmitState === 'requested' && (
                       <button
                         type="button"
                         disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'none')}
-                        className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer disabled:opacity-45"
+                        onClick={() => void handleSetResubmitState(req, 'decline')}
+                        className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
                       >
-                        Decline
+                        Decline Resubmit
                       </button>
                     )}
                     <button

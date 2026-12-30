@@ -37,6 +37,7 @@ export type HeroButtonCustomThemesMap = Record<
 
 export type HeroWideCardSurfaceThemeId =
   | 'obsidian-bento'
+  | 'obsidian-blue-shimmer'
   | 'frosted-glass'
   | 'light-gray'
   | 'black-to-gray'
@@ -47,6 +48,7 @@ export interface HeroWideCardSurfaceThemeMeta {
   label: string;
   tagline: string;
   isLightSurface: boolean;
+  hasShimmerBorder?: boolean;
   style: CSSProperties;
 }
 
@@ -64,6 +66,24 @@ export const HERO_WIDE_CARD_SURFACE_THEMES: HeroWideCardSurfaceThemeMeta[] = [
       borderColor: 'rgba(255, 255, 255, 0.09)',
       boxShadow:
         'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 30px -16px rgba(0, 0, 0, 0.88)',
+    },
+  },
+  {
+    id: 'obsidian-blue-shimmer',
+    label: 'Obsidian Blue Shimmer',
+    tagline: 'Frosted dark obsidian surface with slow #1a38ff metallic rim shimmer & sheen',
+    isLightSurface: false,
+    hasShimmerBorder: true,
+    style: {
+      background:
+        'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+      backdropFilter: 'blur(14px)',
+      WebkitBackdropFilter: 'blur(14px)',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      borderColor: 'rgba(26, 56, 255, 0.36)',
+      boxShadow:
+        'inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 30px -16px rgba(26, 56, 255, 0.45)',
     },
   },
   {
@@ -150,7 +170,7 @@ export const DEFAULT_HERO_WIDE_CARDS_SETTINGS: HeroWideCardsSettings = {
     counselling: {
       title: 'Counselling Help',
       description: 'NSICGP Season 2 guides, free checklists & preference order support.',
-      surfaceTheme: 'frost-sky',
+      surfaceTheme: 'obsidian-blue-shimmer',
     },
     rankPredictor: {
       title: 'Rank Predictor',
@@ -383,6 +403,8 @@ const HEADLINE_LOGOS_STORAGE_KEY = 'iatx_hero_headline_iiser_logos';
 const BUTTON_CUSTOM_THEMES_STORAGE_KEY = 'iatx_hero_button_custom_themes';
 const WIDE_CARDS_SETTINGS_STORAGE_KEY = 'iatx_hero_wide_cards_settings';
 
+export const HERO_BUTTONS_THEME_UPDATED_EVENT = 'iatx:hero-buttons-theme-updated';
+
 function mapThemeId(val: unknown): HeroButtonsThemeId {
   if (val === 'halftone-silver') return 'halftone-silver';
   if (val === 'glow-pills') return 'glow-pills';
@@ -539,22 +561,18 @@ export async function adminSaveHeroButtonsThemeConfig(
 
   try {
     const ref = doc(db, 'siteConfig', 'heroButtonsTheme');
-    await setDoc(
-      ref,
-      {
-        themeId: validThemeId,
-        institutePng: validInstitutePng,
-        headlineMode: validHeadlineMode,
-        showHeadlineIiserLogos: validShowLogos,
-        buttonCustomThemes: validCustomThemes,
-        wideCardsSettings: validWideCards,
-        updatedBy: adminUid,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
+    await setDoc(ref, {
+      themeId: validThemeId,
+      institutePng: validInstitutePng,
+      headlineMode: validHeadlineMode,
+      showHeadlineIiserLogos: validShowLogos,
+      buttonCustomThemes: validCustomThemes,
+      wideCardsSettings: validWideCards,
+      updatedBy: adminUid,
+      updatedAt: serverTimestamp(),
+    });
 
-    return {
+    const savedConfig: HeroButtonsThemeConfig = {
       themeId: validThemeId,
       institutePng: validInstitutePng,
       headlineMode: validHeadlineMode,
@@ -564,6 +582,16 @@ export async function adminSaveHeroButtonsThemeConfig(
       updatedBy: adminUid,
       updatedAt: new Date(),
     };
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent<HeroButtonsThemeConfig>(HERO_BUTTONS_THEME_UPDATED_EVENT, {
+          detail: savedConfig,
+        })
+      );
+    }
+
+    return savedConfig;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
     return {

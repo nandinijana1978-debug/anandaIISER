@@ -286,7 +286,10 @@ export function PdfA4Preview({
           {/* Document Title Block */}
           <div className="text-center space-y-1.5 pt-1 pb-2">
             <h2 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-black">
-              NSICGP Doc <span className="italic font-normal text-[#AAA6A6]">MAIN</span>
+              NSICGP Doc{' '}
+              <span className="italic font-normal text-[#AAA6A6]">
+                {isBeforeExam ? 'BEFORE-EXAM' : 'MAIN'}
+              </span>
             </h2>
             <p className="text-[11px] sm:text-xs tracking-[0.04em] uppercase text-black">
               NETAJI SUBHAS IISER COUNSELLING GUIDE PREMIUM 2027
@@ -527,6 +530,9 @@ export function PdfA4Preview({
               <li>₹{model.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM candidates</li>
               <li>₹{model.safReserved.toLocaleString('en-IN')} for SC / ST candidates</li>
             </ul>
+            <p className="rounded-md bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11.5px] sm:text-[12.5px] font-medium leading-snug text-[#DC2626]">
+              Important Notice: We do not guide, advise, or take responsibility for any student fee payment. Paying the Seat Acceptance Fee (SAF) to retain an allotted seat is entirely the student&apos;s own decision. Please verify the exact, latest fee amounts directly on the official website (iiseradmission.in) before making any payment.
+            </p>
             <p className="text-xs sm:text-[13.5px] leading-relaxed text-black">
               Failure to pay the SAF within the prescribed deadline will result in cancellation of the offered seat and removal from subsequent counselling rounds.
             </p>

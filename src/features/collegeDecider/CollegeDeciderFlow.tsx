@@ -25,9 +25,17 @@ import {
   X,
 } from 'lucide-react';
 import type { PageId } from '../../data/iatxPortalData';
+import { publicAsset } from '../../data/channelData';
 import { calculateApproximateOverallRank } from '../../data/rankPredictorData';
 import { trackEvent } from '../../services/analytics';
+import {
+  DEFAULT_PEAK_COUNSELLING_CONFIG,
+  loadPeakCounsellingConfig,
+  type PeakCounsellingConfig,
+} from '../../services/peakCounselling';
 import { useFirebase } from '../../components/FirebaseProvider';
+import { useNsicgpConfig } from '../../components/NsicgpConfigProvider';
+import { PeakEnrollModal } from '../../components/PeakEnrollModal';
 import { subscribeRoadmapConfig } from '../roadmapGenerator/storage';
 import {
   AdmissionAdmitIllo,
@@ -104,6 +112,7 @@ import {
   saveMyArchiveConsent,
 } from './archiveService';
 import {
+  areSubmissionAnswersEqual,
   DEFAULT_WORKFLOW_CONFIG,
   loadCounsellingWorkflowConfig,
   loadMyCounsellingRequest,
@@ -286,6 +295,25 @@ export function CollegeDeciderFlow({
   const [warningPopupOpen, setWarningPopupOpen] = useState(false);
   const [warningPopupChecked, setWarningPopupChecked] = useState(false);
   const [mobilePickerExpanded, setMobilePickerExpanded] = useState(false);
+  const [lockedStickerError, setLockedStickerError] = useState(false);
+  const [enrollModalOpen, setEnrollModalOpen] = useState(false);
+  const [peakConfig, setPeakConfig] = useState<PeakCounsellingConfig>(
+    DEFAULT_PEAK_COUNSELLING_CONFIG
+  );
+  const { priceLabel } = useNsicgpConfig();
+
+  useEffect(() => {
+    if (checkingAccess || isEligible) return;
+    let active = true;
+    loadPeakCounsellingConfig()
+      .then((cfg) => {
+        if (active) setPeakConfig(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [checkingAccess, isEligible]);
 
   const [content, setContent] = useState<PremiumDeciderContent | null>(null);
   const [contentLoading, setContentLoading] = useState(false);
@@ -521,6 +549,14 @@ export function CollegeDeciderFlow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, approvalRequests.before_exam, approvalRequests.after_exam, user?.email, notifTick]);
 
+  const unreadByMode = useMemo(
+    () => ({
+      before_exam: unreadDeciderAlerts.filter((a) => a.mode === 'before_exam'),
+      after_exam: unreadDeciderAlerts.filter((a) => a.mode === 'after_exam'),
+    }),
+    [unreadDeciderAlerts]
+  );
+
   // --- Offer Helper Message (must stay unconditionally above early returns) ---
   const offerHelperResult = useMemo(() => {
     if (!offeredProgramId) return null;
@@ -634,6 +670,12 @@ export function CollegeDeciderFlow({
   const handleStartChosenMode = (chosen: DeciderMode) => {
     if (chosen === 'before_exam' && resolvedSettings.disableBeforeExam) {
       return;
+    }
+    if (uid && unreadByMode[chosen].length > 0) {
+      markEventIdsSeen(
+        uid,
+        unreadByMode[chosen].map((a) => a.id)
+      );
     }
     setPendingMode(chosen);
     setStage('confirm_session');
@@ -863,34 +905,36 @@ export function CollegeDeciderFlow({
         return;
       }
       const mode = session.mode;
-      const modeExisting = mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode;
       const existingReq = approvalRequests[mode] ?? null;
-      if (existingReq && existingReq.resubmitState !== 'allowed') {
-        setApprovalError(
-          existingReq.resubmitState === 'requested'
-            ? 'Your resubmit request is waiting for admin approval.'
-            : 'Please click "Request a Resubmit" first and wait for admin approval before editing your answers.'
-        );
-        return;
-      }
-      const isRev = Boolean(modeExisting && (pendingEditRevisionRef.current[mode] || existingReq));
-      const issuedSession = await ensureModeCounsellingCode({ ...session, mode }, isRev);
-      const activeCode = generateCounsellingCode(issuedSession);
+      const fallbackCode =
+        existingReq?.counsellingCode ||
+        (mode === 'before_exam' ? session.beforeExamCode : session.afterExamCode) ||
+        generateCounsellingCode({ ...session, mode });
       const studentName =
-        issuedSession.modeB.studentName.trim() || user.displayName?.trim() || 'Aspirant';
+        session.modeB.studentName.trim() || user.displayName?.trim() || 'Aspirant';
       const savedReq = await submitCounsellingRequest({
         userId: uid,
         studentName,
         studentEmail: user.email,
         mode,
-        counsellingCode: activeCode,
-        modeA: issuedSession.modeA,
-        modeB: issuedSession.modeB,
-        customOrderIds: issuedSession.customOrderIds,
+        counsellingCode: fallbackCode,
+        modeA: session.modeA,
+        modeB: session.modeB,
+        customOrderIds: session.customOrderIds,
       });
       setApprovalRequests((prev) => ({ ...prev, [mode]: savedReq }));
+      setSession((prev) => ({
+        ...prev,
+        ...(mode === 'before_exam'
+          ? { beforeExamCode: savedReq.counsellingCode }
+          : { afterExamCode: savedReq.counsellingCode }),
+        ...(prev.mode === mode ? { counsellingCode: savedReq.counsellingCode } : {}),
+      }));
       setHasCloudRecord(true);
-      setApprovalJustSubmitted(true);
+      setApprovalJustSubmitted(
+        savedReq.lastSubmitAction === 'created' ||
+          savedReq.lastSubmitAction === 'direct_updated'
+      );
       pendingEditRevisionRef.current[mode] = false;
       void recordDeciderUsage({
         uid,
@@ -898,7 +942,25 @@ export function CollegeDeciderFlow({
         email: user.email,
         pdfDownloaded: false,
       });
-      setCloudStatusMsg('Your counselling guide request has been saved in our database.');
+      if (savedReq.lastSubmitAction === 'staged_update') {
+        setCloudStatusMsg(
+          'New answers saved & resubmit request sent! Your previous submission remains active until the admin approves.'
+        );
+      } else if (savedReq.lastSubmitAction === 'requested_plain') {
+        setCloudStatusMsg(
+          'Resubmit request sent — no changed answers detected, waiting for admin approval.'
+        );
+      } else if (savedReq.lastSubmitAction === 'unlock_closed_noop') {
+        setCloudStatusMsg(
+          `No changes detected — your existing submission (Rev #${savedReq.revisionNumber}) remains active.`
+        );
+      } else if (savedReq.lastSubmitAction === 'direct_updated') {
+        setCloudStatusMsg(
+          `Your updated submission (Rev #${savedReq.revisionNumber}) has been saved for admin review.`
+        );
+      } else {
+        setCloudStatusMsg('Your counselling guide request has been saved in our database.');
+      }
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : '';
       if (/missing or insufficient permissions|permission-denied/i.test(rawMsg)) {
@@ -915,13 +977,14 @@ export function CollegeDeciderFlow({
     }
   };
 
-  const handleRequestResubmit = async () => {
+  const handleRequestResubmit = async (targetMode?: DeciderMode) => {
+    const modeToRequest = targetMode ?? session.mode;
     if (!uid) {
       setApprovalError('Please sign in with a verified email account to request a resubmit.');
       return;
     }
     if (!hasValidConsent) {
-      setPendingMode(session.mode);
+      setPendingMode(modeToRequest);
       setConsentChecked(false);
       setConsentError(null);
       setStage('privacy_gate');
@@ -933,16 +996,22 @@ export function CollegeDeciderFlow({
       const liveConsent = await loadMyArchiveConsent(uid);
       if (!isValidConsentRecord(liveConsent)) {
         setHasValidConsent(false);
-        setPendingMode(session.mode);
+        setPendingMode(modeToRequest);
         setConsentChecked(false);
         setConsentError('Please confirm the privacy & consent notice again before requesting a resubmit.');
         setStage('privacy_gate');
         return;
       }
-      const updated = await requestCounsellingResubmit({ userId: uid, mode: session.mode });
-      setApprovalRequests((prev) => ({ ...prev, [session.mode]: updated }));
+      if (unreadByMode[modeToRequest].length > 0) {
+        markEventIdsSeen(
+          uid,
+          unreadByMode[modeToRequest].map((a) => a.id)
+        );
+      }
+      const updated = await requestCounsellingResubmit({ userId: uid, mode: modeToRequest });
+      setApprovalRequests((prev) => ({ ...prev, [modeToRequest]: updated }));
       setCloudStatusMsg(
-        'Resubmit request sent to the admin. You will be able to edit and resubmit once the admin approves it.'
+        'Resubmit request sent to the admin. You can still reopen the quiz and attach updated answers while waiting.'
       );
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : '';
@@ -1241,6 +1310,10 @@ export function CollegeDeciderFlow({
 
   // --- Strict Access Check Gate UI on Standalone Page ---
   if (!isEligible) {
+    const lockedBannerUrl = publicAsset(
+      'assets/aistudio/Cheerful_Cartoon_Lock_Sticker__1__0e035947.png'
+    );
+
     return (
       <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-16 sm:pb-24 overflow-x-clip">
         <div
@@ -1250,59 +1323,91 @@ export function CollegeDeciderFlow({
         <div className="relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-10 space-y-3 sm:space-y-6">
           {topNavBar}
 
-          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-10 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-3.5 sm:space-y-5">
-            <div className="inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 rounded-full bg-[#F4F5F7] border border-[#E2E5EA] text-[11px] sm:text-xs font-bold text-[#0F171E]">
-              <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
-              <span>Subscriber Feature · Locked</span>
-            </div>
+          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-5 sm:p-10 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)]">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
+              {/* Left: Locked Feature Copy & Actions */}
+              <div className="md:col-span-7 space-y-3.5 sm:space-y-5 order-2 md:order-1">
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-[6px] bg-[#1a38ff] text-white text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider shadow-[0_4px_14px_-4px_rgba(26,56,255,0.5)]">
+                  <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                  <span>Subscriber Only</span>
+                </div>
 
-            <h1 className="font-display text-[21px] sm:text-3xl font-bold text-[#0F171E] leading-tight">
-              This is a subscriber feature
-            </h1>
+                <h1 className="font-display text-[23px] sm:text-3xl font-bold text-[#0F171E] leading-tight [text-wrap:balance]">
+                  This feature is subscriber only
+                </h1>
 
-            <p className="text-[13px] sm:text-base text-zinc-600 leading-relaxed max-w-xl">
-              {!user
-                ? 'Sign in with your subscriber account to open College Decider & After-Exam Counselling.'
-                : !user.emailVerified
-                  ? 'Please verify your email address first, or check your verification status on your Account page.'
-                  : accountStatus === 'suspended'
-                    ? 'Your account status is currently suspended.'
-                    : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
-            </p>
+                <p className="text-[13.5px] sm:text-base text-zinc-600 leading-relaxed max-w-xl">
+                  {!user
+                    ? 'Sign in with your subscriber account to open College Decider & After-Exam Counselling, or subscribe to unlock instant personalized preference orders.'
+                    : !user.emailVerified
+                      ? 'Please verify your email address first, or check your verification status on your Account page.'
+                      : accountStatus === 'suspended'
+                        ? 'Your account status is currently suspended.'
+                        : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
+                </p>
 
-            <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
-              {!user && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    openAuthModal('login', 'Sign in to check your subscriber access for College Decider.')
-                  }
-                  className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
-                >
-                  Sign In
-                </button>
-              )}
-              {user && (
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('my-account')}
-                  className="px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-[13px] sm:text-sm font-semibold text-[#0F171E] cursor-pointer"
-                >
-                  Open My Account
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onNavigatePage('subscription')}
-                className="inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
-              >
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
-                <span>View Subscription Plans</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setEnrollModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#1a38ff] hover:bg-[#142ed6] text-white text-[13.5px] sm:text-sm font-bold cursor-pointer transition-colors shadow-[0_10px_24px_-10px_rgba(26,56,255,0.65)]"
+                  >
+                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <span>Subscribe / Enroll Now</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+
+                  {!user && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openAuthModal('login', 'Sign in to check your subscriber access for College Decider.')
+                      }
+                      className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 border border-[#E2E5EA] text-[#0F171E] text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
+                    >
+                      Sign In
+                    </button>
+                  )}
+                  {user && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('my-account')}
+                      className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 border border-[#E2E5EA] text-[13px] sm:text-sm font-semibold text-[#0F171E] cursor-pointer transition-colors"
+                    >
+                      Open My Account
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Locked Banner Sticker */}
+              <div className="md:col-span-5 flex items-center justify-center order-1 md:order-2">
+                {!lockedStickerError ? (
+                  <img
+                    src={lockedBannerUrl}
+                    alt="Locked College Decider — Subscriber Only"
+                    referrerPolicy="no-referrer"
+                    onError={() => setLockedStickerError(true)}
+                    className="w-full max-w-[200px] sm:max-w-[250px] md:max-w-[280px] h-auto object-contain drop-shadow-[0_16px_30px_rgba(15,23,42,0.14)]"
+                  />
+                ) : (
+                  <div className="w-44 h-44 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
+                    <Lock className="w-16 h-16" aria-hidden="true" />
+                  </div>
+                )}
+              </div>
             </div>
           </section>
         </div>
+
+        {/* Borrowed NSICGP Enroll Now Popup (displays unlocked green padlock banner + College Decider tag + Rank Predictor box) */}
+        <PeakEnrollModal
+          isOpen={enrollModalOpen}
+          onClose={() => setEnrollModalOpen(false)}
+          onNavigatePage={onNavigatePage}
+          config={peakConfig}
+          resolvedPrice={priceLabel}
+        />
       </div>
     );
   }
@@ -3272,24 +3377,36 @@ export function CollegeDeciderFlow({
               {!isQuizStage && uid && unreadDeciderAlerts.length > 0 && (
                 <div className="decider-no-print space-y-2.5">
                   {unreadDeciderAlerts.map((alert) => {
-                    const isSent = alert.kind === 'counselling_sent';
+                    const isPositive =
+                      alert.kind === 'counselling_sent' || alert.kind === 'resubmit_applied';
+                    const isNegative =
+                      alert.kind === 'resubmit_declined' || alert.kind === 'resubmit_revoked';
                     return (
                       <div
                         key={alert.id}
                         role="status"
                         className={`rounded-2xl border px-3 sm:px-4 py-2.5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 ${
-                          isSent
+                          isPositive
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
-                            : 'bg-sky-50 border-sky-200 text-sky-950'
+                            : isNegative
+                              ? 'bg-red-50 border-red-200 text-red-950'
+                              : 'bg-sky-50 border-sky-200 text-sky-950'
                         }`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
-                          <CheckCircle2
-                            className={`w-5 h-5 shrink-0 mt-0.5 ${
-                              isSent ? 'text-emerald-600' : 'text-sky-600'
-                            }`}
-                            aria-hidden="true"
-                          />
+                          {isNegative ? (
+                            <AlertCircle
+                              className="w-5 h-5 shrink-0 mt-0.5 text-red-600"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <CheckCircle2
+                              className={`w-5 h-5 shrink-0 mt-0.5 ${
+                                isPositive ? 'text-emerald-600' : 'text-sky-600'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
                           <div className="space-y-0.5 min-w-0">
                             <p className="text-sm font-bold leading-snug">{alert.title}</p>
                             <p className="text-xs leading-relaxed opacity-90">{alert.message}</p>
@@ -3305,9 +3422,11 @@ export function CollegeDeciderFlow({
                                 setStage('approval_submit');
                               }}
                               className={`px-3 py-1.5 rounded-full text-xs font-semibold text-white cursor-pointer transition-colors whitespace-nowrap ${
-                                isSent
+                                isPositive
                                   ? 'bg-emerald-700 hover:bg-emerald-800'
-                                  : 'bg-sky-700 hover:bg-sky-800'
+                                  : isNegative
+                                    ? 'bg-red-700 hover:bg-red-800'
+                                    : 'bg-sky-700 hover:bg-sky-800'
                               }`}
                             >
                               View Status
@@ -3344,86 +3463,228 @@ export function CollegeDeciderFlow({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4">
-                    <button
-                      type="button"
-                      disabled={resolvedSettings.disableBeforeExam}
-                      onClick={() => handleStartChosenMode('before_exam')}
-                      className={`text-left rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 transition-all ${
-                        resolvedSettings.disableBeforeExam
-                          ? 'bg-[#EAEBED] border-[#D0D4DA] opacity-55 cursor-not-allowed select-none'
-                          : 'bg-[#F4F5F7] hover:bg-[#ECEEF2] border-[#DFE3E8] cursor-pointer'
-                      } border`}
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
-                        <div className="space-y-1.5 sm:space-y-0">
-                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                            <span className="inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white text-[10.5px] sm:text-xs font-bold text-[#0F171E] shrink-0 shadow-xs">
-                              Mode A · Interest Quiz
-                            </span>
-                            {resolvedSettings.disableBeforeExam && (
-                              <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] sm:text-[11px] font-bold">
-                                <Ban className="w-3 h-3 text-amber-700" />
-                                <span>Closed by Admin</span>
-                              </span>
-                            )}
-                          </div>
-                          <div className="sm:hidden space-y-0.5">
-                            <h3 className="font-display text-[17px] font-bold text-[#0F171E] leading-tight">Before Exam</h3>
-                            <p className="text-[12px] text-zinc-600 leading-snug line-clamp-3">
-                              {resolvedSettings.disableBeforeExam
-                                ? 'Temporarily closed by the administrator. Use After Exam counselling instead.'
-                                : '18 quick subject, Economics, CDS & B.Tech questions plus optional expected marks.'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className={`hidden sm:block sm:w-28 shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
-                          <GuidedStartIllo variant="light" />
-                        </div>
-                      </div>
-                      <div className={`sm:hidden w-[72px] shrink-0 ${resolvedSettings.disableBeforeExam ? 'grayscale opacity-75' : ''}`}>
-                        <GuidedStartIllo variant="light" />
-                      </div>
-                      <div className="hidden sm:block space-y-1.5">
-                        <h3 className="font-display text-xl font-bold text-[#0F171E]">Before Exam</h3>
-                        <p className="text-sm text-zinc-600 leading-relaxed">
-                          {resolvedSettings.disableBeforeExam
-                            ? 'Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.'
-                            : '18 quick subject, Economics, CDS & B.Tech preference questions plus optional expected marks out of 240.'}
-                        </p>
-                      </div>
-                    </button>
+                    {(['before_exam', 'after_exam'] as const).map((cardMode) => {
+                      const isBefore = cardMode === 'before_exam';
+                      const isDisabled = isBefore && resolvedSettings.disableBeforeExam;
+                      const req = approvalRequests[cardMode] ?? null;
+                      const modeUnreadCount = unreadByMode[cardMode].length;
+                      const rs = req?.resubmitState ?? 'none';
+                      const ro = req?.resubmitOutcome ?? 'none';
+                      const hasStaged = Boolean(req?.pendingResubmitData);
 
-                    <button
-                      type="button"
-                      onClick={() => handleStartChosenMode('after_exam')}
-                      className="text-left rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 bg-[#0F171E] hover:bg-zinc-900 text-white flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 transition-colors cursor-pointer"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
-                        <div className="space-y-1.5 sm:space-y-0">
-                          <span className="inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/15 text-[10.5px] sm:text-xs font-bold text-white shrink-0">
-                            Mode B · Counselling
-                          </span>
-                          <div className="sm:hidden space-y-0.5">
-                            <h3 className="font-display text-[17px] font-bold leading-tight">After Exam</h3>
-                            <p className="text-[12px] text-zinc-300 leading-snug line-clamp-3">
-                              Add exact exam marks &amp; category for chance labels and PDF report.
-                            </p>
-                          </div>
+                      const cardBanner = (() => {
+                        if (!req) return null;
+                        if (rs === 'allowed') {
+                          return {
+                            cls: isBefore
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100',
+                            text: 'Admin allowed your resubmit — open to update & submit.',
+                          };
+                        }
+                        if (rs === 'requested') {
+                          return {
+                            cls: isBefore
+                              ? 'bg-amber-50 border-amber-200 text-amber-900'
+                              : 'bg-amber-500/15 border-amber-400/40 text-amber-100',
+                            text: hasStaged
+                              ? 'Resubmit Requested — Pending Admin · New Answers Attached'
+                              : 'Resubmit Requested — Pending Admin',
+                          };
+                        }
+                        if (ro === 'applied') {
+                          return {
+                            cls: isBefore
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100',
+                            text: `Your updated answers were applied as Rev #${req.revisionNumber}.`,
+                          };
+                        }
+                        if (ro === 'declined') {
+                          return {
+                            cls: isBefore
+                              ? 'bg-red-50 border-red-200 text-red-900'
+                              : 'bg-red-500/15 border-red-400/40 text-red-100',
+                            text: 'Resubmit request declined — your previous submission remains active.',
+                          };
+                        }
+                        if (ro === 'revoked') {
+                          return {
+                            cls: isBefore
+                              ? 'bg-red-50 border-red-200 text-red-900'
+                              : 'bg-red-500/15 border-red-400/40 text-red-100',
+                            text: 'Resubmit access withdrawn — the admin closed the unlock window; your previous submission remains active.',
+                          };
+                        }
+                        return null;
+                      })();
+
+                      return (
+                        <div
+                          key={cardMode}
+                          className={`relative rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between gap-3 transition-all border ${
+                            isDisabled
+                              ? 'bg-[#EAEBED] border-[#D0D4DA] opacity-55 select-none'
+                              : isBefore
+                                ? 'bg-[#F4F5F7] hover:bg-[#ECEEF2] border-[#DFE3E8]'
+                                : 'bg-[#0F171E] hover:bg-zinc-900 border-[#0F171E] text-white'
+                          }`}
+                        >
+                          {modeUnreadCount > 0 && !isDisabled && (
+                            <span
+                              className="inline-flex items-center gap-1.5 absolute top-3 right-3 sm:top-4 sm:right-4 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold"
+                              aria-live="polite"
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-2 h-2 rounded-full bg-red-500 shrink-0"
+                              />
+                              <span>New update</span>
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => handleStartChosenMode(cardMode)}
+                            className={`text-left w-full flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 ${
+                              isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
+                            }`}
+                          >
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
+                              <div className="space-y-1.5 sm:space-y-0">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                  <span
+                                    className={`inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold shrink-0 ${
+                                      isBefore
+                                        ? 'bg-white text-[#0F171E] shadow-xs'
+                                        : 'bg-white/15 text-white'
+                                    }`}
+                                  >
+                                    {isBefore ? 'Mode A · Interest Quiz' : 'Mode B · Counselling'}
+                                  </span>
+                                  {isDisabled && (
+                                    <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] sm:text-[11px] font-bold">
+                                      <Ban className="w-3 h-3 text-amber-700" />
+                                      <span>Closed by Admin</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="sm:hidden space-y-0.5">
+                                  <h3
+                                    className={`font-display text-[17px] font-bold leading-tight ${
+                                      isBefore ? 'text-[#0F171E]' : 'text-white'
+                                    }`}
+                                  >
+                                    {isBefore ? 'Before Exam' : 'After Exam'}
+                                  </h3>
+                                  <p
+                                    className={`text-[12px] leading-snug line-clamp-3 ${
+                                      isBefore ? 'text-zinc-600' : 'text-zinc-300'
+                                    }`}
+                                  >
+                                    {isBefore
+                                      ? resolvedSettings.disableBeforeExam
+                                        ? 'Temporarily closed by the administrator. Use After Exam counselling instead.'
+                                        : '18 quick subject, Economics, CDS & B.Tech questions plus optional expected marks.'
+                                      : 'Add exact exam marks & category for chance labels and PDF report.'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div
+                                className={`hidden sm:block sm:w-28 shrink-0 ${
+                                  isDisabled ? 'grayscale opacity-75' : ''
+                                }`}
+                              >
+                                {isBefore ? (
+                                  <GuidedStartIllo variant="light" />
+                                ) : (
+                                  <AdmissionAdmitIllo variant="dark" />
+                                )}
+                              </div>
+                            </div>
+                            <div
+                              className={`sm:hidden w-[72px] shrink-0 ${
+                                isDisabled ? 'grayscale opacity-75' : ''
+                              }`}
+                            >
+                              {isBefore ? (
+                                <GuidedStartIllo variant="light" />
+                              ) : (
+                                <AdmissionAdmitIllo variant="dark" />
+                              )}
+                            </div>
+                            <div className="hidden sm:block space-y-1.5">
+                              <h3
+                                className={`font-display text-xl font-bold ${
+                                  isBefore ? 'text-[#0F171E]' : 'text-white'
+                                }`}
+                              >
+                                {isBefore ? 'Before Exam' : 'After Exam'}
+                              </h3>
+                              <p
+                                className={`text-sm leading-relaxed ${
+                                  isBefore ? 'text-zinc-600' : 'text-zinc-300'
+                                }`}
+                              >
+                                {isBefore
+                                  ? resolvedSettings.disableBeforeExam
+                                    ? 'Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.'
+                                    : '18 quick subject, Economics, CDS & B.Tech preference questions plus optional expected marks out of 240.'
+                                  : 'Same 18 questions adapted for counselling — add exact exam marks, category, chance labels & PDF report.'}
+                              </p>
+                            </div>
+                          </button>
+
+                          {(cardBanner || (req && rs === 'none')) && !isDisabled && (
+                            <div
+                              className={`pt-2.5 border-t space-y-2 ${
+                                isBefore ? 'border-[#DFE3E8]' : 'border-white/15'
+                              }`}
+                            >
+                              {cardBanner && (
+                                <p
+                                  className={`rounded-xl border px-3 py-2 text-[11.5px] font-semibold leading-snug ${cardBanner.cls}`}
+                                >
+                                  {cardBanner.text}
+                                </p>
+                              )}
+                              {req && (
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span
+                                    className={`text-[11px] font-medium ${
+                                      isBefore ? 'text-zinc-600' : 'text-zinc-300'
+                                    }`}
+                                  >
+                                    Submitted · Rev #{req.revisionNumber} ({req.status === 'sent' ? 'Sent' : req.status === 'in_review' ? 'In Review' : 'Pending'})
+                                  </span>
+                                  {rs === 'none' && (
+                                    <button
+                                      type="button"
+                                      disabled={resubmitRequesting}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleRequestResubmit(cardMode);
+                                      }}
+                                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer disabled:opacity-50 transition-colors ${
+                                        isBefore
+                                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
+                                          : 'bg-amber-500 hover:bg-amber-400 text-[#0F171E]'
+                                      }`}
+                                    >
+                                      <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                      <span>
+                                        {resubmitRequesting ? 'Requesting...' : 'Request Resubmit'}
+                                      </span>
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <div className="hidden sm:block sm:w-28 shrink-0">
-                          <AdmissionAdmitIllo variant="dark" />
-                        </div>
-                      </div>
-                      <div className="sm:hidden w-[72px] shrink-0">
-                        <AdmissionAdmitIllo variant="dark" />
-                      </div>
-                      <div className="hidden sm:block space-y-1.5">
-                        <h3 className="font-display text-xl font-bold">After Exam</h3>
-                        <p className="text-sm text-zinc-300 leading-relaxed">
-                          Same 18 questions adapted for counselling — add exact exam marks, category, chance labels &amp; PDF report.
-                        </p>
-                      </div>
-                    </button>
+                      );
+                    })}
                   </div>
 
                   {session.modeA.hasClass12Maths && (
@@ -3593,6 +3854,18 @@ export function CollegeDeciderFlow({
               {stage === 'approval_submit' && (() => {
                 const activeReq = approvalRequests[session.mode] ?? null;
                 const resubmitState = activeReq?.resubmitState ?? 'none';
+                const resubmitOutcome = activeReq?.resubmitOutcome ?? 'none';
+                const hasStagedPending = Boolean(activeReq?.pendingResubmitData);
+                const candidateName =
+                  session.modeB.studentName.trim() || user?.displayName?.trim() || 'Aspirant';
+                const hasDraftChanges = activeReq
+                  ? !areSubmissionAnswersEqual(activeReq, {
+                      studentName: candidateName,
+                      modeA: session.modeA,
+                      modeB: session.modeB,
+                      customOrderIds: session.customOrderIds,
+                    })
+                  : false;
                 const statusLabel =
                   activeReq?.status === 'sent'
                     ? 'Sent'
@@ -3702,7 +3975,9 @@ export function CollegeDeciderFlow({
                             <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-800 flex items-center gap-2">
                               <Clock className="w-4 h-4 shrink-0 text-amber-600" aria-hidden="true" />
                               <span>
-                                Resubmit request sent — waiting for admin approval before you can edit your answers.
+                                {hasStagedPending
+                                  ? 'Resubmit Requested — New Answers Attached. Your previous submission remains active until the admin approves.'
+                                  : 'Resubmit request sent — waiting for admin approval. You can still edit answers to attach them to this request.'}
                               </span>
                             </div>
                           )}
@@ -3713,6 +3988,35 @@ export function CollegeDeciderFlow({
                                 Admin approved your resubmit request. You can now edit your quiz answers and resubmit.
                               </span>
                             </div>
+                          )}
+                          {resubmitState === 'none' && resubmitOutcome === 'applied' && (
+                            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                              <span>
+                                Your updated answers were approved and applied as Revision #{activeReq.revisionNumber}.
+                              </span>
+                            </div>
+                          )}
+                          {resubmitState === 'none' && resubmitOutcome === 'declined' && (
+                            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-800 flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+                              <span>
+                                Resubmit request declined — your previous submission remains active.
+                              </span>
+                            </div>
+                          )}
+                          {resubmitState === 'none' && resubmitOutcome === 'revoked' && (
+                            <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-800 flex items-center gap-2">
+                              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" aria-hidden="true" />
+                              <span>
+                                Resubmit access withdrawn — the admin closed the unlock window; your previous submission remains active.
+                              </span>
+                            </div>
+                          )}
+                          {activeReq && resubmitState !== 'allowed' && hasDraftChanges && (
+                            <p className="text-[11.5px] font-medium text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
+                              You have edited answers ready to send. Clicking below attaches them for admin review while keeping Revision #{activeReq.revisionNumber} active until approved.
+                            </p>
                           )}
                         </div>
                       )}
@@ -3748,7 +4052,25 @@ export function CollegeDeciderFlow({
                           </button>
                         )}
 
-                        {activeReq && resubmitState === 'none' && (
+                        {activeReq && resubmitState !== 'allowed' && hasDraftChanges && (
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={() => void handleSubmitApprovalRequest()}
+                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                          >
+                            <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                            <span>
+                              {approvalSubmitting
+                                ? 'Sending Updated Answers...'
+                                : resubmitState === 'requested'
+                                  ? 'Update Staged Answers'
+                                  : 'Send Resubmit Request with New Answers'}
+                            </span>
+                          </button>
+                        )}
+
+                        {activeReq && resubmitState === 'none' && !hasDraftChanges && (
                           <button
                             type="button"
                             disabled={resubmitRequesting}
@@ -3764,14 +4086,18 @@ export function CollegeDeciderFlow({
                           </button>
                         )}
 
-                        {activeReq && resubmitState === 'requested' && (
+                        {activeReq && resubmitState === 'requested' && !hasDraftChanges && (
                           <button
                             type="button"
                             disabled
                             className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-zinc-200 text-zinc-600 text-[13px] sm:text-base font-bold cursor-not-allowed"
                           >
                             <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                            <span>Resubmit Request Sent — Waiting for Admin Approval</span>
+                            <span>
+                              {hasStagedPending
+                                ? 'New Answers Sent — Waiting for Admin Approval'
+                                : 'Resubmit Request Sent — Waiting for Admin Approval'}
+                            </span>
                           </button>
                         )}
 
@@ -3792,16 +4118,18 @@ export function CollegeDeciderFlow({
                         )}
 
                         <div className="flex flex-wrap items-center justify-center gap-2.5">
-                          {(!activeReq || resubmitState === 'allowed') && (
-                            <button
-                              type="button"
-                              disabled={approvalSubmitting}
-                              onClick={openQuizForEditing}
-                              className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
-                            >
-                              {activeReq ? 'Edit Answers & Resubmit' : 'Edit Answers'}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            disabled={approvalSubmitting}
+                            onClick={openQuizForEditing}
+                            className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+                          >
+                            {activeReq && resubmitState === 'allowed'
+                              ? 'Edit Answers & Resubmit'
+                              : activeReq
+                                ? 'Edit Answers'
+                                : 'Edit Answers'}
+                          </button>
 
                           {(hasCloudRecord ||
                             hasValidConsent ||
@@ -4596,6 +4924,9 @@ export function CollegeDeciderFlow({
                                 </p>
                                 <p className="text-xs text-zinc-700 leading-relaxed font-medium">
                                   ₹{resolvedSettings.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM · ₹{resolvedSettings.safReserved.toLocaleString('en-IN')} for SC / ST
+                                </p>
+                                <p className="mt-2 rounded-lg bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[11.5px] font-medium leading-snug text-[#DC2626]">
+                                  Important Notice: We do not guide, advise, or take responsibility for any student fee payment. Paying the Seat Acceptance Fee (SAF) to retain an allotted seat is entirely the student&apos;s own decision. Please verify the exact, latest fee amounts directly on the official website (iiseradmission.in) before making any payment.
                                 </p>
                               </div>
 

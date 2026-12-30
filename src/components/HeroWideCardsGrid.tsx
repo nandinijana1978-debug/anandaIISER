@@ -165,107 +165,137 @@ export function HeroWideCardsGrid({
           ? getMobileShortSubtitle(slot.key, cardCfg.description)
           : cardCfg.description;
 
-        return (
-          <div
-            key={slot.key}
-            className={`relative min-w-0 ${desktopSpanCls} ${
-              isNoticeMobileFull ? 'col-span-2' : ''
+        const isShimmerSurface = Boolean(surface.hasShimmerBorder);
+        const buttonElement = (
+          <button
+            type="button"
+            onClick={interactive ? slot.onClick : undefined}
+            style={{
+              ...surface.style,
+              ...(isShimmerSurface
+                ? {
+                    borderWidth: 0,
+                    borderStyle: 'none',
+                    borderColor: 'transparent',
+                  }
+                : null),
+              borderRadius: `${settings.borderRadiusPx}px`,
+              minHeight: `${effectiveHeight}px`,
+            }}
+            className={`group relative overflow-hidden w-full h-full flex justify-between text-left transition-all duration-200 select-none ${
+              isShimmerSurface ? 'z-10' : ''
+            } ${
+              isMobile
+                ? 'items-start px-3 pt-2.5 pb-2 gap-2'
+                : compactVisual
+                  ? 'items-center px-4 py-2.5 gap-3'
+                  : 'items-center px-5 sm:px-6 py-3.5 sm:py-4 gap-3'
+            } ${
+              interactive
+                ? isShimmerSurface
+                  ? 'cursor-pointer hover:brightness-[1.08]'
+                  : 'cursor-pointer hover:-translate-y-0.5 hover:brightness-[1.07] active:translate-y-0'
+                : 'cursor-default'
+            } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+              surface.isLightSurface ? 'text-zinc-950' : 'text-white'
             }`}
           >
-            <button
-              type="button"
-              onClick={interactive ? slot.onClick : undefined}
-              style={{
-                ...surface.style,
-                borderRadius: `${settings.borderRadiusPx}px`,
-                minHeight: `${effectiveHeight}px`,
-              }}
-              className={`group relative overflow-hidden w-full h-full flex justify-between text-left transition-all duration-200 select-none ${
-                isMobile
-                  ? 'items-start px-3 pt-2.5 pb-2 gap-2'
-                  : compactVisual
-                    ? 'items-center px-4 py-2.5 gap-3'
-                    : 'items-center px-5 sm:px-6 py-3.5 sm:py-4 gap-3'
-              } ${
-                interactive
-                  ? 'cursor-pointer hover:-translate-y-0.5 hover:brightness-[1.07] active:translate-y-0'
-                  : 'cursor-default'
-              } focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
-                surface.isLightSurface ? 'text-zinc-950' : 'text-white'
-              }`}
-            >
-              {/* Subtle reddish right-side glow ONLY on Video Guides card */}
-              {slot.key === 'videoGuides' && !surface.isLightSurface && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background:
-                      'radial-gradient(circle at 86% 58%, rgba(244, 63, 94, 0.16), transparent 58%)',
-                  }}
-                />
-              )}
+            {isShimmerSurface && (
+              <span aria-hidden="true" className="bento-decider-sheen z-0" />
+            )}
 
-              {/* Subtle top-right action indicator */}
+            {/* Subtle reddish right-side glow ONLY on Video Guides card */}
+            {slot.key === 'videoGuides' && !surface.isLightSurface && (
               <span
                 aria-hidden="true"
-                className={`absolute z-10 opacity-55 group-hover:opacity-100 transition-all duration-200 ${
-                  isMobile ? 'top-2 right-2' : 'top-2.5 right-2.5'
-                } ${
-                  slot.showExternalArrow
-                    ? 'group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
-                    : 'group-hover:translate-x-0.5'
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'radial-gradient(circle at 86% 58%, rgba(244, 63, 94, 0.16), transparent 58%)',
+                }}
+              />
+            )}
+
+            {/* Subtle top-right action indicator */}
+            <span
+              aria-hidden="true"
+              className={`absolute z-10 opacity-55 group-hover:opacity-100 transition-all duration-200 ${
+                isMobile ? 'top-2 right-2' : 'top-2.5 right-2.5'
+              } ${
+                slot.showExternalArrow
+                  ? 'group-hover:translate-x-0.5 group-hover:-translate-y-0.5'
+                  : 'group-hover:translate-x-0.5'
+              } ${
+                surface.isLightSurface
+                  ? 'text-zinc-800'
+                  : 'text-zinc-400 group-hover:text-white'
+              }`}
+            >
+              {slot.showExternalArrow ? (
+                <ArrowUpRight className={isMobile ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+              ) : (
+                <ArrowRight className={isMobile ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+              )}
+            </span>
+
+            {/* Left Text Block: Title + Description + (on Counselling Help) bottom-left FREEMIUM tag */}
+            <div className={`relative z-10 min-w-0 flex-1 space-y-1 ${textRightPadCls}`}>
+              <span
+                className={`font-display font-bold tracking-tight block ${
+                  isMobile
+                    ? 'text-[13px] sm:text-[14.5px] leading-[1.18] pr-4'
+                    : compactVisual
+                      ? 'text-[17px] leading-tight truncate'
+                      : 'text-[18.5px] sm:text-[20px] lg:text-[21px] leading-tight truncate'
                 } ${
                   surface.isLightSurface
-                    ? 'text-zinc-800'
-                    : 'text-zinc-400 group-hover:text-white'
+                    ? 'text-zinc-950'
+                    : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
                 }`}
               >
-                {slot.showExternalArrow ? (
-                  <ArrowUpRight className={isMobile ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-                ) : (
-                  <ArrowRight className={isMobile ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
-                )}
+                {cardCfg.title}
               </span>
 
-              {/* Left Text Block: Enlarged Title (19-21px on desktop) + Description (2-3 words on mobile) */}
-              <div className={`relative z-10 min-w-0 flex-1 space-y-1 ${textRightPadCls}`}>
+              {displayDescription && (
                 <span
-                  className={`font-display font-bold tracking-tight block ${
+                  className={`block ${
                     isMobile
-                      ? 'text-[13px] sm:text-[14.5px] leading-[1.18] pr-4'
+                      ? `text-[10.5px] leading-[1.25] line-clamp-1 ${mobileDescPadCls}`
                       : compactVisual
-                        ? 'text-[17px] leading-tight truncate'
-                        : 'text-[18.5px] sm:text-[20px] lg:text-[21px] leading-tight truncate'
+                        ? 'text-[11.5px] leading-[1.35] line-clamp-2'
+                        : 'text-[12px] sm:text-[12.5px] leading-[1.42] line-clamp-2'
                   } ${
                     surface.isLightSurface
-                      ? 'text-zinc-950'
-                      : 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]'
+                      ? 'text-zinc-800/90 font-medium'
+                      : cardCfg.surfaceTheme === 'obsidian-bento'
+                        ? 'text-zinc-400'
+                        : isShimmerSurface
+                          ? 'text-zinc-300'
+                          : 'text-zinc-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]'
                   }`}
                 >
-                  {cardCfg.title}
+                  {displayDescription}
                 </span>
+              )}
 
-                {displayDescription && (
+              {slot.key === 'counselling' && (
+                <div
+                  className={`flex flex-wrap items-center gap-1.5 ${
+                    isMobile ? 'pt-0.5' : 'pt-1'
+                  }`}
+                >
                   <span
-                    className={`block ${
+                    className={`inline-flex items-center rounded-[5px] bg-[#1a38ff] text-white font-mono font-bold uppercase tracking-wider leading-none shadow-[0_2px_10px_rgba(26,56,255,0.45)] ${
                       isMobile
-                        ? `text-[10.5px] leading-[1.25] line-clamp-1 ${mobileDescPadCls}`
-                        : compactVisual
-                          ? 'text-[11.5px] leading-[1.35] line-clamp-2'
-                          : 'text-[12px] sm:text-[12.5px] leading-[1.42] line-clamp-2'
-                    } ${
-                      surface.isLightSurface
-                        ? 'text-zinc-800/90 font-medium'
-                        : cardCfg.surfaceTheme === 'obsidian-bento'
-                          ? 'text-zinc-400'
-                          : 'text-zinc-200/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]'
+                        ? 'px-1.5 py-0.5 text-[9px]'
+                        : 'px-2 py-0.5 text-[10.5px]'
                     }`}
                   >
-                    {displayDescription}
+                    FREEMIUM
                   </span>
-                )}
-              </div>
+                </div>
+              )}
+            </div>
 
               {/* Per-Card Right Visuals (strictly scoped per Theme 5 spec):
                   - counselling: counselling guidance sticker anchored cleanly along bottom-right edge (identical row size to rankPredictor)
@@ -370,6 +400,29 @@ export function HeroWideCardsGrid({
                 <span className="sr-only"> ({slot.badgeCount} active notices)</span>
               )}
             </button>
+        );
+
+        return (
+          <div
+            key={slot.key}
+            className={`relative min-w-0 ${desktopSpanCls} ${
+              isNoticeMobileFull ? 'col-span-2' : ''
+            }`}
+          >
+            {isShimmerSurface ? (
+              <div
+                className="bento-decider-shell h-full"
+                style={{
+                  borderRadius: `${
+                    settings.borderRadiusPx > 0 ? settings.borderRadiusPx + 1 : 0
+                  }px`,
+                }}
+              >
+                {buttonElement}
+              </div>
+            ) : (
+              buttonElement
+            )}
 
             {slot.key === 'noticeBoard' && (slot.badgeCount ?? 0) > 0 && (
               <span
