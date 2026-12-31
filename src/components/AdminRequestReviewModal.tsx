@@ -21,6 +21,10 @@ import {
 } from 'lucide-react';
 import { useFirebase } from './FirebaseProvider';
 import {
+  AdminResubmitConfirmModal,
+  type AdminResubmitAction,
+} from './AdminResubmitConfirmModal';
+import {
   buildFixedResultSnapshot,
   buildReportModelFromFixedResult,
   COMPACT_ANSWERS_SCHEMA_VERSION,
@@ -29,6 +33,7 @@ import {
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
 import { CURRENT_DECIDER_RULES_VERSION } from '../features/collegeDecider/programs';
+import { getAdminRequestStageTheme } from '../features/collegeDecider/resubmitUi';
 import {
   downloadDeciderPdf,
   downloadDeciderPdfFromModel,
@@ -48,6 +53,7 @@ import {
   adminResolveComplaintAtomic,
   adminRevokeWebsiteAccessAtomic,
   adminSetDeliveryMethodAtomic,
+  adminSetResubmitStateAtomic,
   adminTransitionRequestStatusAtomic,
   adminUnlockRequestSettingsAtomic,
   FixedLockConflictError,
@@ -178,6 +184,8 @@ export function AdminRequestReviewModal({
     expected: number;
     actual: number;
   } | null>(null);
+  const [resubmitConfirm, setResubmitConfirm] = useState<AdminResubmitAction | null>(null);
+  const [resubmitConfirmError, setResubmitConfirmError] = useState<string | null>(null);
 
   const [expiryMode, setExpiryMode] = useState<'days' | 'date' | 'none'>(() =>
     request.websiteAccessExpiresAt ? 'date' : 'days'
@@ -194,6 +202,7 @@ export function AdminRequestReviewModal({
   const hasWebsiteRecord = hasAnyWebsiteAccessRecord(req);
   const websiteExpired = hasWebsiteRecord && isWebsiteAccessExpired(req);
   const websiteActive = hasActiveWebsiteAccess(req);
+  const stageTheme = getAdminRequestStageTheme(req);
 
   const resolvedExpiryPreview = useMemo<{ date: Date | null; error: string | null }>(() => {
     if (expiryMode === 'none') return { date: null, error: null };
@@ -548,6 +557,57 @@ export function AdminRequestReviewModal({
     }
   };
 
+  const handleConfirmResubmit = async () => {
+    if (!resubmitConfirm || busyAction) return;
+    const adminAction = resubmitConfirm;
+    const nextState: 'allowed' | 'none' = adminAction === 'allow' ? 'allowed' : 'none';
+    const hadStaged = Boolean(req.pendingResubmitData);
+    setBusyAction(`resubmit_${adminAction}`);
+    setResubmitConfirmError(null);
+    setActionError(null);
+    try {
+      const updated = await adminSetResubmitStateAtomic({
+        requestId: req.requestId,
+        expectedRevision: loadedRev,
+        nextState,
+        adminAction,
+      });
+      setReq(updated);
+      setLoadedRev(updated.revisionNumber);
+      setOrderDraft(undefined);
+      setOrderDirty(false);
+      onRequestUpdated(updated);
+      setResubmitConfirm(null);
+      const studentLabel = req.studentName || 'student';
+      if (adminAction === 'allow' && hadStaged && updated.resubmitOutcome === 'applied') {
+        onNotify(
+          `Applied ${studentLabel}'s resubmitted quiz answers as Rev #${updated.revisionNumber}${updated.counsellingCode ? ` (${updated.counsellingCode})` : ''}. Review and grant access right below.`
+        );
+      } else if (adminAction === 'allow') {
+        onNotify(`Unlocked editing for ${studentLabel}. They can now edit their answers and resubmit.`);
+      } else if (adminAction === 'decline') {
+        onNotify(`Declined resubmit request for ${studentLabel}. Previous submission stays active and paused PDF access stays off.`);
+      } else {
+        onNotify(`Closed edit unlock for ${studentLabel}. Previous submission stays active and paused PDF access stays off.`);
+      }
+    } catch (err) {
+      if (err instanceof StaleRevisionError) {
+        setStaleConflict({ expected: err.expectedRevision, actual: err.actualRevision });
+        setReq(err.latestRecord);
+        onRequestUpdated(err.latestRecord);
+        setResubmitConfirmError(err.message);
+        reportActionError(err.message);
+      } else {
+        const msg =
+          err instanceof Error ? err.message : 'Could not update resubmit permission.';
+        setResubmitConfirmError(msg);
+        reportActionError(msg);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleResolveComplaint = async () => {
     if (busyAction) return;
     setBusyAction('resolve_complaint');
@@ -615,8 +675,8 @@ export function AdminRequestReviewModal({
           <h2 className="font-display text-base sm:text-lg font-bold text-white truncate">
             Review: {req.studentName || 'Unnamed Student'}
           </h2>
-          <span className="px-2 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[11px] font-mono text-zinc-200">
-            Rev #{loadedRev}
+          <span className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${stageTheme.originBadgeClass}`}>
+            {stageTheme.originBadgeLabel}
           </span>
           <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-mono text-emerald-300">
             {req.counsellingCode || 'NO_CODE'}
@@ -822,6 +882,74 @@ export function AdminRequestReviewModal({
                 {copiedEmail ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedEmail ? 'Copied!' : 'Copy Email'}</span>
               </button>
+            </div>
+          </div>
+
+          {/* RESUBMIT STATUS & CONTROLS PANEL */}
+          <div className={`rounded-xl border p-3.5 space-y-3 ${stageTheme.cardClass}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                Resubmit Status &amp; Controls
+              </h3>
+              <span className={`px-2 py-0.5 rounded-full border text-[10.5px] font-bold ${stageTheme.originBadgeClass}`}>
+                {stageTheme.originBadgeLabel}
+              </span>
+            </div>
+            <p className="text-xs text-zinc-200 leading-relaxed">
+              <strong>Current stage:</strong> {stageTheme.stageLabel}
+            </p>
+            {req.resubmitState === 'requested' && (
+              <p className="text-[11px] text-zinc-300 leading-relaxed">
+                {req.pendingResubmitData
+                  ? 'The student edited their quiz and clicked Resubmit My Quiz Answers. Click Review & Apply Quiz Answers to inspect every changed field and apply them without leaving your active tab.'
+                  : 'The student clicked Resubmit from outside WITHOUT editing their quiz yet. Clicking Unlock Editing for Student will show a popup before sending them a red notification to edit and resubmit.'}
+              </p>
+            )}
+            {stageTheme.appliedNeedsReview && (
+              <p className="text-[11px] text-violet-200 leading-relaxed">
+                These newly resubmitted quiz answers are now active (Rev #{req.revisionNumber}). Review the preference order below, then lock and grant website PDF access if approved.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {req.resubmitState === 'allowed' ? (
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                  onClick={() => {
+                    setResubmitConfirmError(null);
+                    setResubmitConfirm('revoke');
+                  }}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-bold text-red-200 cursor-pointer disabled:opacity-45"
+                >
+                  <span>Close Unlock</span>
+                </button>
+              ) : stageTheme.showAllowButtonOnCard ? (
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                  onClick={() => {
+                    setResubmitConfirmError(null);
+                    setResubmitConfirm('allow');
+                  }}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 min-h-[42px] rounded-xl border text-xs font-bold cursor-pointer disabled:opacity-45 ${stageTheme.allowButtonClass}`}
+                >
+                  <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{stageTheme.allowButtonLabel}</span>
+                </button>
+              ) : null}
+              {req.resubmitState === 'requested' && (
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                  onClick={() => {
+                    setResubmitConfirmError(null);
+                    setResubmitConfirm('decline');
+                  }}
+                  className="px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white/[0.08] border border-white/[0.14] hover:bg-white/[0.15] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
+                >
+                  Decline Resubmit
+                </button>
+              )}
             </div>
           </div>
 
@@ -1266,6 +1394,22 @@ export function AdminRequestReviewModal({
             </div>
           </div>
         </div>
+      )}
+
+      {resubmitConfirm && (
+        <AdminResubmitConfirmModal
+          request={req}
+          action={resubmitConfirm}
+          busy={Boolean(busyAction && busyAction.startsWith('resubmit_'))}
+          error={resubmitConfirmError}
+          onCancel={() => {
+            if (!busyAction?.startsWith('resubmit_')) {
+              setResubmitConfirm(null);
+              setResubmitConfirmError(null);
+            }
+          }}
+          onConfirm={() => void handleConfirmResubmit()}
+        />
       )}
     </div>
   );

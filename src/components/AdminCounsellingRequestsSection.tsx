@@ -27,12 +27,18 @@ import {
 } from 'lucide-react';
 import { AdminRequestReviewModal } from './AdminRequestReviewModal';
 import { AdminRequestsCsvModal } from './AdminRequestsCsvModal';
+import {
+  AdminResubmitConfirmModal,
+  type AdminResubmitAction,
+} from './AdminResubmitConfirmModal';
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
+import { CURRENT_DECIDER_RULES_VERSION } from '../features/collegeDecider/programs';
 import {
-  CURRENT_DECIDER_RULES_VERSION,
-  DECIDER_PROGRAMS,
-} from '../features/collegeDecider/programs';
+  buildAnswerDiffRows,
+  getAdminRequestStageTheme,
+  isInResubmitQueue,
+} from '../features/collegeDecider/resubmitUi';
 import {
   downloadDeciderPdf,
   downloadDeciderPdfFromModel,
@@ -43,8 +49,6 @@ import { evaluateCollegeDecider } from '../features/collegeDecider/scoring';
 import { loadPremiumDeciderContent } from '../features/collegeDecider/storage';
 import type {
   DeciderSessionState,
-  ModeAAnswers,
-  ModeBAnswers,
   PremiumDeciderContent,
 } from '../features/collegeDecider/types';
 import { adminLoadDeciderCodeRecords } from '../features/collegeDecider/counsellingCode';
@@ -63,6 +67,7 @@ import {
   hasAnyWebsiteAccessRecord,
   isFixedResultOutdated,
   isWebsiteAccessExpired,
+  isWebsiteAccessPausedForResubmit,
   loadCounsellingWorkflowConfig,
   StaleRevisionError,
   type CodeMismatchAuditRow,
@@ -97,152 +102,6 @@ function emptyModeCounts(): ModeQueueCounts {
     resubmit_requested: 0,
     open_complaints: 0,
   };
-}
-
-interface DiffComparableSubmission {
-  studentName: string;
-  counsellingCode: string;
-  modeA: ModeAAnswers;
-  modeB: ModeBAnswers;
-  customOrderIds: number[] | null;
-}
-
-interface AnswerDiffRow {
-  field: string;
-  previousVal: string;
-  nextVal: string;
-}
-
-const PROGRAM_NAME_BY_ID = new Map(DECIDER_PROGRAMS.map((p) => [p.id, p.shortName || p.name]));
-
-function formatVal(val: unknown): string {
-  if (val === undefined || val === null || val === '') return '—';
-  if (Array.isArray(val)) return val.length === 0 ? '—' : val.join(', ');
-  if (typeof val === 'boolean') return val ? 'Yes' : 'No';
-  return String(val);
-}
-
-function formatProgramIdList(ids: number[] | null | undefined): string {
-  if (!ids || ids.length === 0) return '—';
-  return ids.map((id) => PROGRAM_NAME_BY_ID.get(id) ?? `#${id}`).join(' → ');
-}
-
-function formatRatingsMap(map: Record<string, number> | undefined | null): string {
-  if (!map || typeof map !== 'object') return '—';
-  const entries = Object.entries(map)
-    .filter(([, v]) => typeof v === 'number')
-    .sort(([a], [b]) => a.localeCompare(b));
-  if (entries.length === 0) return '—';
-  return entries.map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(', ');
-}
-
-function formatPickRatingsMap(map: Record<number, number> | undefined | null): string {
-  if (!map || typeof map !== 'object') return '—';
-  const entries = Object.entries(map)
-    .filter(([, v]) => typeof v === 'number')
-    .sort(([a], [b]) => Number(a) - Number(b));
-  if (entries.length === 0) return '—';
-  return entries
-    .map(([id, v]) => `${PROGRAM_NAME_BY_ID.get(Number(id)) ?? `#${id}`}: ${v}`)
-    .join(', ');
-}
-
-function buildAnswerDiffRows(
-  prev: DiffComparableSubmission,
-  next: DiffComparableSubmission
-): AnswerDiffRow[] {
-  const rows: AnswerDiffRow[] = [];
-  const push = (field: string, a: string, b: string) => {
-    if (a !== b) rows.push({ field, previousVal: a, nextVal: b });
-  };
-  push('Student Name', formatVal(prev.studentName), formatVal(next.studentName));
-  push('Home State', formatVal(prev.modeA.homeState), formatVal(next.modeA.homeState));
-  push('Class 12 Maths', formatVal(prev.modeA.hasClass12Maths), formatVal(next.modeA.hasClass12Maths));
-  push('Primary Subject', formatVal(prev.modeA.primarySubject), formatVal(next.modeA.primarySubject));
-  push(
-    'Secondary Subjects',
-    formatVal(prev.modeA.secondarySubjects),
-    formatVal(next.modeA.secondarySubjects)
-  );
-  push('Career Goal', formatVal(prev.modeA.careerGoal), formatVal(next.modeA.careerGoal));
-  push('B.Tech Branch', formatVal(prev.modeA.btechBranch), formatVal(next.modeA.btechBranch));
-  push(
-    'B.Tech Strictness',
-    formatVal(prev.modeA.btechBranchStrict),
-    formatVal(next.modeA.btechBranchStrict)
-  );
-  push('B.Tech Fallback', formatVal(prev.modeA.btechFallback), formatVal(next.modeA.btechFallback));
-  push(
-    'Science vs Branch',
-    formatVal(prev.modeA.scienceVsBranchChoice),
-    formatVal(next.modeA.scienceVsBranchChoice)
-  );
-  push('Matters More', formatVal(prev.modeA.mattersMore), formatVal(next.modeA.mattersMore));
-  push(
-    '1st Priority Strength',
-    formatVal(prev.modeA.firstPriorityStrength),
-    formatVal(next.modeA.firstPriorityStrength)
-  );
-  push(
-    'Institute Importance',
-    formatVal(prev.modeA.instituteImportance),
-    formatVal(next.modeA.instituteImportance)
-  );
-  push(
-    'Near Home Importance',
-    formatVal(prev.modeA.nearHomeImportance),
-    formatVal(next.modeA.nearHomeImportance)
-  );
-  push(
-    'Economics Interest',
-    formatVal(prev.modeA.economicsInterest),
-    formatVal(next.modeA.economicsInterest)
-  );
-  push('CDS Preference', formatVal(prev.modeA.cdsPreference), formatVal(next.modeA.cdsPreference));
-  push('Degree Track', formatVal(prev.modeA.degreeTrack), formatVal(next.modeA.degreeTrack));
-  push('Coding Comfort', formatVal(prev.modeA.codingComfort), formatVal(next.modeA.codingComfort));
-  push('Campus Setting', formatVal(prev.modeA.campusSetting), formatVal(next.modeA.campusSetting));
-  push('Preferred Region', formatVal(prev.modeA.preferredRegion), formatVal(next.modeA.preferredRegion));
-  push('Distance Pref', formatVal(prev.modeA.distancePref), formatVal(next.modeA.distancePref));
-  push('Weather Pref', formatVal(prev.modeA.weatherPref), formatVal(next.modeA.weatherPref));
-  push('NIRF Importance', formatVal(prev.modeA.nirfImportance), formatVal(next.modeA.nirfImportance));
-  push('Campus Age Pref', formatVal(prev.modeA.campusAgePref), formatVal(next.modeA.campusAgePref));
-  push(
-    'Explicit Picks',
-    formatProgramIdList(prev.modeA.explicitPicks),
-    formatProgramIdList(next.modeA.explicitPicks)
-  );
-  push(
-    'Explicit Pick Ratings',
-    formatPickRatingsMap(prev.modeA.explicitPickRatings),
-    formatPickRatingsMap(next.modeA.explicitPickRatings)
-  );
-  push(
-    'Subject Interest Ratings',
-    formatRatingsMap(prev.modeA.subjectInterestRatings as Record<string, number> | undefined),
-    formatRatingsMap(next.modeA.subjectInterestRatings as Record<string, number> | undefined)
-  );
-  push(
-    'Expected Marks (Before Exam)',
-    formatVal(prev.modeA.expectedMarksBeforeExam),
-    formatVal(next.modeA.expectedMarksBeforeExam)
-  );
-  push('Category', formatVal(prev.modeB.category), formatVal(next.modeB.category));
-  push('Exam Marks', formatVal(prev.modeB.marks), formatVal(next.modeB.marks));
-  push('CRL Rank', formatVal(prev.modeB.crlRank), formatVal(next.modeB.crlRank));
-  push('Category Rank', formatVal(prev.modeB.categoryRank), formatVal(next.modeB.categoryRank));
-  push(
-    'Subject Ratings (Mode B)',
-    formatRatingsMap(prev.modeB.ratings as Record<string, number>),
-    formatRatingsMap(next.modeB.ratings as Record<string, number>)
-  );
-  push('Student Notes', formatVal(prev.modeB.notes), formatVal(next.modeB.notes));
-  push(
-    'Custom Preference Order',
-    formatProgramIdList(prev.customOrderIds),
-    formatProgramIdList(next.customOrderIds)
-  );
-  return rows;
 }
 
 function formatDateTime(value: unknown): string {
@@ -318,6 +177,11 @@ export function AdminCounsellingRequestsSection({
   const [reviewWindowText, setReviewWindowText] = useState('2 days');
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [resubmitUpdatingId, setResubmitUpdatingId] = useState<string | null>(null);
+  const [resubmitConfirm, setResubmitConfirm] = useState<{
+    request: CounsellingRequestRecord;
+    action: AdminResubmitAction;
+  } | null>(null);
+  const [resubmitConfirmError, setResubmitConfirmError] = useState<string | null>(null);
   const [showPrevSnapshot, setShowPrevSnapshot] = useState(false);
 
   // Read-only code mismatch audit panel state (no repair writes)
@@ -400,7 +264,7 @@ export function AdminCounsellingRequestsSection({
       if (r.status === 'pending') bucket.pending += 1;
       else if (r.status === 'in_review') bucket.in_review += 1;
       else bucket.sent += 1;
-      if (r.resubmitState === 'requested') bucket.resubmit_requested += 1;
+      if (isInResubmitQueue(r)) bucket.resubmit_requested += 1;
       if (r.complaint?.status === 'open') bucket.open_complaints += 1;
     }
     return result;
@@ -414,7 +278,7 @@ export function AdminCounsellingRequestsSection({
     return requests.filter((r) => {
       if (r.mode !== modeTab) return false;
       if (statusTab === 'resubmit_requested') {
-        if (r.resubmitState !== 'requested') return false;
+        if (!isInResubmitQueue(r)) return false;
       } else if (statusTab === 'open_complaints') {
         if (r.complaint?.status !== 'open') return false;
       } else if (r.status !== statusTab) {
@@ -464,11 +328,20 @@ export function AdminCounsellingRequestsSection({
     setRequests((prev) => prev.map((r) => (r.requestId === updated.requestId ? updated : r)));
   };
 
+  const openResubmitConfirm = (
+    req: CounsellingRequestRecord,
+    action: AdminResubmitAction
+  ) => {
+    setResubmitConfirmError(null);
+    setResubmitConfirm({ request: req, action });
+  };
+
   const handleSetResubmitState = async (
     req: CounsellingRequestRecord,
-    adminAction: 'allow' | 'decline' | 'revoke'
-  ) => {
+    adminAction: AdminResubmitAction
+  ): Promise<boolean> => {
     setResubmitUpdatingId(req.requestId);
+    setResubmitConfirmError(null);
     const nextState: 'allowed' | 'none' = adminAction === 'allow' ? 'allowed' : 'none';
     const hadStaged = Boolean(req.pendingResubmitData);
     try {
@@ -486,18 +359,22 @@ export function AdminCounsellingRequestsSection({
         setLoadedRevision(updated.revisionNumber);
         setOrderDraft(updated.adminCustomOrderIds ?? updated.customOrderIds ?? undefined);
       }
+      if (reviewTarget?.requestId === req.requestId) {
+        setReviewTarget(updated);
+      }
       const studentLabel = req.studentName || 'student';
       if (adminAction === 'allow' && hadStaged && updated.resubmitOutcome === 'applied') {
         onNotify(
-          `Approved & applied ${studentLabel}'s staged answers as Rev #${updated.revisionNumber}${updated.counsellingCode ? ` (${updated.counsellingCode})` : ''}.`
+          `Applied ${studentLabel}'s resubmitted quiz answers as Rev #${updated.revisionNumber}${updated.counsellingCode ? ` (${updated.counsellingCode})` : ''}. The request stays right here — click Review & Grant Access when ready.`
         );
       } else if (adminAction === 'allow') {
-        onNotify(`Unlocked resubmit access for ${studentLabel}.`);
+        onNotify(`Unlocked editing for ${studentLabel}. They can now edit their answers and resubmit.`);
       } else if (adminAction === 'decline') {
-        onNotify(`Declined resubmit request for ${studentLabel}. Previous submission stays active.`);
+        onNotify(`Declined resubmit request for ${studentLabel}. Previous submission stays active and paused PDF access stays off.`);
       } else {
-        onNotify(`Revoked resubmit unlock for ${studentLabel}. Previous submission stays active.`);
+        onNotify(`Closed edit unlock for ${studentLabel}. Previous submission stays active and paused PDF access stays off.`);
       }
+      return true;
     } catch (err) {
       if (err instanceof StaleRevisionError) {
         replaceRequestInList(err.latestRecord);
@@ -508,17 +385,67 @@ export function AdminCounsellingRequestsSection({
             latestRecord: err.latestRecord,
           });
         }
+        setResubmitConfirmError(err.message);
         onNotify(err.message, 'err');
       } else {
-        onNotify(
-          err instanceof Error ? err.message : 'Could not update resubmit permission.',
-          'err'
-        );
+        const msg =
+          err instanceof Error ? err.message : 'Could not update resubmit permission.';
+        setResubmitConfirmError(msg);
+        onNotify(msg, 'err');
       }
+      return false;
     } finally {
       setResubmitUpdatingId(null);
     }
   };
+
+  const handleConfirmResubmitModal = async () => {
+    if (!resubmitConfirm) return;
+    const ok = await handleSetResubmitState(resubmitConfirm.request, resubmitConfirm.action);
+    if (ok) {
+      setResubmitConfirm(null);
+      setResubmitConfirmError(null);
+    }
+  };
+
+  const sharedOverlayModals = (
+    <>
+      {reviewTarget && (
+        <AdminRequestReviewModal
+          request={reviewTarget}
+          deciderContent={deciderContent}
+          onClose={() => setReviewTarget(null)}
+          onRequestUpdated={(updated) => {
+            replaceRequestInList(updated);
+            setReviewTarget(updated);
+            setActiveRequest((prev) => {
+              if (!prev || prev.requestId !== updated.requestId) return prev;
+              setLoadedRevision(updated.revisionNumber);
+              setOrderDraft(undefined);
+              setOrderDirty(false);
+              return updated;
+            });
+          }}
+          onNotify={onNotify}
+        />
+      )}
+      {resubmitConfirm && (
+        <AdminResubmitConfirmModal
+          request={resubmitConfirm.request}
+          action={resubmitConfirm.action}
+          busy={resubmitUpdatingId === resubmitConfirm.request.requestId}
+          error={resubmitConfirmError}
+          onCancel={() => {
+            if (resubmitUpdatingId !== resubmitConfirm.request.requestId) {
+              setResubmitConfirm(null);
+              setResubmitConfirmError(null);
+            }
+          }}
+          onConfirm={() => void handleConfirmResubmitModal()}
+        />
+      )}
+    </>
+  );
 
   const handleRunCodeMismatchAudit = async () => {
     setAuditLoading(true);
@@ -846,6 +773,7 @@ export function AdminCounsellingRequestsSection({
   // --- FULL-WIDTH IN-APP ADMIN DOCUMENT GENERATOR VIEW ---
   if (activeRequest && syntheticSession && evaluation) {
     const activePill = statusPillMeta(activeRequest.status);
+    const editorTheme = getAdminRequestStageTheme(activeRequest);
 
     if (pdfPreviewOpen && reportModel) {
       return (
@@ -913,8 +841,10 @@ export function AdminCounsellingRequestsSection({
               <span className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${activePill.className}`}>
                 {activePill.label}
               </span>
-              <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-mono text-zinc-200">
-                Loaded Rev #{loadedRevision}
+              <span
+                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${editorTheme.originBadgeClass}`}
+              >
+                {editorTheme.originBadgeLabel}
               </span>
               <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-semibold text-zinc-200">
                 {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
@@ -932,26 +862,26 @@ export function AdminCounsellingRequestsSection({
                 </span>
               )}
               {activeRequest.resubmitState === 'requested' && (
-                <>
-                  <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200">
-                    Resubmit Requested
-                  </span>
-                  <span
-                    className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${
-                      activeRequest.pendingResubmitData
-                        ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
-                        : 'bg-white/[0.06] border-white/[0.12] text-zinc-300'
-                    }`}
-                  >
-                    {activeRequest.pendingResubmitData
-                      ? 'New Answers Attached'
-                      : 'Unlock Requested'}
-                  </span>
-                </>
+                <span
+                  className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${
+                    activeRequest.pendingResubmitData
+                      ? 'bg-sky-500/20 border-sky-400/45 text-sky-100'
+                      : 'bg-amber-500/20 border-amber-400/45 text-amber-100'
+                  }`}
+                >
+                  {activeRequest.pendingResubmitData
+                    ? 'Quiz Answers Resubmitted · Ready to Apply'
+                    : 'Outside Resubmit · No New Answers Yet'}
+                </span>
               )}
               {activeRequest.resubmitState === 'allowed' && (
                 <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300">
-                  Resubmit Allowed
+                  Unlocked · Waiting for Student
+                </span>
+              )}
+              {editorTheme.appliedNeedsReview && (
+                <span className="px-2.5 py-1 rounded-full bg-violet-500/25 border border-violet-400/50 text-[11px] font-bold text-violet-100">
+                  New Answers Applied · Review Needed
                 </span>
               )}
               <button
@@ -1008,37 +938,35 @@ export function AdminCounsellingRequestsSection({
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {activeRequest.resubmitState !== 'allowed' ? (
+              {activeRequest.resubmitState === 'allowed' ? (
                 <button
                   type="button"
                   disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'allow')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
+                  onClick={() => openResubmitConfirm(activeRequest, 'revoke')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
+                >
+                  <span>Close Unlock</span>
+                </button>
+              ) : editorTheme.showAllowButtonOnCard ? (
+                <button
+                  type="button"
+                  disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
+                  onClick={() => openResubmitConfirm(activeRequest, 'allow')}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer disabled:opacity-45 ${editorTheme.allowButtonClass}`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>
                     {resubmitUpdatingId === activeRequest.requestId
                       ? 'Updating...'
-                      : activeRequest.pendingResubmitData
-                        ? 'Approve & Apply New Answers'
-                        : 'Allow Resubmit'}
+                      : editorTheme.allowButtonLabel}
                   </span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'revoke')}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
-                >
-                  <span>Revoke Unlock</span>
-                </button>
-              )}
+              ) : null}
               {activeRequest.resubmitState === 'requested' && (
                 <button
                   type="button"
                   disabled={resubmitUpdatingId === activeRequest.requestId || Boolean(staleConflict)}
-                  onClick={() => void handleSetResubmitState(activeRequest, 'decline')}
+                  onClick={() => openResubmitConfirm(activeRequest, 'decline')}
                   className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
                 >
                   Decline Resubmit
@@ -1047,10 +975,16 @@ export function AdminCounsellingRequestsSection({
               <button
                 type="button"
                 onClick={() => setReviewTarget(activeRequest)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-500 text-xs font-bold cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  editorTheme.appliedNeedsReview
+                    ? 'bg-violet-600 text-white hover:bg-violet-500'
+                    : 'bg-blue-600 text-white hover:bg-blue-500'
+                }`}
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>Review &amp; Lock</span>
+                <span>
+                  {editorTheme.appliedNeedsReview ? 'Review & Grant Access' : 'Review & Lock'}
+                </span>
               </button>
               <button
                 type="button"
@@ -1477,6 +1411,7 @@ export function AdminCounsellingRequestsSection({
             </div>
           </div>
         </div>
+        {sharedOverlayModals}
       </div>
     );
   }
@@ -1809,7 +1744,7 @@ export function AdminCounsellingRequestsSection({
               {statusTab === 'pending'
                 ? `When System 2 is active and a student submits a ${activeModeLabel.toLowerCase()} request, it appears here.`
                 : statusTab === 'resubmit_requested'
-                  ? `When a student clicks Request a Resubmit in ${activeModeLabel}, it appears here for your approval.`
+                  ? `When a student clicks Resubmit or Resubmit My Quiz Answers in ${activeModeLabel}, it stays here until you review and grant access.`
                   : statusTab === 'open_complaints'
                     ? `When a student with ${activeModeLabel.toLowerCase()} website PDF access sends a complaint, it appears here.`
                     : `No matching ${activeModeLabel.toLowerCase()} records in this tab right now.`}
@@ -1819,48 +1754,51 @@ export function AdminCounsellingRequestsSection({
           <div className="space-y-3">
             {filteredRequests.map((req) => {
               const pill = statusPillMeta(req.status);
+              const stageTheme = getAdminRequestStageTheme(req);
               const copyKey = `card-${req.requestId}`;
               return (
                 <article
                   key={req.requestId}
-                  className="rounded-2xl bg-black/30 border border-white/[0.1] p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:border-white/20 transition-colors"
+                  className={`rounded-2xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition-colors ${stageTheme.cardClass}`}
                 >
                   <div className="space-y-2 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-sm font-bold text-white break-words">
                         {req.studentName || 'Unnamed Student'}
                       </h3>
+                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${stageTheme.originBadgeClass}`}>
+                        {stageTheme.originBadgeLabel}
+                      </span>
                       <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${pill.className}`}>
                         {pill.label}
                       </span>
                       <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[10px] font-semibold text-zinc-300">
                         {req.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[10px] font-mono text-zinc-200">
-                        Rev #{req.revisionNumber}
-                      </span>
                       <span className="font-mono text-[11px] font-semibold text-emerald-300">
                         {req.counsellingCode || 'NO_CODE'}
                       </span>
                       {req.resubmitState === 'requested' && (
-                        <>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">
-                            Resubmit Requested
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
-                              req.pendingResubmitData
-                                ? 'bg-sky-500/15 border-sky-400/40 text-sky-200'
-                                : 'bg-white/[0.06] border-white/[0.12] text-zinc-300'
-                            }`}
-                          >
-                            {req.pendingResubmitData ? 'New Answers Attached' : 'Unlock Requested'}
-                          </span>
-                        </>
+                        <span
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
+                            req.pendingResubmitData
+                              ? 'bg-sky-500/20 border-sky-400/45 text-sky-100'
+                              : 'bg-amber-500/20 border-amber-400/45 text-amber-100'
+                          }`}
+                        >
+                          {req.pendingResubmitData
+                            ? 'Quiz Answers Resubmitted · Ready to Apply'
+                            : 'Outside Resubmit · No New Answers Yet'}
+                        </span>
                       )}
                       {req.resubmitState === 'allowed' && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
-                          Resubmit Allowed
+                          Unlocked · Waiting for Student
+                        </span>
+                      )}
+                      {stageTheme.appliedNeedsReview && (
+                        <span className="px-2 py-0.5 rounded-full bg-violet-500/25 border border-violet-400/50 text-[10px] font-bold text-violet-100">
+                          New Answers Applied · Review Needed
                         </span>
                       )}
                       {req.fixedResult && isFixedResultOutdated(req) && (
@@ -1877,22 +1815,26 @@ export function AdminCounsellingRequestsSection({
                         className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
                           hasActiveWebsiteAccess(req)
                             ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                            : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
-                              ? 'bg-red-500/15 border-red-400/40 text-red-200'
-                              : req.deliveryMethod === 'email'
-                                ? 'bg-sky-500/15 border-sky-400/35 text-sky-200'
-                                : 'bg-white/[0.05] border-white/[0.12] text-zinc-400'
+                            : isWebsiteAccessPausedForResubmit(req)
+                              ? 'bg-amber-500/20 border-amber-400/45 text-amber-100'
+                              : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
+                                ? 'bg-red-500/15 border-red-400/40 text-red-200'
+                                : req.deliveryMethod === 'email'
+                                  ? 'bg-sky-500/15 border-sky-400/35 text-sky-200'
+                                  : 'bg-white/[0.05] border-white/[0.12] text-zinc-400'
                         }`}
                       >
                         {hasActiveWebsiteAccess(req)
                           ? req.websiteAccessExpiresAt
                             ? `Website access until ${new Date(getRequestTimestampMs(req.websiteAccessExpiresAt)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
                             : 'Website access given'
-                          : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
-                            ? 'Website access expired'
-                            : req.deliveryMethod === 'email'
-                              ? 'Email'
-                              : 'Not decided'}
+                          : isWebsiteAccessPausedForResubmit(req)
+                            ? 'Website access paused'
+                            : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
+                              ? 'Website access expired'
+                              : req.deliveryMethod === 'email'
+                                ? 'Email'
+                                : 'Not decided'}
                       </span>
                       {req.complaint?.status === 'open' && (
                         <span className="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-400/45 text-[10px] font-bold text-red-200">
@@ -1943,37 +1885,35 @@ export function AdminCounsellingRequestsSection({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {req.resubmitState !== 'allowed' ? (
+                    {req.resubmitState === 'allowed' ? (
                       <button
                         type="button"
                         disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'allow')}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 hover:bg-amber-500/30 text-xs font-bold text-amber-200 cursor-pointer disabled:opacity-45"
+                        onClick={() => openResubmitConfirm(req, 'revoke')}
+                        className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
+                      >
+                        Close Unlock
+                      </button>
+                    ) : stageTheme.showAllowButtonOnCard ? (
+                      <button
+                        type="button"
+                        disabled={resubmitUpdatingId === req.requestId}
+                        onClick={() => openResubmitConfirm(req, 'allow')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer disabled:opacity-45 ${stageTheme.allowButtonClass}`}
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>
                           {resubmitUpdatingId === req.requestId
                             ? 'Updating...'
-                            : req.pendingResubmitData
-                              ? 'Approve & Apply'
-                              : 'Allow Resubmit'}
+                            : stageTheme.allowButtonLabel}
                         </span>
                       </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'revoke')}
-                        className="px-3 py-2 rounded-xl bg-red-500/15 border border-red-400/35 hover:bg-red-500/25 text-xs font-semibold text-red-200 cursor-pointer disabled:opacity-45"
-                      >
-                        Revoke Unlock
-                      </button>
-                    )}
+                    ) : null}
                     {req.resubmitState === 'requested' && (
                       <button
                         type="button"
                         disabled={resubmitUpdatingId === req.requestId}
-                        onClick={() => void handleSetResubmitState(req, 'decline')}
+                        onClick={() => openResubmitConfirm(req, 'decline')}
                         className="px-3 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] hover:bg-white/[0.12] text-xs font-semibold text-zinc-200 cursor-pointer disabled:opacity-45"
                       >
                         Decline Resubmit
@@ -1982,10 +1922,10 @@ export function AdminCounsellingRequestsSection({
                     <button
                       type="button"
                       onClick={() => setReviewTarget(req)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-500 text-xs font-bold cursor-pointer"
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer ${stageTheme.reviewButtonClass}`}
                     >
                       <FileText className="w-3.5 h-3.5" />
-                      <span>Review</span>
+                      <span>{stageTheme.reviewButtonLabel}</span>
                     </button>
                     <button
                       type="button"
@@ -2174,26 +2114,7 @@ export function AdminCounsellingRequestsSection({
         onNotify={onNotify}
       />
 
-      {/* Full-Page Student Review, Lock & Delivery Modal */}
-      {reviewTarget && (
-        <AdminRequestReviewModal
-          request={reviewTarget}
-          deciderContent={deciderContent}
-          onClose={() => setReviewTarget(null)}
-          onRequestUpdated={(updated) => {
-            replaceRequestInList(updated);
-            setReviewTarget(updated);
-            setActiveRequest((prev) => {
-              if (!prev || prev.requestId !== updated.requestId) return prev;
-              setLoadedRevision(updated.revisionNumber);
-              setOrderDraft(undefined);
-              setOrderDirty(false);
-              return updated;
-            });
-          }}
-          onNotify={onNotify}
-        />
-      )}
+      {sharedOverlayModals}
     </div>
   );
 }

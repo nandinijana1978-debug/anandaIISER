@@ -7,6 +7,7 @@ import {
   Eye,
   Lock,
   MessageSquareWarning,
+  PauseCircle,
   Send,
 } from 'lucide-react';
 import {
@@ -21,7 +22,9 @@ import { downloadDeciderPdfFromModel } from './reportGenerator';
 import type { DeciderMode, PremiumDeciderContent } from './types';
 import {
   getRequestTimestampMs,
+  isFixedResultOutdated,
   isWebsiteAccessExpired,
+  isWebsiteAccessPausedForResubmit,
   studentSubmitComplaint,
   type CounsellingRequestRecord,
 } from './workflowService';
@@ -77,15 +80,14 @@ export function MyGuidancePdfPanel({
   content,
   onRequestUpdated,
 }: MyGuidancePdfPanelProps) {
+  const isModeReady = (req: CounsellingRequestRecord | null): boolean =>
+    Boolean(req?.fixedResult && !isWebsiteAccessPausedForResubmit(req) && !isWebsiteAccessExpired(req));
+
   const pickInitialMode = (): DeciderMode => {
     if (initialMode === 'after_exam' && afterExamRequest?.fixedResult) return 'after_exam';
     if (initialMode === 'before_exam' && beforeExamRequest?.fixedResult) return 'before_exam';
-    if (afterExamRequest?.fixedResult && !isWebsiteAccessExpired(afterExamRequest)) {
-      return 'after_exam';
-    }
-    if (beforeExamRequest?.fixedResult && !isWebsiteAccessExpired(beforeExamRequest)) {
-      return 'before_exam';
-    }
+    if (isModeReady(afterExamRequest)) return 'after_exam';
+    if (isModeReady(beforeExamRequest)) return 'before_exam';
     if (afterExamRequest?.fixedResult) return 'after_exam';
     return 'before_exam';
   };
@@ -119,14 +121,53 @@ export function MyGuidancePdfPanel({
 
   const activeRequest = selectedMode === 'after_exam' ? afterExamRequest : beforeExamRequest;
   const activeModel = selectedMode === 'after_exam' ? afterModel : beforeModel;
-  const activeExpired = Boolean(activeRequest && isWebsiteAccessExpired(activeRequest));
+  const activePaused = Boolean(activeRequest && isWebsiteAccessPausedForResubmit(activeRequest));
+  const activeExpired = Boolean(activeRequest && !activePaused && isWebsiteAccessExpired(activeRequest));
+  const activeBlocked = activePaused || activeExpired;
 
-  const previewModel = previewMode === 'after_exam' ? afterModel : previewMode === 'before_exam' ? beforeModel : null;
+  const previewModel =
+    previewMode === 'after_exam'
+      ? !isWebsiteAccessPausedForResubmit(afterExamRequest)
+        ? afterModel
+        : null
+      : previewMode === 'before_exam'
+        ? !isWebsiteAccessPausedForResubmit(beforeExamRequest)
+          ? beforeModel
+          : null
+        : null;
+
+  const pausedMessageFor = (req: CounsellingRequestRecord): string => {
+    const modeName = req.mode === 'after_exam' ? 'After Exam' : 'Before Exam';
+    if (req.resubmitState === 'requested') {
+      return req.pendingResubmitData
+        ? `Website PDF access for your ${modeName} guidance is paused because you submitted updated answers for admin review. You cannot download the old PDF until the admin approves your changes and re-grants access.`
+        : `Website PDF access for your ${modeName} guidance is paused while your resubmit request is waiting for admin review. You cannot download the old PDF until the admin reviews your request and re-grants access.`;
+    }
+    if (req.resubmitState === 'allowed') {
+      return `Website PDF access for your ${modeName} guidance is paused while your resubmit window is unlocked. Edit your answers and resubmit so the admin can review and re-grant your updated PDF.`;
+    }
+    if (req.resubmitOutcome === 'declined') {
+      return `Website PDF access for your ${modeName} guidance remained paused after the resubmit request was declined. It stays disabled until the admin manually re-grants access.`;
+    }
+    if (req.resubmitOutcome === 'revoked') {
+      return `Website PDF access for your ${modeName} guidance remained paused after the resubmit unlock was withdrawn. It stays disabled until the admin manually re-grants access.`;
+    }
+    if (isFixedResultOutdated(req)) {
+      return `Website PDF access for your ${modeName} guidance is paused because your submission was updated to Revision #${req.revisionNumber}. Wait for the admin to re-fix your new order and re-grant access.`;
+    }
+    return `Website PDF access for your ${modeName} guidance is currently paused until the admin manually re-grants access.`;
+  };
 
   const handleDownloadForMode = async (mode: DeciderMode) => {
     const targetReq = mode === 'after_exam' ? afterExamRequest : beforeExamRequest;
     const targetModel = mode === 'after_exam' ? afterModel : beforeModel;
     if (!targetReq || !targetModel) return;
+    if (isWebsiteAccessPausedForResubmit(targetReq)) {
+      setPdfError(
+        `Website PDF access for ${mode === 'after_exam' ? 'After Exam' : 'Before Exam'} guidance is paused until the admin reviews your resubmit request and re-grants access.`
+      );
+      return;
+    }
     if (isWebsiteAccessExpired(targetReq)) {
       setPdfError(`Website access for ${mode === 'after_exam' ? 'After Exam' : 'Before Exam'} guidance has expired.`);
       return;
@@ -163,7 +204,7 @@ export function MyGuidancePdfPanel({
   const isOverLimit = wordCount > COMPLAINT_MAX_WORDS || charCount > COMPLAINT_MAX_CHARS;
 
   const handleSubmitComplaint = async () => {
-    if (!activeRequest || activeExpired) return;
+    if (!activeRequest || activeBlocked) return;
     setComplaintError(null);
     setComplaintSuccess(null);
     const check = validateComplaintText(complaintDraft);
@@ -197,15 +238,20 @@ export function MyGuidancePdfPanel({
     const subtitle = isAfter
       ? 'Final exam marks / CRL rank guidance from admin'
       : 'Expected marks & pre-exam guidance from admin';
-    const expired = Boolean(req && isWebsiteAccessExpired(req));
-    const available = Boolean(req?.fixedResult && model && !expired);
-    const accentRing = isAfter
+    const paused = Boolean(req && isWebsiteAccessPausedForResubmit(req));
+    const expired = Boolean(req && !paused && isWebsiteAccessExpired(req));
+    const available = Boolean(req?.fixedResult && model && !paused && !expired);
+    const accentRing = paused
       ? isSelected
-        ? 'border-emerald-600 ring-2 ring-emerald-500/20 bg-emerald-50/40'
-        : 'border-[#CBD5E1] bg-white hover:border-emerald-400'
-      : isSelected
-        ? 'border-sky-600 ring-2 ring-sky-500/20 bg-sky-50/40'
-        : 'border-[#CBD5E1] bg-white hover:border-sky-400';
+        ? 'border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/45'
+        : 'border-amber-300 bg-amber-50/25 hover:border-amber-500'
+      : isAfter
+        ? isSelected
+          ? 'border-emerald-600 ring-2 ring-emerald-500/20 bg-emerald-50/40'
+          : 'border-[#CBD5E1] bg-white hover:border-emerald-400'
+        : isSelected
+          ? 'border-sky-600 ring-2 ring-sky-500/20 bg-sky-50/40'
+          : 'border-[#CBD5E1] bg-white hover:border-sky-400';
 
     return (
       <article
@@ -228,6 +274,11 @@ export function MyGuidancePdfPanel({
               >
                 <Lock className="w-3 h-3" aria-hidden="true" />
                 Ready
+              </span>
+            ) : paused ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold shrink-0">
+                <PauseCircle className="w-3 h-3" aria-hidden="true" />
+                Paused
               </span>
             ) : expired ? (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-100 border border-red-200 text-red-800 text-[11px] font-bold shrink-0">
@@ -259,18 +310,22 @@ export function MyGuidancePdfPanel({
                 <span className="text-[#64748B]">Website Access</span>
                 <span
                   className={`font-bold ${
-                    expired
-                      ? 'text-red-700'
-                      : req.websiteAccessExpiresAt
-                        ? 'text-emerald-700'
-                        : 'text-[#0F171E]'
+                    paused
+                      ? 'text-amber-800'
+                      : expired
+                        ? 'text-red-700'
+                        : req.websiteAccessExpiresAt
+                          ? 'text-emerald-700'
+                          : 'text-[#0F171E]'
                   }`}
                 >
-                  {expired
-                    ? `Expired ${formatShortDate(req.websiteAccessExpiresAt)}`
-                    : req.websiteAccessExpiresAt
-                      ? `Valid until ${formatShortDate(req.websiteAccessExpiresAt)}`
-                      : 'Active (no expiry)'}
+                  {paused
+                    ? 'Paused (resubmit active)'
+                    : expired
+                      ? `Expired ${formatShortDate(req.websiteAccessExpiresAt)}`
+                      : req.websiteAccessExpiresAt
+                        ? `Valid until ${formatShortDate(req.websiteAccessExpiresAt)}`
+                        : 'Active (no expiry)'}
                 </span>
               </div>
             </div>
@@ -373,12 +428,19 @@ export function MyGuidancePdfPanel({
               <div className="space-y-1.5 min-w-0">
                 <span
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
-                    activeExpired
-                      ? 'bg-red-100 border border-red-200 text-red-800'
-                      : 'bg-[#0F171E] text-white'
+                    activePaused
+                      ? 'bg-amber-100 border border-amber-300 text-amber-900'
+                      : activeExpired
+                        ? 'bg-red-100 border border-red-200 text-red-800'
+                        : 'bg-[#0F171E] text-white'
                   }`}
                 >
-                  {activeExpired ? (
+                  {activePaused ? (
+                    <>
+                      <PauseCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Website Access Paused</span>
+                    </>
+                  ) : activeExpired ? (
                     <>
                       <CalendarClock className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>Website Access Expired</span>
@@ -394,12 +456,30 @@ export function MyGuidancePdfPanel({
                   {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'} Guidance PDF
                 </h3>
                 <p className="text-sm text-[#475569] leading-relaxed">
-                  Your preference order was reviewed and locked by the admin on{' '}
-                  <strong className="text-[#0F171E]">{formatDateTime(activeRequest.fixedResult.lockedAt)}</strong>{' '}
-                  (Revision #{activeRequest.fixedResult.builtFromRevision}). This PDF is built strictly from that locked snapshot, so it will not change later.
+                  {activePaused ? (
+                    <>
+                      Download access to your previous locked guide (Revision #{activeRequest.fixedResult.builtFromRevision}) has been paused so you do not use an outdated PDF while your resubmit is handled.
+                    </>
+                  ) : (
+                    <>
+                      Your preference order was reviewed and locked by the admin on{' '}
+                      <strong className="text-[#0F171E]">{formatDateTime(activeRequest.fixedResult.lockedAt)}</strong>{' '}
+                      (Revision #{activeRequest.fixedResult.builtFromRevision}). This PDF is built strictly from that locked snapshot, so it will not change later.
+                    </>
+                  )}
                 </p>
               </div>
             </div>
+
+            {activePaused && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-xs sm:text-sm text-amber-950 flex items-start gap-2.5 leading-relaxed"
+              >
+                <PauseCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+                <p>{pausedMessageFor(activeRequest)}</p>
+              </div>
+            )}
 
             {activeExpired && (
               <div
@@ -442,15 +522,25 @@ export function MyGuidancePdfPanel({
               </div>
               <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                 <p className="text-[#64748B]">Access Validity</p>
-                <p className={`font-bold mt-0.5 ${activeExpired ? 'text-red-700' : 'text-[#0F171E]'}`}>
-                  {activeRequest.websiteAccessExpiresAt
-                    ? formatShortDate(activeRequest.websiteAccessExpiresAt)
-                    : 'No expiry'}
+                <p
+                  className={`font-bold mt-0.5 ${
+                    activePaused
+                      ? 'text-amber-800'
+                      : activeExpired
+                        ? 'text-red-700'
+                        : 'text-[#0F171E]'
+                  }`}
+                >
+                  {activePaused
+                    ? 'Paused'
+                    : activeRequest.websiteAccessExpiresAt
+                      ? formatShortDate(activeRequest.websiteAccessExpiresAt)
+                      : 'No expiry'}
                 </p>
               </div>
             </div>
 
-            {!activeExpired && (
+            {!activeBlocked && (
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
@@ -474,8 +564,8 @@ export function MyGuidancePdfPanel({
             )}
           </section>
 
-          {/* Locked Preference Order List (hidden if expired) */}
-          {!activeExpired && (
+          {/* Locked Preference Order List (hidden if paused or expired) */}
+          {!activeBlocked && (
             <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-3.5">
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold text-[#0F171E]">
@@ -526,7 +616,7 @@ export function MyGuidancePdfPanel({
           )}
 
           {/* Short Complaint Form (max 30 words / 200 chars, 1 open at a time) */}
-          {!activeExpired && (
+          {!activeBlocked && (
             <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-3.5">
               <div className="flex items-start gap-2.5">
                 <MessageSquareWarning

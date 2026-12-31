@@ -1085,7 +1085,8 @@ service cloud.firestore {
         && ex.get('resubmitState', 'none') in ['none', 'requested']
         && changed.hasOnly([
           'resubmitState', 'resubmitRequestedAt', 'pendingResubmitData',
-          'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
+          'resubmitOutcome', 'resubmitOutcomeAt',
+          'websiteAccessGranted', 'deliveryMethod', 'updatedAt'
         ])
         && (isAdm || (hasCollegeDeciderAccess() && hasValidDeciderConsent()))
         && isValidTimestamp(inc.resubmitRequestedAt)
@@ -1097,7 +1098,9 @@ service cloud.firestore {
           !('pendingResubmitData' in changed)
           || inc.pendingResubmitData == null
           || (isValidPendingResubmitData(inc.pendingResubmitData) && inc.pendingResubmitData.stagedAt == request.time)
-        );
+        )
+        && (!('websiteAccessGranted' in changed) || inc.websiteAccessGranted == false)
+        && (!('deliveryMethod' in changed) || (inc.deliveryMethod == 'none' && ex.get('deliveryMethod', 'none') == 'website'));
     }
 
     function isCounsellingStudentBranchB1(inc, ex, changed, isAdm) {
@@ -1282,7 +1285,7 @@ service cloud.firestore {
         && (!('customOrderIds' in changed) || isValidOptionalOrderList(inc.customOrderIds))
         && (!('compactAnswers' in changed) || isValidCompactAnswers(inc.compactAnswers))
         && (!('fixedOutdated' in changed) || inc.fixedOutdated is bool)
-        && inc.status == 'pending'
+        && inc.status in ['pending', 'in_review']
         && inc.sentAt == null
         && inc.adminCustomOrderIds == null
         && inc.pendingResubmitData == null

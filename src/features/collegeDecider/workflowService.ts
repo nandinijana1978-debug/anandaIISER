@@ -137,6 +137,21 @@ export function hasActiveWebsiteAccess(req: CounsellingRequestRecord | null | un
   return hasAnyWebsiteAccessRecord(req) && !isWebsiteAccessExpired(req);
 }
 
+export function isWebsiteAccessPausedForResubmit(
+  req: CounsellingRequestRecord | null | undefined
+): boolean {
+  if (!req || !req.fixedResult) return false;
+  if (hasAnyWebsiteAccessRecord(req)) return false;
+  if (req.deliveryMethod === 'email') return false;
+  return Boolean(
+    req.resubmitState === 'requested' ||
+      req.resubmitState === 'allowed' ||
+      req.resubmitOutcome === 'declined' ||
+      req.resubmitOutcome === 'revoked' ||
+      isFixedResultOutdated(req)
+  );
+}
+
 export const DEFAULT_WORKFLOW_CONFIG: CounsellingWorkflowConfig = {
   deliveryMode: 'admin_approval',
   reviewWindowText: '2 days',
@@ -937,7 +952,11 @@ export async function submitCounsellingRequest(params: {
         } satisfies CounsellingRequestRecord;
       }
 
-      // Branch A: Non-blocking resubmit request or staged update (previous active data & -ED-N stay frozen)
+      // Branch A: Non-blocking resubmit request or staged update (previous active data & -ED-N stay frozen,
+      // while website PDF access for this mode is immediately paused until admin reviews and re-grants)
+      const pauseWebsiteForBranchA = Boolean(
+        existing.websiteAccessGranted || existing.deliveryMethod === 'website'
+      );
       if (isEqual) {
         failedStep = 'update_request_requested';
         tx.update(ref, {
@@ -946,6 +965,12 @@ export async function submitCounsellingRequest(params: {
           pendingResubmitData: null,
           resubmitOutcome: 'none',
           resubmitOutcomeAt: null,
+          ...(pauseWebsiteForBranchA
+            ? {
+                websiteAccessGranted: false,
+                ...(existing.deliveryMethod === 'website' ? { deliveryMethod: 'none' } : {}),
+              }
+            : {}),
           updatedAt: serverTimestamp(),
         });
         failedStep = 'commit_transaction';
@@ -956,6 +981,14 @@ export async function submitCounsellingRequest(params: {
           pendingResubmitData: null,
           resubmitOutcome: 'none' as CounsellingResubmitOutcome,
           resubmitOutcomeAt: null,
+          ...(pauseWebsiteForBranchA
+            ? {
+                websiteAccessGranted: false,
+                ...(existing.deliveryMethod === 'website'
+                  ? { deliveryMethod: 'none' as DeliveryMethod }
+                  : {}),
+              }
+            : {}),
           updatedAt: new Date(),
           lastSubmitAction: 'requested_plain' as SubmitRequestOutcomeKind,
         } satisfies CounsellingRequestRecord;
@@ -976,6 +1009,12 @@ export async function submitCounsellingRequest(params: {
         pendingResubmitData: stagedPayload,
         resubmitOutcome: 'none',
         resubmitOutcomeAt: null,
+        ...(pauseWebsiteForBranchA
+          ? {
+              websiteAccessGranted: false,
+              ...(existing.deliveryMethod === 'website' ? { deliveryMethod: 'none' } : {}),
+            }
+          : {}),
         updatedAt: serverTimestamp(),
       });
       failedStep = 'commit_transaction';
@@ -993,6 +1032,14 @@ export async function submitCounsellingRequest(params: {
         },
         resubmitOutcome: 'none' as CounsellingResubmitOutcome,
         resubmitOutcomeAt: null,
+        ...(pauseWebsiteForBranchA
+          ? {
+              websiteAccessGranted: false,
+              ...(existing.deliveryMethod === 'website'
+                ? { deliveryMethod: 'none' as DeliveryMethod }
+                : {}),
+            }
+          : {}),
         updatedAt: new Date(),
         lastSubmitAction: 'staged_update' as SubmitRequestOutcomeKind,
       } satisfies CounsellingRequestRecord;
@@ -1030,12 +1077,21 @@ export async function requestCounsellingResubmit(params: {
       if (existing.resubmitState === 'requested' || existing.resubmitState === 'allowed') {
         return existing;
       }
+      const pauseWebsite = Boolean(
+        existing.websiteAccessGranted || existing.deliveryMethod === 'website'
+      );
       tx.update(ref, {
         resubmitState: 'requested',
         resubmitRequestedAt: serverTimestamp(),
         pendingResubmitData: null,
         resubmitOutcome: 'none',
         resubmitOutcomeAt: null,
+        ...(pauseWebsite
+          ? {
+              websiteAccessGranted: false,
+              ...(existing.deliveryMethod === 'website' ? { deliveryMethod: 'none' } : {}),
+            }
+          : {}),
         updatedAt: serverTimestamp(),
       });
       return {
@@ -1045,6 +1101,14 @@ export async function requestCounsellingResubmit(params: {
         pendingResubmitData: null,
         resubmitOutcome: 'none' as CounsellingResubmitOutcome,
         resubmitOutcomeAt: null,
+        ...(pauseWebsite
+          ? {
+              websiteAccessGranted: false,
+              ...(existing.deliveryMethod === 'website'
+                ? { deliveryMethod: 'none' as DeliveryMethod }
+                : {}),
+            }
+          : {}),
         updatedAt: new Date(),
       };
     });
@@ -1230,10 +1294,12 @@ export async function adminSetResubmitStateAtomic(params: {
           });
           const hadFixed = Boolean(live.fixedResult);
           const pauseWebsite = Boolean(live.websiteAccessGranted || live.deliveryMethod === 'website');
+          const nextStatus: CounsellingRequestStatus =
+            live.status === 'in_review' ? 'in_review' : 'pending';
           tx.update(ref, {
             studentName: staged.studentName.slice(0, 120),
             counsellingCode: nextCounsellingCode.slice(0, 40),
-            status: 'pending',
+            status: nextStatus,
             revisionNumber: nextRev,
             modeA: cleanModeA,
             modeB: cleanModeB,
@@ -1261,7 +1327,7 @@ export async function adminSetResubmitStateAtomic(params: {
             ...live,
             studentName: staged.studentName.slice(0, 120),
             counsellingCode: nextCounsellingCode.slice(0, 40),
-            status: 'pending' as CounsellingRequestStatus,
+            status: nextStatus,
             revisionNumber: nextRev,
             modeA: cleanModeA,
             modeB: cleanModeB,
