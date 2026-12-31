@@ -563,6 +563,21 @@
       },
       "required": ["deliveryMode", "reviewWindowText", "updatedBy", "updatedAt"]
     },
+    "RankPredictorConfig": {
+      "title": "Admin-Configurable Rank Predictor Reference Config",
+      "description": "Single siteConfig/rankPredictorConfig doc holding the 13 programme cutoff/closing-rank/past-general rows, marks-to-rank calibration points, optimistic lock version, and single previousVersion snapshot for one-click rollback.",
+      "type": "object",
+      "properties": {
+        "seasonLabel": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "version": { "type": "integer", "minimum": 1 },
+        "programs": { "type": "array" },
+        "marksRankPoints": { "type": "array" },
+        "previousVersion": { "type": ["object", "null"] },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seasonLabel", "version", "programs", "marksRankPoints", "updatedBy", "updatedAt"]
+    },
     "CounsellingRequest": {
       "title": "Manual Counselling Guide Request",
       "description": "System 2 admin-approval request keyed deterministically as {userId}_{mode} with full quiz snapshot and revision counter.",
@@ -720,7 +735,7 @@
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards (audience all or legacy)." },
     "/restrictedNotices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Audience-restricted auto-expiring notice board offers (signed_in or subscribers)." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft, rankPredictorConfig)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },

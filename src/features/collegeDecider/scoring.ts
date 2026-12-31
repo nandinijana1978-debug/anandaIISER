@@ -3,6 +3,8 @@ import {
   evaluateProgramStanding,
   parseRange,
   PREDICTOR_PROGRAMS,
+  type MarksRankPoint,
+  type PredictorProgram,
 } from '../../data/rankPredictorData';
 import {
   CURRENT_DECIDER_RULES_VERSION,
@@ -171,7 +173,9 @@ function evaluateChanceForProgram(
   programId: number,
   mode: DeciderMode,
   modeB: ModeBAnswers,
-  eligibleMaths: boolean
+  eligibleMaths: boolean,
+  predictorPrograms?: PredictorProgram[],
+  marksRankPoints?: MarksRankPoint[]
 ): {
   chanceLabel: ChanceLabel | null;
   chanceDetail: string | null;
@@ -182,7 +186,11 @@ function evaluateChanceForProgram(
     return { chanceLabel: null, chanceDetail: null, closingRankText: null, targetMarksText: null };
   }
 
-  const predProg = PREDICTOR_PROGRAMS.find((p) => p.id === programId);
+  const activePrograms =
+    Array.isArray(predictorPrograms) && predictorPrograms.length === 13
+      ? predictorPrograms
+      : PREDICTOR_PROGRAMS;
+  const predProg = activePrograms.find((p) => p.id === programId);
   if (!predProg) {
     return {
       chanceLabel: 'Not estimated',
@@ -258,7 +266,7 @@ function evaluateChanceForProgram(
 
   if (validMarks !== null) {
     const standing = evaluateProgramStanding(validMarks, targetRangeStr);
-    const rankEst = calculateApproximateOverallRank(validMarks);
+    const rankEst = calculateApproximateOverallRank(validMarks, marksRankPoints);
     if (standing.status === 'within') {
       return {
         chanceLabel: 'Likely',
@@ -370,8 +378,18 @@ export function evaluateCollegeDecider(params: {
   tagMatrix?: TagScoreMatrix;
   customOrderIds?: number[] | null;
   customOrderRulesVersion?: number | null;
+  predictorPrograms?: PredictorProgram[];
+  marksRankPoints?: MarksRankPoint[];
 }): DeciderEvaluationResult {
-  const { mode, modeA, modeB, customOrderIds, customOrderRulesVersion } = params;
+  const {
+    mode,
+    modeA,
+    modeB,
+    customOrderIds,
+    customOrderRulesVersion,
+    predictorPrograms,
+    marksRankPoints,
+  } = params;
   const programById = new Map<number, ProgramMeta>(DECIDER_PROGRAMS.map((p) => [p.id, p]));
   const validIdSet = new Set<number>(DEFAULT_PREFERENCE_ORDER_IDS);
   const defaultIndexById = new Map<number, number>(
@@ -873,7 +891,14 @@ function getStartingOrderForEval(track: DeciderTrack, modeA: ModeAAnswers): {
       );
     }
 
-    const chance = evaluateChanceForProgram(program.id, mode, modeB, eligibleMaths);
+    const chance = evaluateChanceForProgram(
+      program.id,
+      mode,
+      modeB,
+      eligibleMaths,
+      predictorPrograms,
+      marksRankPoints
+    );
 
     return {
       program,

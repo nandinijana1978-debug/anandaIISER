@@ -915,6 +915,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRankPredictorConfig(data) {
+      return data is map
+        && data.keys().hasAll(['programs', 'marksRankPoints', 'seasonLabel', 'version', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['programs', 'marksRankPoints', 'seasonLabel', 'version', 'previousVersion', 'updatedBy', 'updatedAt'])
+        && data.programs is list && data.programs.size() == 13 && data.programs[0] is map
+        && data.marksRankPoints is list && data.marksRankPoints.size() >= 2 && data.marksRankPoints.size() <= 60 && data.marksRankPoints[0] is map
+        && data.seasonLabel is string && data.seasonLabel.size() >= 1 && data.seasonLabel.size() <= 32
+        && data.version is int && data.version >= 1
+        && (!('previousVersion' in data) || data.previousVersion == null || (
+          data.previousVersion is map
+          && data.previousVersion.keys().hasAll(['programs', 'marksRankPoints', 'seasonLabel', 'version'])
+          && data.previousVersion.keys().hasOnly(['programs', 'marksRankPoints', 'seasonLabel', 'version', 'updatedBy', 'updatedAt'])
+          && data.previousVersion.programs is list && data.previousVersion.programs.size() == 13 && data.previousVersion.programs[0] is map
+          && data.previousVersion.marksRankPoints is list && data.previousVersion.marksRankPoints.size() >= 2 && data.previousVersion.marksRankPoints.size() <= 60 && data.previousVersion.marksRankPoints[0] is map
+          && data.previousVersion.seasonLabel is string && data.previousVersion.seasonLabel.size() >= 1 && data.previousVersion.seasonLabel.size() <= 32
+          && data.previousVersion.version is int && data.previousVersion.version >= 1
+        ))
+        && data.updatedBy is string && data.updatedBy.size() <= 128 && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     function isValidOptionalOrderList(val) {
       return val == null || (val is list && val.size() <= 13);
     }
@@ -2058,7 +2079,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling', 'rankPredictorConfig']
         || (configId == 'peakCounsellingDraft' && isAdmin())
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
@@ -2081,6 +2102,11 @@ service cloud.firestore {
               || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
               || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
               || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
+              || (
+                configId == 'rankPredictorConfig'
+                && isValidRankPredictorConfig(incoming())
+                && ((resource == null && incoming().version == 1) || (resource != null && incoming().version == existing().version + 1))
+              )
             )
             && (
               ('updatedAt' in incoming() && isValidTimestamp(incoming().updatedAt))

@@ -25,6 +25,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Table2,
   Tag,
   Trash2,
   Users,
@@ -163,11 +164,18 @@ const AdminRoadmapSection = lazyWithRetry(() =>
   }))
 );
 
+const AdminRankPredictorSection = lazyWithRetry(() =>
+  import('./AdminRankPredictorSection').then((m) => ({
+    default: m.AdminRankPredictorSection,
+  }))
+);
+
 type AdminTab =
   | 'overview'
   | 'users'
   | 'resource-cards'
   | 'college-decider'
+  | 'rank-predictor'
   | 'roadmap-generator'
   | 'counselling-requests'
   | 'counselling-archive'
@@ -629,6 +637,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       label: 'College Decider',
       shortLabel: 'Decider',
       icon: ShieldCheck,
+    },
+    {
+      id: 'rank-predictor',
+      group: 'counselling',
+      label: 'Rank Predictor CSV',
+      shortLabel: 'Predictor',
+      icon: Table2,
     },
     {
       id: 'roadmap-generator',
@@ -1168,6 +1183,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         : 'Counselling Requests',
                   },
                   { id: 'college-decider', label: 'College Decider' },
+                  { id: 'rank-predictor', label: 'Rank Predictor CSV' },
                   { id: 'roadmap-generator', label: 'Roadmap Generator' },
                   { id: 'counselling-archive', label: 'Counselling Archive' },
                   {
@@ -2242,6 +2258,26 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               onSaved={() => notify('Saved navigation bar configuration live for all visitors.')}
               onError={(err) => notify(err, 'err')}
             />
+          </SectionErrorBoundary>
+        )}
+        {/* RANK PREDICTOR REFERENCE TABLES & CSV */}
+        {tab === 'rank-predictor' && (
+          <SectionErrorBoundary
+            sectionTitle="Rank Predictor Reference Data"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <Suspense
+              fallback={
+                <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-6 text-xs text-zinc-400">
+                  Loading Rank Predictor Reference Tables…
+                </div>
+              }
+            >
+              <AdminRankPredictorSection adminUid={user.uid} onNotify={notify} />
+            </Suspense>
           </SectionErrorBoundary>
         )}
       </div>

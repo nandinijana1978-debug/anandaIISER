@@ -20,11 +20,15 @@ import {
   calculateApproximateOverallRank,
   evaluateProgramStanding,
   PREDICTOR_CATEGORIES,
-  PREDICTOR_PROGRAMS,
   type PredictorCategory,
   type PredictorProgram,
   type ProgramStanding,
 } from '../data/rankPredictorData';
+import {
+  readCachedRankPredictorConfig,
+  subscribeRankPredictorConfig,
+  type RankPredictorConfigRecord,
+} from '../services/rankPredictorConfig';
 import { useFirebase } from './FirebaseProvider';
 import {
   canAccessCollegeDecider,
@@ -367,12 +371,28 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
   const showRoadmapBtn = roadmapConfig.enabled || isAdmin;
 
+  const [predictorConfig, setPredictorConfig] = useState<RankPredictorConfigRecord>(() =>
+    readCachedRankPredictorConfig()
+  );
+
+  useEffect(() => {
+    return subscribeRankPredictorConfig((nextCfg) => {
+      setPredictorConfig(nextCfg);
+    });
+  }, []);
+
+  const predictorPrograms = predictorConfig.programs;
+  const predictorPoints = predictorConfig.marksRankPoints;
+  const seasonLabel = predictorConfig.seasonLabel || '2027';
+
   const [activeTab, setActiveTab] = useState<TabId>('score');
 
   // TAB 1: Target Marks & Closing Rank | Marks to Rank
   const [scoreMode, setScoreMode] = useState<ScoreMode>('target');
   const [lookupCategory, setLookupCategory] = useState<PredictorCategory>('General');
-  const [lookupProgramId, setLookupProgramId] = useState<number>(PREDICTOR_PROGRAMS[0].id);
+  const [lookupProgramId, setLookupProgramId] = useState<number>(
+    () => predictorPrograms[0]?.id ?? 1
+  );
   const [showLookupPastYears, setShowLookupPastYears] = useState(false);
 
   const [scoreMarksInput, setScoreMarksInput] = useState('');
@@ -403,12 +423,15 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
   const liveParsedMarks = clampMarks(scoreMarksInput);
   const liveOverallRank = useMemo(
-    () => (liveParsedMarks !== null ? calculateApproximateOverallRank(liveParsedMarks) : null),
-    [liveParsedMarks]
+    () =>
+      liveParsedMarks !== null
+        ? calculateApproximateOverallRank(liveParsedMarks, predictorPoints)
+        : null,
+    [liveParsedMarks, predictorPoints]
   );
   const lookupProgram = useMemo(
-    () => PREDICTOR_PROGRAMS.find((p) => p.id === lookupProgramId) ?? PREDICTOR_PROGRAMS[0],
-    [lookupProgramId]
+    () => predictorPrograms.find((p) => p.id === lookupProgramId) ?? predictorPrograms[0],
+    [predictorPrograms, lookupProgramId]
   );
   const canSubmitScore = liveParsedMarks !== null && !marksOutOfRange && scoreCategory !== '';
 
@@ -440,11 +463,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     }
 
     const cat = submittedScore.category as SupportedCategory;
-    const rank = calculateApproximateOverallRank(submittedScore.marks);
+    const rank = calculateApproximateOverallRank(submittedScore.marks, predictorPoints);
     const list =
       submittedScore.programId === 'all'
-        ? PREDICTOR_PROGRAMS
-        : PREDICTOR_PROGRAMS.filter((p) => p.id === submittedScore.programId);
+        ? predictorPrograms
+        : predictorPrograms.filter((p) => p.id === submittedScore.programId);
 
     const mapped = list.map((program) => ({
       program,
@@ -483,7 +506,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       below,
       total: mapped.length,
     };
-  }, [submittedScore]);
+  }, [submittedScore, predictorPrograms, predictorPoints]);
 
   const tab1GapContext = useMemo(() => {
     if (!scoreEvaluation || scoreEvaluation.unsupported) return null;
@@ -500,7 +523,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
   const exploreFilteredPrograms = useMemo(() => {
     const q = exploreSearch.trim().toLowerCase();
-    return PREDICTOR_PROGRAMS.filter((p) => {
+    return predictorPrograms.filter((p) => {
       if (exploreProgramId !== 'all' && p.id !== exploreProgramId) return false;
       if (!q) return true;
       return (
@@ -509,11 +532,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         p.degreeType.toLowerCase().includes(q)
       );
     });
-  }, [exploreProgramId, exploreSearch]);
+  }, [exploreProgramId, exploreSearch, predictorPrograms]);
 
   const sliderRank = useMemo(
-    () => calculateApproximateOverallRank(sliderMarks),
-    [sliderMarks]
+    () => calculateApproximateOverallRank(sliderMarks, predictorPoints),
+    [sliderMarks, predictorPoints]
   );
 
   const guidanceResult = useMemo(() => {
@@ -848,6 +871,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       mobileTabs={mobileTabs}
       sidebarSubtitle="Rank Predictor"
       contentMaxWidthClass="max-w-[980px]"
+      workspaceTheme="rank-predictor-aurora-silk"
       desktopTopAction={
         <button
           type="button"
@@ -883,7 +907,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         <header className="hidden md:flex items-center justify-between gap-5 pb-1">
           <div className="min-w-0 space-y-1.5">
             <h1 className="font-display text-[26px] lg:text-[30px] font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-              IAT 2027 Marks &amp; Rank Predictor
+              IAT {seasonLabel} Marks &amp; Rank Predictor
             </h1>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {iiserLogosRow}
@@ -994,7 +1018,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           }}
                           className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
                         >
-                          {PREDICTOR_PROGRAMS.map((p) => (
+                          {predictorPrograms.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.name}
                             </option>
@@ -1028,7 +1052,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                           <div className="space-y-1">
                             <span className="text-[14px] font-semibold text-[#475569] block">
-                              2027 Target Marks ({cat})
+                              {seasonLabel} Target Marks ({cat})
                             </span>
                             <div className="font-display text-[clamp(2.2rem,9vw,3.75rem)] font-bold tracking-[-0.035em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
                               {displayValue(targetMarks)}
@@ -1040,7 +1064,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
                           <div className="pt-4 border-t border-[#E2E8F0] md:pt-0 md:border-t-0 md:border-l md:pl-6 space-y-1">
                             <span className="text-[14px] font-semibold text-[#475569] block">
-                              2027 Est. Closing Rank
+                              {seasonLabel} Est. Closing Rank
                             </span>
                             <div className="font-display text-[clamp(1.75rem,7vw,3rem)] font-bold tracking-[-0.03em] leading-[1.08] text-[#0F171E] tabular-nums break-words">
                               {formatClosingRank(closingRank)}
@@ -1256,7 +1280,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
                           >
                             <option value="all">All programmes</option>
-                            {PREDICTOR_PROGRAMS.map((p) => (
+                            {predictorPrograms.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
                               </option>
@@ -1391,7 +1415,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                                     <div className="border-t border-[#E2E8F0] px-4 py-4 space-y-3 bg-[#F8FAFC]">
                                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                                         <span className="text-[14px] font-medium text-[#475569]">
-                                          2027 Est. Closing Rank · Overall CRL ({scoreEvaluation.category})
+                                          {seasonLabel} Est. Closing Rank · Overall CRL ({scoreEvaluation.category})
                                         </span>
                                         <span className="text-[16px] font-bold text-[#0F171E] tabular-nums">
                                           {formatClosingRank(closingRank)}
@@ -1479,7 +1503,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white cursor-pointer"
                     >
                       <option value="all">All programmes</option>
-                      {PREDICTOR_PROGRAMS.map((p) => (
+                      {predictorPrograms.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
                         </option>
@@ -1546,7 +1570,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               <UnsupportedCategoryCard category={exploreCategory} />
             ) : exploreProgramId !== 'all' && exploreCategory !== 'all' ? (
               (() => {
-                const prog = PREDICTOR_PROGRAMS.find((p) => p.id === exploreProgramId);
+                const prog = predictorPrograms.find((p) => p.id === exploreProgramId);
                 if (!prog) return null;
                 const cat = exploreCategory as SupportedCategory;
                 return (
@@ -1598,7 +1622,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               })()
             ) : exploreProgramId !== 'all' && exploreCategory === 'all' ? (
               (() => {
-                const prog = PREDICTOR_PROGRAMS.find((p) => p.id === exploreProgramId);
+                const prog = predictorPrograms.find((p) => p.id === exploreProgramId);
                 if (!prog) return null;
                 return (
                   <section className="bg-white rounded-3xl border border-[#DCE3EB] p-5 sm:p-7 space-y-5">

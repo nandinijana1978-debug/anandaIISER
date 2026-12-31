@@ -299,7 +299,7 @@ export function MyGuidancePdfPanel({
             <div className="rounded-2xl bg-white/85 border border-[#E2E8F0] p-3 text-xs space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[#64748B]">Code</span>
-                <span className="font-mono font-bold text-[#0F171E]">
+                <span className="font-mono font-bold text-[#0F171E] break-all">
                   {req.fixedResult.counsellingCode || 'FIXED'} (Rev #{req.fixedResult.builtFromRevision})
                 </span>
               </div>
@@ -346,7 +346,7 @@ export function MyGuidancePdfPanel({
             type="button"
             disabled={!req?.fixedResult}
             onClick={() => setSelectedMode(mode)}
-            className={`flex-1 min-w-[110px] inline-flex items-center justify-center gap-1.5 px-3 min-h-[42px] rounded-full text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
+            className={`flex-1 min-w-[120px] inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] sm:min-h-[42px] rounded-full text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition-colors ${
               isSelected && req?.fixedResult
                 ? 'bg-[#0F171E] text-white'
                 : 'bg-white border border-[#CBD5E1] text-[#0F171E] hover:border-[#0F171E]'
@@ -361,7 +361,7 @@ export function MyGuidancePdfPanel({
                 type="button"
                 disabled={pdfGeneratingMode === mode}
                 onClick={() => void handleDownloadForMode(mode)}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[42px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 min-h-[44px] sm:min-h-[42px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{pdfGeneratingMode === mode ? 'Saving...' : 'PDF'}</span>
@@ -372,7 +372,7 @@ export function MyGuidancePdfPanel({
                   setSelectedMode(mode);
                   setPreviewMode(mode);
                 }}
-                className="inline-flex items-center justify-center gap-1 px-3 min-h-[42px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1 px-3 min-w-[44px] min-h-[44px] sm:min-h-[42px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-xs font-semibold cursor-pointer"
                 aria-label={`Preview ${title} A4 PDF`}
               >
                 <Eye className="w-3.5 h-3.5" aria-hidden="true" />
@@ -426,7 +426,7 @@ export function MyGuidancePdfPanel({
       ) : (
         <div className="space-y-5">
           {/* Header Summary Card */}
-          <section className="rounded-3xl bg-white/95 border border-[#CBD5E1] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.2)] p-5 sm:p-7 space-y-5">
+          <section className="rounded-3xl bg-white/95 border border-[#CBD5E1] shadow-[0_14px_34px_-22px_rgba(15,23,42,0.2)] p-4 sm:p-7 space-y-4 sm:space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1.5 min-w-0">
                 <span
@@ -455,7 +455,7 @@ export function MyGuidancePdfPanel({
                     </>
                   )}
                 </span>
-                <h3 className="font-display text-2xl font-bold text-[#0F171E] leading-tight">
+                <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
                   {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'} Guidance PDF
                 </h3>
                 <p className="text-sm text-[#475569] leading-relaxed">
@@ -498,7 +498,7 @@ export function MyGuidancePdfPanel({
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5 text-xs">
               <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                 <p className="text-[#64748B]">Counselling Code</p>
                 <p className="font-mono font-bold text-[#0F171E] mt-0.5 break-all">
@@ -544,23 +544,23 @@ export function MyGuidancePdfPanel({
             </div>
 
             {!activeBlocked && (
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-col min-[420px]:flex-row min-[420px]:flex-wrap gap-2.5">
                 <button
                   type="button"
                   disabled={pdfGeneratingMode === selectedMode}
                   onClick={() => void handleDownloadForMode(selectedMode)}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                  className="w-full min-[420px]:w-auto min-[420px]:flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                 >
-                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{pdfGeneratingMode === selectedMode ? 'Generating PDF...' : 'Download PDF'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setPreviewMode(selectedMode)}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                  className="w-full min-[420px]:w-auto min-[420px]:flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-sm font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                 >
-                  <Eye className="w-4 h-4" aria-hidden="true" />
+                  <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>Preview A4 PDF</span>
                 </button>
               </div>
@@ -569,7 +569,7 @@ export function MyGuidancePdfPanel({
 
           {/* Locked Preference Order List (hidden if paused or expired) */}
           {!activeBlocked && (
-            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
+            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-4 sm:p-6 space-y-4">
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold text-[#0F171E]">
                   {activeModel.mainOrderTitle} ({activeModel.mainOrderItems.length})
@@ -583,7 +583,7 @@ export function MyGuidancePdfPanel({
                 {activeModel.mainOrderItems.map((item) => (
                   <li
                     key={item.isGroupedBtech ? `btech-${item.rank}` : item.programId}
-                    className={`rounded-2xl border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm ${
+                    className={`rounded-2xl border px-3 py-2.5 sm:px-3.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm ${
                       item.eligibleMaths
                         ? 'bg-[#F8FAFC] border-[#E2E8F0]'
                         : 'bg-red-50/60 border-red-200'
@@ -609,12 +609,12 @@ export function MyGuidancePdfPanel({
                       </div>
                     </div>
                     {!item.eligibleMaths ? (
-                      <span className="px-2.5 py-1 rounded-full bg-red-100 border border-red-200 text-xs font-bold text-red-700">
+                      <span className="self-start sm:self-center ml-10 sm:ml-0 shrink-0 px-2.5 py-1 rounded-full bg-red-100 border border-red-200 text-xs font-bold text-red-700">
                         Needs Class 12 Maths
                       </span>
                     ) : (
                       (item.chanceSummary || item.chanceLabel) && (
-                        <span className="px-2.5 py-1 rounded-full bg-white border border-[#CBD5E1] text-xs font-bold text-[#334155]">
+                        <span className="self-start sm:self-center ml-10 sm:ml-0 shrink-0 px-2.5 py-1 rounded-full bg-white border border-[#CBD5E1] text-xs font-bold text-[#334155]">
                           {item.chanceSummary || item.chanceLabel}
                         </span>
                       )
@@ -637,14 +637,14 @@ export function MyGuidancePdfPanel({
                     {activeModel.alternativeView.items.map((item) => (
                       <li
                         key={item.isGroupedBtech ? `alt-btech-${item.rank}` : `alt-${item.programId}`}
-                        className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm ${
+                        className={`rounded-xl border px-3 py-2.5 sm:py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2 text-xs sm:text-sm ${
                           item.eligibleMaths
                             ? 'bg-[#F8FAFC] border-[#E2E8F0]'
                             : 'bg-red-50/60 border-red-200'
                         }`}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                          <span className="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5 sm:mt-0">
                             {item.rank}
                           </span>
                           <span
@@ -656,12 +656,12 @@ export function MyGuidancePdfPanel({
                           </span>
                         </div>
                         {!item.eligibleMaths ? (
-                          <span className="px-2 py-0.5 rounded-full bg-red-100 border border-red-200 text-[11px] font-bold text-red-700">
+                          <span className="self-start sm:self-center ml-8 sm:ml-0 shrink-0 px-2 py-0.5 rounded-full bg-red-100 border border-red-200 text-[11px] font-bold text-red-700">
                             Needs Class 12 Maths
                           </span>
                         ) : (
                           (item.chanceSummary || item.chanceLabel) && (
-                            <span className="px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] text-[11px] font-semibold text-[#334155]">
+                            <span className="self-start sm:self-center ml-8 sm:ml-0 shrink-0 px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] text-[11px] font-semibold text-[#334155]">
                               {item.chanceSummary || item.chanceLabel}
                             </span>
                           )
@@ -676,7 +676,7 @@ export function MyGuidancePdfPanel({
 
           {/* Short Complaint Form (max 30 words / 200 chars, 1 open at a time) */}
           {!activeBlocked && (
-            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-3.5">
+            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-4 sm:p-6 space-y-3.5">
               <div className="flex items-start gap-2.5">
                 <MessageSquareWarning
                   className="w-5 h-5 text-[#0F171E] shrink-0 mt-0.5"
@@ -772,9 +772,9 @@ export function MyGuidancePdfPanel({
                     type="button"
                     disabled={complaintBusy || isOverLimit || !complaintDraft.trim()}
                     onClick={() => void handleSubmitComplaint()}
-                    className="inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                   >
-                    <Send className="w-4 h-4" aria-hidden="true" />
+                    <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>{complaintBusy ? 'Sending...' : 'Send Complaint'}</span>
                   </button>
                 </div>

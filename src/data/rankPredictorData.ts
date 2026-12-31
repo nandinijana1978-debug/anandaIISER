@@ -15,6 +15,21 @@ export type PredictorCategory =
   | 'PwD'
   | 'KM';
 
+export type SupportedPredictorCategory = 'General' | 'OBC-NCL' | 'SC' | 'ST' | 'EWS';
+
+export const SUPPORTED_PREDICTOR_CATEGORIES: SupportedPredictorCategory[] = [
+  'General',
+  'OBC-NCL',
+  'SC',
+  'ST',
+  'EWS',
+];
+
+export interface MarksRankPoint {
+  marks: number;
+  rank: number;
+}
+
 export const PREDICTOR_CATEGORIES: { id: PredictorCategory; label: string }[] = [
   { id: 'General', label: 'General' },
   { id: 'OBC-NCL', label: 'OBC-NCL' },
@@ -390,7 +405,7 @@ export const PREDICTOR_PROGRAMS: PredictorProgram[] = [
  * MARKS TO APPROXIMATE OVERALL RANK TABLE (marks:rank)
  * Strictly calibrated points from the brief.
  */
-export const MARKS_RANK_POINTS: { marks: number; rank: number }[] = [
+export const MARKS_RANK_POINTS: MarksRankPoint[] = [
   { marks: 173.5, rank: 808 },
   { marks: 163.5, rank: 1398 },
   { marks: 155, rank: 2353 },
@@ -418,31 +433,49 @@ export interface ApproximateRankResult {
   rankNumber?: number;
 }
 
+function formatBottomBoundLabel(bottomPoint: MarksRankPoint): string {
+  if (bottomPoint.marks === 74 && bottomPoint.rank === 45108) {
+    return 'Likely beyond rank 45,000';
+  }
+  return `Likely beyond rank ${bottomPoint.rank.toLocaleString('en-IN')}`;
+}
+
 /**
  * Calculates estimated overall rank via linear interpolation between calibration points.
- * Above 173.5 => "Likely better than rank 808"
- * Below 74 => "Likely beyond rank 45,000"
+ * Default endpoints (> 173.5 => "Likely better than rank 808", < 74 => "Likely beyond rank 45,000")
+ * automatically adapt when custom calibration points are supplied.
  * Never extrapolates.
  */
-export function calculateApproximateOverallRank(marks: number): ApproximateRankResult {
-  if (marks > 173.5) {
+export function calculateApproximateOverallRank(
+  marks: number,
+  points: MarksRankPoint[] = MARKS_RANK_POINTS
+): ApproximateRankResult {
+  const activePoints =
+    Array.isArray(points) && points.length >= 2
+      ? [...points].sort((a, b) => b.marks - a.marks)
+      : MARKS_RANK_POINTS;
+
+  const top = activePoints[0];
+  const bottom = activePoints[activePoints.length - 1];
+
+  if (marks > top.marks) {
     return {
       status: 'above',
-      estimateText: 'Likely better than rank 808',
-      rankNumber: 808,
+      estimateText: `Likely better than rank ${top.rank.toLocaleString('en-IN')}`,
+      rankNumber: top.rank,
     };
   }
 
-  if (marks < 74) {
+  if (marks < bottom.marks) {
     return {
       status: 'below',
-      estimateText: 'Likely beyond rank 45,000',
+      estimateText: formatBottomBoundLabel(bottom),
     };
   }
 
-  for (let i = 0; i < MARKS_RANK_POINTS.length - 1; i++) {
-    const higher = MARKS_RANK_POINTS[i];
-    const lower = MARKS_RANK_POINTS[i + 1];
+  for (let i = 0; i < activePoints.length - 1; i++) {
+    const higher = activePoints[i];
+    const lower = activePoints[i + 1];
     if (marks <= higher.marks && marks >= lower.marks) {
       if (higher.marks === lower.marks) {
         return {
@@ -463,7 +496,7 @@ export function calculateApproximateOverallRank(marks: number): ApproximateRankR
 
   return {
     status: 'below',
-    estimateText: 'Likely beyond rank 45,000',
+    estimateText: formatBottomBoundLabel(bottom),
   };
 }
 
@@ -478,7 +511,11 @@ export interface ProgramStanding {
 }
 
 export function parseRange(rangeStr: string): { lower: number; upper: number } | null {
-  const parts = rangeStr.split('-').map((s) => parseFloat(s.trim()));
+  const normalized = rangeStr
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/,/g, '')
+    .replace(/\*/g, '');
+  const parts = normalized.split('-').map((s) => parseFloat(s.trim()));
   if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
     return { lower: parts[0], upper: parts[1] };
   }

@@ -70,15 +70,30 @@ export function Navbar({
     };
   }, []);
 
+  const getNavShortLabel = (target: PageId, fullLabel: string): string => {
+    switch (target) {
+      case 'counselling':
+        return 'Counselling';
+      case 'internship-hunt':
+        return 'Internships';
+      case 'notice-board':
+        return 'Notices';
+      default:
+        return fullLabel;
+    }
+  };
+
   const navItems: {
     id: string;
     label: string;
+    shortLabel: string;
     isActive: boolean;
     badgeCount?: number;
     onClick: () => void;
   }[] = navbarConfig.items.map((item) => ({
     id: item.slotId,
     label: item.label,
+    shortLabel: getNavShortLabel(item.targetPage, item.label),
     isActive: activePage === item.targetPage,
     badgeCount:
       item.targetPage === 'internship-hunt'
@@ -98,10 +113,10 @@ export function Navbar({
     <header
       className={`sticky top-0 z-40 overflow-x-clip transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isLight
-          ? `md:bg-white md:border-b md:border-[#E5E7EB] md:shadow-[0_8px_28px_-18px_rgba(15,23,42,0.16)] md:pointer-events-auto ${
+          ? `md:bg-white/60 md:backdrop-blur-2xl md:backdrop-saturate-150 md:border-b md:border-white/70 md:shadow-[0_8px_32px_-12px_rgba(15,23,42,0.07),inset_0_-1px_0_rgba(255,255,255,0.85)] md:pointer-events-auto ${
               hideMobileChrome
                 ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:pointer-events-none'
-                : 'max-md:bg-white max-md:border-b max-md:border-[#E5E7EB] max-md:shadow-[0_6px_20px_-14px_rgba(15,23,42,0.14)]'
+                : 'max-md:bg-white/70 max-md:backdrop-blur-2xl max-md:border-b max-md:border-white/70 max-md:shadow-[0_6px_20px_-12px_rgba(15,23,42,0.08),inset_0_-1px_0_rgba(255,255,255,0.8)]'
             }`
           : `md:bg-[#09090B]/88 md:backdrop-blur-xl md:border-b md:border-white/[0.08] md:pointer-events-auto ${
               hideMobileChrome
@@ -110,7 +125,7 @@ export function Navbar({
             }`
       }`}
     >
-      {/* Subtle dark corner halftone gradient — strictly scoped to Rank Predictor page */}
+      {/* Luminous frosted glass specular wash on Rank Predictor & College Decider pages */}
       {isLight && (
         <div
           aria-hidden="true"
@@ -118,20 +133,16 @@ export function Navbar({
             hideMobileChrome ? 'max-md:opacity-0' : 'opacity-100'
           }`}
         >
-          {/* Soft cool-dark corner wash fading cleanly into pure white */}
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_40%_120%_at_100%_0%,rgba(15,23,42,0.13),transparent_68%),radial-gradient(ellipse_32%_110%_at_0%_100%,rgba(15,23,42,0.08),transparent_66%)]" />
-          {/* Right-corner dark halftone dots */}
-          <div className="absolute inset-0 bg-[radial-gradient(rgba(15,23,42,0.28)_1px,transparent_1.15px)] [background-size:6px_6px] [mask-image:radial-gradient(ellipse_34%_135%_at_100%_0%,#000_0%,rgba(0,0,0,0.45)_42%,transparent_72%)]" />
-          {/* Subtle left-corner dark halftone dots */}
-          <div className="absolute inset-0 bg-[radial-gradient(rgba(15,23,42,0.2)_1px,transparent_1.15px)] [background-size:6px_6px] [mask-image:radial-gradient(ellipse_26%_125%_at_0%_100%,#000_0%,rgba(0,0,0,0.35)_40%,transparent_70%)]" />
+          {/* Subtle top specular sheen and light reflection over frosted glass */}
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_90%_at_50%_0%,rgba(255,255,255,0.7),transparent_75%),linear-gradient(180deg,rgba(255,255,255,0.45)_0%,transparent_100%)]" />
         </div>
       )}
-      <div className="relative z-10 w-full max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-10 h-[68px] lg:h-[76px] flex items-center justify-between gap-4 lg:gap-8">
+      <div className="relative z-10 w-full px-4 sm:px-6 lg:px-6 xl:px-10 h-[68px] lg:h-[76px] flex items-center justify-between">
         {/* Zone 1: University-header inspired Brand Lockup (IATX Edge™ + Verified Check + By Anand IISERwallah) */}
         <button
           type="button"
           onClick={() => onNavigatePage('home')}
-          className={`inline-flex items-center gap-3 whitespace-nowrap shrink-0 group cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 ${
+          className={`inline-flex items-center gap-2 xl:gap-3 whitespace-nowrap shrink-0 group cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-4 ${
             isLight ? 'focus-visible:outline-zinc-900' : 'focus-visible:outline-white'
           } rounded-lg transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             hideMobileChrome
@@ -140,21 +151,21 @@ export function Navbar({
           }`}
         >
           <IatxLogo
-            size={40}
+            size={38}
             glow={!isLight}
             title=""
-            className="transition-transform duration-200 group-hover:scale-105"
+            className="transition-transform duration-200 group-hover:scale-105 shrink-0"
           />
           <span className="flex flex-col leading-none">
             <span
-              className={`inline-flex items-center gap-1.5 font-display text-[17px] sm:text-[18.5px] font-bold tracking-tight ${
+              className={`inline-flex items-center gap-1.5 font-display text-[16px] sm:text-[17px] xl:text-[18.5px] font-bold tracking-tight ${
                 isLight ? 'text-[#0F171E]' : 'text-white'
               }`}
             >
               <span>
                 {BRAND_INFO.platformName}
                 <sup
-                  className={`text-[10px] font-semibold ml-0.5 align-super ${
+                  className={`text-[9.5px] xl:text-[10px] font-semibold ml-0.5 align-super ${
                     isLight ? 'text-zinc-500' : 'text-zinc-400'
                   }`}
                 >
@@ -162,7 +173,7 @@ export function Navbar({
                 </sup>
               </span>
               <BadgeCheck
-                className={`w-[17px] h-[17px] shrink-0 ${
+                className={`w-4 h-4 xl:w-[17px] xl:h-[17px] shrink-0 ${
                   isLight
                     ? 'text-white fill-[#0F171E]'
                     : 'text-white fill-zinc-700/80'
@@ -171,7 +182,7 @@ export function Navbar({
               />
             </span>
             <span
-              className={`mt-1 font-mono text-[10.5px] sm:text-[11px] font-medium tracking-wide ${
+              className={`mt-0.5 xl:mt-1 font-mono text-[9.5px] sm:text-[10px] xl:text-[11px] font-medium tracking-wide ${
                 isLight ? 'text-zinc-500' : 'text-zinc-400'
               }`}
             >
@@ -180,12 +191,12 @@ export function Navbar({
           </span>
         </button>
 
-        {/* Zone 2: Clean Centered Navigation (mirrors index.html's secondary-nav) */}
+        {/* Zone 2: Clean Centered Navigation with responsive font sizes & short labels on compact screens */}
         <nav
           aria-label="Primary navigation"
-          className={`hidden lg:flex items-center gap-1 text-[13.5px] font-medium rounded-full px-1.5 py-1 border ${
+          className={`hidden lg:flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[15px] 2xl:text-[16px] font-medium rounded-full px-1.5 xl:px-2 py-1 border lg:absolute lg:left-1/2 lg:-translate-x-1/2 ${
             isLight
-              ? 'text-zinc-600 bg-white/92 backdrop-blur-md border-[#E5E7EB] shadow-[0_6px_18px_-10px_rgba(15,23,42,0.1)]'
+              ? 'text-zinc-700 bg-white/70 backdrop-blur-xl border-white/80 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
               : 'text-zinc-400 bg-white/[0.03] border-white/[0.08]'
           }`}
         >
@@ -195,12 +206,12 @@ export function Navbar({
               type="button"
               onClick={item.onClick}
               aria-current={item.isActive ? 'page' : undefined}
-              className={`relative whitespace-nowrap shrink-0 px-3 py-1.5 rounded-full cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              className={`relative whitespace-nowrap shrink-0 px-2 xl:px-2.5 py-1 xl:py-1.5 rounded-full cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 isLight
                   ? `focus-visible:outline-zinc-900 ${
                       item.isActive
-                        ? 'bg-[#0F171E] text-white font-semibold'
-                        : 'text-zinc-600 hover:text-zinc-950 hover:bg-white'
+                        ? 'bg-[#0F171E] text-white font-semibold shadow-sm'
+                        : 'text-zinc-600 hover:text-zinc-950 hover:bg-white/80'
                     }`
                   : `focus-visible:outline-white ${
                       item.isActive
@@ -209,12 +220,13 @@ export function Navbar({
                     }`
               }`}
             >
-              {item.label}
+              <span className="hidden xl:inline">{item.label}</span>
+              <span className="xl:hidden">{item.shortLabel}</span>
               {item.badgeCount !== undefined && item.badgeCount > 0 && (
                 <>
                   <span
                     aria-hidden="true"
-                    className={`absolute -top-1.5 -right-1 z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9.5px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
+                    className={`absolute -top-1.5 -right-1 z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] xl:text-[9.5px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
                       isLight
                         ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
                         : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.55)]'
@@ -229,17 +241,17 @@ export function Navbar({
           ))}
         </nav>
 
-        {/* Zone 3: Account Sign-In + Free Hub Pill + Mobile Trigger */}
-        <div className="flex items-center gap-2 shrink-0 pointer-events-auto">
+        {/* Zone 3: Account Sign-In + Mobile/Tablet Trigger */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pointer-events-auto">
           {authReady && user ? (
             <div className="hidden sm:inline-flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onNavigatePage('my-account')}
                 title="Open Student Dashboard (/my-account)"
-                className={`relative inline-flex items-center gap-1.5 pl-1.5 pr-3 py-1 min-h-[40px] rounded-full border text-[12.5px] font-medium transition-colors cursor-pointer ${
+                className={`relative inline-flex items-center gap-1.5 pl-1.5 pr-2.5 xl:pr-3 py-1 min-h-[38px] xl:min-h-[40px] rounded-full border text-[12px] xl:text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   isLight
-                    ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 hover:bg-zinc-200 hover:text-zinc-950'
+                    ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
                     : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
                 }`}
               >
@@ -249,16 +261,16 @@ export function Navbar({
                     alt={user.displayName || 'Account avatar'}
                     referrerPolicy="no-referrer"
                     onError={() => setUserImgError(true)}
-                    className={`w-7 h-7 rounded-full object-cover border shrink-0 ${
-                      isLight ? 'border-zinc-300' : 'border-white/20'
+                    className={`w-6 h-6 xl:w-7 xl:h-7 rounded-full object-cover border shrink-0 ${
+                      isLight ? 'border-white/80 shadow-xs' : 'border-white/20'
                     }`}
                   />
                 ) : (
-                  <span className="w-7 h-7 rounded-full bg-zinc-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 xl:w-7 xl:h-7 rounded-full bg-zinc-700 text-white text-[10px] xl:text-[11px] font-bold flex items-center justify-center shrink-0">
                     {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                   </span>
                 )}
-                <span>Account</span>
+                <span className="hidden md:inline lg:hidden xl:inline">Account</span>
                 {sharedResourceCount > 0 && (
                   <>
                     <span
@@ -281,9 +293,9 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={() => onNavigatePage('admin')}
-                  className={`inline-flex items-center px-3 py-1 min-h-[40px] rounded-full border text-[12px] font-semibold transition-colors cursor-pointer ${
+                  className={`inline-flex items-center px-2.5 xl:px-3 py-1 min-h-[38px] xl:min-h-[40px] rounded-full border text-[11.5px] xl:text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     isLight
-                      ? 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                      ? 'bg-blue-50/80 backdrop-blur-md border-blue-200/80 text-blue-700 hover:bg-blue-100 shadow-sm'
                       : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
                   }`}
                 >
@@ -296,9 +308,9 @@ export function Navbar({
                 disabled={authBusy}
                 aria-label="Sign out"
                 title="Sign out"
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                className={`inline-flex items-center justify-center w-8 h-8 xl:w-9 xl:h-9 rounded-full border transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
                   isLight
-                    ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-600 hover:text-zinc-950 hover:bg-zinc-200'
+                    ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-600 hover:text-zinc-950 hover:bg-white shadow-sm'
                     : 'bg-white/[0.04] border-white/[0.12] text-zinc-400 hover:text-white hover:bg-white/[0.1]'
                 }`}
               >
@@ -310,9 +322,9 @@ export function Navbar({
               type="button"
               onClick={() => openAuthModal('login')}
               disabled={authBusy || !authReady}
-              className={`hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-full border text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
+              className={`hidden sm:inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-1.5 xl:py-2 min-h-[38px] xl:min-h-[40px] rounded-full border text-[12.5px] xl:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
                 isLight
-                  ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 hover:bg-zinc-200 hover:text-zinc-950'
+                  ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
                   : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
               }`}
             >
@@ -321,39 +333,29 @@ export function Navbar({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => onNavigatePage('college-space')}
-            className={`group hidden sm:inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-full text-[13.5px] font-semibold border hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer whitespace-nowrap ${
-              isLight
-                ? 'bg-[#0F171E] text-white border-[#0F171E] hover:bg-black shadow-[0_6px_16px_-8px_rgba(15,23,30,0.45)]'
-                : 'bg-white text-[#09090B] border-white shadow-[0_6px_20px_-6px_rgba(0,0,0,0.65)] hover:bg-zinc-100'
-            }`}
-          >
-            <span
-              className={`w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                isLight
-                  ? 'bg-white text-[#0F171E]'
-                  : 'bg-[#1f2937] text-white group-hover:bg-emerald-600'
-              }`}
-            >
-              <Check className="w-3 h-3" strokeWidth={3} aria-hidden="true" />
-            </span>
-            <span>Free Hub</span>
-          </button>
-
+          {/* Mobile & Tablet Menu Trigger */}
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className={`relative lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-full border backdrop-blur-xl transition-all cursor-pointer active:scale-95 ${
+            className={`relative lg:hidden inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 min-h-[38px] sm:min-h-[40px] rounded-full border backdrop-blur-xl transition-all cursor-pointer active:scale-95 ${
               isLight
-                ? 'border-[#DFE3E8] bg-white text-zinc-900 hover:bg-zinc-100 shadow-sm'
+                ? 'border-white/80 bg-white/75 text-zinc-900 hover:bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
                 : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
             }`}
           >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-5 h-5" />}
+            {mobileOpen ? (
+              <>
+                <X className="w-4 h-4" />
+                <span className="hidden sm:inline text-xs font-semibold">Close</span>
+              </>
+            ) : (
+              <>
+                <Menu className="w-4 h-4 sm:w-[17px] sm:h-[17px]" />
+                <span className="hidden sm:inline text-xs font-semibold">Menu</span>
+              </>
+            )}
             {!mobileOpen && authReady && user && sharedResourceCount > 0 && (
               <>
                 <span
@@ -375,57 +377,59 @@ export function Navbar({
         </div>
       </div>
 
-      {/* Dedicated Mobile Frosted Glass Dropdown */}
+      {/* Dedicated Mobile & Tablet Frosted Glass Dropdown */}
       {mobileOpen && (
         <div
-          className={`lg:hidden mx-4 mb-2.5 rounded-2xl border backdrop-blur-2xl p-3 pointer-events-auto ${
+          className={`lg:hidden mx-4 sm:mx-6 md:mx-auto md:max-w-3xl mb-3 rounded-2xl border backdrop-blur-2xl p-3 sm:p-4 pointer-events-auto transition-all ${
             isLight
-              ? 'relative z-10 border-[#E5E7EB] bg-white shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18)]'
+              ? 'relative z-10 border-white/75 bg-white/85 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.9)]'
               : 'border-white/[0.14] bg-[#111115]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
           }`}
         >
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => {
-                  setMobileOpen(false);
-                  item.onClick();
-                }}
-                className={`relative flex items-center justify-between px-4 py-2.5 text-[14.5px] font-medium rounded-xl border min-h-[44px] cursor-pointer text-left transition-colors ${
-                  isLight
-                    ? item.isActive
-                      ? 'bg-[#0F171E] border-[#0F171E] text-white'
-                      : 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 active:bg-zinc-200'
-                    : item.isActive
-                      ? 'bg-white/[0.12] border-white/25 text-white'
-                      : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12'
-                }`}
-              >
-                <span>
-                  {item.label}
-                  {item.badgeCount !== undefined && item.badgeCount > 0 && (
-                    <span className="sr-only"> ({item.badgeCount})</span>
-                  )}
-                </span>
-                <ArrowUpRight className="w-4 h-4 text-zinc-400" aria-hidden="true" />
-                {item.badgeCount !== undefined && item.badgeCount > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
-                      isLight
-                        ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
-                        : 'shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)]'
-                    }`}
-                  >
-                    {item.badgeCount}
+          <nav aria-label="Mobile and tablet navigation" className="flex flex-col gap-2">
+            <div className="flex flex-col md:grid md:grid-cols-2 md:gap-2 gap-1.5">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    item.onClick();
+                  }}
+                  className={`relative flex items-center justify-between px-4 py-2.5 text-[14px] md:text-[14.5px] font-medium rounded-xl border min-h-[44px] cursor-pointer text-left transition-colors ${
+                    isLight
+                      ? item.isActive
+                        ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-sm'
+                        : 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 active:bg-zinc-200 hover:bg-zinc-100'
+                      : item.isActive
+                        ? 'bg-white/[0.12] border-white/25 text-white'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12 hover:bg-white/[0.07]'
+                  }`}
+                >
+                  <span className="truncate pr-2">
+                    {item.label}
+                    {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                      <span className="sr-only"> ({item.badgeCount})</span>
+                    )}
                   </span>
-                )}
-              </button>
-            ))}
+                  <ArrowUpRight className="w-4 h-4 text-zinc-400 shrink-0" aria-hidden="true" />
+                  {item.badgeCount !== undefined && item.badgeCount > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
+                        isLight
+                          ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
+                          : 'shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)]'
+                      }`}
+                    >
+                      {item.badgeCount}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1.5">
+            <div className="grid grid-cols-2 gap-2 pt-1">
               <a
                 href={CHANNEL.channelUrl}
                 target="_blank"

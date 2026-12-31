@@ -2153,6 +2153,80 @@
   );
 }
 
+/* Rank Predictor Theme: "Aurora Silk Cream" — warm ivory-cream base with top-left pastel mint-sage, left buttercream, and sweeping right sky-cyan + spring-aqua silk ribbons */
+.rank-predictor-aurora-silk-bg {
+  background-color: #faf7ef;
+  background-image:
+    radial-gradient(
+      ellipse 56% 42% at 14% 4%,
+      rgba(186, 244, 210, 0.72) 0%,
+      rgba(213, 247, 224, 0.42) 45%,
+      transparent 76%
+    ),
+    radial-gradient(
+      ellipse 58% 46% at 68% 12%,
+      rgba(255, 253, 246, 0.92) 0%,
+      rgba(253, 249, 238, 0.55) 52%,
+      transparent 80%
+    ),
+    radial-gradient(
+      ellipse 52% 64% at 6% 52%,
+      rgba(249, 233, 212, 0.82) 0%,
+      rgba(247, 229, 206, 0.48) 52%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 55% 44% at 24% 96%,
+      rgba(250, 239, 220, 0.76) 0%,
+      rgba(252, 245, 232, 0.42) 55%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 40% 42% at 96% 26%,
+      rgba(214, 226, 254, 0.56) 0%,
+      rgba(226, 236, 254, 0.25) 55%,
+      transparent 82%
+    ),
+    radial-gradient(
+      ellipse 46% 50% at 92% 52%,
+      rgba(164, 224, 250, 0.80) 0%,
+      rgba(190, 235, 252, 0.46) 50%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 50% 48% at 68% 66%,
+      rgba(174, 245, 206, 0.70) 0%,
+      rgba(199, 248, 221, 0.38) 52%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 52% 44% at 88% 92%,
+      rgba(188, 238, 244, 0.65) 0%,
+      rgba(216, 246, 244, 0.32) 52%,
+      transparent 80%
+    );
+}
+
+.rank-predictor-aurora-silk-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(
+      ellipse 70% 62% at 98% 64%,
+      transparent 52%,
+      rgba(255, 255, 255, 0.42) 60%,
+      transparent 68%
+    ),
+    radial-gradient(
+      ellipse 58% 48% at 4% 2%,
+      transparent 48%,
+      rgba(255, 255, 255, 0.38) 56%,
+      transparent 64%
+    );
+}
+
 /* Obsidian shimmer + soft glowing spark for "My Guidance PDF" sidebar item */
 @keyframes obsidian-pdf-sheen {
   0% {

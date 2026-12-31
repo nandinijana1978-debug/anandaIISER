@@ -77,6 +77,8 @@ export interface LightWorkspaceShellProps {
   compactPadding?: boolean;
   /** Optional subtle status line shown inside the mobile single header area right below title (unboxed text). */
   mobileSubtitle?: ReactNode;
+  /** Named background theme preset for the main workspace canvas only (leaves top navbar & sidebar untouched). */
+  workspaceTheme?: 'default' | 'rank-predictor-aurora-silk';
   /** Page content. */
   children: ReactNode;
 }
@@ -162,8 +164,8 @@ function SidebarItemButton({
           : item.disabled
             ? 'text-[#475569] opacity-65 cursor-not-allowed'
             : item.active
-              ? 'bg-white text-[#0F171E] shadow-[0_4px_14px_-6px_rgba(15,23,42,0.18)] ring-1 ring-[#0F171E]/[0.07] cursor-pointer'
-              : 'text-[#334155] hover:bg-white/75 hover:text-[#0F171E] cursor-pointer'
+              ? 'bg-white/80 text-[#0F171E] shadow-[0_4px_16px_-4px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90 backdrop-blur-md cursor-pointer'
+              : 'text-[#334155] hover:bg-white/60 hover:text-[#0F171E] cursor-pointer'
       }`
     : `group relative w-full min-h-[44px] px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2.5 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
         isSpark
@@ -171,8 +173,8 @@ function SidebarItemButton({
           : item.disabled
             ? 'text-[#475569] opacity-70 cursor-not-allowed'
             : item.active
-              ? 'bg-white text-[#0F171E] shadow-[0_4px_14px_-6px_rgba(15,23,42,0.16)] ring-1 ring-[#0F171E]/[0.07] cursor-pointer'
-              : 'text-[#334155] hover:bg-white/75 hover:text-[#0F171E] cursor-pointer'
+              ? 'bg-white/80 text-[#0F171E] shadow-[0_4px_16px_-4px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] ring-1 ring-white/90 backdrop-blur-md cursor-pointer'
+              : 'text-[#334155] hover:bg-white/60 hover:text-[#0F171E] cursor-pointer'
       }`;
 
   const innerContent = collapsed ? (
@@ -386,6 +388,7 @@ export function LightWorkspaceShell({
   contentMaxWidthClass = 'max-w-[1040px]',
   compactPadding = false,
   mobileSubtitle,
+  workspaceTheme = 'rank-predictor-aurora-silk',
   children,
 }: LightWorkspaceShellProps) {
   const drawerId = useId();
@@ -491,19 +494,28 @@ export function LightWorkspaceShell({
   return (
     <div className="relative min-h-[calc(100dvh-64px)] bg-transparent text-[#0F171E] overflow-x-clip print:min-h-0 print:bg-white">
       {/* Crisp white canvas with luminous peach-blush to periwinkle-lavender gradient rising from the bottom (hidden on print) */}
-      <div
-        aria-hidden="true"
-        className="decider-no-print print:hidden pointer-events-none fixed inset-0 z-0 bg-[#FFFFFF] bg-[radial-gradient(ellipse_62%_56%_at_14%_104%,rgba(252,186,170,0.44),rgba(254,218,208,0.22)_46%,transparent_76%),radial-gradient(ellipse_62%_56%_at_86%_104%,rgba(166,183,252,0.44),rgba(205,214,254,0.22)_46%,transparent_76%),radial-gradient(ellipse_56%_40%_at_50%_102%,rgba(255,232,238,0.34),transparent_72%),linear-gradient(180deg,#FFFFFF_0%,#FFFFFF_52%,rgba(255,248,250,0.72)_100%)]"
-      >
-        <div className="light-workspace-bottom-grid absolute inset-x-0 bottom-0 h-[52vh] opacity-55" />
-      </div>
+      {workspaceTheme === 'rank-predictor-aurora-silk' ? (
+        <div
+          aria-hidden="true"
+          className="decider-no-print print:hidden pointer-events-none fixed inset-0 z-0 bg-[#FFFFFF]"
+        >
+          <div className="rank-predictor-aurora-silk-bg absolute inset-0 overflow-hidden" />
+        </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="decider-no-print print:hidden pointer-events-none fixed inset-0 z-0 bg-[#FFFFFF] bg-[radial-gradient(ellipse_62%_56%_at_14%_104%,rgba(252,186,170,0.44),rgba(254,218,208,0.22)_46%,transparent_76%),radial-gradient(ellipse_62%_56%_at_86%_104%,rgba(166,183,252,0.44),rgba(205,214,254,0.22)_46%,transparent_76%),radial-gradient(ellipse_56%_40%_at_50%_102%,rgba(255,232,238,0.34),transparent_72%),linear-gradient(180deg,#FFFFFF_0%,#FFFFFF_52%,rgba(255,248,250,0.72)_100%)]"
+        >
+          <div className="light-workspace-bottom-grid absolute inset-x-0 bottom-0 h-[52vh] opacity-55" />
+        </div>
+      )}
 
       <div className="relative z-10 flex w-full min-h-[calc(100dvh-64px)] print:block print:min-h-0">
         {/* TABLET (768–1023px collapsible rail) / DESKTOP (1024px+ fixed, always expanded, no scrollbar) */}
         {showSidebar && (
           <aside
             aria-label={`${pageTitle} navigation`}
-            className={`decider-no-print print:hidden hidden md:flex flex-col shrink-0 bg-[radial-gradient(120%_55%_at_15%_0%,rgba(255,255,255,0.72),transparent_62%),radial-gradient(110%_50%_at_95%_48%,rgba(218,223,229,0.62),transparent_68%),linear-gradient(165deg,rgba(245,246,248,0.86)_0%,rgba(236,239,243,0.78)_48%,rgba(229,233,238,0.82)_100%)] backdrop-blur-xl backdrop-saturate-150 border-r border-[#0F171E]/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),inset_-1px_0_0_rgba(255,255,255,0.55),6px_0_24px_-16px_rgba(15,23,42,0.12)] transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pl-[env(safe-area-inset-left)] ${
+            className={`decider-no-print print:hidden hidden md:flex flex-col shrink-0 bg-[radial-gradient(120%_55%_at_15%_0%,rgba(255,255,255,0.85),transparent_65%),radial-gradient(110%_50%_at_95%_48%,rgba(255,255,255,0.5),transparent_70%),linear-gradient(165deg,rgba(255,255,255,0.72)_0%,rgba(248,250,252,0.55)_48%,rgba(241,245,249,0.6)_100%)] backdrop-blur-2xl backdrop-saturate-150 border-r border-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_-1px_0_0_rgba(255,255,255,0.65),8px_0_32px_-12px_rgba(15,23,42,0.08)] transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pl-[env(safe-area-inset-left)] ${
               isDesktopFixed
                 ? 'fixed top-16 left-0 bottom-0 z-20 w-[248px]'
                 : `sticky top-16 h-[calc(100dvh-64px)] ${
@@ -513,7 +525,7 @@ export function LightWorkspaceShell({
           >
             {/* Sidebar Header: Tool title only (no duplicate logo or IATX Edge) + tablet-only collapse toggle */}
             <div
-              className={`shrink-0 flex items-center border-b border-[#0F171E]/[0.06] ${
+              className={`shrink-0 flex items-center border-b border-white/60 bg-white/35 backdrop-blur-md ${
                 effectiveCollapsed
                   ? 'justify-center py-3 px-2'
                   : 'justify-between gap-2 px-4 py-3.5'
@@ -536,7 +548,7 @@ export function LightWorkspaceShell({
                   aria-expanded={!effectiveCollapsed}
                   aria-label={toggleLabel}
                   title={toggleLabel}
-                  className="relative inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white/85 hover:bg-white border border-[#0F171E]/[0.1] text-[#334155] hover:text-[#0F171E] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                  className="relative inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white/75 hover:bg-white border border-white/80 shadow-[0_2px_8px_-2px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.9)] text-[#334155] hover:text-[#0F171E] transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                 >
                   {effectiveCollapsed ? (
                     <PanelLeftOpen className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -590,7 +602,7 @@ export function LightWorkspaceShell({
             {/* Optional Sidebar Footer */}
             {(sidebarFooter || sidebarCollapsedFooter) && (
               <div
-                className={`shrink-0 border-t border-[#0F171E]/[0.06] ${
+                className={`shrink-0 border-t border-white/60 bg-white/35 backdrop-blur-md ${
                   effectiveCollapsed ? 'p-2 flex justify-center' : 'p-3.5'
                 }`}
               >
@@ -608,7 +620,7 @@ export function LightWorkspaceShell({
         >
           {/* DESKTOP/TABLET BREADCRUMB ROW (hidden when sidebar is hidden on phone/landscape) */}
           {showSidebar && (
-            <div className="decider-no-print print:hidden hidden md:flex items-center justify-between flex-wrap gap-3 px-6 lg:px-8 min-h-[48px] py-2 border-b border-[#0F171E]/[0.055] bg-white/78 backdrop-blur-md">
+            <div className="decider-no-print print:hidden hidden md:flex items-center justify-between flex-wrap gap-3 px-6 lg:px-8 min-h-[48px] py-2 border-b border-white/60 bg-white/60 backdrop-blur-xl shadow-[0_4px_20px_-10px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.9)]">
               <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-2 min-w-0 text-[13.5px]">
                 {(breadcrumbs && breadcrumbs.length > 0 ? breadcrumbs : ['IATX Edge', pageTitle]).map(
                   (crumb, idx, arr) => {
@@ -704,8 +716,8 @@ export function LightWorkspaceShell({
             className="absolute inset-0 bg-[#0F171E]/45 backdrop-blur-[2px] cursor-pointer"
           />
 
-          <div className="relative z-10 w-[min(320px,86vw)] h-full bg-gradient-to-b from-white via-[#FFF9F8] to-[#F4F6FF] border-r border-[#0F171E]/10 shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
-            <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-[#0F171E]/[0.08]">
+          <div className="relative z-10 w-[min(320px,86vw)] h-full bg-white/80 backdrop-blur-2xl border-r border-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_24px_56px_-12px_rgba(15,23,42,0.2)] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+            <div className="flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/70 bg-white/40 backdrop-blur-md">
               <div className="flex items-center gap-2.5 min-w-0">
                 <IatxLogo size={28} title="IATX Edge" />
                 <div className="min-w-0 leading-tight">
@@ -749,7 +761,7 @@ export function LightWorkspaceShell({
             </nav>
 
             {drawerFooter && (
-              <div className="shrink-0 p-4 border-t border-[#0F171E]/[0.08] bg-white/85">
+              <div className="shrink-0 p-4 border-t border-white/70 bg-white/60 backdrop-blur-md">
                 {drawerFooter}
               </div>
             )}

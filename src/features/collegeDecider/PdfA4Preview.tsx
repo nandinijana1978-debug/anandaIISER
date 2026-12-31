@@ -109,7 +109,7 @@ function renderQuizAnswersBlock(model: DeciderReportModel) {
       <p className="text-sm font-bold text-black">Your Quiz Answers</p>
       <div className="space-y-1 text-xs sm:text-[13.5px] text-black">
         {model.quizRows.map(([label, value]) => (
-          <p key={label}>
+          <p key={label} className="break-words">
             <strong>{label}:</strong>{' '}
             {label === 'L. Explicit First Picks' && model.explicitPickEntries.length > 0 ? (
               model.explicitPickEntries.map((pick, pIdx) => (
@@ -171,7 +171,7 @@ function BeforeExamOfficialBanner() {
   return (
     <div
       role="note"
-      className="rounded-lg border-2 border-[#8B0000] bg-[#FEF2F2] px-4 py-3.5 text-[#8B0000] space-y-1.5"
+      className="rounded-lg border-2 border-[#8B0000] bg-[#FEF2F2] px-3 py-2.5 sm:px-4 sm:py-3.5 text-[#8B0000] space-y-1.5"
     >
       <p className="text-sm sm:text-base font-extrabold uppercase tracking-wide leading-snug">
         {BEFORE_EXAM_NOTICE_HEADING}
@@ -187,7 +187,7 @@ function CustomAdminNoticeBox({ notice }: { notice: ResolvedCustomPdfNotice }) {
   return (
     <div
       role="note"
-      className="rounded-lg border-[1.5px] border-[#1E3A8A] bg-[#EFF6FF] px-4 py-3 text-[#0F172A] space-y-1.5"
+      className="rounded-lg border-[1.5px] border-[#1E3A8A] bg-[#EFF6FF] px-3 py-2.5 sm:px-4 sm:py-3 text-[#0F172A] space-y-1.5"
     >
       {notice.title && (
         <p className="text-xs sm:text-sm font-bold text-[#1E3A8A] leading-snug break-words">
@@ -219,8 +219,8 @@ export function PdfA4Preview({
       {/* Top Action Toolbar (hidden when printing) */}
       <div className="decider-no-print flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
         <div className="space-y-0.5 min-w-0">
-          <p className="text-xs sm:text-sm text-zinc-700 font-medium">
-            A4 Document Preview · <strong className="text-[#0F171E]">{model.filename}</strong>
+          <p className="text-xs sm:text-sm text-zinc-700 font-medium break-words">
+            A4 Document Preview · <strong className="text-[#0F171E] break-all">{model.filename}</strong>
           </p>
           <p className="text-[11px] sm:text-xs text-zinc-500">
             {isBeforeExam
@@ -229,11 +229,11 @@ export function PdfA4Preview({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:shrink-0">
           <button
             type="button"
             onClick={onBackToResults}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs sm:text-sm font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 min-h-[44px] sm:min-h-[42px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs sm:text-sm font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap transition-colors"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Back to Results</span>
@@ -242,7 +242,7 @@ export function PdfA4Preview({
           <button
             type="button"
             onClick={onPrint}
-            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[#0F171E] text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 min-h-[44px] sm:min-h-[42px] rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[#0F171E] text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
           >
             <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>Print / Save PDF</span>
@@ -252,7 +252,7 @@ export function PdfA4Preview({
             type="button"
             disabled={pdfGenerating}
             onClick={onDownloadPdf}
-            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
+            className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 min-h-[44px] sm:min-h-[42px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
           >
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
@@ -271,14 +271,14 @@ export function PdfA4Preview({
       )}
 
       {/* A4 Sheet Canvas */}
-      <div className="bg-[#F4F5F7] rounded-2xl p-2 sm:p-6 print:bg-white print:p-0 print:rounded-none overflow-x-hidden">
+      <div className="bg-[#F4F5F7] rounded-2xl p-1.5 sm:p-6 print:bg-white print:p-0 print:rounded-none overflow-x-hidden">
         <article
           aria-label="College Decider A4 Report Preview"
-          className="decider-a4-sheet relative bg-white text-black max-w-[794px] mx-auto border border-[#E5E7EB] shadow-[0_14px_38px_-22px_rgba(15,23,42,0.18)] px-5 py-7 sm:px-14 sm:py-11 print:border-0 print:shadow-none print:px-0 print:py-0 space-y-6"
+          className="decider-a4-sheet relative bg-white text-black max-w-[794px] mx-auto border border-[#E5E7EB] shadow-[0_14px_38px_-22px_rgba(15,23,42,0.18)] px-3.5 py-5 sm:px-14 sm:py-11 print:border-0 print:shadow-none print:px-0 print:py-0 space-y-5 sm:space-y-6"
         >
           {/* Letterhead */}
-          <div className="flex items-start justify-between gap-4 pb-3 border-b border-[#ECEEF1]">
-            <div className="w-11 h-11 rounded-md overflow-hidden border border-[#DFE3E8] bg-[#F8F9FA] flex items-center justify-center shrink-0">
+          <div className="flex items-start justify-between gap-2.5 sm:gap-4 pb-3 border-b border-[#ECEEF1]">
+            <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-[#DFE3E8] bg-[#F8F9FA] flex items-center justify-center shrink-0">
               {!brandImgFailed ? (
                 <img
                   src={CHANNEL.mentorAvatarUrl}
@@ -296,10 +296,10 @@ export function PdfA4Preview({
                 />
               )}
             </div>
-            <div className="flex items-center justify-end gap-3 shrink-0">
+            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 min-w-0 sm:shrink-0">
               <div className="text-right leading-tight">
                 <div className="text-xs sm:text-sm text-black">Anand IISER</div>
-                <div className="text-[11px] font-bold tracking-wide text-[#3B3838] mt-0.5">
+                <div className="text-[10.5px] sm:text-[11px] font-bold tracking-wide text-[#3B3838] mt-0.5">
                   SUBSCRIBER REPORT
                 </div>
               </div>
@@ -307,7 +307,7 @@ export function PdfA4Preview({
                 <img
                   src={CHANNEL.verifiedSealUrl}
                   alt="IATX Edge NSICGP Verified Seal"
-                  className="w-16 h-16 sm:w-[74px] sm:h-[74px] object-contain mix-blend-multiply -rotate-3 select-none pointer-events-none shrink-0"
+                  className="w-12 h-12 sm:w-[74px] sm:h-[74px] object-contain mix-blend-multiply -rotate-3 select-none pointer-events-none shrink-0"
                 />
               )}
             </div>
@@ -560,7 +560,7 @@ export function PdfA4Preview({
             <p className="text-xs sm:text-[13.5px] leading-relaxed text-black">
               If you receive a seat offer, you must first pay the Seat Acceptance Fee (SAF) to remain in the counselling process:
             </p>
-            <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+            <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
               <li>₹{model.safGeneral.toLocaleString('en-IN')} for General / EWS / OBC-NCL / PwD / KM candidates</li>
               <li>₹{model.safReserved.toLocaleString('en-IN')} for SC / ST candidates</li>
             </ul>
@@ -576,7 +576,7 @@ export function PdfA4Preview({
 
             <div className="space-y-1.5">
               <p className="text-xs sm:text-[13.5px] font-bold text-black">FREEZE</p>
-              <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+              <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                 <li>Choose FREEZE if you are satisfied with the currently allotted institute/program.</li>
                 <li>Your seat becomes final.</li>
                 <li>You will not participate in any further counselling rounds.</li>
@@ -586,7 +586,7 @@ export function PdfA4Preview({
 
             <div className="space-y-1.5">
               <p className="text-xs sm:text-[13.5px] font-bold text-black">FLOAT</p>
-              <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+              <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                 <li>
                   Choose FLOAT if you wish to keep your current seat while remaining eligible for higher preferences listed above it in your preference order.
                 </li>
@@ -681,7 +681,7 @@ export function PdfA4Preview({
             {(model.notices.length > 0 || model.nirfReminder) && (
               <div className="space-y-1.5">
                 <p className="text-sm font-bold text-black">What We Noticed</p>
-                <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+                <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                   {model.notices.map((n, i) => (
                     <li key={i}>{renderLinkedText(n, '#1D4ED8')}</li>
                   ))}
@@ -740,7 +740,7 @@ export function PdfA4Preview({
 
             <div className="space-y-1.5">
               <p className="text-sm font-bold text-black">Counselling Next Steps</p>
-              <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+              <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                 {model.roundTips.map((tip, idx) => (
                   <li key={idx}>{tip}</li>
                 ))}
@@ -749,7 +749,7 @@ export function PdfA4Preview({
 
             <div className="space-y-1.5">
               <p className="text-sm font-bold text-black">Document Checklist</p>
-              <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+              <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                 {model.documentChecklist.map((docItem, idx) => (
                   <li key={idx}>[ ] {renderLinkedText(docItem, '#1D4ED8')}</li>
                 ))}
@@ -759,7 +759,7 @@ export function PdfA4Preview({
             {model.deadlines.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-sm font-bold text-black">Key Counselling Milestones</p>
-                <ul className="list-disc pl-8 space-y-1 text-xs sm:text-[13.5px] text-black">
+                <ul className="list-disc pl-5 sm:pl-8 space-y-1 text-xs sm:text-[13.5px] text-black break-words">
                   {model.deadlines.map((d, idx) => (
                     <li key={idx}>
                       {d.label}: {renderLinkedText(d.dateText, '#1D4ED8')}
