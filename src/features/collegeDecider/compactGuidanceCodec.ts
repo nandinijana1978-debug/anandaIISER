@@ -10,13 +10,22 @@ import {
   getFirstPickDisplayState,
 } from './explicitPickRules';
 import {
+  buildDocumentChecklist,
+  buildOtherInstClauses,
   buildQuizAnswerRows,
+  buildRoundTips,
+  FULL_DISCLAIMER_HEADING,
+  FULL_DISCLAIMER_PARAGRAPHS,
+  FULL_TERMS_CLAUSES,
   type DeciderReportModel,
   type ReportExplicitPickEntry,
   type ReportJustificationEntry,
   type ReportOrderEntry,
 } from './reportModel';
 import {
+  buildFinalCareerAdviceParagraphs,
+  buildFinalCounsellingAdviceParagraphs,
+  buildProgrammeJustificationParagraph,
   formatBtechBranchLabel,
   formatCareerGoalLabel,
   formatEconomicsInterestText,
@@ -30,12 +39,14 @@ import {
 import { buildPriorityLegend, getRowSubjectBadges } from './subjectBadges';
 import type {
   ChanceLabel,
+  DeciderEvaluationResult,
   DeciderMode,
   DeciderSessionState,
   ModeAAnswers,
   ModeBAnswers,
   PremiumDeciderContent,
   ProgramMeta,
+  ScoredProgramResult,
   TagKey,
 } from './types';
 
@@ -590,11 +601,13 @@ export function buildReportModelFromFixedResult(params: {
   fixedResult: FixedResultSnapshot;
   compactAnswers: CompactAnswersPayload | null | undefined;
   content: PremiumDeciderContent | null;
+  fallbackModeB?: Partial<ModeBAnswers> | null;
 }): DeciderReportModel {
-  const { fixedResult, compactAnswers, content } = params;
+  const { fixedResult, compactAnswers, content, fallbackModeB } = params;
   const decoded = decodeCompactAnswers(compactAnswers, {
     fallbackMode: fixedResult.mode,
     fallbackStudentName: fixedResult.studentName,
+    fallbackModeB,
   });
 
   const displayName = fixedResult.studentName.trim() || 'IAT 2027 Aspirant';
@@ -629,6 +642,16 @@ export function buildReportModelFromFixedResult(params: {
     marksHeading = `IAT Marks (Expected, Self-Reported): ${fixedResult.expectedMarks} / 240`;
   } else if (mode === 'after_exam' && fixedResult.marks !== null) {
     marksHeading = `IAT Marks: ${fixedResult.marks} / 240`;
+  }
+
+  let rankLine: string | null = null;
+  if (mode === 'after_exam') {
+    const rankBits: string[] = [];
+    if (modeB.crlRank.trim()) rankBits.push(`CRL ${modeB.crlRank.trim()}`);
+    if (modeB.categoryRank.trim()) {
+      rankBits.push(`Category Rank ${modeB.categoryRank.trim()}`);
+    }
+    if (rankBits.length > 0) rankLine = `Rank: ${rankBits.join(' | ')}`;
   }
 
   const prefPieces: string[] = [];
@@ -667,8 +690,9 @@ export function buildReportModelFromFixedResult(params: {
     chanceById.set(id, CHANCE_CODE_TO_LABEL[code] ?? null);
   });
 
-  // Build exact ranked rows directly from fixedResult.orderIds & fixedResult.chanceCodes
+  // Build exact ranked rows & full justifications strictly from fixedResult.orderIds & fixedResult.chanceCodes
   const mainOrderItems: ReportOrderEntry[] = [];
+  const lockedScoredItems: ScoredProgramResult[] = [];
   fixedResult.orderIds.forEach((id, idx) => {
     const prog = DECIDER_PROGRAMS.find((p) => p.id === id);
     if (!prog) return;
@@ -678,6 +702,18 @@ export function buildReportModelFromFixedResult(params: {
     const reasonText = eligibleMaths
       ? `Locked at preference #${idx + 1} by the admin after manual review of your submitted answers.`
       : 'Requires Class 12 Mathematics for eligibility under current admission rules.';
+    const scoredItem: ScoredProgramResult = {
+      program: prog,
+      fitScore: 0,
+      confidencePct: 0,
+      eligibleMaths,
+      reasons: [reasonText],
+      chanceLabel,
+      chanceDetail: null,
+      closingRankText: null,
+      targetMarksText: null,
+    };
+    lockedScoredItems.push(scoredItem);
     mainOrderItems.push({
       rank: idx + 1,
       programId: prog.id,
@@ -694,19 +730,24 @@ export function buildReportModelFromFixedResult(params: {
     });
   });
 
-  const justifications: ReportJustificationEntry[] = mainOrderItems.map((item) => {
-    const prog = DECIDER_PROGRAMS.find((p) => p.id === item.programId);
-    const body = !item.eligibleMaths
-      ? `Generally, without Class 12 Mathematics, admission to this programme is not possible, so no admission chance is shown. Check official criteria at ${eligibilityUrl}.`
-      : `${prog?.campus ?? item.programName} (${prog?.state ?? 'India'}, ${prog?.region ?? ''} region) is placed at #${item.rank} in your admin-reviewed, locked preference order${item.chanceLabel ? ` (locked chance label: ${item.chanceLabel})` : ''}. Keep this order unless official 2027 eligibility or personal goals change.`;
-    return {
-      rank: item.rank,
-      programName: item.programName,
-      programIds: [item.programId],
-      eligibleMaths: item.eligibleMaths,
-      body,
-    };
-  });
+  const justifications: ReportJustificationEntry[] = lockedScoredItems.map((scored, idx) => ({
+    rank: idx + 1,
+    programName: scored.program.name,
+    programIds: [scored.program.id],
+    eligibleMaths: scored.eligibleMaths,
+    body: buildProgrammeJustificationParagraph(scored, sessionForLabels, content),
+  }));
+
+  const lockedEvalForAdvice: DeciderEvaluationResult = {
+    track: 'science_default',
+    ordered: lockedScoredItems,
+    suggestedOrderIds: [...fixedResult.orderIds],
+    activeOrderIds: [...fixedResult.orderIds],
+    notices: [],
+    nearHomeNote: null,
+    nirfReminder: false,
+    mathsExcludedCount: lockedScoredItems.filter((item) => !item.eligibleMaths).length,
+  };
 
   const priorityLegend = buildPriorityLegend(modeA);
   const firstPickDisplay = getFirstPickDisplayState({
@@ -757,7 +798,7 @@ export function buildReportModelFromFixedResult(params: {
     homeState: modeA.homeState.trim(),
     mode,
     marksHeading,
-    rankLine: null,
+    rankLine,
     category: modeB.category,
     careerGoalLabel: formatCareerGoalLabel(modeA.careerGoal),
     keyPreferencesText: prefPieces.length > 0 ? prefPieces.join(' | ') : null,
@@ -787,11 +828,9 @@ export function buildReportModelFromFixedResult(params: {
     justifications,
     counsellingAdviceParas: [
       `This document was generated strictly from your admin-reviewed and locked preference order (Revision #${fixedResult.builtFromRevision}, fixed by ${fixedResult.lockedByName}). It does not change when live predictor formulas update.`,
-      'During IISER counselling rounds, place higher preferences strictly above lower ones based on genuine interest and use FLOAT after paying SAF to remain eligible for upgrades.',
+      ...buildFinalCounsellingAdviceParagraphs(sessionForLabels, lockedEvalForAdvice),
     ],
-    careerAdviceParas: [
-      'Before locking your final choice on the official portal, verify official 2027 course structures, seat matrix, and eligibility norms directly on iiseradmission.in.',
-    ],
+    careerAdviceParas: buildFinalCareerAdviceParagraphs(sessionForLabels),
     notices: [
       `Locked snapshot built from Revision #${fixedResult.builtFromRevision} (answers schema v${fixedResult.answersVersion}).`,
       marksLine,
@@ -800,19 +839,17 @@ export function buildReportModelFromFixedResult(params: {
     top3Highlights: mainOrderItems.slice(0, 3),
     quizRows: buildQuizAnswerRows(sessionForLabels),
     explicitPickEntries,
-    studentNotes: '',
-    roundTips: [
-      'Keep your preference order based purely on genuine academic & personal preference.',
-      'Important: You must log in and actively re-select FLOAT or FREEZE in EVERY subsequent round after each allotment — missing a round deadline risks automatic withdrawal.',
-      `Verify 2027 official rules, fees, and dates directly at ${admissionsUrl} before taking action.`,
-    ],
-    documentChecklist: [
-      'IAT 2027 Admit Card & Score / Rank Card',
-      'Class 10 & Class 12 Marksheets and Passing Certificates',
-      'Valid Government Photo ID (Aadhaar / Passport / Voter ID)',
-      'Category Certificate (EWS / OBC-NCL / SC / ST / PwD / KM) in central format if applicable',
+    studentNotes: mode === 'after_exam' ? modeB.notes.trim() : '',
+    roundTips: buildRoundTips({
+      content,
+      admissionsUrl,
+      rowCount: mainOrderItems.length,
+      hasGroupedBtech: false,
+    }),
+    documentChecklist: buildDocumentChecklist({
+      content,
       marksLine,
-    ],
+    }),
     deadlines: (content?.counselling?.deadlines ?? []).map((dl) => ({
       label: dl.label,
       dateText: dl.dateText.replace(
@@ -820,26 +857,10 @@ export function buildReportModelFromFixedResult(params: {
         formatScheduleLine(settings)
       ),
     })),
-    otherInstClauses: [
-      'This counselling document and the locked preference order contained herein are prepared specifically for the IISER admission and counselling process.',
-      otherInstitutesNote,
-      'NSICGP has not considered these institutions while preparing this fixed preference order.',
-      'Admission offers, merit lists, counselling rounds, document verification procedures, seat allotments, and final admissions for these institutions are conducted independently.',
-      'Students are strongly advised to regularly monitor the official websites of the respective institutions for deadlines and updates.',
-      "NSICGP shall not be responsible for any missed application, missed deadline, or admission opportunity outside IISER counselling.",
-    ],
-    termsClauses: [
-      'This counselling guide is generated strictly from your locked admin-reviewed snapshot and submitted quiz answers.',
-      'NSICGP provides guidance and analytical recommendations only. This document does not claim or promise admission or seat allotment.',
-      'Final admission outcomes depend solely on official counselling procedures, seat availability, category rules, document verification, and your final portal choices.',
-      'Always verify official 2027 rules, cutoffs, fees, and dates directly at iiseradmission.in before taking action.',
-    ],
-    disclaimerHeading: 'IMPORTANT DISCLAIMER & LIMITATION OF RESPONSIBILITY',
-    disclaimerParagraphs: [
-      'This report is an educational counselling and decision-support document prepared solely for informational and advisory purposes from the locked admin-reviewed snapshot.',
-      'IATX Edge / NSICGP does not guarantee admission, seat allotment, placements, research opportunities, or any particular academic outcome.',
-      'Students and guardians must independently verify all relevant information through official institute websites, admission brochures, and counselling authorities.',
-    ],
+    otherInstClauses: buildOtherInstClauses(otherInstitutesNote),
+    termsClauses: [...FULL_TERMS_CLAUSES],
+    disclaimerHeading: FULL_DISCLAIMER_HEADING,
+    disclaimerParagraphs: [...FULL_DISCLAIMER_PARAGRAPHS],
     importantLinks: [
       { label: 'IATX Edge Platform', url: 'https://iatx-edge.web.app/' },
       { label: 'Official Telegram Group', url: telegramUrl },

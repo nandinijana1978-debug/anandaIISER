@@ -568,6 +568,7 @@ export function AdminCounsellingRequestsSection({
         fixedResult: activeRequest.fixedResult,
         compactAnswers: activeRequest.compactAnswers,
         content: deciderContent,
+        fallbackModeB: activeRequest.modeB,
       });
     }
     if (!syntheticSession || !evaluation) return null;
@@ -690,6 +691,7 @@ export function AdminCounsellingRequestsSection({
           fixedResult: activeRequest.fixedResult,
           compactAnswers: activeRequest.compactAnswers,
           content: deciderContent,
+          fallbackModeB: activeRequest.modeB,
         });
         await downloadDeciderPdfFromModel(lockedModel);
       } else {

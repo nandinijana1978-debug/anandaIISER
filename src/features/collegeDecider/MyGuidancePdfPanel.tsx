@@ -69,6 +69,7 @@ function buildModelFor(
     fixedResult: req.fixedResult,
     compactAnswers: req.compactAnswers,
     content,
+    fallbackModeB: req.modeB,
   });
 }
 

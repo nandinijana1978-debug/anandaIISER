@@ -172,6 +172,100 @@ export interface DeciderReportModel {
   filename: string;
 }
 
+export const FULL_TERMS_CLAUSES: readonly string[] = [
+  'The counselling guidance, preference orders, programme notes, career suggestions, and analysis provided in this report are based strictly on the information entered in the quiz, including category, domicile state, academic preferences, career goals, and marks or rank if supplied.',
+  'NSICGP provides guidance and analytical recommendations only. This document does not claim or promise admission, seat allotment, scholarship award, hostel allocation, or placement into any IISER, NISER, CEBS, IACS, engineering institute, university, or other institution.',
+  'Final admission outcomes depend entirely on factors beyond the control of NSICGP, including official counselling procedures, seat availability, category-wise competition, reservation rules, document verification, cutoff trends, institutional policies, and your final portal choices.',
+  'All preference orders and recommendations are advisory in nature. The final decision regarding choice filling, preference order submission, seat acceptance, withdrawal, freezing, floating, upgrading, or admission remains solely the responsibility of the student and/or guardian.',
+  'NSICGP, IATX Edge, its creators, mentors, and associated contributors shall not be held responsible for any admission outcome, seat allotment result, counselling decision, financial loss, academic consequence, missed opportunity, or dissatisfaction arising from the use of this guide.',
+  'Students are strongly advised to independently verify all official information directly through official counselling authorities (iiseradmission.in), institute websites, 2027 admission brochures, and official notifications before making any final decision.',
+  'Any cutoff estimates, chance labels, or strategic suggestions are based on historical cycle trends and prior-year reference rules; they must be interpreted strictly as non-binding estimates.',
+  'Recommendations depend directly on the accuracy and completeness of quiz answers entered. Changing inputs or skipping questions updates the resulting order and explanations.',
+  'Living in an IISER’s home state provides no admission quota or ranking advantage; all IISER seats are allotted strictly on national merit and official category reservation norms.',
+  'This report reflects your interactive quiz choices inside IATX Edge for personal planning and advisory reference; always cross-check 2027 rules published officially on iiseradmission.in.',
+];
+
+export const FULL_DISCLAIMER_HEADING = 'IMPORTANT DISCLAIMER & LIMITATION OF RESPONSIBILITY';
+
+export const FULL_DISCLAIMER_PARAGRAPHS: readonly string[] = [
+  "This report is an educational counselling and decision-support document prepared solely for informational and advisory purposes. College descriptions, academic comparisons, programme details, preference rankings, eligibility assessments, and admission probability estimates are based on available information, historical trends, and the student's submitted responses. They may contain inaccuracies or become outdated as institutional policies and admission rules change.",
+  'IATX Edge / NSICGP does not guarantee the accuracy, completeness, or future applicability of every recommendation, nor does it guarantee admission, seat allotment, placements, research opportunities, or any particular academic outcome.',
+  'Students and guardians must independently verify all relevant information through official institute websites, admission brochures, and counselling authorities before making decisions.',
+  'To the extent permitted by applicable law, IATX Edge / NSICGP shall not be responsible for losses or consequences arising from reliance on advisory estimates or decisions made using this report. Nothing in this disclaimer excludes liability that cannot lawfully be excluded.',
+];
+
+export function buildOtherInstClauses(otherInstitutesNote: string): string[] {
+  return [
+    'This counselling document and the preference orders contained herein are prepared specifically for the IISER admission and counselling process.',
+    otherInstitutesNote,
+    'NSICGP has not considered these institutions while preparing the preference order and recommendations contained in this document.',
+    'Admission offers, merit lists, counselling rounds, document verification procedures, seat allotments, and final admissions for these institutions are conducted independently by the respective institutions and are not part of the IISER counselling process.',
+    'Students are strongly advised to regularly monitor the official websites, admission portals, and notifications of the respective institutions for application deadlines, counselling schedules, eligibility requirements, seat matrices, and admission updates.',
+    "NSICGP shall not be responsible for any missed application, missed deadline, missed counselling round, or admission opportunity arising from a student's failure to complete institution-specific application requirements or monitor official announcements.",
+  ];
+}
+
+export function buildRoundTips(params: {
+  content: PremiumDeciderContent | null;
+  admissionsUrl: string;
+  rowCount: number;
+  hasGroupedBtech?: boolean;
+}): string[] {
+  const { content, admissionsUrl, rowCount, hasGroupedBtech = false } = params;
+  const baseTips = content?.counselling?.roundTips?.length
+    ? [...content.counselling.roundTips]
+    : [
+        'Keep your preference order based purely on genuine academic & personal preference.',
+        'Use Float to wait for higher preferences while holding an allotted seat after paying SAF.',
+        `Verify 2027 official rules, fees, and dates directly at ${admissionsUrl} before taking action.`,
+      ];
+  const normalizedTips = baseTips.map((t) =>
+    t
+      .replace(/down to #?13\b/gi, 'down to your last choice')
+      .replace(/\b1[–-]13\b/g, `1–${rowCount}`)
+  );
+  if (hasGroupedBtech && !normalizedTips.some((t) => /DSE.*EECS.*Chemical/i.test(t))) {
+    normalizedTips.splice(1, 0, BTECH_PORTAL_ENTRY_NOTE);
+  }
+  const hasPerRoundTip = normalizedTips.some(
+    (t) => /every\s+round|each\s+round|re-?select/i.test(t)
+  );
+  if (!hasPerRoundTip) {
+    normalizedTips.splice(
+      1,
+      0,
+      'Important: You must log in and actively re-select FLOAT or FREEZE in EVERY subsequent round after each allotment — missing a round deadline risks automatic withdrawal.'
+    );
+  }
+  return normalizedTips;
+}
+
+export function buildDocumentChecklist(params: {
+  content: PremiumDeciderContent | null;
+  marksLine: string;
+}): string[] {
+  const { content, marksLine } = params;
+  const baseDocs = content?.counselling?.documentChecklist?.length
+    ? [...content.counselling.documentChecklist]
+    : [
+        'IAT 2027 Admit Card & Score / Rank Card',
+        'Class 10 & Class 12 Marksheets and Passing Certificates',
+        'Valid Government Photo ID (Aadhaar / Passport / Voter ID)',
+        'Category Certificate (EWS / OBC-NCL / SC / ST / PwD / KM) in central format if applicable',
+      ];
+  const hasAggregateRule = baseDocs.some((d) => /60%|55%|minimum of \d+%/i.test(d));
+  if (!hasAggregateRule) {
+    baseDocs.push(marksLine);
+    return baseDocs;
+  }
+  return baseDocs.map((d) =>
+    /Class 10 & Class 12 Marksheets and Passing Certificates/i.test(d) &&
+    /60%|55%|minimum of \d+%/i.test(d)
+      ? `Class 10 & Class 12 Marksheets and Passing Certificates (${marksLine})`
+      : d
+  );
+}
+
 export function buildQuizAnswerRows(session: DeciderSessionState): [string, string][] {
   const { modeA, modeB, mode } = session;
   const rows: [string, string][] = [
@@ -606,87 +700,24 @@ export function buildDeciderReportModel(params: {
     quizRows: buildQuizAnswerRows(session),
     explicitPickEntries,
     studentNotes: session.mode === 'after_exam' ? session.modeB.notes.trim() : '',
-    roundTips: (() => {
-      const baseTips = content?.counselling?.roundTips?.length
-        ? [...content.counselling.roundTips]
-        : [
-            'Keep your preference order based purely on genuine academic & personal preference.',
-            'Use Float to wait for higher preferences while holding an allotted seat after paying SAF.',
-            `Verify 2027 official rules, fees, and dates directly at ${admissionsUrl} before taking action.`,
-          ];
-      const normalizedTips = baseTips.map((t) =>
-        t
-          .replace(/down to #?13\b/gi, 'down to your last choice')
-          .replace(/\b1[–-]13\b/g, `1–${displayRows.length}`)
-      );
-      if (hasGroupedBtech && !normalizedTips.some((t) => /DSE.*EECS.*Chemical/i.test(t))) {
-        normalizedTips.splice(1, 0, BTECH_PORTAL_ENTRY_NOTE);
-      }
-      const hasPerRoundTip = normalizedTips.some(
-        (t) => /every\s+round|each\s+round|re-?select/i.test(t)
-      );
-      if (!hasPerRoundTip) {
-        normalizedTips.splice(
-          1,
-          0,
-          'Important: You must log in and actively re-select FLOAT or FREEZE in EVERY subsequent round after each allotment — missing a round deadline risks automatic withdrawal.'
-        );
-      }
-      return normalizedTips;
-    })(),
-    documentChecklist: (() => {
-      const baseDocs = content?.counselling?.documentChecklist?.length
-        ? [...content.counselling.documentChecklist]
-        : [
-            'IAT 2027 Admit Card & Score / Rank Card',
-            'Class 10 & Class 12 Marksheets and Passing Certificates',
-            'Valid Government Photo ID (Aadhaar / Passport / Voter ID)',
-            'Category Certificate (EWS / OBC-NCL / SC / ST / PwD / KM) in central format if applicable',
-          ];
-      const marksLine = formatMinMarksLine(settings);
-      const hasAggregateRule = baseDocs.some((d) => /60%|55%|minimum of \d+%/i.test(d));
-      if (!hasAggregateRule) {
-        baseDocs.push(marksLine);
-      } else {
-        return baseDocs.map((d) =>
-          /Class 10 & Class 12 Marksheets and Passing Certificates/i.test(d) && /60%|55%|minimum of \d+%/i.test(d)
-            ? `Class 10 & Class 12 Marksheets and Passing Certificates (${marksLine})`
-            : d
-        );
-      }
-      return baseDocs;
-    })(),
+    roundTips: buildRoundTips({
+      content,
+      admissionsUrl,
+      rowCount: displayRows.length,
+      hasGroupedBtech,
+    }),
+    documentChecklist: buildDocumentChecklist({
+      content,
+      marksLine: formatMinMarksLine(settings),
+    }),
     deadlines: (content?.counselling?.deadlines ?? []).map((dl) => ({
       label: dl.label,
       dateText: dl.dateText.replace(/Check iiseradmission\.in\s*\(TBD for 2027\)|TBD for 2027/i, formatScheduleLine(settings)),
     })),
-    otherInstClauses: [
-      'This counselling document and the preference orders contained herein are prepared specifically for the IISER admission and counselling process.',
-      otherInstitutesNote,
-      'NSICGP has not considered these institutions while preparing the preference order and recommendations contained in this document.',
-      'Admission offers, merit lists, counselling rounds, document verification procedures, seat allotments, and final admissions for these institutions are conducted independently by the respective institutions and are not part of the IISER counselling process.',
-      'Students are strongly advised to regularly monitor the official websites, admission portals, and notifications of the respective institutions for application deadlines, counselling schedules, eligibility requirements, seat matrices, and admission updates.',
-      "NSICGP shall not be responsible for any missed application, missed deadline, missed counselling round, or admission opportunity arising from a student's failure to complete institution-specific application requirements or monitor official announcements.",
-    ],
-    termsClauses: [
-      'The counselling guidance, preference orders, programme notes, career suggestions, and analysis provided in this report are based strictly on the information entered in the quiz, including category, domicile state, academic preferences, career goals, and marks or rank if supplied.',
-      'NSICGP provides guidance and analytical recommendations only. This document does not claim or promise admission, seat allotment, scholarship award, hostel allocation, or placement into any IISER, NISER, CEBS, IACS, engineering institute, university, or other institution.',
-      'Final admission outcomes depend entirely on factors beyond the control of NSICGP, including official counselling procedures, seat availability, category-wise competition, reservation rules, document verification, cutoff trends, institutional policies, and your final portal choices.',
-      'All preference orders and recommendations are advisory in nature. The final decision regarding choice filling, preference order submission, seat acceptance, withdrawal, freezing, floating, upgrading, or admission remains solely the responsibility of the student and/or guardian.',
-      'NSICGP, IATX Edge, its creators, mentors, and associated contributors shall not be held responsible for any admission outcome, seat allotment result, counselling decision, financial loss, academic consequence, missed opportunity, or dissatisfaction arising from the use of this guide.',
-      'Students are strongly advised to independently verify all official information directly through official counselling authorities (iiseradmission.in), institute websites, 2027 admission brochures, and official notifications before making any final decision.',
-      'Any cutoff estimates, chance labels, or strategic suggestions are based on historical cycle trends and prior-year reference rules; they must be interpreted strictly as non-binding estimates.',
-      'Recommendations depend directly on the accuracy and completeness of quiz answers entered. Changing inputs or skipping questions updates the resulting order and explanations.',
-      'Living in an IISER’s home state provides no admission quota or ranking advantage; all IISER seats are allotted strictly on national merit and official category reservation norms.',
-      'This report reflects your interactive quiz choices inside IATX Edge for personal planning and advisory reference; always cross-check 2027 rules published officially on iiseradmission.in.',
-    ],
-    disclaimerHeading: 'IMPORTANT DISCLAIMER & LIMITATION OF RESPONSIBILITY',
-    disclaimerParagraphs: [
-      "This report is an educational counselling and decision-support document prepared solely for informational and advisory purposes. College descriptions, academic comparisons, programme details, preference rankings, eligibility assessments, and admission probability estimates are based on available information, historical trends, and the student's submitted responses. They may contain inaccuracies or become outdated as institutional policies and admission rules change.",
-      'IATX Edge / NSICGP does not guarantee the accuracy, completeness, or future applicability of every recommendation, nor does it guarantee admission, seat allotment, placements, research opportunities, or any particular academic outcome.',
-      'Students and guardians must independently verify all relevant information through official institute websites, admission brochures, and counselling authorities before making decisions.',
-      'To the extent permitted by applicable law, IATX Edge / NSICGP shall not be responsible for losses or consequences arising from reliance on advisory estimates or decisions made using this report. Nothing in this disclaimer excludes liability that cannot lawfully be excluded.',
-    ],
+    otherInstClauses: buildOtherInstClauses(otherInstitutesNote),
+    termsClauses: [...FULL_TERMS_CLAUSES],
+    disclaimerHeading: FULL_DISCLAIMER_HEADING,
+    disclaimerParagraphs: [...FULL_DISCLAIMER_PARAGRAPHS],
     importantLinks: [
       { label: 'IATX Edge Platform', url: 'https://iatx-edge.web.app/' },
       { label: 'Official Telegram Group', url: telegramUrl },

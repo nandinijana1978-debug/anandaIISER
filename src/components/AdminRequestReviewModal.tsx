@@ -279,6 +279,7 @@ export function AdminRequestReviewModal({
         fixedResult: req.fixedResult,
         compactAnswers: req.compactAnswers,
         content: deciderContent,
+        fallbackModeB: req.modeB,
       });
     }
     return buildDeciderReportModel({
