@@ -7,6 +7,8 @@ import {
   ChevronUp,
   Compass,
   ExternalLink,
+  Globe,
+  Lightbulb,
   Lock,
   Search,
   Sparkles,
@@ -31,6 +33,10 @@ import {
 } from '../features/collegeDecider/storage';
 import type { DeciderAccessConfig } from '../features/collegeDecider/types';
 import { subscribeRoadmapConfig } from '../features/roadmapGenerator/storage';
+import {
+  LightWorkspaceShell,
+  type WorkspaceNavGroup,
+} from './LightWorkspaceShell';
 
 interface RankPredictorPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -84,7 +90,7 @@ function IiserLogoChip({
       style={{ zIndex }}
       title={institute.name}
       aria-label={`Open ${institute.name} official website`}
-      className="relative inline-flex items-center justify-center w-[34px] h-[34px] sm:w-10 sm:h-10 rounded-full bg-white ring-[1.5px] sm:ring-2 ring-white/95 overflow-hidden shrink-0 transition-transform duration-200 hover:scale-110 active:scale-105 hover:!z-30 p-[3px] sm:p-1 shadow-[0_3px_10px_rgba(15,23,42,0.16)] sm:shadow-[0_4px_12px_rgba(15,23,42,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 focus-visible:!z-30"
+      className="relative inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white ring-2 ring-white overflow-hidden shrink-0 transition-transform duration-150 hover:scale-110 hover:!z-30 p-[2px] shadow-[0_2px_6px_rgba(15,23,42,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] focus-visible:!z-30"
     >
       {srcIdx < candidates.length ? (
         <img
@@ -96,7 +102,7 @@ function IiserLogoChip({
           className="w-full h-full object-contain"
         />
       ) : (
-        <span className="text-[8.5px] sm:text-[9px] font-bold text-[#0F171E] tracking-tight select-none">
+        <span className="text-[8px] font-bold text-[#0F171E] tracking-tight select-none">
           {institute.monogram}
         </span>
       )}
@@ -123,7 +129,7 @@ const GUIDANCE_QUESTIONS: {
     id: 'exam',
     question: 'What are you preparing for?',
     options: [
-      { value: 'jee-iat', label: 'JEE + IAT/NEST' },
+      { value: 'jee-iat', label: 'JEE + IAT / NEST' },
       { value: 'iat-only', label: 'IAT only' },
       { value: 'neet-iat', label: 'NEET + IAT' },
     ],
@@ -168,9 +174,7 @@ function displayValue(val?: string | null): string {
 }
 
 function formatClosingRank(val?: string | null): string {
-  const clean = displayValue(val);
-  if (clean === 'Not available') return clean;
-  return clean;
+  return displayValue(val);
 }
 
 function hasAsterisk(val?: string | null): boolean {
@@ -187,37 +191,37 @@ function clampMarks(raw: string): number | null {
 
 function UnsupportedCategoryCard({ category }: { category: 'PwD' | 'KM' }) {
   return (
-    <div className="bg-white rounded-[28px] border border-[#E5E7EB] p-7 sm:p-10 text-center space-y-4">
-      <h3 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] tracking-tight">
+    <section className="bg-white rounded-3xl border border-[#DCE3EB] p-5 sm:p-8 text-center space-y-3.5 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.14)]">
+      <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] tracking-tight">
         {category === 'KM' ? 'Kashmiri Migrant (KM)' : 'PwD'}
-      </h3>
-      <p className="text-sm sm:text-[15px] text-zinc-600 max-w-md mx-auto leading-relaxed">
-        No reliable estimate for this category yet
+      </h2>
+      <p className="text-[14px] sm:text-[15px] text-[#334155] max-w-md mx-auto leading-relaxed">
+        No reliable estimate for this category yet. Please check the official admissions portal for updates.
       </p>
       <div className="pt-1">
         <a
           href={OFFICIAL_PORTAL}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0F171E] hover:bg-black text-white text-sm font-semibold transition-colors"
+          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
         >
           <span>Check iiseradmission.in</span>
-          <ExternalLink className="w-4 h-4" aria-hidden="true" />
+          <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
         </a>
       </div>
-    </div>
+    </section>
   );
 }
 
 function DisclaimerLine() {
   return (
-    <p className="text-xs text-zinc-500 text-center leading-relaxed">
-      Estimates are based on past trends, not official cutoffs. Verify at{' '}
+    <p className="text-[14px] text-[#475569] text-center leading-relaxed px-2">
+      Estimates use past trends, not official cutoffs. Verify at{' '}
       <a
         href={OFFICIAL_PORTAL}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-blue-600 hover:text-blue-700 underline underline-offset-2 font-medium"
+        className="text-[#1D4ED8] hover:text-[#1E40AF] underline underline-offset-2 font-semibold"
       >
         iiseradmission.in
       </a>
@@ -226,51 +230,53 @@ function DisclaimerLine() {
   );
 }
 
-interface PastYearRowsProps {
+function PastYearRows({
+  program,
+  category,
+}: {
   program: PredictorProgram;
   category: SupportedCategory;
-}
-
-function PastYearRows({ program, category }: PastYearRowsProps) {
+}) {
   if (category !== 'General') {
     return (
-      <p className="text-xs text-zinc-500">
-        Past-year {category} closing ranks: <span className="font-medium text-zinc-700">Not available</span>
+      <p className="text-[14px] text-[#334155]">
+        Past-year {category} closing ranks:{' '}
+        <span className="font-semibold text-[#0F171E]">Not available</span>
       </p>
     );
   }
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-      <div className="rounded-2xl bg-[#F4F5F7] px-3.5 py-2.5">
-        <span className="text-[11px] font-medium text-zinc-500 block">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="rounded-xl bg-[#F1F5F9] px-3.5 py-2.5">
+        <span className="text-[13px] font-medium text-[#475569] block">
           2024 · Category rank
         </span>
-        <span className="text-sm font-bold text-[#0F171E] tabular-nums mt-0.5 block">
+        <span className="text-[15px] font-bold text-[#0F171E] tabular-nums mt-0.5 block">
           {displayValue(program.pastGeneral.rank2024)}
         </span>
       </div>
-      <div className="rounded-2xl bg-[#F4F5F7] px-3.5 py-2.5">
-        <span className="text-[11px] font-medium text-zinc-500 block">
+      <div className="rounded-xl bg-[#F1F5F9] px-3.5 py-2.5">
+        <span className="text-[13px] font-medium text-[#475569] block">
           2025 · Category rank
         </span>
-        <span className="text-sm font-bold text-[#0F171E] tabular-nums mt-0.5 block">
+        <span className="text-[15px] font-bold text-[#0F171E] tabular-nums mt-0.5 block">
           {displayValue(program.pastGeneral.rank2025)}
         </span>
       </div>
-      <div className="rounded-2xl bg-[#F4F5F7] px-3.5 py-2.5">
-        <span className="text-[11px] font-medium text-zinc-500 block">
+      <div className="rounded-xl bg-[#F1F5F9] px-3.5 py-2.5">
+        <span className="text-[13px] font-medium text-[#475569] block">
           2026 · Overall CRL
         </span>
-        <span className="text-sm font-bold text-[#0F171E] tabular-nums mt-0.5 block">
+        <span className="text-[15px] font-bold text-[#0F171E] tabular-nums mt-0.5 block">
           {displayValue(program.pastGeneral.rank2026)}
         </span>
       </div>
-      <div className="rounded-2xl bg-[#F4F5F7] px-3.5 py-2.5">
-        <span className="text-[11px] font-medium text-zinc-500 block">
+      <div className="rounded-xl bg-[#F1F5F9] px-3.5 py-2.5">
+        <span className="text-[13px] font-medium text-[#475569] block">
           2026 · Marks
         </span>
-        <span className="text-sm font-bold text-[#0F171E] tabular-nums mt-0.5 block">
+        <span className="text-[15px] font-bold text-[#0F171E] tabular-nums mt-0.5 block">
           {displayValue(program.pastGeneral.marks2026)}
         </span>
       </div>
@@ -329,6 +335,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         user: user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
         accountStatus,
         isSubscriber,
+        isAdmin,
         accessConfig: deciderAccessConfig,
       }),
     [
@@ -339,6 +346,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       user,
       accountStatus,
       isSubscriber,
+      isAdmin,
       deciderAccessConfig,
     ]
   );
@@ -361,15 +369,12 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
 
   const [activeTab, setActiveTab] = useState<TabId>('score');
 
-  // TAB 1: Two separate features (Left: Target Marks & Closing Rank | Right: Marks to Rank)
+  // TAB 1: Target Marks & Closing Rank | Marks to Rank
   const [scoreMode, setScoreMode] = useState<ScoreMode>('target');
-
-  // Left feature: Category + Programme only -> VERY BIG Target Marks & Closing Rank
   const [lookupCategory, setLookupCategory] = useState<PredictorCategory>('General');
   const [lookupProgramId, setLookupProgramId] = useState<number>(PREDICTOR_PROGRAMS[0].id);
   const [showLookupPastYears, setShowLookupPastYears] = useState(false);
 
-  // Right feature: Marks -> Estimated Rank (plus optional programme standing check)
   const [scoreMarksInput, setScoreMarksInput] = useState('');
   const [scoreCategory, setScoreCategory] = useState<PredictorCategory | ''>('');
   const [scoreProgramId, setScoreProgramId] = useState<number | 'all'>('all');
@@ -391,6 +396,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
+  const rawMarksTrimmed = scoreMarksInput.trim();
+  const rawMarksNum = rawMarksTrimmed !== '' ? parseFloat(rawMarksTrimmed) : null;
+  const marksOutOfRange =
+    rawMarksNum !== null && !isNaN(rawMarksNum) && (rawMarksNum < 0 || rawMarksNum > 240);
+
   const liveParsedMarks = clampMarks(scoreMarksInput);
   const liveOverallRank = useMemo(
     () => (liveParsedMarks !== null ? calculateApproximateOverallRank(liveParsedMarks) : null),
@@ -400,7 +410,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     () => PREDICTOR_PROGRAMS.find((p) => p.id === lookupProgramId) ?? PREDICTOR_PROGRAMS[0],
     [lookupProgramId]
   );
-  const canSubmitScore = liveParsedMarks !== null && scoreCategory !== '';
+  const canSubmitScore = liveParsedMarks !== null && !marksOutOfRange && scoreCategory !== '';
 
   const invalidateScoreResult = () => {
     if (submittedScore !== null) {
@@ -412,7 +422,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
   };
 
   const handleGetInsights = () => {
-    if (liveParsedMarks === null || scoreCategory === '') return;
+    if (liveParsedMarks === null || marksOutOfRange || scoreCategory === '') return;
     setSubmittedScore({
       marks: liveParsedMarks,
       category: scoreCategory,
@@ -423,7 +433,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     setShowAllGroups({});
   };
 
-  // Compute Tab 1 results solely from the submitted snapshot
   const scoreEvaluation = useMemo(() => {
     if (!submittedScore) return null;
     if (submittedScore.category === 'PwD' || submittedScore.category === 'KM') {
@@ -444,7 +453,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       standing: evaluateProgramStanding(submittedScore.marks, program.targetMarks[cat]),
     }));
 
-    // Keep exact existing sorting order
     const orderWeight: Record<string, number> = {
       within: 0,
       borderline: 1,
@@ -477,7 +485,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     };
   }, [submittedScore]);
 
-  // Tab 1 marks gap summary passed into Tab 3 rules (if Tab 1 was used)
   const tab1GapContext = useMemo(() => {
     if (!scoreEvaluation || scoreEvaluation.unsupported) return null;
     if (scoreEvaluation.within.length > 0) return 'has-within' as const;
@@ -491,7 +498,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     return 'far-below' as const;
   }, [scoreEvaluation]);
 
-  // Tab 2 Explore filtered list
   const exploreFilteredPrograms = useMemo(() => {
     const q = exploreSearch.trim().toLowerCase();
     return PREDICTOR_PROGRAMS.filter((p) => {
@@ -510,7 +516,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     [sliderMarks]
   );
 
-  // Tab 3 deterministic fixed rules (max 3 short suggestions + 1 Start this week action)
   const guidanceResult = useMemo(() => {
     const suggestions: string[] = [];
     const { horizon, exam, hardest, trouble, mocks } = guidanceAnswers;
@@ -593,7 +598,6 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
       );
     }
 
-    // One concrete "Start this week" action
     let startThisWeek =
       'Take one timed full-length or mixed-subject test this week and list your top three recurring mistakes.';
     if (mocks === 'not-yet') {
@@ -624,8 +628,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
   const scoreGroupConfigs: {
     key: 'within' | 'borderline' | 'below';
     label: string;
-    cardClass: string;
-    badgeClass: string;
+    statusToneClass: string;
     items: {
       program: PredictorProgram;
       targetMarks: string;
@@ -637,55 +640,158 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         {
           key: 'within',
           label: 'Within range',
-          cardClass: 'bg-[#ECFDF5] border-[#B7EBCD]',
-          badgeClass: 'bg-[#065F46] text-white',
+          statusToneClass: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]',
           items: scoreEvaluation.within,
         },
         {
           key: 'borderline',
           label: 'Borderline',
-          cardClass: 'bg-[#FFF7ED] border-[#FED7AA]',
-          badgeClass: 'bg-[#9A3412] text-white',
+          statusToneClass: 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]',
           items: scoreEvaluation.borderline,
         },
         {
           key: 'below',
           label: 'Below target',
-          cardClass: 'bg-[#F1F5F9] border-[#CBD5E1]',
-          badgeClass: 'bg-[#334155] text-white',
+          statusToneClass: 'bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]',
           items: scoreEvaluation.below,
         },
       ]
     : [];
 
-  const creatorIiserStrip = (
-    <div className="inline-flex flex-nowrap items-center justify-between sm:justify-start gap-2 sm:gap-3 rounded-full bg-white/88 backdrop-blur-xl border border-white/95 shadow-[0_8px_22px_-12px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.95)] p-1.5 pr-2 sm:pr-2.5 w-full sm:w-auto max-w-full">
-      <div className="inline-flex items-center gap-2 min-w-0 shrink-0">
-        <div className="w-[34px] h-[34px] sm:w-10 sm:h-10 rounded-full overflow-hidden ring-[1.5px] sm:ring-2 ring-white bg-zinc-200 shrink-0 shadow-[0_3px_10px_rgba(15,23,42,0.16)]">
-          {!avatarError ? (
-            <img
-              src={CHANNEL.mentorAvatarUrl}
-              alt={CHANNEL.creatorName}
-              referrerPolicy="no-referrer"
-              onError={() => setAvatarError(true)}
-              className="w-full h-full object-cover object-top"
-            />
-          ) : (
-            <span className="w-full h-full flex items-center justify-center text-[10px] sm:text-[11px] font-bold text-[#0F171E]">
-              AJ
-            </span>
-          )}
-        </div>
-        <span className="hidden min-[430px]:inline text-xs sm:text-[13px] font-semibold text-[#0F171E] whitespace-nowrap leading-none">
+  const activeTabLabel =
+    activeTab === 'score'
+      ? scoreMode === 'target'
+        ? 'Required Marks'
+        : 'Marks to Rank'
+      : activeTab === 'explore'
+        ? 'Explore Targets'
+        : 'My Guidance';
+
+  const primaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'predict',
+      label: 'Predict Tools',
+      items: [
+        {
+          id: 'score',
+          label: 'Check My Score',
+          shortLabel: 'Score',
+          icon: Target,
+          active: activeTab === 'score',
+          onClick: () => setActiveTab('score'),
+          children: [
+            {
+              id: 'score-target',
+              label: 'Required Marks & Rank',
+              active: scoreMode === 'target',
+              onClick: () => {
+                setActiveTab('score');
+                setScoreMode('target');
+              },
+            },
+            {
+              id: 'score-marks',
+              label: 'Marks to Rank',
+              active: scoreMode === 'marks',
+              onClick: () => {
+                setActiveTab('score');
+                setScoreMode('marks');
+              },
+            },
+          ],
+        },
+        {
+          id: 'explore',
+          label: 'Explore Targets',
+          shortLabel: 'Explore',
+          icon: Search,
+          active: activeTab === 'explore',
+          onClick: () => setActiveTab('explore'),
+        },
+        {
+          id: 'guidance',
+          label: 'My Guidance',
+          shortLabel: 'Guidance',
+          icon: Lightbulb,
+          active: activeTab === 'guidance',
+          onClick: () => setActiveTab('guidance'),
+        },
+      ],
+    },
+  ];
+
+  const secondaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'connected',
+      label: 'Tools & Links',
+      items: [
+        {
+          id: 'college-decider',
+          label: 'College Decider',
+          shortLabel: 'Decider',
+          icon: Sparkles,
+          statusText: accessLoaded ? (isEligibleForDecider ? 'Unlocked' : 'Locked') : undefined,
+          statusTone: isEligibleForDecider ? 'success' : 'neutral',
+          onClick: () => onNavigatePage('college-decider'),
+        },
+        ...(showRoadmapBtn
+          ? [
+              {
+                id: 'roadmap-generator',
+                label: 'Roadmap Generator',
+                shortLabel: 'Roadmap',
+                icon: Compass,
+                onClick: () => onNavigatePage('roadmap-generator'),
+              },
+            ]
+          : []),
+        {
+          id: 'home',
+          label: 'Back to Home',
+          shortLabel: 'Home',
+          icon: ArrowLeft,
+          onClick: () => onNavigatePage('home'),
+        },
+        {
+          id: 'official-portal',
+          label: 'Official IISER Portal',
+          shortLabel: 'Official',
+          icon: Globe,
+          href: OFFICIAL_PORTAL,
+        },
+      ],
+    },
+  ];
+
+  const creatorAvatar = (
+    <div className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-white bg-slate-200 shrink-0 shadow-[0_2px_6px_rgba(15,23,42,0.14)]">
+      {!avatarError ? (
+        <img
+          src={CHANNEL.mentorAvatarUrl}
+          alt={CHANNEL.creatorName}
+          referrerPolicy="no-referrer"
+          onError={() => setAvatarError(true)}
+          className="w-full h-full object-cover object-top"
+        />
+      ) : (
+        <span className="w-full h-full flex items-center justify-center text-[11px] font-bold text-[#0F171E]">
+          AJ
+        </span>
+      )}
+    </div>
+  );
+
+  const iiserLogosRow = (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+      <div className="inline-flex items-center gap-2 shrink-0">
+        {creatorAvatar}
+        <span className="text-[14px] font-semibold text-[#0F171E] leading-tight">
           {CHANNEL.creatorName}
         </span>
       </div>
-
-      <span aria-hidden="true" className="h-5 w-px bg-zinc-300/80 shrink-0" />
-
       <div
-        className="flex flex-nowrap items-center -space-x-2 sm:-space-x-2.5 py-0.5 pr-0.5"
-        aria-label="All 7 IISER institutes"
+        className="flex flex-nowrap items-center -space-x-1.5 py-0.5"
+        aria-label="7 IISER institutes"
       >
         {IISER_INSTITUTES.map((inst, idx) => (
           <IiserLogoChip
@@ -698,261 +804,153 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
     </div>
   );
 
-  return (
-    <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-14 sm:pb-24 overflow-x-clip">
-      {/* Subtle soft ambient wash so the frosted glassmorphic navbar blurs light tone smoothly */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
-      />
-      <div className="relative z-10 w-full max-w-[920px] mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-10 flex flex-col gap-4 sm:block sm:space-y-8">
-        {/* Short Header */}
-        <header className="order-1 space-y-2.5 sm:space-y-3">
-          {/* Desktop / Tablet top bar (hidden on mobile — trust strip moves below active tool) */}
-          <div className="hidden sm:flex flex-row items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigatePage('home')}
-              className="hidden lg:inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-[#0F171E] transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Home</span>
-            </button>
-            {creatorIiserStrip}
-          </div>
+  const nonAffiliationNote = (
+    <p className="text-[14px] text-[#475569] leading-snug">
+      Independent student guide · Not affiliated with the IISERs.
+    </p>
+  );
 
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-6">
-            <div className="space-y-1 sm:space-y-1.5">
-              <h1 className="font-display text-[21px] sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-                IAT 2027 Marks &amp; Rank Predictor
-              </h1>
-              <p className="hidden sm:block text-sm sm:text-[15px] text-zinc-600 max-w-xl leading-relaxed">
-                Check your score, explore category targets, or get simple study suggestions.
-              </p>
-            </div>
-
-            <div className="hidden md:flex shrink-0 w-52 lg:w-60 aspect-[3/2] items-center justify-center">
-              <img
-                src="/assets/aistudio/Cheering_Graduate_with_Diploma__1__5dff88d1.png"
-                alt="Cheering graduate holding a diploma"
-                loading="lazy"
-                decoding="async"
-                className="w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(15,23,42,0.12)]"
-              />
-            </div>
-          </div>
-
-          {/* Mobile (< 640px): Compact single row of 3 tabs + wrapped College Decider CTA */}
-          <div aria-label="Rank predictor sections" className="sm:hidden space-y-2 pt-0.5">
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { id: 'score', label: 'Check Score' },
-                  { id: 'explore', label: 'Explore' },
-                  { id: 'guidance', label: 'Guidance' },
-                ] as { id: TabId; label: string }[]
-              ).map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`min-h-[42px] px-2 py-2 rounded-full text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-[#0F171E] text-white shadow-sm'
-                        : 'bg-white text-zinc-700 border border-[#DFE3E8]'
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('college-decider')}
-              aria-label="Open College Decider"
-              className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#065F46] hover:bg-[#044E3A] text-white border border-[#047857] shadow-[0_6px_16px_-6px_rgba(6,95,70,0.45)] text-[12.5px] font-bold whitespace-nowrap transition-all cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Open College Decider</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </button>
-            {showRoadmapBtn && (
-              <button
-                type="button"
-                onClick={() => onNavigatePage('roadmap-generator')}
-                aria-label="Open 2027 Roadmap Generator"
-                className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 shadow-sm text-[12.5px] font-bold whitespace-nowrap transition-all cursor-pointer mt-1.5"
-              >
-                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>IAT 2027 Roadmap Generator</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </button>
-            )}
-          </div>
-
-          {/* Desktop / Tablet: Original inline Pill-Shaped Tabs + College Decider CTA */}
-          <div
-            aria-label="Rank predictor sections"
-            className="hidden sm:flex items-center gap-2 overflow-x-auto no-scrollbar pt-2 pb-1 px-0.5"
+  const mobileTabs = (
+    <nav aria-label="Rank predictor sections" className="grid grid-cols-3 gap-2">
+      {(
+        [
+          { id: 'score', label: 'Score' },
+          { id: 'explore', label: 'Explore' },
+          { id: 'guidance', label: 'Guidance' },
+        ] as { id: TabId; label: string }[]
+      ).map((tab) => {
+        const active = activeTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setActiveTab(tab.id)}
+            className={`min-h-[44px] px-2 py-2 rounded-full text-[14px] font-semibold leading-tight transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+              active
+                ? 'bg-[#0F171E] text-white'
+                : 'bg-white text-[#0F171E] border border-[#CBD5E1] hover:bg-[#F8FAFC]'
+            }`}
           >
-            <button
-              type="button"
-              aria-pressed={activeTab === 'score'}
-              onClick={() => setActiveTab('score')}
-              className={`px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                activeTab === 'score'
-                  ? 'bg-[#0F171E] text-white'
-                  : 'bg-white text-zinc-700 border border-[#DFE3E8] hover:border-zinc-400'
-              }`}
-            >
-              Check My Score
-            </button>
+            {tab.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
 
-            <button
-              type="button"
-              onClick={() => onNavigatePage('college-decider')}
-              aria-label="Open College Decider"
-              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-[#065F46] hover:bg-[#044E3A] text-white border border-[#047857] ring-2 ring-emerald-500/35 shadow-[0_6px_18px_-4px_rgba(6,95,70,0.48)] text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>College Decider</span>
-              <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            </button>
-
-            {showRoadmapBtn && (
-              <button
-                type="button"
-                onClick={() => onNavigatePage('roadmap-generator')}
-                aria-label="Open 2027 Roadmap Generator"
-                className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 shadow-sm text-sm font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
-              >
-                <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Roadmap Generator</span>
-                <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              </button>
-            )}
-
-            {(
-              [
-                { id: 'explore', label: 'Explore Targets' },
-                { id: 'guidance', label: 'My Guidance' },
-              ] as { id: TabId; label: string }[]
-            ).map((tab) => {
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-4 sm:px-5 py-2.5 min-h-[42px] rounded-full text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#0F171E] text-white'
-                      : 'bg-white text-zinc-700 border border-[#DFE3E8] hover:border-zinc-400'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+  return (
+    <LightWorkspaceShell
+      pageTitle="IAT Rank Predictor"
+      breadcrumbs={['IATX Edge', 'Rank Predictor', activeTabLabel]}
+      primaryGroups={primaryGroups}
+      secondaryGroups={secondaryGroups}
+      mobileTabs={mobileTabs}
+      sidebarSubtitle="Rank Predictor"
+      contentMaxWidthClass="max-w-[980px]"
+      desktopTopAction={
+        <button
+          type="button"
+          onClick={() => onNavigatePage('college-decider')}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[13.5px] font-semibold text-[#0F171E] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+        >
+          <Sparkles className="w-4 h-4 shrink-0 text-[#065F46]" aria-hidden="true" />
+          <span>College Decider</span>
+          <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      }
+      sidebarFooter={
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5">
+            {creatorAvatar}
+            <div className="min-w-0 leading-tight">
+              <span className="text-[13.5px] font-semibold text-[#0F171E] block">
+                {CHANNEL.creatorName}
+              </span>
+              <span className="text-[12px] text-[#475569] block">7 IISERs covered</span>
+            </div>
+          </div>
+          <p className="text-[12px] text-[#475569] leading-snug">
+            Not affiliated with the IISERs.
+          </p>
+        </div>
+      }
+      sidebarCollapsedFooter={creatorAvatar}
+      drawerFooter={nonAffiliationNote}
+    >
+      <div className="space-y-4 md:space-y-5">
+        {/* COMPACT DESKTOP/TABLET HEADER (fits primary input above the fold on 1366x768 & 1024x768) */}
+        <header className="hidden md:flex items-center justify-between gap-5 pb-1">
+          <div className="min-w-0 space-y-1.5">
+            <h1 className="font-display text-[26px] lg:text-[30px] font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
+              IAT 2027 Marks &amp; Rank Predictor
+            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {iiserLogosRow}
+            </div>
+            <p className="text-[14px] text-[#475569] leading-snug">
+              Independent student guide · Not affiliated with the IISERs.
+            </p>
+          </div>
+          <div className="hidden lg:flex shrink-0 w-16 h-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#EFF6FF] to-[#E6F4F1] p-1.5">
+            <img
+              src="/assets/aistudio/Cheering_Graduate_with_Diploma__1__5dff88d1.png"
+              alt="Graduate holding diploma"
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-contain"
+            />
           </div>
         </header>
 
-        {/* TAB 1: Two Separate Features (Left: Target Marks & Closing Rank | Right: Marks to Rank) */}
+        {/* TAB 1: CHECK MY SCORE */}
         {activeTab === 'score' && (
-          <div role="tabpanel" className="order-2 space-y-3.5 sm:space-y-6">
-            {/* Left & Right Feature Switcher Buttons (compact 2-col toggle on mobile) */}
+          <div role="tabpanel" className="space-y-4">
+            {/* Mode Switcher: Single column on tiny 320px if zoomed, compact 2-up at >=360px */}
             <div
               role="group"
               aria-label="Choose predictor tool"
-              className="grid grid-cols-2 gap-2 sm:gap-3"
+              className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2"
             >
               <button
                 type="button"
                 aria-pressed={scoreMode === 'target'}
                 onClick={() => setScoreMode('target')}
-                className={`group text-left rounded-2xl sm:rounded-[24px] p-2.5 sm:p-5 border transition-all cursor-pointer flex items-center sm:items-start gap-2 sm:gap-3.5 min-h-[54px] sm:min-h-0 ${
+                className={`min-h-[46px] px-3.5 py-2.5 rounded-2xl text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   scoreMode === 'target'
-                    ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-[0_14px_30px_-18px_rgba(15,23,30,0.65)]'
-                    : 'bg-white border-[#E5E7EB] text-[#0F171E] hover:border-zinc-400'
+                    ? 'bg-[#0F171E] text-white'
+                    : 'bg-white text-[#0F171E] border border-[#CBD5E1] hover:bg-[#F8FAFC]'
                 }`}
               >
-                <span
-                  className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
-                    scoreMode === 'target'
-                      ? 'bg-white/15 text-white'
-                      : 'bg-[#F4F5F7] text-[#0F171E] group-hover:bg-zinc-200'
-                  }`}
-                >
-                  <Target className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 space-y-0.5">
-                  <span className="sm:hidden font-display text-[12px] font-bold block leading-tight">
-                    Required Marks &amp; Rank
-                  </span>
-                  <span className="hidden sm:block font-display text-[15px] font-bold leading-snug">
-                    Required Marks &amp; Closing Rank
-                  </span>
-                  <span
-                    className={`hidden sm:block text-xs leading-relaxed ${
-                      scoreMode === 'target' ? 'text-zinc-300' : 'text-zinc-500'
-                    }`}
-                  >
-                    Select category &amp; programme only
-                  </span>
-                </div>
+                <Target className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Required Marks</span>
               </button>
 
               <button
                 type="button"
                 aria-pressed={scoreMode === 'marks'}
                 onClick={() => setScoreMode('marks')}
-                className={`group text-left rounded-2xl sm:rounded-[24px] p-2.5 sm:p-5 border transition-all cursor-pointer flex items-center sm:items-start gap-2 sm:gap-3.5 min-h-[54px] sm:min-h-0 ${
+                className={`min-h-[46px] px-3.5 py-2.5 rounded-2xl text-[14px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   scoreMode === 'marks'
-                    ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-[0_14px_30px_-18px_rgba(15,23,30,0.65)]'
-                    : 'bg-white border-[#E5E7EB] text-[#0F171E] hover:border-zinc-400'
+                    ? 'bg-[#0F171E] text-white'
+                    : 'bg-white text-[#0F171E] border border-[#CBD5E1] hover:bg-[#F8FAFC]'
                 }`}
               >
-                <span
-                  className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
-                    scoreMode === 'marks'
-                      ? 'bg-white/15 text-white'
-                      : 'bg-[#F4F5F7] text-[#0F171E] group-hover:bg-zinc-200'
-                  }`}
-                >
-                  <Calculator className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
-                </span>
-                <div className="min-w-0 space-y-0.5">
-                  <span className="sm:hidden font-display text-[12px] font-bold block leading-tight">
-                    Marks to Rank
-                  </span>
-                  <span className="hidden sm:block font-display text-[15px] font-bold leading-snug">
-                    Marks to Rank
-                  </span>
-                  <span
-                    className={`hidden sm:block text-xs leading-relaxed ${
-                      scoreMode === 'marks' ? 'text-zinc-300' : 'text-zinc-500'
-                    }`}
-                  >
-                    See your estimated rank at any marks
-                  </span>
-                </div>
+                <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Marks to Rank</span>
               </button>
             </div>
 
-            {/* LEFT FEATURE: Category + Programme Only -> VERY BIG Target Marks & Closing Rank */}
+            {/* TOOL 1A: REQUIRED MARKS & CLOSING RANK */}
             {scoreMode === 'target' && (
-              <div className="space-y-3.5 sm:space-y-5">
-                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-3.5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3 sm:space-y-4">
-                  <div className="grid grid-cols-[minmax(108px,0.75fr)_1.25fr] sm:grid-cols-2 gap-2.5 sm:gap-4">
-                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
+              <div className="space-y-4">
+                {/* Input Card (single column on mobile, 2 columns >= 640px) */}
+                <section className="bg-white md:bg-white/82 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-[#0F171E]/[0.08] p-4 sm:p-6 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.14)] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_32px_-22px_rgba(15,23,42,0.12)]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                    <div className="space-y-1.5 min-w-0">
                       <label
                         htmlFor="lookup-category"
-                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
+                        className="block text-[14px] font-semibold text-[#0F171E]"
                       >
                         Category
                       </label>
@@ -964,7 +962,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setLookupCategory(e.target.value as PredictorCategory);
                             setShowLookupPastYears(false);
                           }}
-                          className="w-full min-h-[44px] sm:min-h-[48px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
+                          className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
                         >
                           {PREDICTOR_CATEGORIES.map((cat) => (
                             <option key={cat.id} value={cat.id}>
@@ -973,16 +971,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                    <div className="space-y-1.5 min-w-0">
                       <label
                         htmlFor="lookup-programme"
-                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
+                        className="block text-[14px] font-semibold text-[#0F171E]"
                       >
                         Programme
                       </label>
@@ -994,7 +992,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                             setLookupProgramId(parseInt(e.target.value, 10));
                             setShowLookupPastYears(false);
                           }}
-                          className="w-full min-h-[44px] sm:min-h-[48px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-[15px] font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer truncate"
+                          className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
                         >
                           {PREDICTOR_PROGRAMS.map((p) => (
                             <option key={p.id} value={p.id}>
@@ -1003,7 +1001,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           ))}
                         </select>
                         <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
+                          className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
                           aria-hidden="true"
                         />
                       </div>
@@ -1011,6 +1009,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                   </div>
                 </section>
 
+                {/* Result Card (Biggest number first, zero nested bordered cards) */}
                 {lookupCategory === 'PwD' || lookupCategory === 'KM' ? (
                   <UnsupportedCategoryCard category={lookupCategory} />
                 ) : (
@@ -1021,73 +1020,60 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     const wideRange = hasAsterisk(closingRank);
 
                     return (
-                      <section className="bg-white rounded-[24px] sm:rounded-[32px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-4 sm:space-y-6">
-                        <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
-                          <div className="space-y-0.5 sm:space-y-1 min-w-0">
-                            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
-                              {lookupProgram.shortCampus} · {lookupProgram.degreeType}
+                      <div className="white-shimmer-shell">
+                        <section className="relative z-10 overflow-hidden bg-white md:bg-white/92 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-0 p-5 sm:p-7 shadow-[0_12px_32px_-22px_rgba(15,23,42,0.16)] md:shadow-none space-y-5">
+                          <span aria-hidden="true" className="white-shimmer-sheen z-0" />
+                          <div className="relative z-10 space-y-5">
+                        {/* Biggest number first */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
+                          <div className="space-y-1">
+                            <span className="text-[14px] font-semibold text-[#475569] block">
+                              2027 Target Marks ({cat})
                             </span>
-                            <h2 className="font-display text-[17px] sm:text-2xl font-bold text-[#0F171E] leading-snug">
-                              {lookupProgram.name}
-                            </h2>
-                          </div>
-                          <span className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] sm:text-xs font-bold shrink-0">
-                            {cat}
-                          </span>
-                        </div>
-
-                        {/* VERY BIG Hero Numbers: side-by-side 2-col on mobile as well as desktop */}
-                        <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
-                          <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-3.5 sm:p-7 flex flex-col justify-between gap-1.5 sm:gap-3 min-w-0">
-                            <span className="text-[10.5px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 leading-tight">
-                              <span className="sm:hidden">Marks Req. ({cat})</span>
-                              <span className="hidden sm:inline">2027 Marks Required ({cat})</span>
-                            </span>
-                            <div className="font-display text-[clamp(1.9rem,8vw,4.5rem)] sm:text-[clamp(2.75rem,7vw,4.5rem)] font-bold tracking-[-0.04em] leading-[1.02] text-[#0F171E] tabular-nums break-words">
+                            <div className="font-display text-[clamp(2.2rem,9vw,3.75rem)] font-bold tracking-[-0.035em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
                               {displayValue(targetMarks)}
                             </div>
-                            <span className="text-[11px] sm:text-sm font-medium text-zinc-600">
-                              out of 240
+                            <span className="text-[14px] text-[#334155] block">
+                              out of 240 · {lookupProgram.name}
                             </span>
                           </div>
 
-                          <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-3.5 sm:p-7 flex flex-col justify-between gap-1.5 sm:gap-3 min-w-0">
-                            <span className="text-[10.5px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 leading-tight">
-                              <span className="sm:hidden">Est. Closing Rank</span>
-                              <span className="hidden sm:inline">2027 Est. Closing Rank</span>
+                          <div className="pt-4 border-t border-[#E2E8F0] md:pt-0 md:border-t-0 md:border-l md:pl-6 space-y-1">
+                            <span className="text-[14px] font-semibold text-[#475569] block">
+                              2027 Est. Closing Rank
                             </span>
-                            <div className="font-display text-[clamp(1.45rem,6.2vw,3.75rem)] sm:text-[clamp(2.2rem,5.4vw,3.75rem)] font-bold tracking-[-0.035em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
+                            <div className="font-display text-[clamp(1.75rem,7vw,3rem)] font-bold tracking-[-0.03em] leading-[1.08] text-[#0F171E] tabular-nums break-words">
                               {formatClosingRank(closingRank)}
                             </div>
-                            <span className="text-[11px] sm:text-sm font-medium text-zinc-600 leading-tight">
-                              Overall CRL{wideRange ? ' · * wide' : ''}
+                            <span className="text-[14px] text-[#334155] block">
+                              Overall CRL{wideRange ? ' · * wider range' : ''}
                             </span>
                           </div>
                         </div>
 
-                        {/* Optional collapsible past-year records */}
-                        <div className="pt-2 border-t border-[#ECEEF1] space-y-2.5 sm:space-y-3">
+                        {/* Secondary details: tap to expand */}
+                        <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
                           <button
                             type="button"
                             aria-expanded={showLookupPastYears}
                             onClick={() => setShowLookupPastYears((prev) => !prev)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-700 hover:text-[#0F171E] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-2 min-h-[44px] text-[14px] font-semibold text-[#0F171E] hover:text-[#1D4ED8] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] rounded-lg"
                           >
                             <span>
-                              {showLookupPastYears ? 'Hide past-year data' : 'View past-year data'}
+                              {showLookupPastYears ? 'Hide past-year data' : 'Show past-year data'}
                             </span>
                             {showLookupPastYears ? (
-                              <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                              <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
                             ) : (
-                              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                              <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
                             )}
                           </button>
 
                           {showLookupPastYears && (
-                            <div className="space-y-2 pt-1">
+                            <div className="space-y-2">
                               <PastYearRows program={lookupProgram} category={cat} />
                               {cat === 'General' && (
-                                <p className="text-[11px] text-zinc-500">
+                                <p className="text-[14px] text-[#475569] leading-relaxed">
                                   2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them as the same rank type.
                                 </p>
                               )}
@@ -1095,20 +1081,23 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           )}
                         </div>
 
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pt-2 border-t border-[#ECEEF1]">
-                          <p className="text-xs text-zinc-500">
-                            Want to check what rank a specific mark could get?
+                        {/* Single obvious Cobalt primary action */}
+                        <div className="pt-4 border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <p className="text-[14px] text-[#334155]">
+                            Have a score in mind? See your estimated rank.
                           </p>
                           <button
                             type="button"
                             onClick={() => setScoreMode('marks')}
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-white border border-[#D4D8DF] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer shrink-0"
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[15px] font-semibold shadow-[0_8px_18px_-8px_rgba(29,78,216,0.55)] md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 transition-all cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                           >
-                            <span>Open Marks to Rank</span>
-                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Check my marks</span>
+                            <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                           </button>
                         </div>
-                      </section>
+                          </div>
+                        </section>
+                      </div>
                     );
                   })()
                 )}
@@ -1117,31 +1106,31 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               </div>
             )}
 
-            {/* RIGHT FEATURE: Marks to Rank (Separate Tool + Optional Programme Check) */}
+            {/* TOOL 1B: MARKS TO RANK */}
             {scoreMode === 'marks' && (
-              <div className="space-y-4 sm:space-y-6">
-                {/* Primary Marks -> Rank Estimator Card */}
-                <section className="bg-white rounded-[24px] sm:rounded-[32px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)] space-y-4 sm:space-y-6">
-                  <div className="space-y-0.5 sm:space-y-1">
-                    <h2 className="font-display text-base sm:text-xl font-bold text-[#0F171E]">
+              <div className="space-y-4">
+                <section className="bg-white md:bg-white/82 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-[#0F171E]/[0.08] p-4 sm:p-7 shadow-[0_12px_32px_-22px_rgba(15,23,42,0.16)] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_32px_-22px_rgba(15,23,42,0.12)] space-y-5">
+                  <div className="space-y-1">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
                       Marks to Rank
                     </h2>
-                    <p className="text-xs sm:text-sm text-zinc-500">
-                      Enter the marks you are targeting (0–240) to see the estimated overall rank (CRL).
+                    <p className="text-[14px] text-[#334155]">
+                      Enter your target marks (0–240) to estimate your overall rank (CRL).
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-[200px_1fr] gap-3 sm:gap-4 items-center">
-                    <div className="space-y-1 sm:space-y-1.5">
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
                       <label
                         htmlFor="tab1-marks"
-                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
+                        className="block text-[14px] font-semibold text-[#0F171E]"
                       >
-                        Target marks (0–240)
+                        Your marks (0–240)
                       </label>
                       <input
                         id="tab1-marks"
                         type="number"
+                        inputMode="decimal"
                         min={0}
                         max={240}
                         step={0.5}
@@ -1151,11 +1140,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           invalidateScoreResult();
                         }}
                         placeholder="e.g. 145"
-                        className="w-full min-h-[46px] sm:min-h-[52px] rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 sm:px-4 text-lg sm:text-xl font-bold text-[#0F171E] placeholder-zinc-400 tabular-nums focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                        className="w-full min-h-[50px] scroll-mb-24 rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 text-[16px] font-bold text-[#0F171E] placeholder-[#64748B] tabular-nums focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors"
                       />
+                      {marksOutOfRange && (
+                        <p role="alert" className="text-[14px] font-medium text-[#991B1B]">
+                          Please enter marks between 0 and 240.
+                        </p>
+                      )}
                     </div>
 
-                    <div className="space-y-1.5 sm:space-y-2 sm:pt-5">
+                    <div className="space-y-1.5 pt-1">
                       <input
                         type="range"
                         min={0}
@@ -1167,9 +1161,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                           invalidateScoreResult();
                         }}
                         aria-label="Adjust target marks"
-                        className="w-full accent-blue-600 cursor-pointer"
+                        className="w-full min-h-[36px] accent-[#1D4ED8] cursor-pointer"
                       />
-                      <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500 tabular-nums">
+                      <div className="flex items-center justify-between text-[13px] font-medium text-[#475569] tabular-nums">
                         <span>0</span>
                         <span>60</span>
                         <span>120</span>
@@ -1179,282 +1173,277 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                     </div>
                   </div>
 
-                  <div className="rounded-[18px] sm:rounded-[26px] bg-[#F4F5F7] border border-[#E5E7EB] p-4 sm:p-8 text-center space-y-1.5 sm:space-y-2">
-                    {liveOverallRank && liveParsedMarks !== null ? (
+                  {/* Biggest number first in flat tonal well (no nested border card) */}
+                  <div className="rounded-2xl bg-[#F1F5F9] p-5 sm:p-6 text-center space-y-1.5">
+                    {liveOverallRank && liveParsedMarks !== null && !marksOutOfRange ? (
                       <>
-                        <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500 block">
+                        <span className="text-[14px] font-semibold text-[#475569] block">
                           Estimated Overall Rank (CRL)
                         </span>
-                        <div className="font-display text-[clamp(2rem,9vw,4.25rem)] sm:text-[clamp(2.5rem,6.5vw,4.25rem)] font-bold tracking-[-0.04em] leading-[1.05] text-[#0F171E] tabular-nums break-words">
+                        <div className="font-display text-[clamp(2rem,9vw,3.5rem)] font-bold tracking-[-0.035em] leading-[1.06] text-[#0F171E] tabular-nums break-words">
                           {liveOverallRank.estimateText}
                         </div>
-                        <p className="text-xs sm:text-sm text-zinc-600 pt-0.5 sm:pt-1">
-                          At <strong className="text-[#0F171E] tabular-nums">{liveParsedMarks} / 240</strong> marks. This is an{' '}
-                          <strong className="text-[#0F171E]">overall rank (CRL)</strong>, not a category rank.
+                        <p className="text-[14px] text-[#334155]">
+                          At <strong className="text-[#0F171E] tabular-nums">{liveParsedMarks} / 240</strong> · Overall rank, not category rank.
                         </p>
                       </>
                     ) : (
-                      <p className="text-xs sm:text-sm font-medium text-zinc-500 py-2.5 sm:py-4">
-                        Type your target marks above or drag the slider to see the estimated rank.
+                      <p className="text-[14px] font-medium text-[#475569] py-2">
+                        Enter your marks above or slide the bar to see your estimated rank.
                       </p>
                     )}
                   </div>
-                </section>
 
-                {/* Optional: Match those marks against programmes */}
-                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3.5 sm:space-y-5">
-                  <div className="space-y-0.5 sm:space-y-1">
-                    <h3 className="font-display text-[15px] sm:text-lg font-bold text-[#0F171E]">
-                      Compare this mark with programmes
-                    </h3>
-                    <p className="text-xs sm:text-sm text-zinc-500">
-                      Optional: choose your category to check which programmes are within range, borderline, or below target.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-[minmax(108px,0.75fr)_1.25fr] sm:grid-cols-2 gap-2.5 sm:gap-4">
-                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                      <label
-                        htmlFor="tab1-category"
-                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
-                      >
-                        Category
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="tab1-category"
-                          value={scoreCategory}
-                          onChange={(e) => {
-                            setScoreCategory(e.target.value as PredictorCategory | '');
-                            invalidateScoreResult();
-                          }}
-                          className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer"
-                        >
-                          <option value="">Select</option>
-                          {PREDICTOR_CATEGORIES.map((cat) => (
-                            <option key={cat.id} value={cat.id}>
-                              {cat.label}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1 sm:space-y-1.5 min-w-0">
-                      <label
-                        htmlFor="tab1-programme"
-                        className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
-                      >
-                        Programme
-                      </label>
-                      <div className="relative">
-                        <select
-                          id="tab1-programme"
-                          value={scoreProgramId}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setScoreProgramId(val === 'all' ? 'all' : parseInt(val, 10));
-                            invalidateScoreResult();
-                          }}
-                          className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white transition-colors cursor-pointer truncate"
-                        >
-                          <option value="all">All programmes</option>
-                          {PREDICTOR_PROGRAMS.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      disabled={!canSubmitScore}
-                      onClick={handleGetInsights}
-                      className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-full bg-blue-600 hover:bg-blue-700 disabled:bg-zinc-200 disabled:text-zinc-500 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
-                    >
-                      Get my insights
-                    </button>
-                    {inputsChangedAfterSubmit && (
-                      <p className="text-xs font-medium text-zinc-600">
-                        Inputs changed — click Get my insights again to refresh results.
+                  {/* Optional programme comparison inside same card via hairline divider */}
+                  <div className="pt-5 border-t border-[#E2E8F0] space-y-4">
+                    <div className="space-y-0.5">
+                      <h3 className="font-display text-[17px] font-bold text-[#0F171E]">
+                        Compare with programmes
+                      </h3>
+                      <p className="text-[14px] text-[#334155]">
+                        Select your category to see which programmes match your score.
                       </p>
-                    )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-1.5 min-w-0">
+                        <label
+                          htmlFor="tab1-category"
+                          className="block text-[14px] font-semibold text-[#0F171E]"
+                        >
+                          Category
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="tab1-category"
+                            value={scoreCategory}
+                            onChange={(e) => {
+                              setScoreCategory(e.target.value as PredictorCategory | '');
+                              invalidateScoreResult();
+                            }}
+                            className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
+                          >
+                            <option value="">Select category</option>
+                            {PREDICTOR_CATEGORIES.map((cat) => (
+                              <option key={cat.id} value={cat.id}>
+                                {cat.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5 min-w-0">
+                        <label
+                          htmlFor="tab1-programme"
+                          className="block text-[14px] font-semibold text-[#0F171E]"
+                        >
+                          Programme
+                        </label>
+                        <div className="relative">
+                          <select
+                            id="tab1-programme"
+                            value={scoreProgramId}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setScoreProgramId(val === 'all' ? 'all' : parseInt(val, 10));
+                              invalidateScoreResult();
+                            }}
+                            className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors cursor-pointer"
+                          >
+                            <option value="all">All programmes</option>
+                            {PREDICTOR_PROGRAMS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={!canSubmitScore}
+                        onClick={handleGetInsights}
+                        className="w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] disabled:bg-[#E2E8F0] disabled:md:bg-[#E2E8F0] disabled:text-[#475569] disabled:md:text-[#475569] disabled:cursor-not-allowed text-white text-[15px] font-semibold shadow-[0_8px_18px_-8px_rgba(29,78,216,0.55)] md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 disabled:shadow-none disabled:md:shadow-none disabled:md:ring-0 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                      >
+                        Get my insights
+                      </button>
+                      {inputsChangedAfterSubmit && (
+                        <p className="text-[14px] font-medium text-[#92400E]">
+                          Inputs changed — tap Get my insights again to refresh.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </section>
 
-                {/* Programme Match Results (Shown only after clicking "Get my insights") */}
+                {/* Results */}
                 {scoreEvaluation && scoreEvaluation.unsupported && (
                   <UnsupportedCategoryCard category={scoreEvaluation.category} />
                 )}
 
                 {scoreEvaluation && !scoreEvaluation.unsupported && (
-                  <div className="space-y-6">
-                    <section className="bg-white rounded-[24px] border border-[#E5E7EB] px-5 py-4 sm:px-6 sm:py-5">
-                      <p className="text-sm sm:text-[15px] text-zinc-800 leading-relaxed">
+                  <div className="space-y-4">
+                    <section className="rounded-2xl bg-[#F1F5F9] px-4 py-3.5 sm:px-5 sm:py-4">
+                      <p className="text-[14px] sm:text-[15px] text-[#0F171E] leading-relaxed">
                         {scoreEvaluation.total === 1 ? (
                           <>
-                            For the selected programme ({scoreEvaluation.category}) at{' '}
-                            <strong className="tabular-nums">{scoreEvaluation.marks} / 240</strong>,{' '}
-                            {scoreEvaluation.within.length === 1
-                              ? 'it is within range.'
-                              : scoreEvaluation.borderline.length === 1
-                                ? 'it is borderline.'
-                                : 'it is below target.'}
+                            At <strong className="tabular-nums">{scoreEvaluation.marks} / 240</strong> ({scoreEvaluation.category}), this programme is{' '}
+                            <strong>
+                              {scoreEvaluation.within.length === 1
+                                ? 'within range'
+                                : scoreEvaluation.borderline.length === 1
+                                  ? 'borderline'
+                                  : 'below target'}
+                            </strong>
+                            .
                           </>
                         ) : (
                           <>
                             Across {scoreEvaluation.total} programmes ({scoreEvaluation.category}) at{' '}
-                            <strong className="tabular-nums">{scoreEvaluation.marks} / 240</strong>,{' '}
-                            <strong>{scoreEvaluation.within.length}</strong>{' '}
-                            {scoreEvaluation.within.length === 1 ? 'is' : 'are'} within range,{' '}
-                            <strong>{scoreEvaluation.borderline.length}</strong>{' '}
-                            {scoreEvaluation.borderline.length === 1 ? 'is' : 'are'} borderline, and{' '}
-                            <strong>{scoreEvaluation.below.length}</strong>{' '}
-                            {scoreEvaluation.below.length === 1 ? 'is' : 'are'} below target.
+                            <strong className="tabular-nums">{scoreEvaluation.marks} / 240</strong>:{' '}
+                            <strong>{scoreEvaluation.within.length}</strong> within range,{' '}
+                            <strong>{scoreEvaluation.borderline.length}</strong> borderline,{' '}
+                            <strong>{scoreEvaluation.below.length}</strong> below target.
                           </>
                         )}
                       </p>
                     </section>
 
-                    <div className="space-y-5">
-                      {scoreGroupConfigs.map((group) => {
-                        if (group.items.length === 0) return null;
-                        const showingAll = Boolean(showAllGroups[group.key]);
-                        const visibleItems = showingAll ? group.items : group.items.slice(0, 3);
-                        const hiddenCount = group.items.length - visibleItems.length;
+                    {scoreGroupConfigs.map((group) => {
+                      if (group.items.length === 0) return null;
+                      const showingAll = Boolean(showAllGroups[group.key]);
+                      const visibleItems = showingAll ? group.items : group.items.slice(0, 3);
+                      const hiddenCount = group.items.length - visibleItems.length;
 
-                        return (
-                          <section key={group.key} className="space-y-3">
-                            <div className="flex items-center justify-between gap-2 px-1">
-                              <div className="flex items-center gap-2">
-                                <span
-                                  className={`px-3 py-1 rounded-full text-xs font-semibold ${group.badgeClass}`}
+                      return (
+                        <section key={group.key} className="space-y-2.5">
+                          <div className="flex items-center gap-2 px-1">
+                            <span
+                              className={`px-3 py-1 rounded-full border text-[13px] font-bold ${group.statusToneClass}`}
+                            >
+                              {group.label}
+                            </span>
+                            <span className="text-[14px] font-semibold text-[#475569] tabular-nums">
+                              {group.items.length}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            {visibleItems.map(({ program, targetMarks, closingRank, standing }) => {
+                              const isExpanded = Boolean(expandedScoreIds[program.id]);
+                              const gapText =
+                                standing.status === 'below'
+                                  ? standing.label
+                                  : standing.status === 'borderline'
+                                    ? 'Borderline'
+                                    : 'Within range';
+
+                              return (
+                                <article
+                                  key={program.id}
+                                  className="bg-white rounded-2xl border border-[#DCE3EB] overflow-hidden"
                                 >
-                                  {group.label}
-                                </span>
-                                <span className="text-xs font-medium text-zinc-500 tabular-nums">
-                                  {group.items.length}
-                                </span>
-                              </div>
-                            </div>
-
-                            <div className="space-y-2 sm:space-y-2.5">
-                              {visibleItems.map(({ program, targetMarks, closingRank, standing }) => {
-                                const isExpanded = Boolean(expandedScoreIds[program.id]);
-                                const gapText =
-                                  standing.status === 'below'
-                                    ? standing.label
-                                    : standing.status === 'borderline'
-                                      ? 'Borderline'
-                                      : 'Within range';
-
-                                return (
-                                  <div
-                                    key={program.id}
-                                    className={`rounded-[18px] sm:rounded-[22px] border transition-colors overflow-hidden ${group.cardClass}`}
+                                  <button
+                                    type="button"
+                                    aria-expanded={isExpanded}
+                                    onClick={() =>
+                                      setExpandedScoreIds((prev) => ({
+                                        ...prev,
+                                        [program.id]: !prev[program.id],
+                                      }))
+                                    }
+                                    className="w-full min-h-[56px] p-4 flex items-start justify-between gap-3 text-left cursor-pointer hover:bg-[#F8FAFC] transition-colors focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-[#1D4ED8]"
                                   >
-                                    <button
-                                      type="button"
-                                      aria-expanded={isExpanded}
-                                      onClick={() =>
-                                        setExpandedScoreIds((prev) => ({
-                                          ...prev,
-                                          [program.id]: !prev[program.id],
-                                        }))
-                                      }
-                                      className="w-full p-3.5 sm:p-5 flex items-center justify-between gap-2.5 sm:gap-3 text-left cursor-pointer"
-                                    >
-                                      <div className="min-w-0 space-y-0.5 sm:space-y-1">
-                                        <h3 className="font-display text-[14px] sm:text-base font-bold text-[#0F171E] leading-snug">
-                                          {program.name}
-                                        </h3>
-                                        <p className="text-[11.5px] sm:text-xs text-zinc-700 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                          <span>
-                                            Target: <strong className="tabular-nums">{displayValue(targetMarks)}</strong> / 240
-                                          </span>
-                                          <span aria-hidden="true" className="text-zinc-400">·</span>
-                                          <span className="font-medium">{gapText}</span>
+                                    <div className="min-w-0 space-y-1">
+                                      <h3 className="font-display text-[16px] font-bold text-[#0F171E] leading-snug">
+                                        {program.name}
+                                      </h3>
+                                      <p className="text-[14px] text-[#334155] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                        <span>
+                                          Target: <strong className="tabular-nums text-[#0F171E]">{displayValue(targetMarks)}</strong> / 240
+                                        </span>
+                                        <span aria-hidden="true" className="text-[#64748B]">·</span>
+                                        <span className="font-semibold text-[#0F171E]">{gapText}</span>
+                                      </p>
+                                    </div>
+                                    <span className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#0F171E] shrink-0 mt-0.5">
+                                      {isExpanded ? (
+                                        <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                                      ) : (
+                                        <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                                      )}
+                                    </span>
+                                  </button>
+
+                                  {isExpanded && (
+                                    <div className="border-t border-[#E2E8F0] px-4 py-4 space-y-3 bg-[#F8FAFC]">
+                                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                        <span className="text-[14px] font-medium text-[#475569]">
+                                          2027 Est. Closing Rank · Overall CRL ({scoreEvaluation.category})
+                                        </span>
+                                        <span className="text-[16px] font-bold text-[#0F171E] tabular-nums">
+                                          {formatClosingRank(closingRank)}
+                                        </span>
+                                      </div>
+                                      {hasAsterisk(closingRank) && (
+                                        <p className="text-[14px] text-[#475569]">
+                                          * Wider estimated range from source data.
                                         </p>
-                                      </div>
-                                      <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/80 flex items-center justify-center text-zinc-700 shrink-0">
-                                        {isExpanded ? (
-                                          <ChevronUp className="w-4 h-4" aria-hidden="true" />
-                                        ) : (
-                                          <ChevronDown className="w-4 h-4" aria-hidden="true" />
-                                        )}
-                                      </span>
-                                    </button>
+                                      )}
+                                      <PastYearRows
+                                        program={program}
+                                        category={scoreEvaluation.category}
+                                      />
+                                      {scoreEvaluation.category === 'General' && (
+                                        <p className="text-[14px] text-[#475569]">
+                                          2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them directly.
+                                        </p>
+                                      )}
+                                    </div>
+                                  )}
+                                </article>
+                              );
+                            })}
+                          </div>
 
-                                    {isExpanded && (
-                                      <div className="bg-white/95 border-t border-black/[0.06] px-3.5 py-3.5 sm:px-5 sm:py-4 space-y-2.5 sm:space-y-3">
-                                        <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                          <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
-                                            2027 Est. Closing Rank · Overall CRL ({scoreEvaluation.category})
-                                          </span>
-                                          <span className="text-sm font-bold text-[#0F171E] tabular-nums">
-                                            {formatClosingRank(closingRank)}
-                                          </span>
-                                        </div>
-                                        {hasAsterisk(closingRank) && (
-                                          <p className="text-[11px] text-zinc-500">
-                                            * Wider estimated range from source data.
-                                          </p>
-                                        )}
-                                        <PastYearRows
-                                          program={program}
-                                          category={scoreEvaluation.category}
-                                        />
-                                        {scoreEvaluation.category === 'General' && (
-                                          <p className="text-[11px] text-zinc-500">
-                                            2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them directly.
-                                          </p>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
+                          {group.items.length > 3 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowAllGroups((prev) => ({
+                                  ...prev,
+                                  [group.key]: !prev[group.key],
+                                }))
+                              }
+                              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer transition-colors"
+                            >
+                              {showingAll ? 'Show less' : `Show more (${hiddenCount})`}
+                            </button>
+                          )}
+                        </section>
+                      );
+                    })}
 
-                            {group.items.length > 3 && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setShowAllGroups((prev) => ({
-                                    ...prev,
-                                    [group.key]: !prev[group.key],
-                                  }))
-                                }
-                                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
-                              >
-                                {showingAll ? 'Show less' : `Show more (${hiddenCount})`}
-                              </button>
-                            )}
-                          </section>
-                        );
-                      })}
-                    </div>
-
-                    <div className="flex justify-center pt-1">
+                    <div className="pt-1">
                       <button
                         type="button"
                         onClick={() => setActiveTab('guidance')}
-                        className="inline-flex items-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#0F171E] hover:bg-black text-white text-sm font-semibold transition-colors cursor-pointer"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-full bg-[#0F171E] hover:bg-black text-white text-[15px] font-semibold transition-colors cursor-pointer"
                       >
-                        <span>Get suggestions</span>
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        <span>Get study suggestions</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -1466,16 +1455,15 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
           </div>
         )}
 
-        {/* TAB 2: Explore Targets */}
+        {/* TAB 2: EXPLORE TARGETS */}
         {activeTab === 'explore' && (
-          <div role="tabpanel" className="order-2 space-y-4 sm:space-y-6">
-            {/* Filters */}
-            <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-3.5 sm:p-7 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-3 sm:space-y-4">
-              <div className="grid grid-cols-[1.25fr_minmax(108px,0.75fr)] sm:grid-cols-2 gap-2.5 sm:gap-4">
-                <div className="space-y-1 sm:space-y-1.5 min-w-0">
+          <div role="tabpanel" className="space-y-4">
+            <section className="bg-white rounded-3xl border border-[#DCE3EB] p-4 sm:p-6 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.14)] space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="explore-programme"
-                    className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
+                    className="block text-[14px] font-semibold text-[#0F171E]"
                   >
                     Programme
                   </label>
@@ -1488,7 +1476,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setExploreProgramId(val === 'all' ? 'all' : parseInt(val, 10));
                         setExpandedExploreIds({});
                       }}
-                      className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer truncate"
+                      className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white cursor-pointer"
                     >
                       <option value="all">All programmes</option>
                       {PREDICTOR_PROGRAMS.map((p) => (
@@ -1498,16 +1486,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
+                      className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1 sm:space-y-1.5 min-w-0">
+                <div className="space-y-1.5 min-w-0">
                   <label
                     htmlFor="explore-category"
-                    className="block text-[11px] sm:text-xs font-semibold text-zinc-700"
+                    className="block text-[14px] font-semibold text-[#0F171E]"
                   >
                     Category
                   </label>
@@ -1519,9 +1507,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setExploreCategory(e.target.value as PredictorCategory | 'all');
                         setExpandedExploreIds({});
                       }}
-                      className="w-full min-h-[44px] sm:min-h-[46px] appearance-none rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 sm:px-4 pr-8 sm:pr-10 text-[13px] sm:text-sm font-semibold text-[#0F171E] focus:outline-none focus:border-blue-600 focus:bg-white cursor-pointer"
+                      className="w-full min-h-[48px] scroll-mb-24 appearance-none rounded-2xl bg-[#F4F6F9] border border-[#CBD5E1] px-4 pr-10 text-[16px] font-semibold text-[#0F171E] focus:outline-none focus:border-[#1D4ED8] focus:bg-white cursor-pointer"
                     >
-                      <option value="all">All</option>
+                      <option value="all">All categories</option>
                       {PREDICTOR_CATEGORIES.map((cat) => (
                         <option key={cat.id} value={cat.id}>
                           {cat.label}
@@ -1529,7 +1517,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       ))}
                     </select>
                     <ChevronDown
-                      className="w-4 h-4 text-zinc-500 pointer-events-none absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2"
+                      className="w-5 h-5 text-[#475569] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
                       aria-hidden="true"
                     />
                   </div>
@@ -1539,74 +1527,68 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               {exploreProgramId === 'all' && exploreCategory !== 'PwD' && exploreCategory !== 'KM' && (
                 <div className="relative">
                   <Search
-                    className="w-4 h-4 text-zinc-400 pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
+                    className="w-4 h-4 text-[#475569] pointer-events-none absolute left-4 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
                     type="text"
                     value={exploreSearch}
                     onChange={(e) => setExploreSearch(e.target.value)}
-                    placeholder="Search campus or programme..."
+                    placeholder="Search campus or programme"
                     aria-label="Search campus or programme"
-                    className="w-full min-h-[44px] rounded-full bg-[#F4F5F7] border border-[#E2E5EA] pl-10 pr-4 text-sm text-[#0F171E] placeholder-zinc-400 focus:outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                    className="w-full min-h-[48px] scroll-mb-24 rounded-full bg-[#F4F6F9] border border-[#CBD5E1] pl-11 pr-4 text-[16px] text-[#0F171E] placeholder-[#64748B] focus:outline-none focus:border-[#1D4ED8] focus:bg-white transition-colors"
                   />
                 </div>
               )}
             </section>
 
-            {/* PwD / KM handling */}
             {exploreCategory === 'PwD' || exploreCategory === 'KM' ? (
               <UnsupportedCategoryCard category={exploreCategory} />
             ) : exploreProgramId !== 'all' && exploreCategory !== 'all' ? (
-              /* VIEW 1: One programme + one category */
               (() => {
                 const prog = PREDICTOR_PROGRAMS.find((p) => p.id === exploreProgramId);
                 if (!prog) return null;
                 const cat = exploreCategory as SupportedCategory;
                 return (
-                  <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 space-y-4 sm:space-y-5">
-                    <div className="space-y-0.5 sm:space-y-1">
-                      <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
+                  <section className="bg-white rounded-3xl border border-[#DCE3EB] p-5 sm:p-7 space-y-5">
+                    <div className="space-y-0.5">
+                      <span className="text-[14px] font-medium text-[#475569]">
                         {prog.shortCampus} · {cat}
                       </span>
-                      <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
+                      <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-snug">
                         {prog.name}
                       </h2>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
-                      <div className="rounded-2xl bg-[#F4F5F7] p-3.5 sm:p-4 space-y-0.5 sm:space-y-1 min-w-0">
-                        <span className="text-[11px] sm:text-xs font-medium text-zinc-500 block leading-tight">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="rounded-2xl bg-[#F1F5F9] p-4 space-y-1">
+                        <span className="text-[14px] font-medium text-[#475569] block">
                           Target marks ({cat})
                         </span>
-                        <span className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] tabular-nums block">
+                        <span className="font-display text-3xl font-bold text-[#0F171E] tabular-nums block">
                           {displayValue(prog.targetMarks[cat])}
                         </span>
-                        <span className="text-[11px] sm:text-xs text-zinc-500">out of 240</span>
+                        <span className="text-[14px] text-[#334155]">out of 240</span>
                       </div>
 
-                      <div className="rounded-2xl bg-[#F4F5F7] p-3.5 sm:p-4 space-y-0.5 sm:space-y-1 min-w-0">
-                        <span className="text-[11px] sm:text-xs font-medium text-zinc-500 block leading-tight">
+                      <div className="rounded-2xl bg-[#F1F5F9] p-4 space-y-1">
+                        <span className="text-[14px] font-medium text-[#475569] block">
                           Est. closing rank
                         </span>
-                        <span className="font-display text-xl sm:text-3xl font-bold text-[#0F171E] tabular-nums block break-words">
+                        <span className="font-display text-2xl sm:text-3xl font-bold text-[#0F171E] tabular-nums block break-words">
                           {formatClosingRank(prog.closingRank[cat])}
                         </span>
-                        <span className="text-[11px] sm:text-xs text-zinc-500 leading-tight block">
-                          {hasAsterisk(prog.closingRank[cat])
-                            ? 'Overall CRL (* wide)'
-                            : 'Overall CRL'}
+                        <span className="text-[14px] text-[#334155] block">
+                          {hasAsterisk(prog.closingRank[cat]) ? 'Overall CRL (* wider)' : 'Overall CRL'}
                         </span>
                       </div>
                     </div>
 
-                    <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] space-y-2 sm:space-y-2.5">
-                      <h3 className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                        Past years
-                      </h3>
+                    <div className="pt-4 border-t border-[#E2E8F0] space-y-2.5">
+                      <h3 className="text-[14px] font-semibold text-[#0F171E]">Past years</h3>
                       <PastYearRows program={prog} category={cat} />
                       {cat === 'General' && (
-                        <p className="text-[11px] sm:text-xs text-zinc-500">
+                        <p className="text-[14px] text-[#475569]">
                           2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them as the same rank type.
                         </p>
                       )}
@@ -1615,41 +1597,36 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 );
               })()
             ) : exploreProgramId !== 'all' && exploreCategory === 'all' ? (
-              /* VIEW 2: One programme + all categories (side by side on desktop, stacked rows on mobile) */
               (() => {
                 const prog = PREDICTOR_PROGRAMS.find((p) => p.id === exploreProgramId);
                 if (!prog) return null;
                 return (
-                  <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 space-y-4 sm:space-y-5">
-                    <div className="space-y-0.5 sm:space-y-1">
-                      <span className="text-[11px] sm:text-xs font-medium text-zinc-500">
-                        {prog.shortCampus} · Category comparison
+                  <section className="bg-white rounded-3xl border border-[#DCE3EB] p-5 sm:p-7 space-y-5">
+                    <div className="space-y-0.5">
+                      <span className="text-[14px] font-medium text-[#475569]">
+                        {prog.shortCampus} · All categories
                       </span>
-                      <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
+                      <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-snug">
                         {prog.name}
                       </h2>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
                       {SUPPORTED_CATEGORIES.map((cat) => (
                         <div
                           key={cat}
-                          className="rounded-xl sm:rounded-2xl bg-[#F4F5F7] border border-[#E6E8EC] p-3 sm:p-4 flex md:flex-col justify-between gap-2"
+                          className="rounded-2xl bg-[#F1F5F9] p-3.5 flex md:flex-col justify-between gap-2"
                         >
-                          <div className="space-y-0.5 sm:space-y-1">
-                            <span className="text-xs font-bold text-[#0F171E] block">{cat}</span>
-                            <span className="text-[10.5px] sm:text-[11px] text-zinc-500 block">
-                              2027 target marks
-                            </span>
-                            <span className="font-display text-lg sm:text-xl font-bold text-[#0F171E] tabular-nums block">
+                          <div className="space-y-0.5">
+                            <span className="text-[14px] font-bold text-[#0F171E] block">{cat}</span>
+                            <span className="font-display text-xl font-bold text-[#0F171E] tabular-nums block">
                               {displayValue(prog.targetMarks[cat])}
                             </span>
+                            <span className="text-[13px] text-[#475569] block">marks</span>
                           </div>
-                          <div className="text-right md:text-left md:pt-2 md:border-t md:border-[#DFE3E8] space-y-0.5">
-                            <span className="text-[11px] text-zinc-500 block">
-                              2027 Overall CRL
-                            </span>
-                            <span className="text-sm font-semibold text-zinc-800 tabular-nums block">
+                          <div className="text-right md:text-left md:pt-2 md:border-t md:border-[#CBD5E1] space-y-0.5">
+                            <span className="text-[13px] text-[#475569] block">CRL</span>
+                            <span className="text-[14px] font-semibold text-[#0F171E] tabular-nums block">
                               {formatClosingRank(prog.closingRank[cat])}
                             </span>
                           </div>
@@ -1657,16 +1634,16 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       ))}
                     </div>
 
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-[14px] text-[#475569]">
                       PwD and Kashmiri Migrant (KM): No reliable estimate for this category yet.
                     </p>
 
-                    <div className="pt-4 border-t border-[#ECEEF1] space-y-2.5">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                        Past years (General only — other categories not available)
+                    <div className="pt-4 border-t border-[#E2E8F0] space-y-2.5">
+                      <h3 className="text-[14px] font-semibold text-[#0F171E]">
+                        Past years (General only)
                       </h3>
                       <PastYearRows program={prog} category="General" />
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-[14px] text-[#475569]">
                         2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them as the same rank type.
                       </p>
                     </div>
@@ -1674,20 +1651,26 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 );
               })()
             ) : exploreCategory !== 'all' ? (
-              /* VIEW 3: All programmes + one category (compact searchable list) */
               <section className="space-y-2.5">
                 {exploreFilteredPrograms.length === 0 ? (
-                  <div className="bg-white rounded-[24px] border border-[#E5E7EB] p-8 text-center text-sm text-zinc-500">
-                    No matching programmes found.
+                  <div className="bg-white rounded-3xl border border-[#DCE3EB] p-6 text-center space-y-3">
+                    <p className="text-[15px] text-[#334155]">No matching programmes found.</p>
+                    <button
+                      type="button"
+                      onClick={() => setExploreSearch('')}
+                      className="min-h-[44px] px-5 py-2 rounded-full bg-white border border-[#CBD5E1] text-[14px] font-semibold text-[#0F171E] cursor-pointer"
+                    >
+                      Clear search
+                    </button>
                   </div>
                 ) : (
                   exploreFilteredPrograms.map((prog) => {
                     const cat = exploreCategory as SupportedCategory;
                     const expanded = Boolean(expandedExploreIds[prog.id]);
                     return (
-                      <div
+                      <article
                         key={prog.id}
-                        className="bg-white rounded-[22px] border border-[#E5E7EB] overflow-hidden"
+                        className="bg-white rounded-2xl border border-[#DCE3EB] overflow-hidden"
                       >
                         <button
                           type="button"
@@ -1698,59 +1681,59 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               [prog.id]: !prev[prog.id],
                             }))
                           }
-                          className="w-full px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
+                          className="w-full min-h-[56px] p-4 flex items-start justify-between gap-3 text-left cursor-pointer hover:bg-[#F8FAFC] transition-colors"
                         >
-                          <div className="min-w-0">
-                            <h3 className="font-display text-[14px] sm:text-[15px] font-bold text-[#0F171E] truncate">
+                          <div className="min-w-0 space-y-1">
+                            <h3 className="font-display text-[16px] font-bold text-[#0F171E] leading-snug">
                               {prog.name}
                             </h3>
-                            <p className="text-[11px] sm:text-xs text-zinc-500 mt-0.5 tabular-nums">
-                              2027 Overall CRL: {formatClosingRank(prog.closingRank[cat])}
+                            <p className="text-[14px] text-[#334155] tabular-nums">
+                              Target: <strong className="text-[#0F171E]">{displayValue(prog.targetMarks[cat])}</strong> ({cat}) · CRL: {formatClosingRank(prog.closingRank[cat])}
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                            <div className="text-right">
-                              <span className="text-sm sm:text-base font-bold text-[#0F171E] tabular-nums block">
-                                {displayValue(prog.targetMarks[cat])}
-                              </span>
-                              <span className="text-[10.5px] sm:text-[11px] text-zinc-500">marks ({cat})</span>
-                            </div>
+                          <span className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#0F171E] shrink-0">
                             {expanded ? (
-                              <ChevronUp className="w-4 h-4 text-zinc-500" aria-hidden="true" />
+                              <ChevronUp className="w-4 h-4" aria-hidden="true" />
                             ) : (
-                              <ChevronDown className="w-4 h-4 text-zinc-500" aria-hidden="true" />
+                              <ChevronDown className="w-4 h-4" aria-hidden="true" />
                             )}
-                          </div>
+                          </span>
                         </button>
                         {expanded && (
-                          <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-2 sm:space-y-2.5">
+                          <div className="px-4 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5">
                             <PastYearRows program={prog} category={cat} />
                             {cat === 'General' && (
-                              <p className="text-[11px] text-zinc-500">
+                              <p className="text-[14px] text-[#475569]">
                                 2024 and 2025 are category ranks; 2026 is overall CRL. Do not compare them as the same rank type.
                               </p>
                             )}
                           </div>
                         )}
-                      </div>
+                      </article>
                     );
                   })
                 )}
               </section>
             ) : (
-              /* VIEW 4: All programmes + all categories (expand each programme to see its categories) */
-              <section className="space-y-2 sm:space-y-2.5">
+              <section className="space-y-2.5">
                 {exploreFilteredPrograms.length === 0 ? (
-                  <div className="bg-white rounded-[22px] sm:rounded-[24px] border border-[#E5E7EB] p-6 sm:p-8 text-center text-sm text-zinc-500">
-                    No matching programmes found.
+                  <div className="bg-white rounded-3xl border border-[#DCE3EB] p-6 text-center space-y-3">
+                    <p className="text-[15px] text-[#334155]">No matching programmes found.</p>
+                    <button
+                      type="button"
+                      onClick={() => setExploreSearch('')}
+                      className="min-h-[44px] px-5 py-2 rounded-full bg-white border border-[#CBD5E1] text-[14px] font-semibold text-[#0F171E] cursor-pointer"
+                    >
+                      Clear search
+                    </button>
                   </div>
                 ) : (
                   exploreFilteredPrograms.map((prog) => {
                     const expanded = Boolean(expandedExploreIds[prog.id]);
                     return (
-                      <div
+                      <article
                         key={prog.id}
-                        className="bg-white rounded-[18px] sm:rounded-[22px] border border-[#E5E7EB] overflow-hidden"
+                        className="bg-white rounded-2xl border border-[#DCE3EB] overflow-hidden"
                       >
                         <button
                           type="button"
@@ -1761,73 +1744,73 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               [prog.id]: !prev[prog.id],
                             }))
                           }
-                          className="w-full px-3.5 py-3 sm:px-5 sm:py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAFAFB] transition-colors"
+                          className="w-full min-h-[56px] p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#F8FAFC] transition-colors"
                         >
                           <div className="min-w-0">
-                            <h3 className="font-display text-[14px] sm:text-base font-bold text-[#0F171E] truncate">
+                            <h3 className="font-display text-[16px] font-bold text-[#0F171E] leading-snug">
                               {prog.name}
                             </h3>
-                            <p className="text-[11px] sm:text-xs text-zinc-500 mt-0.5">
+                            <p className="text-[14px] text-[#475569] mt-0.5">
                               {expanded ? 'Hide category targets' : 'Tap to view all categories'}
                             </p>
                           </div>
-                          {expanded ? (
-                            <ChevronUp className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4 text-zinc-500 shrink-0" aria-hidden="true" />
-                          )}
+                          <span className="w-9 h-9 rounded-full bg-[#F1F5F9] flex items-center justify-center text-[#0F171E] shrink-0">
+                            {expanded ? (
+                              <ChevronUp className="w-4 h-4" aria-hidden="true" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                            )}
+                          </span>
                         </button>
                         {expanded && (
-                          <div className="px-3.5 py-3 sm:px-5 sm:py-4 border-t border-[#ECEEF1] bg-[#FAFAFB] space-y-2.5 sm:space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-2.5">
+                          <div className="px-4 py-4 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                               {SUPPORTED_CATEGORIES.map((cat) => (
                                 <div
                                   key={cat}
-                                  className="rounded-xl sm:rounded-2xl bg-white border border-[#E5E7EB] p-2.5 sm:p-3 flex sm:flex-col justify-between gap-1.5"
+                                  className="rounded-xl bg-white p-3 flex sm:flex-col justify-between gap-1.5"
                                 >
                                   <div>
-                                    <span className="text-xs font-bold text-[#0F171E] block">
+                                    <span className="text-[14px] font-bold text-[#0F171E] block">
                                       {cat}
                                     </span>
-                                    <span className="text-sm font-bold text-[#0F171E] tabular-nums block mt-0.5">
+                                    <span className="text-[15px] font-bold text-[#0F171E] tabular-nums block">
                                       {displayValue(prog.targetMarks[cat])} marks
                                     </span>
                                   </div>
                                   <div className="text-right sm:text-left">
-                                    <span className="text-[10.5px] sm:text-[11px] text-zinc-500 block">
-                                      2027 Overall CRL
-                                    </span>
-                                    <span className="text-xs font-semibold text-zinc-800 tabular-nums">
+                                    <span className="text-[13px] text-[#475569] block">CRL</span>
+                                    <span className="text-[14px] font-semibold text-[#0F171E] tabular-nums">
                                       {formatClosingRank(prog.closingRank[cat])}
                                     </span>
                                   </div>
                                 </div>
                               ))}
                             </div>
-                            <p className="text-[11px] text-zinc-500">
-                              PwD &amp; KM: No reliable estimate yet. Past-year category ranks (2024–25) and 2026 Overall CRL are available for General only.
+                            <p className="text-[14px] text-[#475569]">
+                              PwD &amp; KM: No reliable estimate yet. Past-year records available for General only.
                             </p>
                           </div>
                         )}
-                      </div>
+                      </article>
                     );
                   })
                 )}
               </section>
             )}
 
-            {/* Small Marks to Rank Slider */}
-            <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-7 space-y-3 sm:space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            {/* Quick Marks-to-Rank Slider */}
+            <section className="bg-white rounded-3xl border border-[#DCE3EB] p-5 sm:p-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="font-display text-base sm:text-lg font-bold text-[#0F171E]">
+                  <h2 className="font-display text-lg font-bold text-[#0F171E]">
                     Marks to rank
                   </h2>
-                  <p className="text-xs text-zinc-500">
-                    Slide to preview estimated overall rank (CRL) for any score.
+                  <p className="text-[14px] text-[#475569]">
+                    Slide to preview estimated overall rank (CRL).
                   </p>
                 </div>
-                <span className="font-display text-xl sm:text-2xl font-bold text-blue-600 tabular-nums">
+                <span className="font-display text-2xl font-bold text-[#1D4ED8] tabular-nums">
                   {sliderMarks} / 240
                 </span>
               </div>
@@ -1840,15 +1823,15 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                 value={sliderMarks}
                 onChange={(e) => setSliderMarks(parseFloat(e.target.value))}
                 aria-label="Marks to rank slider"
-                className="w-full accent-blue-600 cursor-pointer"
+                className="w-full min-h-[36px] accent-[#1D4ED8] cursor-pointer"
               />
 
-              <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1">
-                <span className="text-sm sm:text-base font-bold text-[#0F171E] tabular-nums">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-[16px] font-bold text-[#0F171E] tabular-nums">
                   {sliderRank.estimateText}
                 </span>
-                <span className="text-xs text-zinc-500">
-                  Overall rank (CRL), not a category rank.
+                <span className="text-[14px] text-[#475569]">
+                  Overall rank (CRL)
                 </span>
               </div>
             </section>
@@ -1857,24 +1840,23 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
           </div>
         )}
 
-        {/* TAB 3: My Guidance */}
+        {/* TAB 3: MY GUIDANCE */}
         {activeTab === 'guidance' && (
-          <div role="tabpanel" className="order-2 space-y-4 sm:space-y-6">
+          <div role="tabpanel" className="space-y-4">
             {!showSuggestions ? (
-              <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-9 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4 sm:space-y-6">
-                {/* Progress Indicator */}
-                <div className="space-y-1.5 sm:space-y-2">
-                  <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
+              <section className="bg-white md:bg-white/82 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-[#0F171E]/[0.08] p-5 sm:p-7 shadow-[0_12px_32px_-22px_rgba(15,23,42,0.16)] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_32px_-22px_rgba(15,23,42,0.12)] space-y-5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[14px] font-medium text-[#475569]">
                     <span>
                       Question {guidanceStep + 1} of {GUIDANCE_QUESTIONS.length}
                     </span>
-                    <span className="tabular-nums">
+                    <span className="tabular-nums font-semibold text-[#0F171E]">
                       {Math.round(((guidanceStep + 1) / GUIDANCE_QUESTIONS.length) * 100)}%
                     </span>
                   </div>
-                  <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
+                      className="h-full rounded-full bg-[#1D4ED8] transition-all duration-300"
                       style={{
                         width: `${((guidanceStep + 1) / GUIDANCE_QUESTIONS.length) * 100}%`,
                       }}
@@ -1882,13 +1864,12 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                   </div>
                 </div>
 
-                {/* Single Question */}
-                <div className="space-y-3 sm:space-y-4">
-                  <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E] leading-snug">
+                <div className="space-y-3.5">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-snug">
                     {currentQuestion.question}
                   </h2>
 
-                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:gap-2.5">
+                  <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2.5">
                     {currentQuestion.options.map((opt) => {
                       const selected = guidanceAnswers[currentQuestion.id] === opt.value;
                       return (
@@ -1904,10 +1885,10 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                               setGuidanceStep((s) => s + 1);
                             }
                           }}
-                          className={`w-full sm:w-auto text-left sm:text-center px-4 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-xl sm:rounded-2xl text-[13.5px] sm:text-sm font-semibold transition-colors cursor-pointer ${
+                          className={`w-full sm:w-auto min-h-[48px] px-5 py-3 rounded-2xl text-left sm:text-center text-[15px] font-semibold transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                             selected
                               ? 'bg-[#0F171E] text-white'
-                              : 'bg-[#F4F5F7] text-zinc-800 border border-[#E2E5EA] hover:border-zinc-400'
+                              : 'bg-[#F4F6F9] text-[#0F171E] border border-[#CBD5E1] hover:border-[#0F171E]'
                           }`}
                         >
                           {opt.label}
@@ -1917,14 +1898,13 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                   </div>
                 </div>
 
-                {/* Navigation Controls: Back, Skip, See my suggestions */}
-                <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       disabled={guidanceStep === 0}
                       onClick={() => setGuidanceStep((s) => Math.max(0, s - 1))}
-                      className="px-4 py-2.5 min-h-[42px] rounded-full bg-white border border-[#DFE3E8] text-xs sm:text-sm font-semibold text-zinc-700 hover:border-zinc-400 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                      className="min-h-[44px] px-5 py-2.5 rounded-full bg-white border border-[#CBD5E1] text-[14px] font-semibold text-[#0F171E] hover:border-[#0F171E] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
                     >
                       Back
                     </button>
@@ -1932,7 +1912,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                       <button
                         type="button"
                         onClick={() => setGuidanceStep((s) => s + 1)}
-                        className="px-4 py-2.5 min-h-[42px] rounded-full text-xs sm:text-sm font-semibold text-zinc-600 hover:text-[#0F171E] cursor-pointer transition-colors"
+                        className="min-h-[44px] px-4 py-2.5 rounded-full text-[14px] font-semibold text-[#334155] hover:text-[#0F171E] cursor-pointer transition-colors"
                       >
                         Skip
                       </button>
@@ -1940,23 +1920,21 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                   </div>
 
                   {isLastQuestion && (
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={() => setShowSuggestions(true)}
-                        className="w-full sm:w-auto px-6 py-3 min-h-[46px] rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer transition-colors"
-                      >
-                        See my suggestions
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSuggestions(true)}
+                      className="w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[15px] font-semibold shadow-[0_8px_18px_-8px_rgba(29,78,216,0.55)] md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer transition-all"
+                    >
+                      See my suggestions
+                    </button>
                   )}
                 </div>
               </section>
             ) : (
-              <div className="space-y-4 sm:space-y-5">
-                <section className="bg-white rounded-[22px] sm:rounded-[28px] border border-[#E5E7EB] p-4 sm:p-8 shadow-[0_10px_30px_-20px_rgba(15,23,42,0.12)] space-y-4 sm:space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="font-display text-lg sm:text-2xl font-bold text-[#0F171E]">
+              <div className="space-y-4">
+                <section className="bg-white md:bg-white/82 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-[#0F171E]/[0.08] p-5 sm:p-7 shadow-[0_12px_32px_-22px_rgba(15,23,42,0.16)] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_12px_32px_-22px_rgba(15,23,42,0.12)] space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E]">
                       Your suggestions
                     </h2>
                     <button
@@ -1965,31 +1943,33 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
                         setShowSuggestions(false);
                         setGuidanceStep(0);
                       }}
-                      className="px-3.5 py-2 min-h-[38px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-xs font-semibold text-zinc-800 cursor-pointer transition-colors"
+                      className="min-h-[44px] px-4 py-2 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[14px] font-semibold text-[#0F171E] cursor-pointer transition-colors"
                     >
                       Edit answers
                     </button>
                   </div>
 
-                  <ul className="space-y-2 sm:space-y-3">
+                  <ul className="space-y-2.5">
                     {guidanceResult.suggestions.map((text, idx) => (
                       <li
                         key={idx}
-                        className="rounded-xl sm:rounded-2xl bg-[#F4F5F7] p-3 sm:p-4 flex items-start gap-2.5 sm:gap-3"
+                        className="rounded-2xl bg-[#F1F5F9] p-4 flex items-start gap-3"
                       >
-                        <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-[#0F171E] text-white text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                        <span className="w-6 h-6 rounded-full bg-[#0F171E] text-white text-[13px] font-bold flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                           {idx + 1}
                         </span>
-                        <p className="text-[13px] sm:text-sm text-zinc-800 leading-relaxed">{text}</p>
+                        <p className="text-[14px] sm:text-[15px] text-[#0F171E] leading-relaxed">
+                          {text}
+                        </p>
                       </li>
                     ))}
                   </ul>
 
-                  <div className="rounded-xl sm:rounded-2xl bg-[#ECFDF5] border border-[#B7EBCD] p-4 sm:p-5 space-y-1 sm:space-y-1.5">
-                    <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#065F46] block">
+                  <div className="rounded-2xl bg-[#ECFDF5] border border-[#A7F3D0] p-4 sm:p-5 space-y-1">
+                    <span className="text-[13px] font-bold text-[#065F46] block">
                       Start this week
                     </span>
-                    <p className="text-[13.5px] sm:text-[15px] font-medium text-[#064E3B] leading-relaxed">
+                    <p className="text-[15px] font-medium text-[#064E3B] leading-relaxed">
                       {guidanceResult.startThisWeek}
                     </p>
                   </div>
@@ -2001,134 +1981,127 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
           </div>
         )}
 
-        {/* Mobile-only (< 640px) Secondary Chrome tucked neatly below active tool */}
-        <div className="sm:hidden order-3 space-y-2.5 pt-1">
-          {creatorIiserStrip}
-          <p className="text-xs text-zinc-600 leading-relaxed px-0.5">
-            Check your score, explore category targets, or get simple study suggestions.
-          </p>
-        </div>
-
-        {/* IATX EDGE: COLLEGE DECIDER + AFTER-EXAM COUNSELLING ENTRY CARD (Positioned below predictor cards & above footer) */}
-        <section
-          onClick={isEligibleForDecider ? handleOpenDecider : undefined}
-          className={`order-4 bg-gradient-to-br from-[#ECFDF5] via-[#E3FAE9] to-[#D1FAE5] rounded-[22px] sm:rounded-[28px] border-[2.5px] border-[#065F46] p-4 sm:p-6 shadow-[0_14px_34px_-16px_rgba(6,95,70,0.32)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all ${
-            isEligibleForDecider
-              ? 'cursor-pointer hover:shadow-[0_18px_38px_-14px_rgba(6,95,70,0.44)] hover:border-[#044E3A]'
-              : ''
-          }`}
-        >
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-emerald-900/80">
-                Confused which college to choose?
-              </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                  isEligibleForDecider
-                    ? 'bg-white/90 border border-emerald-300 text-[#065F46]'
-                    : 'bg-[#065F46] text-white'
-                }`}
-              >
-                {isEligibleForDecider ? (
-                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                ) : (
-                  <Lock className="w-3 h-3" aria-hidden="true" />
-                )}
-                <span>
-                  {isEligibleForDecider
-                    ? 'Unlocked for your account'
-                    : deciderAccessConfig.accessMode === 'all_verified'
-                      ? 'Verified users'
-                      : 'Subscriber only'}
+        {/* COLLEGE DECIDER ENTRY CARD (desktop: White Obsidian Blue Shimmer; mobile: untouched) */}
+        <div className="white-shimmer-shell">
+          <section
+            className="relative z-10 overflow-hidden bg-white md:bg-white/92 md:backdrop-blur-md rounded-3xl border border-[#DCE3EB] md:border-0 p-5 sm:p-6 shadow-[0_10px_28px_-20px_rgba(15,23,42,0.12)] md:shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <span aria-hidden="true" className="white-shimmer-sheen z-0" />
+            <div className="relative z-10 space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F171E]">
+                  College Decider
+                </h2>
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[12.5px] font-bold ${
+                    !accessLoaded
+                      ? 'bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]'
+                      : isEligibleForDecider
+                        ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
+                        : 'bg-[#F1F5F9] border-[#CBD5E1] text-[#334155]'
+                  }`}
+                >
+                  {!accessLoaded ? (
+                    <span>Checking access</span>
+                  ) : isEligibleForDecider ? (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Unlocked</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        {deciderAccessConfig.accessMode === 'all_verified'
+                          ? 'Verified users'
+                          : 'Subscriber only'}
+                      </span>
+                    </>
+                  )}
                 </span>
-              </span>
+              </div>
+
+              <p className="text-[14px] text-[#334155] leading-relaxed">
+                {!accessLoaded ? (
+                  'Checking your account access for College Decider...'
+                ) : isEligibleForDecider ? (
+                  'Answer simple questions to get your predicted 1–13 IISER order and downloadable PDF.'
+                ) : !user ? (
+                  <>
+                    Locked for non-subscribers.{' '}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openAuthModal('login', 'Sign in to check your subscriber access.')
+                      }
+                      className="font-semibold text-[#1D4ED8] underline underline-offset-2 cursor-pointer"
+                    >
+                      Sign in
+                    </button>{' '}
+                    or{' '}
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('subscription')}
+                      className="font-semibold text-[#1D4ED8] underline underline-offset-2 cursor-pointer"
+                    >
+                      view plans
+                    </button>
+                    .
+                  </>
+                ) : !user.emailVerified ? (
+                  'Verify your email to check subscriber access.'
+                ) : (
+                  <>
+                    Locked until your account has an active subscription.{' '}
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('subscription')}
+                      className="font-semibold text-[#1D4ED8] underline underline-offset-2 cursor-pointer"
+                    >
+                      View subscription plans
+                    </button>
+                    .
+                  </>
+                )}
+              </p>
             </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-[#0F171E] leading-tight">
-              College Decider
-            </h2>
-            <p className="text-xs sm:text-sm text-emerald-950/80">
+
+            <button
+              type="button"
+              disabled={!isEligibleForDecider}
+              onClick={handleOpenDecider}
+              aria-label={
+                isEligibleForDecider
+                  ? 'Open College Decider'
+                  : 'College Decider locked for non-subscribers'
+              }
+              className={`relative z-10 w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-full text-[14px] font-semibold transition-all shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                isEligibleForDecider
+                  ? 'bg-white border border-[#0F171E] text-[#0F171E] hover:bg-[#0F171E] hover:text-white md:bg-[#0F171E] md:text-white md:border-[#0F171E] md:hover:bg-[#141E2D] md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.45)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer'
+                  : 'bg-[#F1F5F9] border border-[#CBD5E1] text-[#475569] cursor-not-allowed'
+              }`}
+            >
               {isEligibleForDecider ? (
-                'Answer simple questions. Get your predicted 1–13 IISER order & downloadable PDF.'
-              ) : !user ? (
                 <>
-                  Locked for non-subscribers.{' '}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAuthModal('login', 'Sign in to check your subscriber access.');
-                    }}
-                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
-                  >
-                    Sign in
-                  </button>{' '}
-                  or{' '}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNavigatePage('subscription');
-                    }}
-                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
-                  >
-                    get NSICGP subscription
-                  </button>
-                  .
+                  <span>Open College Decider</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </>
-              ) : !user.emailVerified ? (
-                'Verify your email to check subscriber access.'
               ) : (
                 <>
-                  Locked until admin promotes your account to active subscriber.{' '}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onNavigatePage('subscription');
-                    }}
-                    className="font-semibold text-[#065F46] underline underline-offset-2 cursor-pointer"
-                  >
-                    View subscription plans
-                  </button>
-                  .
+                  <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Locked</span>
                 </>
               )}
-            </p>
-          </div>
+            </button>
+          </section>
+        </div>
 
-          <button
-            type="button"
-            disabled={!isEligibleForDecider}
-            onClick={(e) => {
-              e.stopPropagation();
-              handleOpenDecider();
-            }}
-            aria-label={
-              isEligibleForDecider
-                ? 'Open College Decider'
-                : 'College Decider locked for non-subscribers'
-            }
-            className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full text-sm font-semibold transition-all shrink-0 ${
-              isEligibleForDecider
-                ? 'bg-[#065F46] hover:bg-[#044E3A] text-white shadow-sm cursor-pointer'
-                : 'bg-[#065F46]/45 text-white/95 border border-emerald-700/30 opacity-65 cursor-not-allowed'
-            }`}
-          >
-            {isEligibleForDecider ? (
-              <>
-                <span>Open</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </>
-            ) : (
-              <>
-                <Lock className="w-4 h-4" aria-hidden="true" />
-                <span>Locked</span>
-              </>
-            )}
-          </button>
-        </section>
+        {/* Mobile/landscape creator strip + ALWAYS-VISIBLE non-affiliation note */}
+        <footer className="md:hidden pt-1 pb-2 space-y-2">
+          {iiserLogosRow}
+          {nonAffiliationNote}
+        </footer>
       </div>
-    </div>
+    </LightWorkspaceShell>
   );
 }

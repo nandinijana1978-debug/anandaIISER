@@ -56,6 +56,7 @@ interface FirebaseContextValue {
   subscriptionsLoaded: boolean;
   accountStatus: 'active' | 'pending_verification' | 'suspended';
   isAdmin: boolean;
+  adminReady: boolean;
   authBusy: boolean;
   authError: string | null;
   authSuccessMessage: string | null;
@@ -234,6 +235,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [profileReady, setProfileReady] = useState(false);
   const [subscriptionsLoaded, setSubscriptionsLoaded] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminReady, setAdminReady] = useState(false);
   const [accountStatus, setAccountStatus] = useState<'active' | 'pending_verification' | 'suspended'>('pending_verification');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -274,6 +276,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setSubscriptionsLoaded(false);
       setSubscriptions([]);
       setIsAdmin(false);
+      setAdminReady(false);
       setAccountStatus(nextUser?.emailVerified ? 'active' : 'pending_verification');
 
       if (nextUser) {
@@ -310,15 +313,19 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
             if (active) setIsAdmin(true);
           } catch {
             if (active) setIsAdmin(false);
+          } finally {
+            if (active) setAdminReady(true);
           }
         } else if (active) {
           setIsAdmin(false);
+          setAdminReady(true);
         }
       } else {
         setSubscriptions([]);
         setSubscriptionsLoaded(true);
         setAccountStatus('pending_verification');
         setIsAdmin(false);
+        setAdminReady(true);
         void syncAnalyticsIdentity(null, 'anonymous');
       }
     });
@@ -630,6 +637,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       subscriptionsLoaded,
       accountStatus,
       isAdmin,
+      adminReady,
       authBusy,
       authError,
       authSuccessMessage,
@@ -659,6 +667,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       subscriptionsLoaded,
       accountStatus,
       isAdmin,
+      adminReady,
       authBusy,
       authError,
       authSuccessMessage,

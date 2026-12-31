@@ -242,6 +242,32 @@ export async function loadMyArchiveConsent(uid: string): Promise<ArchiveConsentR
   }
 }
 
+export async function loadMyArchiveConsentStrict(uid: string): Promise<{
+  record: ArchiveConsentRecord | null;
+  readError: Error | null;
+}> {
+  if (!uid) return { record: null, readError: null };
+  try {
+    const snap = await getDoc(doc(db, 'collegeDeciderConsents', uid));
+    if (!snap.exists()) return { record: null, readError: null };
+    const d = snap.data() as Record<string, unknown>;
+    return {
+      record: {
+        userId: String(d.userId ?? uid),
+        consentVersion: String(d.consentVersion ?? ''),
+        under18ParentAgreed: Boolean(d.under18ParentAgreed),
+        acceptedAt: d.acceptedAt,
+      },
+      readError: null,
+    };
+  } catch (err) {
+    return {
+      record: null,
+      readError: err instanceof Error ? err : new Error('Could not verify consent record.'),
+    };
+  }
+}
+
 export async function saveMyArchiveConsent(uid: string): Promise<ArchiveConsentRecord> {
   const path = `collegeDeciderConsents/${uid}`;
   try {

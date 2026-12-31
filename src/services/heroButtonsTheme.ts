@@ -13,6 +13,23 @@ import {
   type SnapshotAutoGradientThemeId,
   type SnapshotAutoGradientThemeMeta,
 } from './snapshotQuickAccess';
+import {
+  DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
+  HOME_TOOLS_SHOWCASE_CARD_META,
+  sanitizeHomeToolsShowcaseThemes,
+  type HomeToolsCardKey,
+  type HomeToolsCardThemeId,
+  type HomeToolsShowcaseThemesMap,
+} from './toolsShowcaseTheme';
+
+export {
+  DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
+  HOME_TOOLS_SHOWCASE_CARD_META,
+  sanitizeHomeToolsShowcaseThemes,
+  type HomeToolsCardKey,
+  type HomeToolsCardThemeId,
+  type HomeToolsShowcaseThemesMap,
+};
 
 export type HeroButtonsThemeId =
   | 'status-badges'
@@ -161,6 +178,8 @@ export interface HeroWideCardsSettings {
   borderRadiusPx: number;
   cards: HeroWideCardsMap;
 }
+
+export const HERO_WIDE_CARD_SURFACE_THEMES_END = true;
 
 export const DEFAULT_HERO_WIDE_CARDS_SETTINGS: HeroWideCardsSettings = {
   cardHeightPx: 130,
@@ -383,6 +402,7 @@ export interface HeroButtonsThemeConfig {
   showHeadlineIiserLogos: boolean;
   buttonCustomThemes: HeroButtonCustomThemesMap;
   wideCardsSettings: HeroWideCardsSettings;
+  toolsShowcaseThemes?: HomeToolsShowcaseThemesMap;
   updatedBy?: string;
   updatedAt?: unknown;
 }
@@ -394,6 +414,7 @@ export const DEFAULT_HERO_BUTTONS_THEME: HeroButtonsThemeConfig = {
   showHeadlineIiserLogos: true,
   buttonCustomThemes: { ...DEFAULT_HERO_BUTTON_CUSTOM_THEMES },
   wideCardsSettings: sanitizeHeroWideCardsSettings(DEFAULT_HERO_WIDE_CARDS_SETTINGS),
+  toolsShowcaseThemes: { ...DEFAULT_HOME_TOOLS_SHOWCASE_THEMES },
 };
 
 const STORAGE_KEY = 'iatx_hero_buttons_theme_id';
@@ -402,6 +423,7 @@ const HEADLINE_STORAGE_KEY = 'iatx_hero_headline_mode';
 const HEADLINE_LOGOS_STORAGE_KEY = 'iatx_hero_headline_iiser_logos';
 const BUTTON_CUSTOM_THEMES_STORAGE_KEY = 'iatx_hero_button_custom_themes';
 const WIDE_CARDS_SETTINGS_STORAGE_KEY = 'iatx_hero_wide_cards_settings';
+const TOOLS_SHOWCASE_THEMES_STORAGE_KEY = 'iatx_hero_tools_showcase_themes';
 
 export const HERO_BUTTONS_THEME_UPDATED_EVENT = 'iatx:hero-buttons-theme-updated';
 
@@ -438,6 +460,7 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
           : DEFAULT_HERO_BUTTONS_THEME.showHeadlineIiserLogos;
       const buttonCustomThemes = sanitizeHeroButtonCustomThemes(data.buttonCustomThemes);
       const wideCardsSettings = sanitizeHeroWideCardsSettings(data.wideCardsSettings);
+      const toolsShowcaseThemes = sanitizeHomeToolsShowcaseThemes(data.toolsShowcaseThemes);
       try {
         localStorage.setItem(STORAGE_KEY, themeId);
         localStorage.setItem(INSTITUTE_STORAGE_KEY, institutePng);
@@ -451,6 +474,10 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
           WIDE_CARDS_SETTINGS_STORAGE_KEY,
           JSON.stringify(wideCardsSettings)
         );
+        localStorage.setItem(
+          TOOLS_SHOWCASE_THEMES_STORAGE_KEY,
+          JSON.stringify(toolsShowcaseThemes)
+        );
       } catch {
         // Ignore local storage errors in private browsing
       }
@@ -461,6 +488,7 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
         showHeadlineIiserLogos,
         buttonCustomThemes,
         wideCardsSettings,
+        toolsShowcaseThemes,
         updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
         updatedAt: data.updatedAt,
       };
@@ -480,6 +508,9 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
   let fallbackWideCards: HeroWideCardsSettings = sanitizeHeroWideCardsSettings(
     DEFAULT_HERO_WIDE_CARDS_SETTINGS
   );
+  let fallbackToolsThemes: HomeToolsShowcaseThemesMap = {
+    ...DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
+  };
   try {
     const localTheme = localStorage.getItem(STORAGE_KEY);
     if (
@@ -511,6 +542,10 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
     if (localWideRaw) {
       fallbackWideCards = sanitizeHeroWideCardsSettings(JSON.parse(localWideRaw));
     }
+    const localToolsRaw = localStorage.getItem(TOOLS_SHOWCASE_THEMES_STORAGE_KEY);
+    if (localToolsRaw) {
+      fallbackToolsThemes = sanitizeHomeToolsShowcaseThemes(JSON.parse(localToolsRaw));
+    }
   } catch {
     // Ignore storage read error
   }
@@ -522,6 +557,7 @@ export async function loadHeroButtonsThemeConfig(): Promise<HeroButtonsThemeConf
     showHeadlineIiserLogos: fallbackLogos,
     buttonCustomThemes: fallbackCustomThemes,
     wideCardsSettings: fallbackWideCards,
+    toolsShowcaseThemes: fallbackToolsThemes,
   };
 }
 
@@ -543,23 +579,6 @@ export async function adminSaveHeroButtonsThemeConfig(
   const path = 'siteConfig/heroButtonsTheme';
 
   try {
-    localStorage.setItem(STORAGE_KEY, validThemeId);
-    localStorage.setItem(INSTITUTE_STORAGE_KEY, validInstitutePng);
-    localStorage.setItem(HEADLINE_STORAGE_KEY, validHeadlineMode);
-    localStorage.setItem(HEADLINE_LOGOS_STORAGE_KEY, String(validShowLogos));
-    localStorage.setItem(
-      BUTTON_CUSTOM_THEMES_STORAGE_KEY,
-      JSON.stringify(validCustomThemes)
-    );
-    localStorage.setItem(
-      WIDE_CARDS_SETTINGS_STORAGE_KEY,
-      JSON.stringify(validWideCards)
-    );
-  } catch {
-    // Ignore local storage errors
-  }
-
-  try {
     const ref = doc(db, 'siteConfig', 'heroButtonsTheme');
     await setDoc(ref, {
       themeId: validThemeId,
@@ -571,6 +590,23 @@ export async function adminSaveHeroButtonsThemeConfig(
       updatedBy: adminUid,
       updatedAt: serverTimestamp(),
     });
+
+    try {
+      localStorage.setItem(STORAGE_KEY, validThemeId);
+      localStorage.setItem(INSTITUTE_STORAGE_KEY, validInstitutePng);
+      localStorage.setItem(HEADLINE_STORAGE_KEY, validHeadlineMode);
+      localStorage.setItem(HEADLINE_LOGOS_STORAGE_KEY, String(validShowLogos));
+      localStorage.setItem(
+        BUTTON_CUSTOM_THEMES_STORAGE_KEY,
+        JSON.stringify(validCustomThemes)
+      );
+      localStorage.setItem(
+        WIDE_CARDS_SETTINGS_STORAGE_KEY,
+        JSON.stringify(validWideCards)
+      );
+    } catch {
+      // Ignore local storage errors
+    }
 
     const savedConfig: HeroButtonsThemeConfig = {
       themeId: validThemeId,

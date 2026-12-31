@@ -42,6 +42,7 @@ export function canAccessCollegeDecider(params: {
   user: { uid: string; emailVerified: boolean } | null;
   accountStatus: 'active' | 'pending_verification' | 'suspended';
   isSubscriber: boolean;
+  isAdmin?: boolean;
   accessConfig: DeciderAccessConfig;
 }): boolean {
   const {
@@ -52,12 +53,14 @@ export function canAccessCollegeDecider(params: {
     user,
     accountStatus,
     isSubscriber,
+    isAdmin,
     accessConfig,
   } = params;
   if (!authReady || !accessLoaded) return false;
   if (!user || !user.emailVerified) return false;
   if (!profileReady || !subscriptionsLoaded) return false;
   if (accountStatus === 'suspended') return false;
+  if (isAdmin) return true;
   if (accessConfig.accessMode === 'all_verified') return true;
   if (accessConfig.accessMode === 'subscribers_and_selected') {
     return isSubscriber || accessConfig.allowedUserIds.includes(user.uid);
@@ -676,6 +679,7 @@ export async function adminDeleteStudentDeciderData(uid: string): Promise<void> 
   const results = await Promise.allSettled([
     deleteDoc(doc(db, 'collegeDeciderUsage', uid)),
     deleteDoc(doc(db, 'collegeDeciderSubmissions', uid)),
+    deleteDoc(doc(db, 'deciderRecords', uid)),
     deleteDoc(doc(db, 'collegeDeciderConsents', uid)),
     deleteDoc(doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'before_exam'))),
     deleteDoc(doc(db, 'counsellingRequests', getCounsellingRequestDocId(uid, 'after_exam'))),
@@ -690,7 +694,7 @@ export async function adminDeleteStudentDeciderData(uid: string): Promise<void> 
 
 /**
  * Deletes all Firestore College Decider records owned by the current student
- * (saved answers, usage record, consent record, and approval requests) with per-document status.
+ * (saved answers, System 3 record, usage record, consent record, and approval requests) with per-document status.
  */
 export async function deleteMyAllDeciderFirestoreData(uid: string): Promise<{
   ok: boolean;
@@ -698,6 +702,7 @@ export async function deleteMyAllDeciderFirestoreData(uid: string): Promise<{
 }> {
   const targets = [
     { name: 'collegeDeciderSubmissions', ref: doc(db, 'collegeDeciderSubmissions', uid) },
+    { name: 'deciderRecords', ref: doc(db, 'deciderRecords', uid) },
     { name: 'collegeDeciderUsage', ref: doc(db, 'collegeDeciderUsage', uid) },
     { name: 'collegeDeciderConsents', ref: doc(db, 'collegeDeciderConsents', uid) },
     {

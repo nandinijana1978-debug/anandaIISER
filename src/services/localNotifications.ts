@@ -130,12 +130,12 @@ export function ensureChannelBaseline(
   });
 }
 
-export function getUnreadEvents(
+export function getUnreadEvents<T extends NotificationEventItem>(
   uid: string,
   channel: string,
-  events: NotificationEventItem[],
+  events: T[],
   useWatermark = true
-): NotificationEventItem[] {
+): T[] {
   if (!uid || events.length === 0) return [];
   const store = readStore(uid);
   const seenSet = new Set(store.seenIds);
@@ -221,6 +221,13 @@ export function buildAdminCounsellingRequestEvents(
         tsMs: reqTs,
       });
     }
+    if (r.complaint?.status === 'open') {
+      const compTs = extractTsMs(r.complaint.createdAt || r.updatedAt);
+      events.push({
+        id: `ccomp:${r.requestId}:${compTs}`,
+        tsMs: compTs,
+      });
+    }
   }
   return events;
 }
@@ -283,6 +290,7 @@ export interface StudentBannerAlert {
   tsMs: number;
   kind:
     | 'counselling_sent'
+    | 'website_access_granted'
     | 'resubmit_allowed'
     | 'resubmit_applied'
     | 'resubmit_declined'
@@ -302,6 +310,27 @@ export function buildStudentCounsellingAlerts(
   for (const r of requests) {
     if (!r) continue;
     const modeLabel = r.mode === 'after_exam' ? 'After Exam' : 'Before Exam';
+    const expiresMs = r.websiteAccessExpiresAt ? extractTsMs(r.websiteAccessExpiresAt) : 0;
+    const isExpired = expiresMs > 0 && expiresMs <= Date.now();
+    if (
+      r.websiteAccessGranted &&
+      r.deliveryMethod === 'website' &&
+      r.fixedResult &&
+      !r.fixedOutdated &&
+      r.fixedResult.builtFromRevision === r.revisionNumber &&
+      !isExpired
+    ) {
+      const grantTs = extractTsMs(r.websiteAccessUpdatedAt || r.fixedResult.lockedAt || r.updatedAt);
+      alerts.push({
+        id: `cweb:${r.requestId}:r${r.revisionNumber}:${grantTs}`,
+        tsMs: grantTs,
+        kind: 'website_access_granted',
+        title: `Your Guidance PDF is Ready (${modeLabel})`,
+        message: `The admin has locked your preference order and enabled direct PDF download on the website. Open "My Guidance PDF" in College Decider.`,
+        mode: r.mode,
+        counsellingCode: r.counsellingCode,
+      });
+    }
     if (r.status === 'sent') {
       const sentTs = extractTsMs(r.sentAt || r.updatedAt);
       alerts.push({

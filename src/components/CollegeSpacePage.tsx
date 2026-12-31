@@ -53,6 +53,16 @@ import { THEME_CLASSES } from '../theme/cardTheme';
 import { CgpaCalculator } from './CgpaCalculator';
 import { IatxLogo } from './Logo';
 import { DeciderRankPredictorButtons } from './DeciderRankPredictorButtons';
+import {
+  COLLEGE_SPACE_CONFIG_UPDATED_EVENT,
+  DEFAULT_COLLEGE_SPACE_CONFIG,
+  getCollegeSpaceCutoutOption,
+  loadCollegeSpaceConfig,
+  resolveCollegeSpaceCutoutUrl,
+  resolveDegreeCardTheme,
+  type CollegeSpaceDegreeCardThemeId,
+  type CollegeSpaceSiteConfig,
+} from '../services/collegeSpaceConfig';
 
 interface CollegeSpacePageProps {
   onNavigatePage: (page: PageId) => void;
@@ -294,17 +304,19 @@ function IiserCircleAvatar({ institute, zIndex }: { institute: InstituteRecord; 
 
 interface DegreeProgramCardProps {
   degree: DegreeProgram;
+  cardTheme: CollegeSpaceDegreeCardThemeId;
   onOpen: (id: string) => void;
 }
 
-function DegreeProgramCard({ degree, onOpen }: DegreeProgramCardProps) {
-  const isStudio = STUDIO_PURPLE_DEGREE_IDS.has(degree.id);
+function DegreeProgramCard({ degree, cardTheme, onOpen }: DegreeProgramCardProps) {
+  const isStudio = cardTheme === 'purple-halftone';
+  const isShimmer = cardTheme === 'obsidian-blue-shimmer';
   const visibleHirers = degree.topHirers.slice(0, 5);
   const remainingHirers = Math.max(0, degree.topHirers.length - 5);
   const totalCuratedCount =
     degree.coreResources.length + degree.roadmap.length + degree.tools.length;
 
-  return (
+  const cardBody = (
     <div
       role="button"
       tabIndex={0}
@@ -315,12 +327,26 @@ function DegreeProgramCard({ degree, onOpen }: DegreeProgramCardProps) {
           onOpen(degree.id);
         }
       }}
-      className={`group text-left flex flex-col justify-between p-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 font-sans ${
-        isStudio
-          ? 'cs-card-studio cs-card-studio-interactive'
-          : 'cs-card-obsidian cs-card-obsidian-interactive'
+      style={
+        isShimmer
+          ? {
+              background:
+                'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+              borderRadius: '12px',
+            }
+          : undefined
+      }
+      className={`group text-left flex flex-col justify-between p-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 font-sans h-full ${
+        isShimmer
+          ? 'relative z-10 overflow-hidden transition-all duration-200 hover:brightness-[1.07]'
+          : isStudio
+            ? 'cs-card-studio cs-card-studio-interactive'
+            : 'cs-card-obsidian cs-card-obsidian-interactive'
       }`}
     >
+      {isShimmer && (
+        <span aria-hidden="true" className="bento-decider-sheen z-0" />
+      )}
       <div className="relative z-10 flex flex-col flex-1 justify-between">
         <div>
           {/* Prominent Enlarged Degree Name (1.5x-1.6x scale) + Compact Meta */}
@@ -434,6 +460,16 @@ function DegreeProgramCard({ degree, onOpen }: DegreeProgramCardProps) {
       </div>
     </div>
   );
+
+  if (isShimmer) {
+    return (
+      <div className="bento-decider-shell h-full" style={{ borderRadius: '13px' }}>
+        {cardBody}
+      </div>
+    );
+  }
+
+  return cardBody;
 }
 
 interface ResourceCardProps {
@@ -991,6 +1027,10 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [toolkitOpen, setToolkitOpen] = useState(false);
   const [contactImgError, setContactImgError] = useState(false);
+  const [cutoutImgError, setCutoutImgError] = useState(false);
+  const [collegeSpaceConfig, setCollegeSpaceConfig] = useState<CollegeSpaceSiteConfig>(
+    DEFAULT_COLLEGE_SPACE_CONFIG
+  );
   const [checkedSkills, setCheckedSkills] = useState<Record<string, boolean>>(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY_SKILLS);
@@ -1145,6 +1185,33 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
       void trackEvent('degree_view', { degree_id: selectedDegreeId });
     }
   }, [selectedDegreeId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadCollegeSpaceConfig()
+      .then((cfg) => {
+        if (!cancelled) {
+          setCollegeSpaceConfig(cfg);
+          setCutoutImgError(false);
+        }
+      })
+      .catch(() => {
+        // Keep default College Space config cleanly if read fails
+      });
+
+    const onConfigUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<CollegeSpaceSiteConfig>).detail;
+      if (!cancelled && detail) {
+        setCollegeSpaceConfig(detail);
+        setCutoutImgError(false);
+      }
+    };
+    window.addEventListener(COLLEGE_SPACE_CONFIG_UPDATED_EVENT, onConfigUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(COLLEGE_SPACE_CONFIG_UPDATED_EVENT, onConfigUpdated);
+    };
+  }, []);
 
   const allSearchable = useMemo(() => getAllSearchableResources(), []);
 
@@ -1321,24 +1388,47 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                 <TopHirersWidget hirers={selectedDegree.topHirers} />
               </div>
 
-              <div
-                className={`p-6 sm:p-9 lg:p-10 ${
-                  STUDIO_PURPLE_DEGREE_IDS.has(selectedDegree.id)
-                    ? 'cs-card-studio'
-                    : 'cs-card-obsidian'
-                }`}
-              >
-                <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-                  <div className="space-y-3 max-w-2xl">
-                    <p
-                      className={`font-mono text-xs ${
-                        STUDIO_PURPLE_DEGREE_IDS.has(selectedDegree.id)
-                          ? 'text-indigo-200/85'
-                          : 'text-zinc-300/90'
-                      }`}
-                    >
-                      Program {selectedDegree.code} · {selectedDegree.group}
-                    </p>
+              {(() => {
+                const activeTheme = resolveDegreeCardTheme(
+                  selectedDegree.id,
+                  collegeSpaceConfig.degreeCardThemes
+                );
+                const isPurpleHero =
+                  activeTheme === 'purple-halftone' ||
+                  (!collegeSpaceConfig.degreeCardThemes[selectedDegree.id as keyof typeof collegeSpaceConfig.degreeCardThemes] &&
+                    STUDIO_PURPLE_DEGREE_IDS.has(selectedDegree.id));
+                const isShimmerHero = activeTheme === 'obsidian-blue-shimmer';
+                const heroInner = (
+                  <div
+                    style={
+                      isShimmerHero
+                        ? {
+                            background:
+                              'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+                            borderRadius: '12px',
+                          }
+                        : undefined
+                    }
+                    className={`p-6 sm:p-9 lg:p-10 ${
+                      isShimmerHero
+                        ? 'relative z-10 overflow-hidden'
+                        : isPurpleHero
+                          ? 'cs-card-studio'
+                          : 'cs-card-obsidian'
+                    }`}
+                  >
+                    {isShimmerHero && (
+                      <span aria-hidden="true" className="bento-decider-sheen z-0" />
+                    )}
+                    <div className="relative z-10 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                      <div className="space-y-3 max-w-2xl">
+                        <p
+                          className={`font-mono text-xs ${
+                            isPurpleHero ? 'text-indigo-200/85' : 'text-zinc-300/90'
+                          }`}
+                        >
+                          Program {selectedDegree.code} · {selectedDegree.group}
+                        </p>
                     <h1 className="font-display text-3xl sm:text-4xl lg:text-[46px] font-black tracking-[-0.035em] text-white leading-[1.04]">
                       {selectedDegree.name}
                     </h1>
@@ -1365,9 +1455,18 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                         {link.label}
                       </button>
                     ))}
+                    </div>
                   </div>
                 </div>
-              </div>
+                );
+                return isShimmerHero ? (
+                  <div className="bento-decider-shell" style={{ borderRadius: '13px' }}>
+                    {heroInner}
+                  </div>
+                ) : (
+                  heroInner
+                );
+              })()}
 
               <FilterToolbar
                 searchQuery={searchQuery}
@@ -1605,7 +1704,7 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                 </button>
               </div>
 
-              <div className="max-w-3xl mx-auto text-center flex flex-col items-center space-y-5 sm:space-y-6">
+              <div className="max-w-4xl mx-auto text-center flex flex-col items-center space-y-5 sm:space-y-6">
                 {/* Glassmorphic IATX IX Brand Mark */}
                 <div className="flex flex-col items-center gap-2.5">
                   <IatxLogo size={48} glow />
@@ -1615,13 +1714,34 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                   </p>
                 </div>
 
-                {/* Dominant Display Headline */}
-                <div className="space-y-3 sm:space-y-4">
-                  <h1 className="font-display text-[38px] leading-[1.03] sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-white [text-wrap:balance] drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
-                    College Space
-                    <br />
-                    Resource Hub
-                  </h1>
+                {/* Dominant Display Headline with Optional Cutout PNG Tucked Beside */}
+                <div className="space-y-3 sm:space-y-4 w-full">
+                  {(() => {
+                    const cutoutOpt = getCollegeSpaceCutoutOption(
+                      collegeSpaceConfig.heroCutoutPng
+                    );
+                    const cutoutUrl = resolveCollegeSpaceCutoutUrl(
+                      collegeSpaceConfig.heroCutoutPng
+                    );
+                    return (
+                      <div className="flex flex-col md:inline-flex md:flex-row items-center justify-center gap-3 sm:gap-5 mx-auto">
+                        <h1 className="font-display text-[38px] leading-[1.03] sm:text-6xl lg:text-[68px] font-bold tracking-[-0.035em] text-white [text-wrap:balance] drop-shadow-[0_4px_24px_rgba(0,0,0,0.45)]">
+                          College Space
+                          <br />
+                          Resource Hub
+                        </h1>
+                        {cutoutUrl && !cutoutImgError && (
+                          <img
+                            src={cutoutUrl}
+                            alt={cutoutOpt.label}
+                            referrerPolicy="no-referrer"
+                            onError={() => setCutoutImgError(true)}
+                            className="pointer-events-none select-none w-28 sm:w-36 lg:w-44 h-auto object-contain shrink-0 drop-shadow-[0_14px_28px_rgba(0,0,0,0.58)]"
+                          />
+                        )}
+                      </div>
+                    );
+                  })()}
                   <p className="text-[14px] sm:text-[17px] text-indigo-100/85 max-w-xl mx-auto leading-relaxed">
                     A <strong className="text-emerald-300 font-semibold">100% free</strong> curated hub for all {DEGREE_PROGRAMS.length} degree inventories, roadmaps, lab tools &amp; CGPA calculator — by{' '}
                     <span className="text-white font-semibold">
@@ -2068,11 +2188,15 @@ export function CollegeSpacePage({ onNavigatePage }: CollegeSpacePageProps) {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                     {DEGREE_PROGRAMS.map((degree) => (
                       <DegreeProgramCard
                         key={degree.id}
                         degree={degree}
+                        cardTheme={resolveDegreeCardTheme(
+                          degree.id,
+                          collegeSpaceConfig.degreeCardThemes
+                        )}
                         onOpen={handleOpenDegree}
                       />
                     ))}

@@ -6,6 +6,8 @@ import {
   ArrowRight,
   ArrowUp,
   Ban,
+  BookOpen,
+  Calculator,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -14,9 +16,15 @@ import {
   Compass,
   Copy,
   Eye,
+  FileDown,
   FileText,
+  Globe,
+  GraduationCap,
   Info,
+  LayoutGrid,
+  ListOrdered,
   Lock,
+  Printer,
   RotateCcw,
   Send,
   ShieldCheck,
@@ -24,7 +32,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { PageId } from '../../data/iatxPortalData';
+import { INSTITUTES, type InstituteRecord, type PageId } from '../../data/iatxPortalData';
+import {
+  LightWorkspaceShell,
+  type WorkspaceNavGroup,
+} from '../../components/LightWorkspaceShell';
 import { publicAsset } from '../../data/channelData';
 import { calculateApproximateOverallRank } from '../../data/rankPredictorData';
 import { trackEvent } from '../../services/analytics';
@@ -106,6 +118,7 @@ import {
   deleteMyRemoteArchives,
   isValidConsentRecord,
   loadMyArchiveConsent,
+  loadMyArchiveConsentStrict,
   MANDATORY_CONSENT_NOTICE,
   PENDING_DELETION_STUDENT_MSG,
   REQUIRED_CONSENT_VERSION,
@@ -114,13 +127,18 @@ import {
 import {
   areSubmissionAnswersEqual,
   DEFAULT_WORKFLOW_CONFIG,
+  hasActiveWebsiteAccess,
+  hasAnyWebsiteAccessRecord,
   loadCounsellingWorkflowConfig,
   loadMyCounsellingRequest,
   requestCounsellingResubmit,
+  studentMarkWebsiteAccessSeen,
+  studentSetDeliveryPref,
   submitCounsellingRequest,
   type CounsellingRequestRecord,
   type CounsellingWorkflowConfig,
 } from './workflowService';
+import { MyGuidancePdfPanel } from './MyGuidancePdfPanel';
 import {
   buildStudentCounsellingAlerts,
   getUnreadEvents,
@@ -153,12 +171,68 @@ type FlowStage =
   | 'privacy_gate'
   | 'mode_b_quiz'
   | 'approval_submit'
+  | 'my_guidance_pdf'
   | 'results';
 
 type RoundTab = 'float' | 'freeze' | 'reject' | 'withdraw';
 
 const TOTAL_MODE_A_STEPS = 18;
 const TOTAL_MODE_B_STEPS = 18;
+
+const OFFICIAL_PORTAL_URL = 'https://www.iiseradmission.in';
+const IISER_INSTITUTES: InstituteRecord[] = INSTITUTES.filter(
+  (inst) => inst.category === 'iiser'
+);
+
+function getInstituteHostname(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+function DeciderIiserLogoChip({
+  institute,
+  zIndex,
+}: {
+  institute: InstituteRecord;
+  zIndex: number;
+}) {
+  const [srcIdx, setSrcIdx] = useState(0);
+  const domain = getInstituteHostname(institute.officialUrl);
+  const candidates = [
+    institute.logoUrl,
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`,
+  ];
+
+  return (
+    <a
+      href={institute.officialUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      style={{ zIndex }}
+      title={institute.name}
+      aria-label={`Open ${institute.name} official website`}
+      className="relative inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white ring-2 ring-white overflow-hidden shrink-0 transition-transform duration-150 hover:scale-110 hover:!z-30 p-[2px] shadow-[0_2px_6px_rgba(15,23,42,0.16)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] focus-visible:!z-30"
+    >
+      {srcIdx < candidates.length ? (
+        <img
+          src={candidates[srcIdx]}
+          alt={`${institute.name} logo`}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setSrcIdx((prev) => prev + 1)}
+          className="w-full h-full object-contain"
+        />
+      ) : (
+        <span className="text-[8px] font-bold text-[#0F171E] tracking-tight select-none">
+          {institute.monogram}
+        </span>
+      )}
+    </a>
+  );
+}
 
 function summarizeModeAForCloud(modeA: ModeAAnswers): Record<string, string> {
   const ratings = modeA.subjectInterestRatings;
@@ -218,6 +292,7 @@ export function CollegeDeciderFlow({
     subscriptionsLoaded,
     accountStatus,
     isAdmin,
+    adminReady,
     hasActiveSubscription,
     openAuthModal,
     refreshSubscriptions,
@@ -258,7 +333,7 @@ export function CollegeDeciderFlow({
   const uid = user?.uid ?? null;
   const isSubscriber = hasActiveSubscription('nsicgp_season_2');
   const checkingAccess =
-    !authReady || !accessLoaded || (Boolean(user) && (!profileReady || !subscriptionsLoaded));
+    !authReady || !accessLoaded || (Boolean(user) && (!profileReady || !subscriptionsLoaded || !adminReady));
 
   const isEligible = useMemo(
     () =>
@@ -270,9 +345,10 @@ export function CollegeDeciderFlow({
         user: user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
         accountStatus,
         isSubscriber,
+        isAdmin,
         accessConfig,
       }),
-    [authReady, profileReady, subscriptionsLoaded, accessLoaded, user, accountStatus, isSubscriber, accessConfig]
+    [authReady, profileReady, subscriptionsLoaded, accessLoaded, user, accountStatus, isSubscriber, isAdmin, accessConfig]
   );
 
   const [session, setSession] = useState<DeciderSessionState>(() => {
@@ -334,6 +410,7 @@ export function CollegeDeciderFlow({
   const [resubmitRequesting, setResubmitRequesting] = useState(false);
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [approvalJustSubmitted, setApprovalJustSubmitted] = useState(false);
+  const [deliveryPrefSaving, setDeliveryPrefSaving] = useState(false);
   const [notifTick, setNotifTick] = useState(0);
 
   useEffect(() => {
@@ -351,6 +428,9 @@ export function CollegeDeciderFlow({
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [pdfPreviewOpen, setPdfPreviewOpen] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [isShortKeyboardOpen, setIsShortKeyboardOpen] = useState(false);
+  const cancelDeleteBtnRef = useRef<HTMLButtonElement | null>(null);
   const quizCardRef = useRef<HTMLElement | null>(null);
   const quizBodyRef = useRef<HTMLDivElement | null>(null);
   const savedCloudCodeRef = useRef<string | null>(null);
@@ -398,11 +478,13 @@ export function CollegeDeciderFlow({
     }
   }, [modeAStep, modeBStep]);
 
-  // Exit dialogs or PDF preview on Escape key
+  // Exit dialogs, delete confirmation, or PDF preview on Escape key
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (subPopupOpen) {
+        if (deleteConfirmOpen) {
+          setDeleteConfirmOpen(false);
+        } else if (subPopupOpen) {
           setSubPopupOpen(false);
         } else if (warningPopupOpen) {
           setWarningPopupOpen(false);
@@ -413,7 +495,38 @@ export function CollegeDeciderFlow({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pdfPreviewOpen, warningPopupOpen, subPopupOpen]);
+  }, [deleteConfirmOpen, pdfPreviewOpen, warningPopupOpen, subPopupOpen]);
+
+  // Focus the Cancel button when the single delete confirmation dialog opens
+  useEffect(() => {
+    if (deleteConfirmOpen) {
+      window.setTimeout(() => cancelDeleteBtnRef.current?.focus(), 0);
+    }
+  }, [deleteConfirmOpen]);
+
+  // Unstick the bottom quiz action bar while a phone software keyboard shrinks the viewport
+  useEffect(() => {
+    const checkViewport = () => {
+      const vv = window.visualViewport;
+      const effectiveHeight = vv ? vv.height : window.innerHeight;
+      const activeTag = document.activeElement?.tagName;
+      const inputFocused =
+        activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+      setIsShortKeyboardOpen(Boolean(inputFocused && effectiveHeight < 520));
+    };
+    checkViewport();
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', checkViewport);
+    window.addEventListener('resize', checkViewport);
+    document.addEventListener('focusin', checkViewport);
+    document.addEventListener('focusout', checkViewport);
+    return () => {
+      vv?.removeEventListener('resize', checkViewport);
+      window.removeEventListener('resize', checkViewport);
+      document.removeEventListener('focusin', checkViewport);
+      document.removeEventListener('focusout', checkViewport);
+    };
+  }, []);
 
   // Subscribe to live Firestore settings/content (single onSnapshot listener) & load user's cloud submission once
   useEffect(() => {
@@ -443,14 +556,15 @@ export function CollegeDeciderFlow({
 
     void Promise.all([
       loadMyDeciderSubmission(uid).catch(() => null),
+      loadMyDeciderRecord(uid).catch(() => null),
       loadMyDeciderCodeRecord(uid).catch(() => null),
       loadMyArchiveConsent(uid).catch(() => null),
       loadCounsellingWorkflowConfig(true).catch(() => DEFAULT_WORKFLOW_CONFIG),
       loadMyCounsellingRequest(uid, 'before_exam').catch(() => null),
       loadMyCounsellingRequest(uid, 'after_exam').catch(() => null),
-    ]).then(([existingSub, codeRec, consentRec, wfConfig, beReq, aeReq]) => {
+    ]).then(([existingSub, deciderRec, codeRec, consentRec, wfConfig, beReq, aeReq]) => {
       if (!active) return;
-      const exists = Boolean(existingSub);
+      const exists = Boolean(existingSub || deciderRec?.be || deciderRec?.ae);
       const validConsent = isValidConsentRecord(consentRec);
       setHasCloudRecord(exists || Boolean(beReq) || Boolean(aeReq));
       setHasValidConsent(validConsent);
@@ -463,8 +577,14 @@ export function CollegeDeciderFlow({
       const legacyCode = codeRec?.legacyCode || legacyFromSub;
       legacyCodeRef.current = legacyCode;
 
-      const beCode = codeRec?.beforeExamLatestCode || existingSub?.beforeExamCode;
-      const aeCode = codeRec?.afterExamLatestCode || existingSub?.afterExamCode;
+      const beCode =
+        codeRec?.beforeExamLatestCode ||
+        existingSub?.beforeExamCode ||
+        deciderRec?.be?.counsellingCode;
+      const aeCode =
+        codeRec?.afterExamLatestCode ||
+        existingSub?.afterExamCode ||
+        deciderRec?.ae?.counsellingCode;
 
       if (beCode || aeCode || legacyCode || existingSub?.counsellingCode) {
         setSession((prev) => {
@@ -880,29 +1000,96 @@ export function CollegeDeciderFlow({
     await persistSubmissionIfAgreed(issuedSession);
   };
 
+  const formatStudentPermissionError = (
+    err: unknown,
+    action: string
+  ): string => {
+    const rawMsg = err instanceof Error ? err.message : '';
+    let parsed: { error?: string; path?: string; operationType?: string } | null = null;
+    if (rawMsg.startsWith('{')) {
+      try {
+        parsed = JSON.parse(rawMsg) as { error?: string; path?: string; operationType?: string };
+      } catch {
+        parsed = null;
+      }
+    }
+    const errText = parsed?.error || rawMsg;
+    const targetPath = parsed?.path || '';
+    const isPermError =
+      /missing or insufficient permissions|permission-denied/i.test(errText) ||
+      /missing or insufficient permissions|permission-denied/i.test(rawMsg);
+
+    if (!isPermError) {
+      return rawMsg || `Could not ${action}. Please try again.`;
+    }
+    console.error('[CollegeDecider] Permission denied while attempting to ' + action, {
+      path: targetPath || 'unknown',
+      operationType: parsed?.operationType || 'unknown',
+      error: errText,
+    });
+    if (!user?.emailVerified) {
+      return `Cannot ${action}: your email address is not verified yet. Verify your email and try again.`;
+    }
+    if (accountStatus === 'suspended') {
+      return `Cannot ${action}: this account is currently suspended. Contact support to restore access.`;
+    }
+    if (!isEligible) {
+      return `Cannot ${action}: active subscriber, allowlist, or admin access is missing for your account.`;
+    }
+    if (!hasValidConsent || targetPath.includes('collegeDeciderConsents')) {
+      return `Cannot ${action}: your privacy & storage consent record is missing. Please confirm the privacy consent gate again.`;
+    }
+    if (targetPath.includes('collegeDeciderCodes') || targetPath.includes('collegeDeciderCounters')) {
+      return `Cannot ${action}: your counselling code could not be updated right now. Please refresh the page and try again.`;
+    }
+    if (targetPath.includes('counsellingRequests')) {
+      return `Cannot ${action}: your guidance request could not be saved right now. Please refresh the page and try again.`;
+    }
+    return `Cannot ${action}: access was denied for your current session. Please refresh the page and try again.`;
+  };
+
   const handleSubmitApprovalRequest = async () => {
     if (!uid || !user?.email) {
       setApprovalError('Please sign in with a verified email account to submit your request.');
       return;
     }
-    if (!hasValidConsent) {
+    if (!user.emailVerified) {
+      setApprovalError('Please verify your email address before submitting your guidance request.');
+      return;
+    }
+    if (accountStatus === 'suspended') {
+      setApprovalError('Your account is currently suspended and cannot submit guidance requests.');
+      return;
+    }
+    if (!isEligible) {
+      setApprovalError('Active subscriber, allowlist, or admin access is required to submit a guidance request.');
+      return;
+    }
+    if (!isAdmin && !hasValidConsent) {
       setPendingMode(session.mode);
       setConsentChecked(false);
-      setConsentError(null);
+      setConsentError('Privacy & storage consent is required before submitting your guidance request.');
       setStage('privacy_gate');
       return;
     }
     setApprovalSubmitting(true);
     setApprovalError(null);
     try {
-      const liveConsent = await loadMyArchiveConsent(uid);
-      if (!isValidConsentRecord(liveConsent)) {
+      const { record: liveConsent, readError: consentReadError } = await loadMyArchiveConsentStrict(uid);
+      if (consentReadError && !isAdmin) {
+        setApprovalError(formatStudentPermissionError(consentReadError, 'verify privacy consent'));
+        return;
+      }
+      if (!isAdmin && !isValidConsentRecord(liveConsent)) {
         setHasValidConsent(false);
         setPendingMode(session.mode);
         setConsentChecked(false);
-        setConsentError('Please confirm the privacy & consent notice again before submitting your request.');
+        setConsentError('Your privacy & storage consent record was not found (or was deleted). Please confirm below to continue.');
         setStage('privacy_gate');
         return;
+      }
+      if (isAdmin && !isValidConsentRecord(liveConsent)) {
+        void saveMyArchiveConsent(uid).catch(() => {});
       }
       const mode = session.mode;
       const existingReq = approvalRequests[mode] ?? null;
@@ -962,16 +1149,7 @@ export function CollegeDeciderFlow({
         setCloudStatusMsg('Your counselling guide request has been saved in our database.');
       }
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : '';
-      if (/missing or insufficient permissions|permission-denied/i.test(rawMsg)) {
-        setApprovalError(
-          'Your request could not be saved due to a permissions or session mismatch. Please refresh the page, confirm you are signed in with your active subscriber account, and try again.'
-        );
-      } else {
-        setApprovalError(
-          rawMsg || 'Could not submit your request right now. Please try again.'
-        );
-      }
+      setApprovalError(formatStudentPermissionError(err, 'save your guidance request'));
     } finally {
       setApprovalSubmitting(false);
     }
@@ -979,28 +1157,47 @@ export function CollegeDeciderFlow({
 
   const handleRequestResubmit = async (targetMode?: DeciderMode) => {
     const modeToRequest = targetMode ?? session.mode;
-    if (!uid) {
+    if (!uid || !user?.email) {
       setApprovalError('Please sign in with a verified email account to request a resubmit.');
       return;
     }
-    if (!hasValidConsent) {
+    if (!user.emailVerified) {
+      setApprovalError('Please verify your email address before requesting a resubmit.');
+      return;
+    }
+    if (accountStatus === 'suspended') {
+      setApprovalError('Your account is currently suspended and cannot request a resubmit.');
+      return;
+    }
+    if (!isEligible) {
+      setApprovalError('Active subscriber, allowlist, or admin access is required to request a resubmit.');
+      return;
+    }
+    if (!isAdmin && !hasValidConsent) {
       setPendingMode(modeToRequest);
       setConsentChecked(false);
-      setConsentError(null);
+      setConsentError('Privacy & storage consent is required before requesting a resubmit.');
       setStage('privacy_gate');
       return;
     }
     setResubmitRequesting(true);
     setApprovalError(null);
     try {
-      const liveConsent = await loadMyArchiveConsent(uid);
-      if (!isValidConsentRecord(liveConsent)) {
+      const { record: liveConsent, readError: consentReadError } = await loadMyArchiveConsentStrict(uid);
+      if (consentReadError && !isAdmin) {
+        setApprovalError(formatStudentPermissionError(consentReadError, 'verify privacy consent'));
+        return;
+      }
+      if (!isAdmin && !isValidConsentRecord(liveConsent)) {
         setHasValidConsent(false);
         setPendingMode(modeToRequest);
         setConsentChecked(false);
-        setConsentError('Please confirm the privacy & consent notice again before requesting a resubmit.');
+        setConsentError('Your privacy & storage consent record was not found (or was deleted). Please confirm below to continue.');
         setStage('privacy_gate');
         return;
+      }
+      if (isAdmin && !isValidConsentRecord(liveConsent)) {
+        void saveMyArchiveConsent(uid).catch(() => {});
       }
       if (unreadByMode[modeToRequest].length > 0) {
         markEventIdsSeen(
@@ -1014,16 +1211,7 @@ export function CollegeDeciderFlow({
         'Resubmit request sent to the admin. You can still reopen the quiz and attach updated answers while waiting.'
       );
     } catch (err) {
-      const rawMsg = err instanceof Error ? err.message : '';
-      if (/missing or insufficient permissions|permission-denied/i.test(rawMsg)) {
-        setApprovalError(
-          'Could not send the resubmit request right now. Please refresh the page and try again.'
-        );
-      } else {
-        setApprovalError(
-          rawMsg || 'Could not send resubmit request. Please try again.'
-        );
-      }
+      setApprovalError(formatStudentPermissionError(err, 'send your resubmit request'));
     } finally {
       setResubmitRequesting(false);
     }
@@ -1076,6 +1264,8 @@ export function CollegeDeciderFlow({
       setConsentChecked(false);
       setApprovalRequests({});
       setApprovalJustSubmitted(false);
+      setApprovalError(null);
+      pendingEditRevisionRef.current = { before_exam: false, after_exam: false };
       setSession((prev) => ({
         ...prev,
         saveToCloudAgreed: null,
@@ -1219,92 +1409,487 @@ export function CollegeDeciderFlow({
     ((stage === 'mode_a_quiz' && modeAStep === 12) ||
       (stage === 'mode_b_quiz' && modeBStep === 12));
 
-  const topNavBar = (
-    <div className="decider-no-print flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-        <button
-          type="button"
-          onClick={() => onNavigatePage('home')}
-          className={`hidden lg:inline-flex items-center gap-1.5 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap ${
-            isQuizStage ? 'px-3.5 py-2' : 'px-3.5 py-2'
-          }`}
-        >
-          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Back to Home</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigatePage('rank-predictor')}
-          className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            <span className="hidden sm:inline">Back to </span>Rank Predictor
-          </span>
-        </button>
-        {showRoadmapBtn && (
-          <button
-            type="button"
-            onClick={() => onNavigatePage('roadmap-generator')}
-            className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-zinc-900 hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shadow-xs"
-          >
-            <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>IAT 2027 Roadmap</span>
-          </button>
-        )}
-      </div>
+  const canOpenResults =
+    isEligible && (stage === 'results' || Boolean(session.modeA.hasClass12Maths));
+  const activeModeReq = approvalRequests[session.mode] ?? null;
+  const beforeExamWebReq = hasAnyWebsiteAccessRecord(approvalRequests.before_exam)
+    ? approvalRequests.before_exam!
+    : null;
+  const afterExamWebReq = hasAnyWebsiteAccessRecord(approvalRequests.after_exam)
+    ? approvalRequests.after_exam!
+    : null;
+  const hasWebsitePdfAccess = Boolean(beforeExamWebReq || afterExamWebReq);
+  const activeWebsiteReqs = useMemo(
+    () =>
+      [beforeExamWebReq, afterExamWebReq].filter(
+        (r): r is CounsellingRequestRecord => Boolean(r && hasActiveWebsiteAccess(r))
+      ),
+    [beforeExamWebReq, afterExamWebReq]
+  );
+  const hasUnseenWebsiteAccess = useMemo(
+    () =>
+      activeWebsiteReqs.some(
+        (r) =>
+          !r.websiteAccessSeenAt ||
+          unreadDeciderAlerts.some(
+            (a) => a.kind === 'website_access_granted' && a.mode === r.mode
+          )
+      ),
+    [activeWebsiteReqs, unreadDeciderAlerts]
+  );
+  const isCurrentModeLocked = hasActiveWebsiteAccess(activeModeReq);
 
-      {isEligible && (
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {pdfPreviewOpen ? (
-            <button
-              type="button"
-              onClick={() => setPdfPreviewOpen(false)}
-              className="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[11px] sm:text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Back to Results</span>
-            </button>
-          ) : isQuizStage ? (
-            <button
-              type="button"
-              onClick={() => setStage('mode_picker')}
-              className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
-            >
-              <span className="sm:hidden">Mode</span>
-              <span className="hidden sm:inline">Change Mode</span>
-            </button>
-          ) : (
-            (stage === 'results' || stage === 'approval_submit') && (
-              <button
-                type="button"
-                onClick={() => setStage('mode_picker')}
-                className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-[#0F171E] text-[11px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
-              >
-                Switch Mode
-              </button>
-            )
-          )}
+  const openMyGuidancePdf = () => {
+    if (!hasWebsitePdfAccess) return;
+    setPdfPreviewOpen(false);
+    setStage('my_guidance_pdf');
+    if (uid) {
+      const idsToMark = unreadDeciderAlerts
+        .filter((a) => a.kind === 'website_access_granted')
+        .map((a) => a.id);
+      if (idsToMark.length > 0) markEventIdsSeen(uid, idsToMark);
+      const unseenActive = activeWebsiteReqs.filter((r) => !r.websiteAccessSeenAt);
+      if (unseenActive.length > 0) {
+        for (const r of unseenActive) {
+          void studentMarkWebsiteAccessSeen({ userId: uid, mode: r.mode });
+        }
+        setApprovalRequests((prev) => {
+          const next = { ...prev };
+          for (const r of unseenActive) {
+            if (next[r.mode]) {
+              next[r.mode] = { ...next[r.mode]!, websiteAccessSeenAt: new Date() };
+            }
+          }
+          return next;
+        });
+      }
+    }
+  };
+
+  const canOpenRequestStatus =
+    isEligible && (stage === 'approval_submit' || Boolean(activeModeReq));
+  const canPreviewPdf = isEligible && stage === 'results';
+
+  const activeReqStatusText = activeModeReq
+    ? activeModeReq.status === 'sent'
+      ? 'Sent'
+      : activeModeReq.status === 'in_review'
+        ? 'In Review'
+        : 'Pending'
+    : undefined;
+
+  const activeReqStatusTone: 'success' | 'neutral' | 'warning' | undefined = activeModeReq
+    ? activeModeReq.status === 'sent'
+      ? 'success'
+      : activeModeReq.status === 'in_review'
+        ? 'neutral'
+        : 'warning'
+    : undefined;
+
+  const resultsJumpLinks =
+    stage === 'results' && !pdfPreviewOpen
+      ? [
+          ...(session.mode === 'after_exam'
+            ? [{ id: 'decider-notices', label: 'Notices' }]
+            : []),
+          { id: 'decider-order', label: 'Order' },
+          { id: 'decider-helper', label: 'Helper' },
+          { id: 'decider-pdf', label: 'PDF' },
+          ...(hasCloudRecord ||
+          hasValidConsent ||
+          Boolean(session.beforeExamCode || session.afterExamCode)
+            ? [{ id: 'decider-privacy', label: 'Privacy' }]
+            : []),
+        ]
+      : [];
+
+  const scrollToResultSection = (targetId: string) => {
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const primaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'decider-flow',
+      label: 'College Decider',
+      items: [
+        {
+          id: 'choose-mode',
+          label: 'Choose Mode',
+          shortLabel: 'Mode',
+          icon: LayoutGrid,
+          disabled: !isEligible,
+          active:
+            isEligible &&
+            !pdfPreviewOpen &&
+            (stage === 'mode_picker' ||
+              stage === 'confirm_session' ||
+              stage === 'privacy_gate'),
+          onClick: () => {
+            setPdfPreviewOpen(false);
+            setStage('mode_picker');
+          },
+        },
+        {
+          id: 'mode-before-exam',
+          label: 'Before Exam',
+          shortLabel: 'Before',
+          icon: BookOpen,
+          disabled: !isEligible || resolvedSettings.disableBeforeExam,
+          active: isEligible && !pdfPreviewOpen && stage === 'mode_a_quiz',
+          hint: resolvedSettings.disableBeforeExam ? 'Closed by Admin' : undefined,
+          statusText: resolvedSettings.disableBeforeExam ? 'Closed' : undefined,
+          statusTone: resolvedSettings.disableBeforeExam ? 'warning' : undefined,
+          badgeCount: isEligible ? unreadByMode.before_exam.length : 0,
+          onClick: () => {
+            if (stage === 'mode_a_quiz' && !pdfPreviewOpen) return;
+            setPdfPreviewOpen(false);
+            handleStartChosenMode('before_exam');
+          },
+        },
+        {
+          id: 'mode-after-exam',
+          label: 'After Exam',
+          shortLabel: 'After',
+          icon: GraduationCap,
+          disabled: !isEligible,
+          active: isEligible && !pdfPreviewOpen && stage === 'mode_b_quiz',
+          badgeCount: isEligible ? unreadByMode.after_exam.length : 0,
+          onClick: () => {
+            if (stage === 'mode_b_quiz' && !pdfPreviewOpen) return;
+            setPdfPreviewOpen(false);
+            handleStartChosenMode('after_exam');
+          },
+        },
+      ],
+    },
+    {
+      id: 'decider-output',
+      label: 'Your Plan',
+      items: [
+        {
+          id: 'review-results',
+          label: 'Review & Results',
+          shortLabel: 'Results',
+          icon: ListOrdered,
+          disabled: !canOpenResults,
+          active: isEligible && !pdfPreviewOpen && stage === 'results',
+          hint: !canOpenResults ? 'Complete quiz to unlock' : undefined,
+          onClick: () => {
+            if (!canOpenResults) return;
+            setPdfPreviewOpen(false);
+            setStage('results');
+          },
+          children: resultsJumpLinks.map((lnk) => ({
+            id: `jump-${lnk.id}`,
+            label: lnk.label,
+            onClick: () => scrollToResultSection(lnk.id),
+          })),
+        },
+        {
+          id: 'request-status',
+          label: 'Request Status',
+          shortLabel: 'Status',
+          icon: Clock,
+          disabled: !canOpenRequestStatus,
+          active: isEligible && !pdfPreviewOpen && stage === 'approval_submit',
+          hint: !canOpenRequestStatus ? 'Submit a request first' : undefined,
+          statusText: canOpenRequestStatus ? activeReqStatusText : undefined,
+          statusTone: canOpenRequestStatus ? activeReqStatusTone : undefined,
+          onClick: () => {
+            if (!canOpenRequestStatus) return;
+            setPdfPreviewOpen(false);
+            setStage('approval_submit');
+          },
+        },
+        {
+          id: 'pdf-preview',
+          label: 'PDF Preview',
+          shortLabel: 'PDF',
+          icon: Eye,
+          disabled: !canPreviewPdf,
+          active: isEligible && pdfPreviewOpen,
+          hint: !canPreviewPdf ? 'Open results to preview' : undefined,
+          onClick: () => {
+            if (pdfPreviewOpen) {
+              setPdfPreviewOpen(false);
+              return;
+            }
+            if (!canPreviewPdf) return;
+            void handlePreviewPdf();
+          },
+        },
+        ...(hasWebsitePdfAccess
+          ? [
+              {
+                id: 'my-guidance-pdf',
+                label: 'My Guidance PDF',
+                shortLabel: 'My PDF',
+                icon: Sparkles,
+                variant: 'obsidian-spark' as const,
+                unreadDot: hasUnseenWebsiteAccess,
+                active: isEligible && !pdfPreviewOpen && stage === 'my_guidance_pdf',
+                onClick: openMyGuidancePdf,
+              },
+            ]
+          : []),
+      ],
+    },
+  ];
+
+  const secondaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'decider-explore',
+      label: 'Explore Tools',
+      items: [
+        {
+          id: 'go-rank-predictor',
+          label: 'Rank Predictor',
+          shortLabel: 'Rank',
+          icon: Calculator,
+          onClick: () => onNavigatePage('rank-predictor'),
+        },
+        ...(showRoadmapBtn
+          ? [
+              {
+                id: 'go-roadmap',
+                label: 'IAT 2027 Roadmap',
+                shortLabel: 'Roadmap',
+                icon: Compass,
+                onClick: () => onNavigatePage('roadmap-generator'),
+              },
+            ]
+          : []),
+        {
+          id: 'go-home',
+          label: 'Back to Home',
+          shortLabel: 'Home',
+          icon: ArrowLeft,
+          onClick: () => onNavigatePage('home'),
+        },
+        {
+          id: 'go-official-portal',
+          label: 'Official IISER Portal',
+          shortLabel: 'Portal',
+          icon: Globe,
+          href: OFFICIAL_PORTAL_URL,
+        },
+      ],
+    },
+  ];
+
+  const sidebarFooterNote = (
+    <p className="text-[11px] leading-snug text-[#475569]">
+      Independent student guide · Not affiliated with the IISERs.
+    </p>
+  );
+
+  const nonAffiliationInline = (
+    <div className="decider-no-print flex flex-wrap items-center justify-between gap-2.5 pt-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center -space-x-2" aria-label="IISER Official Websites">
+          {IISER_INSTITUTES.map((inst, idx) => (
+            <DeciderIiserLogoChip
+              key={inst.id}
+              institute={inst}
+              zIndex={IISER_INSTITUTES.length - idx}
+            />
+          ))}
         </div>
-      )}
+        <span className="text-[12px] font-medium text-[#475569] leading-snug">
+          7 IISERs · Official links
+        </span>
+      </div>
+      <p className="text-[12px] font-medium text-[#475569] leading-snug">
+        Independent student guide · Not affiliated with the IISERs.
+      </p>
     </div>
   );
+
+  const desktopTopAction = isEligible ? (
+    pdfPreviewOpen ? (
+      <button
+        type="button"
+        onClick={() => setPdfPreviewOpen(false)}
+        className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-[13px] font-semibold text-white cursor-pointer whitespace-nowrap"
+      >
+        <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+        <span>Back to Results</span>
+      </button>
+    ) : stage !== 'mode_picker' ? (
+      <button
+        type="button"
+        onClick={() => setStage('mode_picker')}
+        className="px-3.5 min-h-[40px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[13px] font-semibold text-[#0F171E] cursor-pointer whitespace-nowrap"
+      >
+        {isQuizStage ? 'Change Mode' : 'Switch Mode'}
+      </button>
+    ) : undefined
+  ) : undefined;
+
+  const mobileTabsNode =
+    isEligible && !pdfPreviewOpen ? (
+      isQuizStage ? (
+        <div className="flex items-center justify-between gap-2 pb-1">
+          <span className="text-[13px] font-semibold text-[#334155]">
+            {stage === 'mode_a_quiz'
+              ? `Before Exam · Q${modeAStep + 1}/${TOTAL_MODE_A_STEPS}`
+              : stage === 'mode_b_quiz'
+                ? `After Exam · Q${modeBStep + 1}/${TOTAL_MODE_B_STEPS}`
+                : stage === 'privacy_gate'
+                  ? 'Privacy & Consent'
+                  : 'Start Session'}
+          </span>
+          <button
+            type="button"
+            onClick={() => setStage('mode_picker')}
+            className="inline-flex items-center justify-center px-3.5 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] text-[13px] font-semibold text-[#0F171E] whitespace-nowrap cursor-pointer"
+          >
+            Change Mode
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-1.5">
+          <div
+            role="tablist"
+            aria-label="College Decider sections"
+            className="grid grid-cols-3 gap-1.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={stage === 'mode_picker'}
+              onClick={() => setStage('mode_picker')}
+              className={`min-h-[44px] px-2 rounded-xl text-[13px] font-semibold transition-colors cursor-pointer ${
+                stage === 'mode_picker'
+                  ? 'bg-[#0F171E] text-white'
+                  : 'bg-white border border-[#E2E8F0] text-[#334155]'
+              }`}
+            >
+              Modes
+            </button>
+            <button
+              type="button"
+              role="tab"
+              disabled={!canOpenResults}
+              aria-selected={stage === 'results'}
+              onClick={() => {
+                if (!canOpenResults) return;
+                setStage('results');
+              }}
+              className={`min-h-[44px] px-2 rounded-xl text-[13px] font-semibold transition-colors ${
+                !canOpenResults
+                  ? 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#94A3B8] cursor-not-allowed'
+                  : stage === 'results'
+                    ? 'bg-[#0F171E] text-white cursor-pointer'
+                    : 'bg-white border border-[#E2E8F0] text-[#334155] cursor-pointer'
+              }`}
+            >
+              Results
+            </button>
+            <button
+              type="button"
+              role="tab"
+              disabled={!canOpenRequestStatus}
+              aria-selected={stage === 'approval_submit'}
+              onClick={() => {
+                if (!canOpenRequestStatus) return;
+                setStage('approval_submit');
+              }}
+              className={`min-h-[44px] px-2 rounded-xl text-[13px] font-semibold transition-colors inline-flex items-center justify-center gap-1.5 ${
+                !canOpenRequestStatus
+                  ? 'bg-[#F1F5F9] border border-[#E2E8F0] text-[#94A3B8] cursor-not-allowed'
+                  : stage === 'approval_submit'
+                    ? 'bg-[#0F171E] text-white cursor-pointer'
+                    : 'bg-white border border-[#E2E8F0] text-[#334155] cursor-pointer'
+              }`}
+            >
+              <span>Status</span>
+              {unreadDeciderAlerts.length > 0 && canOpenRequestStatus && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[11px] font-bold ${
+                    stage === 'approval_submit'
+                      ? 'bg-white text-[#0F171E]'
+                      : 'bg-[#0F171E] text-white'
+                  }`}
+                >
+                  {unreadDeciderAlerts.length}
+                </span>
+              )}
+            </button>
+          </div>
+          {hasWebsitePdfAccess && (
+            <button
+              type="button"
+              onClick={openMyGuidancePdf}
+              className={`w-full min-h-[44px] px-3 rounded-xl text-[13px] font-bold text-white inline-flex items-center justify-center gap-2 cursor-pointer ${
+                stage === 'my_guidance_pdf' ? 'nav-obsidian-spark-active' : 'nav-obsidian-spark'
+              }`}
+            >
+              <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>My Guidance PDF</span>
+              {hasUnseenWebsiteAccess && (
+                <span
+                  aria-label="Unread update"
+                  className="nav-spark-dot w-2.5 h-2.5 rounded-full bg-red-500 border border-white/80 shrink-0"
+                />
+              )}
+            </button>
+          )}
+        </div>
+      )
+    ) : isEligible && pdfPreviewOpen ? (
+      <div className="flex items-center justify-between gap-2 pb-1">
+        <span className="text-[13px] font-semibold text-[#334155]">PDF Report Preview</span>
+        <button
+          type="button"
+          onClick={() => setPdfPreviewOpen(false)}
+          className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-[#0F171E] text-white text-[13px] font-semibold cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span>Back to Results</span>
+        </button>
+      </div>
+    ) : undefined;
+
+  const activeBreadcrumbLabel = pdfPreviewOpen
+    ? 'PDF Preview'
+    : stage === 'mode_a_quiz'
+      ? 'Before Exam'
+      : stage === 'mode_b_quiz'
+        ? 'After Exam'
+        : stage === 'results'
+          ? 'Review & Results'
+          : stage === 'approval_submit'
+            ? 'Request Status'
+            : stage === 'privacy_gate'
+              ? 'Privacy & Consent'
+              : stage === 'confirm_session'
+                ? 'Start Session'
+                : 'Choose Mode';
 
   // --- Verifying Access UI ---
   if (checkingAccess) {
     return (
-      <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-16 sm:pb-24 overflow-x-clip">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
-        />
-        <div className="relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-10 space-y-3 sm:space-y-6">
-          {topNavBar}
-          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-5 sm:p-8 text-center text-xs sm:text-sm text-zinc-600 shadow-[0_14px_36px_-22px_rgba(15,23,42,0.12)]">
+      <LightWorkspaceShell
+        pageTitle="College Decider"
+        breadcrumbs={['IATX Edge', 'College Decider']}
+        primaryGroups={primaryGroups}
+        secondaryGroups={secondaryGroups}
+        sidebarSubtitle="IISER Preference Tool"
+        sidebarFooter={sidebarFooterNote}
+        drawerFooter={sidebarFooterNote}
+        contentMaxWidthClass="max-w-[960px]"
+      >
+        <div className="space-y-4">
+          <section className="bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-10 text-center text-[15px] text-[#475569] shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             Checking your subscriber access...
           </section>
+          {nonAffiliationInline}
         </div>
-      </div>
+      </LightWorkspaceShell>
     );
   }
 
@@ -1315,28 +1900,31 @@ export function CollegeDeciderFlow({
     );
 
     return (
-      <div className="relative min-h-screen bg-[#F4F5F7] text-[#0F171E] pb-16 sm:pb-24 overflow-x-clip">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
-        />
-        <div className="relative z-10 w-full max-w-[920px] mx-auto px-3 sm:px-6 lg:px-8 pt-2.5 sm:pt-10 space-y-3 sm:space-y-6">
-          {topNavBar}
-
-          <section className="bg-white rounded-[20px] sm:rounded-[28px] border border-[#E5E7EB] p-5 sm:p-10 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.16)]">
+      <LightWorkspaceShell
+        pageTitle="College Decider"
+        breadcrumbs={['IATX Edge', 'College Decider', 'Subscriber Access']}
+        primaryGroups={primaryGroups}
+        secondaryGroups={secondaryGroups}
+        sidebarSubtitle="IISER Preference Tool"
+        sidebarFooter={sidebarFooterNote}
+        drawerFooter={sidebarFooterNote}
+        contentMaxWidthClass="max-w-[960px]"
+      >
+        <div className="space-y-4">
+          <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
               {/* Left: Locked Feature Copy & Actions */}
-              <div className="md:col-span-7 space-y-3.5 sm:space-y-5 order-2 md:order-1">
-                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-[6px] bg-[#1a38ff] text-white text-[11px] sm:text-xs font-mono font-bold uppercase tracking-wider shadow-[0_4px_14px_-4px_rgba(26,56,255,0.5)]">
-                  <Lock className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              <div className="md:col-span-7 space-y-4 order-2 md:order-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-[12px] font-bold uppercase tracking-wider">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Subscriber Only</span>
                 </div>
 
-                <h1 className="font-display text-[23px] sm:text-3xl font-bold text-[#0F171E] leading-tight [text-wrap:balance]">
+                <h1 className="font-display text-[24px] sm:text-3xl font-bold text-[#0F171E] leading-tight [text-wrap:balance]">
                   This feature is subscriber only
                 </h1>
 
-                <p className="text-[13.5px] sm:text-base text-zinc-600 leading-relaxed max-w-xl">
+                <p className="text-[14px] sm:text-[15px] text-[#334155] leading-relaxed max-w-xl">
                   {!user
                     ? 'Sign in with your subscriber account to open College Decider & After-Exam Counselling, or subscribe to unlock instant personalized preference orders.'
                     : !user.emailVerified
@@ -1346,15 +1934,15 @@ export function CollegeDeciderFlow({
                         : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
                 </p>
 
-                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => setEnrollModalOpen(true)}
-                    className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] rounded-full bg-[#1a38ff] hover:bg-[#142ed6] text-white text-[13.5px] sm:text-sm font-bold cursor-pointer transition-colors shadow-[0_10px_24px_-10px_rgba(26,56,255,0.65)]"
+                    className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] font-bold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer transition-all"
                   >
-                    <Sparkles className="w-4 h-4" aria-hidden="true" />
+                    <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Subscribe / Enroll Now</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                   </button>
 
                   {!user && (
@@ -1363,7 +1951,7 @@ export function CollegeDeciderFlow({
                       onClick={() =>
                         openAuthModal('login', 'Sign in to check your subscriber access for College Decider.')
                       }
-                      className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 border border-[#E2E5EA] text-[#0F171E] text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center px-6 min-h-[48px] rounded-full bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F171E] text-[14px] font-semibold cursor-pointer transition-colors"
                     >
                       Sign In
                     </button>
@@ -1372,7 +1960,7 @@ export function CollegeDeciderFlow({
                     <button
                       type="button"
                       onClick={() => onNavigatePage('my-account')}
-                      className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 border border-[#E2E5EA] text-[13px] sm:text-sm font-semibold text-[#0F171E] cursor-pointer transition-colors"
+                      className="inline-flex items-center justify-center px-6 min-h-[48px] rounded-full bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F171E] text-[14px] font-semibold cursor-pointer transition-colors"
                     >
                       Open My Account
                     </button>
@@ -1388,16 +1976,18 @@ export function CollegeDeciderFlow({
                     alt="Locked College Decider — Subscriber Only"
                     referrerPolicy="no-referrer"
                     onError={() => setLockedStickerError(true)}
-                    className="w-full max-w-[200px] sm:max-w-[250px] md:max-w-[280px] h-auto object-contain drop-shadow-[0_16px_30px_rgba(15,23,42,0.14)]"
+                    className="w-full max-w-[180px] sm:max-w-[240px] h-auto object-contain"
                   />
                 ) : (
-                  <div className="w-44 h-44 rounded-3xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-                    <Lock className="w-16 h-16" aria-hidden="true" />
+                  <div className="w-36 h-36 rounded-2xl bg-[#FEF3C7] border border-[#FDE68A] flex items-center justify-center text-[#92400E]">
+                    <Lock className="w-12 h-12" aria-hidden="true" />
                   </div>
                 )}
               </div>
             </div>
           </section>
+
+          {nonAffiliationInline}
         </div>
 
         {/* Borrowed NSICGP Enroll Now Popup (displays unlocked green padlock banner + College Decider tag + Rank Predictor box) */}
@@ -1408,7 +1998,7 @@ export function CollegeDeciderFlow({
           config={peakConfig}
           resolvedPrice={priceLabel}
         />
-      </div>
+      </LightWorkspaceShell>
     );
   }
 
@@ -2112,15 +2702,15 @@ export function CollegeDeciderFlow({
               value={stateFilter}
               onChange={(e) => setStateFilter(e.target.value)}
               placeholder="Search your state or UT..."
-              className="w-full sm:max-w-sm min-h-[42px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
+              className="w-full sm:max-w-sm min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-[16px] font-medium text-[#0F171E] focus:outline-none focus:border-[#0F171E] scroll-mb-24"
             />
-            <div className="flex flex-wrap gap-1.5 max-h-[140px] sm:max-h-[205px] overflow-y-auto overscroll-contain pr-1">
+            <div className="flex flex-wrap gap-2 max-h-[160px] sm:max-h-[220px] overflow-y-auto overscroll-contain pr-1">
               {filteredStates.map((st) => (
                 <button
                   key={st.name}
                   type="button"
                   onClick={() => handleModeAUpdate('homeState', st.name)}
-                  className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                  className={`px-3.5 py-2 min-h-[44px] rounded-xl text-[14px] font-semibold cursor-pointer transition-colors ${
                     session.modeA.homeState === st.name
                       ? 'bg-[#0F171E] text-white'
                       : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA] hover:border-zinc-400'
@@ -2903,12 +3493,12 @@ export function CollegeDeciderFlow({
                   value={session.modeB.studentName}
                   onChange={(e) => handleModeBUpdate('studentName', e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full min-h-[40px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 text-sm font-semibold text-[#0F171E]"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-semibold text-[#0F171E] scroll-mb-24"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700">
+                <label className="block text-[13px] font-semibold text-[#334155]">
                   Exact Marks Scored (0–240) <span className="text-red-600">*</span>
                 </label>
                 <input
@@ -2919,12 +3509,12 @@ export function CollegeDeciderFlow({
                   value={session.modeB.marks}
                   onChange={(e) => handleModeBUpdate('marks', e.target.value)}
                   placeholder="e.g. 142"
-                  className="w-full min-h-[40px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 text-sm sm:text-base font-bold text-[#0F171E] tabular-nums"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-bold text-[#0F171E] tabular-nums scroll-mb-24"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700">
+                <label className="block text-[13px] font-semibold text-[#334155]">
                   Overall CRL Rank (if out)
                 </label>
                 <input
@@ -2933,26 +3523,26 @@ export function CollegeDeciderFlow({
                   value={session.modeB.crlRank}
                   onChange={(e) => handleModeBUpdate('crlRank', e.target.value)}
                   placeholder="Optional"
-                  className="w-full min-h-[40px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 text-sm font-semibold text-[#0F171E] tabular-nums"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-semibold text-[#0F171E] tabular-nums scroll-mb-24"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[1fr_180px] gap-2.5 items-end">
               <div className="space-y-1">
-                <span className="block text-xs font-semibold text-zinc-700">
+                <span className="block text-[13px] font-semibold text-[#334155]">
                   Category <span className="text-red-600">*</span>
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {(['General', 'OBC-NCL', 'SC', 'ST', 'EWS', 'PwD', 'KM'] as const).map((cat) => (
                     <button
                       key={cat}
                       type="button"
                       onClick={() => handleModeBUpdate('category', cat)}
-                      className={`px-3 py-1.5 min-h-[36px] rounded-xl text-xs font-semibold cursor-pointer ${
+                      className={`px-3.5 py-2 min-h-[44px] rounded-xl text-[13px] font-semibold cursor-pointer ${
                         session.modeB.category === cat
                           ? 'bg-[#0F171E] text-white'
-                          : 'bg-[#F4F5F7] text-[#0F171E] border border-[#E2E5EA]'
+                          : 'bg-[#F4F5F7] text-[#0F171E] border border-[#CBD5E1]'
                       }`}
                     >
                       {cat}
@@ -2962,7 +3552,7 @@ export function CollegeDeciderFlow({
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700">
+                <label className="block text-[13px] font-semibold text-[#334155]">
                   Category Rank (if out)
                 </label>
                 <input
@@ -2971,16 +3561,16 @@ export function CollegeDeciderFlow({
                   value={session.modeB.categoryRank}
                   onChange={(e) => handleModeBUpdate('categoryRank', e.target.value)}
                   placeholder="Optional"
-                  className="w-full min-h-[36px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 text-sm font-semibold text-[#0F171E] tabular-nums"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-semibold text-[#0F171E] tabular-nums scroll-mb-24"
                 />
               </div>
             </div>
 
             {liveRank && (
-              <div className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 py-2 text-xs text-[#0F171E]">
+              <div className="rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 py-2.5 text-[13px] text-[#0F171E]">
                 Website CRL estimate from {liveMarksNum}/240:{' '}
                 <strong className="font-bold">{liveRank.estimateText}</strong>
-                <span className="text-[11px] text-zinc-500 ml-1.5">
+                <span className="text-[12px] text-[#475569] ml-1.5">
                   (Downloadable PDF prints your exact marks scored only, not expected rank.)
                 </span>
               </div>
@@ -2990,7 +3580,7 @@ export function CollegeDeciderFlow({
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700">
+                <label className="block text-[13px] font-semibold text-[#334155]">
                   Student Name (printed big on PDF report) <span className="text-red-600">*</span>
                 </label>
                 <input
@@ -2999,12 +3589,12 @@ export function CollegeDeciderFlow({
                   value={session.modeB.studentName}
                   onChange={(e) => handleModeBUpdate('studentName', e.target.value)}
                   placeholder="Enter your full name"
-                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-sm sm:text-base font-semibold text-[#0F171E]"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-semibold text-[#0F171E] scroll-mb-24"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-zinc-700">
+                <label className="block text-[13px] font-semibold text-[#334155]">
                   Expected Marks out of 240 (Optional)
                 </label>
                 <input
@@ -3015,7 +3605,7 @@ export function CollegeDeciderFlow({
                   value={session.modeA.expectedMarksBeforeExam}
                   onChange={(e) => handleModeAUpdate('expectedMarksBeforeExam', e.target.value)}
                   placeholder="e.g. 155"
-                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3.5 text-base font-bold text-[#0F171E] tabular-nums"
+                  className="w-full min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 text-[16px] font-bold text-[#0F171E] tabular-nums scroll-mb-24"
                 />
               </div>
             </div>
@@ -3204,7 +3794,7 @@ export function CollegeDeciderFlow({
                   value={session.modeB.notes}
                   onChange={(e) => handleModeBUpdate('notes', e.target.value)}
                   placeholder="e.g. Any doubt about hostel, fees, placements, or counselling rounds..."
-                  className="w-full rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 py-2 text-xs sm:text-sm text-[#0F171E] focus:outline-none focus:border-[#0F171E]"
+                  className="w-full min-h-[72px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3.5 py-2.5 text-[16px] text-[#0F171E] focus:outline-none focus:border-[#0F171E] scroll-mb-24"
                 />
               </div>
             )}
@@ -3216,56 +3806,54 @@ export function CollegeDeciderFlow({
     const isCurrentQ13 = q === 12;
 
     return (
-      <div className={`flex flex-col gap-2.5 sm:gap-4 ${isCurrentQ13 ? '' : 'sm:flex-1 sm:min-h-0'}`}>
-        <div className="shrink-0 space-y-1.5 sm:space-y-2.5">
-          <div className="space-y-1 sm:space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[10.5px] sm:text-xs font-semibold text-zinc-500">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="truncate">
-                  {isAfterExam ? 'Mode B · After-Exam' : 'Mode A · Before-Exam'} · Q{q + 1}/{totalSteps}
-                  <span className="hidden sm:inline"> ({totalSteps} total)</span>
+      <div className="flex flex-col gap-4 sm:gap-5">
+        <div className="shrink-0 space-y-2.5">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] sm:text-[13px] font-semibold text-[#475569]">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <span>
+                  {isAfterExam ? 'After Exam' : 'Before Exam'} · Question {q + 1} of {totalSteps}
                 </span>
-                <span className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[9.5px] sm:text-[10px] font-bold text-red-700 shrink-0">
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-[11px] font-bold text-red-700 shrink-0">
                   <span aria-hidden="true">*</span>
                   <span>Required</span>
                 </span>
               </div>
-              <span className="tabular-nums shrink-0">{progressPct}%</span>
+              <span className="tabular-nums shrink-0 font-bold text-[#0F171E]">{progressPct}%</span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-[#ECEEF1] overflow-hidden">
+            <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
               <div
-                className="h-full rounded-full bg-[#0F171E] transition-all duration-300"
+                className="h-full rounded-full bg-[#1D4ED8] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
 
-          <h2 className="font-display text-[16px] sm:text-[22px] font-bold text-[#0F171E] leading-snug">
+          <h2 className="font-display text-[19px] sm:text-[23px] font-bold text-[#0F171E] leading-snug">
             {questionTitle} <span className="text-red-600" aria-hidden="true">*</span>
           </h2>
         </div>
 
-        <div
-          ref={quizBodyRef}
-          className={
-            isCurrentQ13
-              ? 'w-full'
-              : 'sm:flex-1 sm:min-h-0 sm:overflow-y-auto sm:overscroll-contain pr-0.5 sm:pr-1'
-          }
-        >
+        <div ref={quizBodyRef} className={isCurrentQ13 ? 'w-full' : 'w-full pb-2'}>
           {body}
         </div>
 
-        <div className="shrink-0 pt-2.5 sm:pt-3 border-t border-[#ECEEF1] flex flex-col gap-1.5 sm:gap-2">
+        <div
+          className={`${
+            isShortKeyboardOpen
+              ? 'static pt-3 border-t border-[#E2E8F0]'
+              : 'sticky bottom-0 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur border-t border-[#E2E8F0]'
+          } flex flex-col gap-2`}
+        >
           {!isStepAnswered && (
-            <p className="text-[11px] sm:text-xs font-medium text-red-700 leading-snug">
+            <p className="text-[12.5px] font-medium text-red-700 leading-snug">
               {q13Action?.hint ||
                 q13HintOverride ||
                 'This question is required — please select or fill an answer above to proceed.'}
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex items-center justify-between gap-2.5 w-full">
             <button
               type="button"
               onClick={() => {
@@ -3274,7 +3862,7 @@ export function CollegeDeciderFlow({
                 if (q === 0) setStage('mode_picker');
                 else setStep((s) => Math.max(0, s - 1));
               }}
-              className="flex-1 sm:flex-none px-4 sm:px-5 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[13px] sm:text-sm font-semibold text-zinc-700 cursor-pointer text-center"
+              className="flex-1 sm:flex-none px-5 py-2.5 min-h-[46px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer text-center"
             >
               Back
             </button>
@@ -3283,10 +3871,10 @@ export function CollegeDeciderFlow({
               <button
                 type="button"
                 onClick={q13Action.onClick}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 min-h-[46px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] font-semibold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer transition-all"
               >
                 <span>{q13Action.label}</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             ) : (
               <button
@@ -3297,12 +3885,12 @@ export function CollegeDeciderFlow({
                   setSubPopupOpen(false);
                   goNext();
                 }}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2 sm:py-2.5 min-h-[42px] sm:min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[13px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 min-h-[46px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] disabled:bg-[#CBD5E1] disabled:md:bg-[#E2E8F0] disabled:text-[#475569] disabled:md:text-[#475569] disabled:md:ring-0 disabled:md:shadow-none disabled:cursor-not-allowed text-white text-[14px] font-semibold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer transition-all"
               >
                 <span>
                   {isLast ? (isAfterExam ? 'See Counselling Plan' : 'See Predicted Order') : 'Next'}
                 </span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -3312,54 +3900,51 @@ export function CollegeDeciderFlow({
   };
 
   return (
-    <div
-      className={`relative bg-[#F4F5F7] text-[#0F171E] overflow-x-clip ${
-        isQuizStage && !isQuestion13 ? 'min-h-[calc(100dvh-64px)] pb-10 sm:pb-6' : 'min-h-screen pb-10 sm:pb-16'
-      } print:min-h-0 print:bg-white print:pb-0`}
+    <LightWorkspaceShell
+      pageTitle="College Decider"
+      breadcrumbs={['IATX Edge', 'College Decider', activeBreadcrumbLabel]}
+      primaryGroups={primaryGroups}
+      secondaryGroups={secondaryGroups}
+      mobileTabs={mobileTabsNode}
+      desktopTopAction={desktopTopAction}
+      autoCollapse={isQuizStage}
+      compactPadding={isQuizStage}
+      sidebarSubtitle="IISER Preference Tool"
+      sidebarFooter={sidebarFooterNote}
+      drawerFooter={sidebarFooterNote}
+      contentMaxWidthClass={isQuestion13 ? 'max-w-[1180px]' : 'max-w-[960px]'}
     >
       <div
-        aria-hidden="true"
-        className="decider-no-print pointer-events-none fixed inset-x-0 top-0 h-[360px] -z-0 bg-[radial-gradient(ellipse_60%_55%_at_18%_0%,rgba(219,234,254,0.65),transparent_70%),radial-gradient(ellipse_55%_50%_at_85%_8%,rgba(224,231,255,0.5),transparent_72%)]"
-      />
-      <div
-        className={`relative z-10 w-full ${
-          isQuestion13 ? 'max-w-[1160px]' : 'max-w-[920px]'
-        } mx-auto px-3 sm:px-6 lg:px-8 ${
-          isQuizStage ? 'pt-2 sm:pt-3.5 space-y-2 sm:space-y-3' : 'pt-2.5 sm:pt-10 space-y-3.5 sm:space-y-6'
-        } print:max-w-none print:px-0 print:pt-0 print:space-y-0`}
+        className={`space-y-4 ${
+          isQuizStage ? 'sm:space-y-3' : 'sm:space-y-5'
+        } print:space-y-0`}
       >
-        {/* Top-left Home & Rank Predictor navigation buttons */}
-        {topNavBar}
-
-        {/* Standalone Header (hidden once the quiz starts so desktop & mobile fit on one screen) */}
-        {!isQuizStage && (
-          <header className="decider-no-print space-y-1 sm:space-y-1.5">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-[#0F171E] text-white text-[10px] sm:text-xs font-bold">
-                IATX Edge
-              </span>
-              <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] sm:text-xs font-bold">
+        {/* Standalone Compact Header (hidden once the quiz starts so desktop & mobile keep main input visible) */}
+        {!isQuizStage && !pdfPreviewOpen && (
+          <header className="decider-no-print space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[12px] font-bold">
                 Subscriber Access Active
               </span>
             </div>
-            <h1 className="font-display text-[21px] sm:text-4xl font-bold tracking-[-0.03em] text-[#0F171E] leading-tight">
-              {pdfPreviewOpen ? 'PDF Report Preview' : 'College Decider & Counselling'}
+            <h1 className="hidden md:block font-display text-[28px] lg:text-[32px] font-bold tracking-[-0.025em] text-[#0F171E] leading-tight">
+              College Decider &amp; Counselling
             </h1>
-            <p className="hidden sm:block text-sm sm:text-[15px] text-zinc-600 max-w-2xl leading-relaxed">
+            <p className="text-[14px] text-[#475569] max-w-2xl leading-relaxed">
               Predict your 1–13 IISER preference order purely from your academic interests and exam marks, with official guidance and a downloadable PDF report.
             </p>
           </header>
         )}
 
-        {/* Main Standalone Card (contained cleanly in 1 viewport during simple questions; natural height on Q13 & results) */}
+        {/* Main Workspace Card (natural vertical scroll on all stages; clean borderless print output) */}
         <section
           ref={quizCardRef}
-          className={`bg-white border border-[#E5E7EB] shadow-[0_16px_40px_-24px_rgba(15,23,42,0.14)] ${
+          className={`bg-white md:bg-white/82 md:backdrop-blur-md border border-[#E2E8F0] md:border-[#0F171E]/[0.08] shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.92),0_14px_34px_-24px_rgba(15,23,42,0.12)] rounded-2xl ${
             isQuestion13
-              ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-6 lg:p-7'
+              ? 'p-4 sm:p-6'
               : isQuizStage
-                ? 'rounded-[20px] sm:rounded-[26px] p-3.5 sm:p-5 lg:p-6 sm:max-h-[calc(100dvh-136px)] flex flex-col sm:overflow-hidden'
-                : 'rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-8 space-y-4 sm:space-y-6'
+                ? 'p-4 sm:p-6'
+                : 'p-4 sm:p-6 lg:p-8 space-y-5 sm:space-y-6'
           } print:border-0 print:shadow-none print:rounded-none print:p-0 print:bg-white`}
         >
           {/* PDF PREVIEW FULL-PAGE A4 DOCUMENT STATE */}
@@ -3449,20 +4034,20 @@ export function CollegeDeciderFlow({
 
               {/* STAGE 1: MODE PICKER */}
               {stage === 'mode_picker' && (
-                <div className="space-y-3.5 sm:space-y-6">
-                  <div className="space-y-1 sm:space-y-1.5">
-                    <h2 className="font-display text-[19px] sm:text-[26px] font-bold text-[#0F171E] leading-snug">
+                <div className="space-y-4 sm:space-y-6">
+                  <div className="space-y-1.5">
+                    <h2 className="font-display text-[20px] sm:text-[24px] font-bold text-[#0F171E] leading-snug">
                       Choose where you are right now
                     </h2>
-                    <p className="text-xs sm:text-sm text-zinc-600 leading-snug sm:leading-normal">
+                    <p className="text-[14px] text-[#475569] leading-relaxed">
                       We predict all 13 IISER options purely from your answers — no college picks required. Marks only add separate chance labels.
                     </p>
-                    <p className="text-[11px] sm:text-xs text-zinc-500 leading-snug">
+                    <p className="text-[12.5px] text-[#64748B] leading-snug">
                       {MANDATORY_CONSENT_NOTICE}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
                     {(['before_exam', 'after_exam'] as const).map((cardMode) => {
                       const isBefore = cardMode === 'before_exam';
                       const isDisabled = isBefore && resolvedSettings.disableBeforeExam;
@@ -3476,17 +4061,13 @@ export function CollegeDeciderFlow({
                         if (!req) return null;
                         if (rs === 'allowed') {
                           return {
-                            cls: isBefore
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100',
+                            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]',
                             text: 'Admin allowed your resubmit — open to update & submit.',
                           };
                         }
                         if (rs === 'requested') {
                           return {
-                            cls: isBefore
-                              ? 'bg-amber-50 border-amber-200 text-amber-900'
-                              : 'bg-amber-500/15 border-amber-400/40 text-amber-100',
+                            cls: 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]',
                             text: hasStaged
                               ? 'Resubmit Requested — Pending Admin · New Answers Attached'
                               : 'Resubmit Requested — Pending Admin',
@@ -3494,25 +4075,19 @@ export function CollegeDeciderFlow({
                         }
                         if (ro === 'applied') {
                           return {
-                            cls: isBefore
-                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                              : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-100',
+                            cls: 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]',
                             text: `Your updated answers were applied as Rev #${req.revisionNumber}.`,
                           };
                         }
                         if (ro === 'declined') {
                           return {
-                            cls: isBefore
-                              ? 'bg-red-50 border-red-200 text-red-900'
-                              : 'bg-red-500/15 border-red-400/40 text-red-100',
+                            cls: 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]',
                             text: 'Resubmit request declined — your previous submission remains active.',
                           };
                         }
                         if (ro === 'revoked') {
                           return {
-                            cls: isBefore
-                              ? 'bg-red-50 border-red-200 text-red-900'
-                              : 'bg-red-500/15 border-red-400/40 text-red-100',
+                            cls: 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]',
                             text: 'Resubmit access withdrawn — the admin closed the unlock window; your previous submission remains active.',
                           };
                         }
@@ -3522,164 +4097,159 @@ export function CollegeDeciderFlow({
                       return (
                         <div
                           key={cardMode}
-                          className={`relative rounded-[18px] sm:rounded-[24px] p-3.5 sm:p-6 flex flex-col justify-between gap-3 transition-all border ${
+                          className={
                             isDisabled
-                              ? 'bg-[#EAEBED] border-[#D0D4DA] opacity-55 select-none'
-                              : isBefore
-                                ? 'bg-[#F4F5F7] hover:bg-[#ECEEF2] border-[#DFE3E8]'
-                                : 'bg-[#0F171E] hover:bg-zinc-900 border-[#0F171E] text-white'
-                          }`}
+                              ? 'rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 border bg-[#F1F5F9] border-[#CBD5E1]'
+                              : 'white-shimmer-shell white-shimmer-rounded-2xl h-full'
+                          }
                         >
-                          {modeUnreadCount > 0 && !isDisabled && (
-                            <span
-                              className="inline-flex items-center gap-1.5 absolute top-3 right-3 sm:top-4 sm:right-4 px-2 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold"
-                              aria-live="polite"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="w-2 h-2 rounded-full bg-red-500 shrink-0"
-                              />
-                              <span>New update</span>
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => handleStartChosenMode(cardMode)}
-                            className={`text-left w-full flex flex-row sm:flex-col items-center sm:items-stretch sm:justify-between gap-3 sm:gap-4 ${
-                              isDisabled ? 'cursor-not-allowed' : 'cursor-pointer'
-                            }`}
-                          >
-                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 flex-1 sm:flex-none min-w-0">
-                              <div className="space-y-1.5 sm:space-y-0">
-                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                                  <span
-                                    className={`inline-block px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full text-[10.5px] sm:text-xs font-bold shrink-0 ${
-                                      isBefore
-                                        ? 'bg-white text-[#0F171E] shadow-xs'
-                                        : 'bg-white/15 text-white'
-                                    }`}
-                                  >
+                          {isDisabled ? (
+                            <div className="space-y-4 flex flex-col justify-between h-full">
+                              <div className="space-y-3.5">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="space-y-2 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="inline-block px-2.5 py-1 rounded-full bg-white/80 border border-[#CBD5E1] text-[#0F171E] text-[12px] font-bold">
+                                        {isBefore ? 'Mode A · Interest Quiz' : 'Mode B · Counselling'}
+                                      </span>
+                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] font-bold">
+                                        <Ban className="w-3.5 h-3.5 text-[#B45309]" aria-hidden="true" />
+                                        <span>Closed by Admin</span>
+                                      </span>
+                                    </div>
+                                    <h3 className="font-display text-[20px] sm:text-[22px] font-bold text-[#0F171E] leading-tight">
+                                      {isBefore ? 'Before Exam' : 'After Exam'}
+                                    </h3>
+                                  </div>
+                                  <div className="w-16 sm:w-20 shrink-0 grayscale opacity-65">
+                                    {isBefore ? (
+                                      <GuidedStartIllo variant="light" />
+                                    ) : (
+                                      <AdmissionAdmitIllo variant="light" />
+                                    )}
+                                  </div>
+                                </div>
+                                <p className="text-[14px] text-[#334155] leading-relaxed">
+                                  Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-full text-[14px] font-bold bg-[#CBD5E1] text-[#475569] cursor-not-allowed"
+                              >
+                                <span>Closed by Admin</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="relative z-10 overflow-hidden h-full rounded-2xl p-4 sm:p-6 flex flex-col justify-between gap-4 border border-[#CBD5E1] md:border-0 bg-white md:bg-white/94 md:backdrop-blur-md shadow-[0_1px_3px_rgba(15,23,42,0.04)] md:shadow-none transition-colors">
+                              <span aria-hidden="true" className="white-shimmer-sheen z-0" />
+                              <div className="relative z-10 space-y-3.5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-2 min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-block px-2.5 py-1 rounded-full bg-[#F1F5F9] border border-[#E2E8F0] text-[#0F171E] text-[12px] font-bold">
                                     {isBefore ? 'Mode A · Interest Quiz' : 'Mode B · Counselling'}
                                   </span>
                                   {isDisabled && (
-                                    <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] sm:text-[11px] font-bold">
-                                      <Ban className="w-3 h-3 text-amber-700" />
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E] text-[12px] font-bold">
+                                      <Ban className="w-3.5 h-3.5 text-[#B45309]" aria-hidden="true" />
                                       <span>Closed by Admin</span>
                                     </span>
                                   )}
+                                  {modeUnreadCount > 0 && !isDisabled && (
+                                    <span
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-[12px] font-bold"
+                                      aria-live="polite"
+                                    >
+                                      <span
+                                        aria-hidden="true"
+                                        className="w-2 h-2 rounded-full bg-red-600 shrink-0"
+                                      />
+                                      <span>New update</span>
+                                    </span>
+                                  )}
                                 </div>
-                                <div className="sm:hidden space-y-0.5">
-                                  <h3
-                                    className={`font-display text-[17px] font-bold leading-tight ${
-                                      isBefore ? 'text-[#0F171E]' : 'text-white'
-                                    }`}
-                                  >
-                                    {isBefore ? 'Before Exam' : 'After Exam'}
-                                  </h3>
-                                  <p
-                                    className={`text-[12px] leading-snug line-clamp-3 ${
-                                      isBefore ? 'text-zinc-600' : 'text-zinc-300'
-                                    }`}
-                                  >
-                                    {isBefore
-                                      ? resolvedSettings.disableBeforeExam
-                                        ? 'Temporarily closed by the administrator. Use After Exam counselling instead.'
-                                        : '18 quick subject, Economics, CDS & B.Tech questions plus optional expected marks.'
-                                      : 'Add exact exam marks & category for chance labels and PDF report.'}
-                                  </p>
-                                </div>
+
+                                <h3 className="font-display text-[20px] sm:text-[22px] font-bold text-[#0F171E] leading-tight">
+                                  {isBefore ? 'Before Exam' : 'After Exam'}
+                                </h3>
                               </div>
+
                               <div
-                                className={`hidden sm:block sm:w-28 shrink-0 ${
-                                  isDisabled ? 'grayscale opacity-75' : ''
+                                className={`w-16 sm:w-20 shrink-0 ${
+                                  isDisabled ? 'grayscale opacity-65' : ''
                                 }`}
                               >
                                 {isBefore ? (
                                   <GuidedStartIllo variant="light" />
                                 ) : (
-                                  <AdmissionAdmitIllo variant="dark" />
+                                  <AdmissionAdmitIllo variant="light" />
                                 )}
                               </div>
                             </div>
-                            <div
-                              className={`sm:hidden w-[72px] shrink-0 ${
-                                isDisabled ? 'grayscale opacity-75' : ''
-                              }`}
-                            >
-                              {isBefore ? (
-                                <GuidedStartIllo variant="light" />
-                              ) : (
-                                <AdmissionAdmitIllo variant="dark" />
-                              )}
-                            </div>
-                            <div className="hidden sm:block space-y-1.5">
-                              <h3
-                                className={`font-display text-xl font-bold ${
-                                  isBefore ? 'text-[#0F171E]' : 'text-white'
-                                }`}
-                              >
-                                {isBefore ? 'Before Exam' : 'After Exam'}
-                              </h3>
-                              <p
-                                className={`text-sm leading-relaxed ${
-                                  isBefore ? 'text-zinc-600' : 'text-zinc-300'
-                                }`}
-                              >
-                                {isBefore
-                                  ? resolvedSettings.disableBeforeExam
-                                    ? 'Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.'
-                                    : '18 quick subject, Economics, CDS & B.Tech preference questions plus optional expected marks out of 240.'
-                                  : 'Same 18 questions adapted for counselling — add exact exam marks, category, chance labels & PDF report.'}
-                              </p>
-                            </div>
-                          </button>
 
-                          {(cardBanner || (req && rs === 'none')) && !isDisabled && (
-                            <div
-                              className={`pt-2.5 border-t space-y-2 ${
-                                isBefore ? 'border-[#DFE3E8]' : 'border-white/15'
+                            <p className="text-[14px] text-[#334155] leading-relaxed">
+                              {isBefore
+                                ? resolvedSettings.disableBeforeExam
+                                  ? 'Before Exam interest quiz is temporarily closed by the administrator. Use After Exam counselling for your preference order.'
+                                  : '18 quick subject, Economics, CDS & B.Tech preference questions plus optional expected marks out of 240.'
+                                : 'Same 18 questions adapted for counselling — add exact exam marks, category, chance labels & PDF report.'}
+                            </p>
+
+                            {cardBanner && !isDisabled && (
+                              <p
+                                className={`rounded-xl border px-3.5 py-2.5 text-[13px] font-semibold leading-snug ${cardBanner.cls}`}
+                              >
+                                {cardBanner.text}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="relative z-10 space-y-3 pt-1">
+                            <button
+                              type="button"
+                              disabled={isDisabled}
+                              onClick={() => handleStartChosenMode(cardMode)}
+                              className={`w-full inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-full text-[14px] font-bold transition-all ${
+                                isDisabled
+                                  ? 'bg-[#CBD5E1] text-[#475569] cursor-not-allowed'
+                                  : 'bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer'
                               }`}
                             >
-                              {cardBanner && (
-                                <p
-                                  className={`rounded-xl border px-3 py-2 text-[11.5px] font-semibold leading-snug ${cardBanner.cls}`}
-                                >
-                                  {cardBanner.text}
-                                </p>
+                              <span>
+                                {isDisabled
+                                  ? 'Closed by Admin'
+                                  : isBefore
+                                    ? 'Start Before Exam'
+                                    : 'Start After Exam'}
+                              </span>
+                              {!isDisabled && (
+                                <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                               )}
-                              {req && (
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <span
-                                    className={`text-[11px] font-medium ${
-                                      isBefore ? 'text-zinc-600' : 'text-zinc-300'
-                                    }`}
+                            </button>
+
+                            {req && !isDisabled && (
+                              <div className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-[12.5px] font-medium text-[#475569]">
+                                  Submitted · Rev #{req.revisionNumber} ({req.status === 'sent' ? 'Sent' : req.status === 'in_review' ? 'In Review' : 'Pending'})
+                                </span>
+                                {rs === 'none' && (
+                                  <button
+                                    type="button"
+                                    disabled={resubmitRequesting}
+                                    onClick={() => void handleRequestResubmit(cardMode)}
+                                    className="inline-flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-full bg-[#FFFBEB] border border-[#FDE68A] hover:bg-[#FEF3C7] text-[#92400E] text-[13px] font-bold cursor-pointer disabled:opacity-50 transition-colors"
                                   >
-                                    Submitted · Rev #{req.revisionNumber} ({req.status === 'sent' ? 'Sent' : req.status === 'in_review' ? 'In Review' : 'Pending'})
-                                  </span>
-                                  {rs === 'none' && (
-                                    <button
-                                      type="button"
-                                      disabled={resubmitRequesting}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void handleRequestResubmit(cardMode);
-                                      }}
-                                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11.5px] font-bold cursor-pointer disabled:opacity-50 transition-colors ${
-                                        isBefore
-                                          ? 'bg-amber-600 hover:bg-amber-700 text-white'
-                                          : 'bg-amber-500 hover:bg-amber-400 text-[#0F171E]'
-                                      }`}
-                                    >
-                                      <RotateCcw className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                      <span>
-                                        {resubmitRequesting ? 'Requesting...' : 'Request Resubmit'}
-                                      </span>
-                                    </button>
-                                  )}
-                                </div>
-                              )}
+                                    <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                    <span>
+                                      {resubmitRequesting ? 'Requesting...' : 'Request Resubmit'}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
                             </div>
                           )}
                         </div>
@@ -3688,17 +4258,17 @@ export function CollegeDeciderFlow({
                   </div>
 
                   {session.modeA.hasClass12Maths && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 sm:px-4 py-2.5 sm:py-3">
-                      <span className="text-xs sm:text-sm text-zinc-700 font-medium">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-4 py-3">
+                      <span className="text-[14px] text-[#334155] font-medium">
                         You already have saved answers in this session.
                       </span>
                       <button
                         type="button"
                         onClick={() => setStage('results')}
-                        className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0F171E] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer"
                       >
                         <span>Jump to your predicted order</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -3717,18 +4287,18 @@ export function CollegeDeciderFlow({
                         ? 'We will go through 18 quick after-exam counselling questions to build your IISER preference order, chance labels, and PDF report.'
                         : 'We will go through 18 quick interest questions to predict your personal IISER preference order.'}
                     </p>
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
                       <button
                         type="button"
                         onClick={handleConfirmSessionStart}
-                        className="px-5 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer text-center"
+                        className="px-6 py-2.5 min-h-[46px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] font-semibold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer text-center transition-all"
                       >
                         Start
                       </button>
                       <button
                         type="button"
                         onClick={() => setStage('mode_picker')}
-                        className="px-4 sm:px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#F4F5F7] hover:bg-zinc-200 text-[13px] sm:text-sm font-semibold text-zinc-800 cursor-pointer text-center"
+                        className="px-5 py-2.5 min-h-[46px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer text-center"
                       >
                         Not now
                       </button>
@@ -3821,7 +4391,7 @@ export function CollegeDeciderFlow({
                             }
                           })();
                         }}
-                        className="flex-1 sm:flex-none px-4 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-sm font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                        className="flex-1 sm:flex-none px-5 sm:px-6 py-2.5 min-h-[46px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] disabled:bg-[#CBD5E1] disabled:md:bg-[#E2E8F0] disabled:text-[#475569] disabled:md:text-[#475569] disabled:md:ring-0 disabled:md:shadow-none text-white text-[14px] font-semibold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer disabled:cursor-not-allowed transition-all"
                       >
                         {consentBusy ? 'Saving...' : 'I agree and continue'}
                       </button>
@@ -3834,7 +4404,7 @@ export function CollegeDeciderFlow({
                           setConsentError(null);
                           setStage('mode_picker');
                         }}
-                        className="px-4 sm:px-5 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[46px] rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[13px] sm:text-sm font-semibold text-zinc-800 cursor-pointer disabled:opacity-50"
+                        className="px-5 py-2.5 min-h-[46px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
                       >
                         Back
                       </button>
@@ -3934,11 +4504,82 @@ export function CollegeDeciderFlow({
                       {(activeReq || approvalJustSubmitted) && (
                         <div
                           role="status"
-                          className="rounded-2xl bg-red-50 border-2 border-red-300 px-3.5 sm:px-4 py-2.5 sm:py-3.5 text-center"
+                          className="rounded-2xl bg-red-50 border-2 border-red-300 px-3.5 sm:px-4 py-3 sm:py-3.5 text-center space-y-1.5"
                         >
-                          <p className="text-[14px] sm:text-[20px] font-bold text-red-600 leading-snug">
-                            The admin will send your counselling guide document through email.
+                          <p className="text-[14px] sm:text-[18px] font-bold text-red-700 leading-snug">
+                            The admin may send your guide by email
                           </p>
+                          <p className="text-[13px] sm:text-[16px] font-semibold text-red-700 leading-snug">
+                            Or you may be able to download it here on the website once the admin approves it.
+                          </p>
+                          {activeReq?.deliveryMethod === 'email' && (
+                            <p className="text-xs sm:text-sm font-bold text-[#0F171E] pt-1">
+                              Admin selected email delivery for your request. Please check your inbox and spam folder.
+                            </p>
+                          )}
+                          {hasActiveWebsiteAccess(activeReq) && (
+                            <div className="pt-2">
+                              <button
+                                type="button"
+                                onClick={openMyGuidancePdf}
+                                className="nav-obsidian-spark inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full text-sm font-bold text-white cursor-pointer"
+                              >
+                                <Sparkles className="w-4 h-4 text-blue-200" aria-hidden="true" />
+                                <span>Open My Guidance PDF</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {activeReq && uid && (
+                        <div className="rounded-2xl bg-white border border-[#DFE3E8] p-3.5 sm:p-4 space-y-2.5">
+                          <p className="text-xs sm:text-sm font-bold text-[#0F171E]">
+                            Preferred way to receive your guide (preference only — admin decides)
+                          </p>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {(
+                              [
+                                { id: 'email', label: 'Prefer Email' },
+                                { id: 'website', label: 'Prefer Website Download' },
+                              ] as const
+                            ).map((opt) => {
+                              const selected = activeReq.studentDeliveryPref === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  disabled={deliveryPrefSaving}
+                                  aria-pressed={selected}
+                                  onClick={async () => {
+                                    setDeliveryPrefSaving(true);
+                                    try {
+                                      await studentSetDeliveryPref({
+                                        userId: uid,
+                                        mode: activeReq.mode,
+                                        pref: opt.id,
+                                      });
+                                      setApprovalRequests((prev) => ({
+                                        ...prev,
+                                        [activeReq.mode]: prev[activeReq.mode]
+                                          ? { ...prev[activeReq.mode]!, studentDeliveryPref: opt.id }
+                                          : prev[activeReq.mode],
+                                      }));
+                                    } finally {
+                                      setDeliveryPrefSaving(false);
+                                    }
+                                  }}
+                                  className={`min-h-[44px] px-4 rounded-xl border text-sm font-semibold cursor-pointer transition-colors disabled:opacity-50 ${
+                                    selected
+                                      ? 'bg-[#0F171E] text-white border-[#0F171E]'
+                                      : 'bg-[#F8FAFC] text-[#0F171E] border-[#CBD5E1] hover:border-[#0F171E]'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
 
@@ -4035,13 +4676,13 @@ export function CollegeDeciderFlow({
                         <p className="text-xs font-medium text-zinc-600">{cloudStatusMsg}</p>
                       )}
 
-                      <div className="pt-1 space-y-2.5 sm:space-y-3">
+                      <div className="pt-1 space-y-3">
                         {!activeReq && (
                           <button
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={() => void handleSubmitApprovalRequest()}
-                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] sm:text-[15px] font-bold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                           >
                             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -4057,7 +4698,7 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={() => void handleSubmitApprovalRequest()}
-                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] sm:text-[15px] font-bold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                           >
                             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -4075,7 +4716,7 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={resubmitRequesting}
                             onClick={() => void handleRequestResubmit()}
-                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[14px] sm:text-[15px] font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                           >
                             <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -4090,7 +4731,7 @@ export function CollegeDeciderFlow({
                           <button
                             type="button"
                             disabled
-                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-zinc-200 text-zinc-600 text-[13px] sm:text-base font-bold cursor-not-allowed"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[#E2E8F0] text-[#475569] text-[14px] sm:text-[15px] font-bold cursor-not-allowed"
                           >
                             <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -4106,7 +4747,7 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={() => void handleSubmitApprovalRequest()}
-                            className="w-full inline-flex items-center justify-center gap-2 sm:gap-2.5 px-4 sm:px-6 py-3 sm:py-4 min-h-[48px] sm:min-h-[54px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[13px] sm:text-base font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] sm:text-[15px] font-bold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                           >
                             <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>
@@ -4122,35 +4763,63 @@ export function CollegeDeciderFlow({
                             type="button"
                             disabled={approvalSubmitting}
                             onClick={openQuizForEditing}
-                            className="px-4 py-2.5 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+                            className="px-5 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
                           >
                             {activeReq && resubmitState === 'allowed'
                               ? 'Edit Answers & Resubmit'
-                              : activeReq
-                                ? 'Edit Answers'
-                                : 'Edit Answers'}
+                              : 'Edit Answers'}
                           </button>
-
-                          {(hasCloudRecord ||
-                            hasValidConsent ||
-                            Boolean(activeReq) ||
-                            Boolean(session.beforeExamCode || session.afterExamCode)) && (
-                            <button
-                              type="button"
-                              disabled={cloudBusy || approvalSubmitting || resubmitRequesting}
-                              onClick={() => void handleDeleteCloudAnswers()}
-                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Delete my data</span>
-                            </button>
-                          )}
                         </div>
                       </div>
                     </div>
+
+                    {(hasCloudRecord ||
+                      hasValidConsent ||
+                      Boolean(activeReq) ||
+                      Boolean(session.beforeExamCode || session.afterExamCode)) && (
+                      <div
+                        id="decider-privacy"
+                        className="scroll-mt-20 rounded-2xl bg-[#FEF2F2]/60 border border-[#FECACA] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <h3 className="text-[14px] font-bold text-[#991B1B]">
+                            Data &amp; Privacy
+                          </h3>
+                          <p className="text-[13px] text-[#7F1D1D] leading-snug">
+                            Permanently remove your saved quiz answers, request record, and archived reports from our database.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={cloudBusy || approvalSubmitting || resubmitRequesting}
+                          onClick={() => setDeleteConfirmOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-full bg-white border border-[#FCA5A5] hover:bg-[#FEE2E2] text-[13px] font-bold text-[#991B1B] cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Delete my data</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
+
+              {/* STAGE 5C: MY GUIDANCE PDF (SEPARATE BEFORE & AFTER EXAM SPLIT) */}
+              {stage === 'my_guidance_pdf' && hasWebsitePdfAccess && uid && (
+                <MyGuidancePdfPanel
+                  userId={uid}
+                  beforeExamRequest={beforeExamWebReq}
+                  afterExamRequest={afterExamWebReq}
+                  initialMode={session.mode}
+                  content={content}
+                  onRequestUpdated={(updated) => {
+                    setApprovalRequests((prev) => ({
+                      ...prev,
+                      [updated.mode]: updated,
+                    }));
+                  }}
+                />
+              )}
 
               {/* STAGE 6: RESULTS & COUNSELLING HELPER */}
               {stage === 'results' && (
@@ -4215,34 +4884,42 @@ export function CollegeDeciderFlow({
                             setStage('mode_a_quiz');
                           }
                         }}
-                        className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-white border border-[#DFE3E8] hover:border-zinc-400 text-[11.5px] sm:text-xs font-semibold text-[#0F171E] cursor-pointer"
+                        className="px-4 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[13px] font-semibold text-[#0F171E] cursor-pointer"
                       >
                         Edit Answers
                       </button>
-
-                      {(hasCloudRecord ||
-                        hasValidConsent ||
-                        Boolean(session.beforeExamCode || session.afterExamCode)) && (
-                        <button
-                          type="button"
-                          disabled={cloudBusy}
-                          onClick={() => void handleDeleteCloudAnswers()}
-                          className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-red-50 border border-red-200 hover:bg-red-100 text-[11.5px] sm:text-xs font-semibold text-red-700 cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Delete my data</span>
-                        </button>
-                      )}
                     </div>
                   </div>
 
+                  {/* Compact Section Jump Links */}
+                  {resultsJumpLinks.length > 0 && (
+                    <nav
+                      aria-label="Jump to section"
+                      className="decider-no-print flex flex-wrap items-center gap-2"
+                    >
+                      {resultsJumpLinks.map((lnk) => (
+                        <button
+                          key={lnk.id}
+                          type="button"
+                          onClick={() => scrollToResultSection(lnk.id)}
+                          className="inline-flex items-center justify-center px-3.5 min-h-[44px] rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] border border-[#E2E8F0] text-[13px] font-semibold text-[#0F171E] cursor-pointer transition-colors"
+                        >
+                          {lnk.label}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
+
                   {/* 2. "What we noticed" (After-Exam only) */}
                   {session.mode === 'after_exam' && (
-                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 sm:p-5 space-y-2 sm:space-y-3">
+                  <div
+                    id="decider-notices"
+                    className="scroll-mt-20 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 sm:p-5 space-y-2.5 sm:space-y-3"
+                  >
                     <h3 className="font-display text-base sm:text-lg font-bold text-[#0F171E]">
                       What we noticed
                     </h3>
-                    <ul className="space-y-1.5 sm:space-y-2 text-[12.5px] sm:text-sm text-zinc-700">
+                    <ul className="space-y-1.5 sm:space-y-2 text-[14px] text-[#334155]">
                       {evaluation.notices.map((line, i) => {
                         const displayLine = /minimum of \d+%.*General \/ OBC-NCL \/ EWS/i.test(line)
                           ? formatMinMarksLine(resolvedSettings)
@@ -4279,7 +4956,7 @@ export function CollegeDeciderFlow({
                   )}
 
                   {/* 3. Predicted Preference Order + Expandable College Cards */}
-                  <div className="space-y-3 sm:space-y-4">
+                  <div id="decider-order" className="scroll-mt-20 space-y-3 sm:space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                       <div>
                         <h3 className="font-display text-[17px] sm:text-xl font-bold text-[#0F171E] leading-snug">
@@ -4291,7 +4968,7 @@ export function CollegeDeciderFlow({
                             : 'Predicted automatically from your choices. Use Up / Down to fine-tune or expand any card for full details.'}
                         </p>
                       </div>
-                      {session.customOrderIds && (
+                      {session.customOrderIds && !isCurrentModeLocked && (
                         <button
                           type="button"
                           onClick={handleResetSuggestedOrder}
@@ -4302,6 +4979,24 @@ export function CollegeDeciderFlow({
                         </button>
                       )}
                     </div>
+
+                    {isCurrentModeLocked && (
+                      <div
+                        role="note"
+                        className="rounded-xl bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs sm:text-sm text-blue-900 flex flex-wrap items-center justify-between gap-2"
+                      >
+                        <span className="font-semibold">
+                          Your counselling order is locked by the admin, so reordering is disabled here.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={openMyGuidancePdf}
+                          className="underline font-bold cursor-pointer"
+                        >
+                          Open My Guidance PDF
+                        </button>
+                      </div>
+                    )}
 
                     {session.mode === 'before_exam' && (
                       <div
@@ -4491,24 +5186,26 @@ export function CollegeDeciderFlow({
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-1 shrink-0">
+                                <div className="flex items-center gap-1.5 shrink-0">
                                   <button
                                     type="button"
-                                    disabled={idx === 0}
+                                    disabled={idx === 0 || isCurrentModeLocked}
                                     onClick={() => handleMovePreference(idx, -1)}
                                     aria-label={`Move ${row.displayName} up`}
-                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
+                                    title={isCurrentModeLocked ? 'Locked by admin' : undefined}
+                                    className="w-11 h-11 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
-                                    <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                    <ArrowUp className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={idx === displayRows.length - 1}
+                                    disabled={idx === displayRows.length - 1 || isCurrentModeLocked}
                                     onClick={() => handleMovePreference(idx, 1)}
                                     aria-label={`Move ${row.displayName} down`}
-                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#F4F5F7] hover:bg-zinc-200 disabled:opacity-35 flex items-center justify-center text-[#0F171E] cursor-pointer"
+                                    title={isCurrentModeLocked ? 'Locked by admin' : undefined}
+                                    className="w-11 h-11 rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center text-[#0F171E] cursor-pointer"
                                   >
-                                    <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                    <ArrowDown className="w-4 h-4" />
                                   </button>
 
                                   {session.mode === 'after_exam' && (
@@ -4521,12 +5218,12 @@ export function CollegeDeciderFlow({
                                       }))
                                     }
                                     aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
-                                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-[#F4F5F7] flex items-center justify-center text-zinc-600 cursor-pointer"
+                                    className="w-11 h-11 rounded-xl hover:bg-[#F1F5F9] flex items-center justify-center text-[#334155] cursor-pointer"
                                   >
                                     {isExpanded ? (
-                                      <ChevronUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                      <ChevronUp className="w-4 h-4" />
                                     ) : (
-                                      <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                                      <ChevronDown className="w-4 h-4" />
                                     )}
                                   </button>
                                   )}
@@ -4739,7 +5436,10 @@ export function CollegeDeciderFlow({
                   </div>
 
                   {/* 4. Next Steps + Mode B After-Exam Counselling Helper */}
-                  <div className="rounded-[20px] sm:rounded-[24px] bg-[#F4F5F7] border border-[#E2E5EA] p-3.5 sm:p-6 space-y-3.5 sm:space-y-5">
+                  <div
+                    id="decider-helper"
+                    className="scroll-mt-20 rounded-2xl bg-[#F4F5F7] border border-[#E2E8F0] p-4 sm:p-6 space-y-4 sm:space-y-5"
+                  >
                     <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
                       <div>
                         <h3 className="font-display text-base sm:text-xl font-bold text-[#0F171E]">
@@ -4836,7 +5536,7 @@ export function CollegeDeciderFlow({
                                 id="offer-helper-select"
                                 value={offeredProgramId}
                                 onChange={(e) => setOfferedProgramId(Number(e.target.value))}
-                                className="w-full max-w-md min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#E2E5EA] px-3 text-sm font-semibold text-[#0F171E]"
+                                className="w-full max-w-md min-h-[44px] rounded-xl bg-[#F4F5F7] border border-[#CBD5E1] px-3 text-[16px] font-semibold text-[#0F171E] scroll-mb-24"
                               >
                                 <option value={0}>Select your allotted programme...</option>
                                 {evaluation.ordered.map((item, idx) => (
@@ -4962,48 +5662,122 @@ export function CollegeDeciderFlow({
                     )}
                   </div>
 
-                  {/* 5. PDF Actions ONLY: [Preview PDF] & [Download PDF] */}
-                  <div className="space-y-2.5">
+                  {/* 5. PDF Actions Card (desktop: White Obsidian Blue Shimmer; mobile: untouched) */}
+                  <div className="white-shimmer-shell white-shimmer-rounded-2xl">
+                  <div
+                    id="decider-pdf"
+                    className="relative z-10 overflow-hidden scroll-mt-20 rounded-2xl bg-[#F8FAFC] md:bg-white/94 md:backdrop-blur-md border border-[#E2E8F0] md:border-0 p-4 sm:p-5 space-y-3.5"
+                  >
+                    <span aria-hidden="true" className="white-shimmer-sheen z-0" />
+                    <div className="relative z-10 space-y-1">
+                      <h3 className="font-display text-[17px] sm:text-[18px] font-bold text-[#0F171E]">
+                        Report &amp; PDF Actions
+                      </h3>
+                      <p className="text-[13.5px] text-[#475569] leading-snug">
+                        Download your personalized counselling PDF or use preview, print, and copy tools.
+                      </p>
+                    </div>
+
                     {pdfError && (
                       <div
                         role="alert"
-                        className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-xs sm:text-sm text-red-800"
+                        className="relative z-10 rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-[13.5px] text-red-800"
                       >
                         <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
                         <span>{pdfError}</span>
                       </div>
                     )}
-                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-3">
-                      <button
-                        type="button"
-                        onClick={handlePreviewPdf}
-                        className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-full bg-white border border-[#0F171E] hover:bg-[#F4F5F7] text-[#0F171E] text-[12px] sm:text-sm font-semibold cursor-pointer transition-colors whitespace-nowrap"
-                      >
-                        <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Preview PDF</span>
-                      </button>
 
+                    <div className="relative z-10 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5">
                       <button
                         type="button"
                         disabled={pdfGenerating}
                         onClick={() => void handleDownloadPdf()}
-                        className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 min-h-[44px] sm:min-h-[48px] rounded-full bg-[#0F171E] hover:bg-zinc-800 text-white text-[12px] sm:text-sm font-semibold cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-full bg-[#1D4ED8] hover:bg-[#1E40AF] md:bg-[#0F171E] md:hover:bg-[#141E2D] text-white text-[14px] font-bold md:shadow-[0_10px_22px_-10px_rgba(26,56,255,0.48),0_2px_6px_-2px_rgba(15,23,42,0.28)] md:ring-1 md:ring-[#1a38ff]/20 md:hover:ring-[#1a38ff]/45 cursor-pointer disabled:opacity-50 transition-all"
                       >
                         <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>{pdfGenerating ? 'Generating...' : 'Download PDF'}</span>
+                        <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
                       </button>
+
+                      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handlePreviewPdf}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-[13px] font-semibold cursor-pointer transition-colors"
+                        >
+                          <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Preview</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handlePrintReport}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-[13px] font-semibold cursor-pointer transition-colors"
+                        >
+                          <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          <span>Print</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyOrder()}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-[13px] font-semibold cursor-pointer transition-colors"
+                        >
+                          {copiedOrder ? (
+                            <>
+                              <Check className="w-4 h-4 text-emerald-700 shrink-0" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
-                    <p className="text-[11px] sm:text-xs text-zinc-500 leading-snug">
+
+                    <p className="relative z-10 text-[12px] text-[#475569] leading-snug">
                       Your answers, report and PDF are saved in our database and can be seen by the admin. They are deleted after 12 months or when you ask.
                     </p>
                   </div>
+                  </div>
 
-                  {/* 6. Helpfulness Feedback ("Did this help you decide?") */}
-                  <div className="pt-3 sm:pt-4 border-t border-[#ECEEF1] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-                    <span className="text-xs sm:text-sm font-semibold text-[#0F171E]">
+                  {/* 6. Separate Data & Privacy Card */}
+                  {(hasCloudRecord ||
+                    hasValidConsent ||
+                    Boolean(session.beforeExamCode || session.afterExamCode)) && (
+                    <div
+                      id="decider-privacy"
+                      className="scroll-mt-20 rounded-2xl bg-[#FEF2F2]/60 border border-[#FECACA] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="text-[14px] font-bold text-[#991B1B]">
+                          Data &amp; Privacy
+                        </h3>
+                        <p className="text-[13px] text-[#7F1D1D] leading-snug">
+                          You can permanently delete your saved quiz answers, consent record, and archived reports anytime.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={cloudBusy}
+                        onClick={() => setDeleteConfirmOpen(true)}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-full bg-white border border-[#FCA5A5] hover:bg-[#FEE2E2] text-[13px] font-bold text-[#991B1B] cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Delete my data</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 7. Helpfulness Feedback ("Did this help you decide?") */}
+                  <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-[14px] font-semibold text-[#0F171E]">
                       Did this help you decide?
                     </span>
-                    <div className="flex items-center gap-1.5 sm:gap-2">
+                    <div className="flex items-center gap-2">
                       {(['yes', 'partly', 'no'] as const).map((opt) => {
                         const label = opt === 'yes' ? 'Yes' : opt === 'partly' ? 'Partly' : 'No';
                         const active = session.helpfulFeedback === opt;
@@ -5012,10 +5786,10 @@ export function CollegeDeciderFlow({
                             key={opt}
                             type="button"
                             onClick={() => handleHelpfulVote(opt)}
-                            className={`px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-bold cursor-pointer transition-colors ${
+                            className={`px-4 min-h-[44px] rounded-full text-[13px] font-bold cursor-pointer transition-colors ${
                               active
                                 ? 'bg-[#0F171E] text-white'
-                                : 'bg-[#F4F5F7] text-zinc-700 hover:bg-zinc-200'
+                                : 'bg-[#F1F5F9] text-[#334155] hover:bg-[#E2E8F0]'
                             }`}
                           >
                             {label}
@@ -5029,7 +5803,63 @@ export function CollegeDeciderFlow({
             </>
           )}
         </section>
+
+        {/* Visible IISER links + non-affiliation note on BOTH desktop & phones */}
+        {!pdfPreviewOpen && nonAffiliationInline}
       </div>
-    </div>
+
+      {/* Single accessible in-app confirmation modal for Delete my data */}
+      {deleteConfirmOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F171E]/55 backdrop-blur-[2px]"
+          onClick={() => {
+            if (!cloudBusy) setDeleteConfirmOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-data-dialog-title"
+            className="w-full max-w-md rounded-2xl bg-white border border-[#E2E8F0] p-5 sm:p-6 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1.5">
+              <h2
+                id="delete-data-dialog-title"
+                className="font-display text-[19px] font-bold text-[#0F171E]"
+              >
+                Delete your saved data?
+              </h2>
+              <p className="text-[14px] text-[#334155] leading-relaxed">
+                This will remove your saved College Decider quiz answers, consent record, request status, and archived PDF reports from our database. This cannot be undone.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+              <button
+                ref={cancelDeleteBtnRef}
+                type="button"
+                disabled={cloudBusy}
+                onClick={() => setDeleteConfirmOpen(false)}
+                className="px-5 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[14px] font-semibold text-[#0F171E] cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={cloudBusy}
+                onClick={() => {
+                  setDeleteConfirmOpen(false);
+                  void handleDeleteCloudAnswers();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-5 min-h-[44px] rounded-full bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[14px] font-bold cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Yes, delete my data</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </LightWorkspaceShell>
   );
 }

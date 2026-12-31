@@ -23,14 +23,17 @@ import {
   adminSaveHeroButtonsThemeConfig,
   DEFAULT_HERO_BUTTON_CUSTOM_THEMES,
   DEFAULT_HERO_WIDE_CARDS_SETTINGS,
+  DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
   getHeroInstitutePngOption,
   HERO_BUTTON_SLOT_META,
   HERO_INSTITUTE_PNG_OPTIONS,
   HERO_WIDE_CARD_SURFACE_THEMES,
+  HOME_TOOLS_SHOWCASE_CARD_META,
   resolveHeroButtonCustomThemeMeta,
   resolveHeroInstitutePngUrl,
   sanitizeHeroButtonCustomThemes,
   sanitizeHeroWideCardsSettings,
+  sanitizeHomeToolsShowcaseThemes,
   type HeroButtonCustomThemesMap,
   type HeroButtonSlotKey,
   type HeroButtonsThemeConfig,
@@ -39,7 +42,15 @@ import {
   type HeroInstitutePngId,
   type HeroWideCardsSettings,
   type HeroWideCardSurfaceThemeId,
+  type HomeToolsCardKey,
+  type HomeToolsCardThemeId,
+  type HomeToolsShowcaseThemesMap,
 } from '../services/heroButtonsTheme';
+import {
+  adminSaveToolsShowcaseThemesConfig,
+  DEFAULT_TOOLS_SHOWCASE_CONFIG,
+  type ToolsShowcaseSiteConfig,
+} from '../services/toolsShowcaseTheme';
 import {
   SNAPSHOT_AUTO_GRADIENT_THEMES,
   type SnapshotAutoGradientThemeId,
@@ -77,8 +88,10 @@ function MiniIiserLogoStrip() {
 interface AdminHeroButtonsSectionProps {
   adminUid: string;
   initialConfig: HeroButtonsThemeConfig;
+  initialToolsShowcase?: ToolsShowcaseSiteConfig;
   onConfigSaved: (saved: HeroButtonsThemeConfig) => void;
-  onNotify: (msg: string) => void;
+  onToolsShowcaseSaved?: (saved: ToolsShowcaseSiteConfig) => void;
+  onNotify: (msg: string, kind?: 'ok' | 'err') => void;
 }
 
 interface ThemeOption {
@@ -552,7 +565,9 @@ function HeroButtonsDockPreview({
 export function AdminHeroButtonsSection({
   adminUid,
   initialConfig,
+  initialToolsShowcase = DEFAULT_TOOLS_SHOWCASE_CONFIG,
   onConfigSaved,
+  onToolsShowcaseSaved,
   onNotify,
 }: AdminHeroButtonsSectionProps) {
   const initialInstitute: HeroInstitutePngId = initialConfig.institutePng || 'iisc';
@@ -565,6 +580,9 @@ export function AdminHeroButtonsSection({
 
   const initialCustomThemes = sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes);
   const initialWideCards = sanitizeHeroWideCardsSettings(initialConfig.wideCardsSettings);
+  const initialToolsThemes = sanitizeHomeToolsShowcaseThemes(
+    initialToolsShowcase?.themes ?? initialConfig.toolsShowcaseThemes
+  );
   const [selectedTheme, setSelectedTheme] = useState<HeroButtonsThemeId>(
     initialConfig.themeId || 'status-badges'
   );
@@ -577,7 +595,10 @@ export function AdminHeroButtonsSection({
     useState<HeroButtonCustomThemesMap>(initialCustomThemes);
   const [selectedWideCards, setSelectedWideCards] =
     useState<HeroWideCardsSettings>(initialWideCards);
+  const [selectedToolsThemes, setSelectedToolsThemes] =
+    useState<HomeToolsShowcaseThemesMap>(initialToolsThemes);
   const [saving, setSaving] = useState(false);
+  const [savingTools, setSavingTools] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewMobile, setPreviewMobile] = useState(false);
 
@@ -593,6 +614,11 @@ export function AdminHeroButtonsSection({
     );
     setSelectedCustomThemes(sanitizeHeroButtonCustomThemes(initialConfig.buttonCustomThemes));
     setSelectedWideCards(sanitizeHeroWideCardsSettings(initialConfig.wideCardsSettings));
+    setSelectedToolsThemes(
+      sanitizeHomeToolsShowcaseThemes(
+        initialToolsShowcase?.themes ?? initialConfig.toolsShowcaseThemes
+      )
+    );
   }, [
     initialConfig.themeId,
     initialConfig.institutePng,
@@ -600,6 +626,8 @@ export function AdminHeroButtonsSection({
     initialConfig.showHeadlineIiserLogos,
     initialConfig.buttonCustomThemes,
     initialConfig.wideCardsSettings,
+    initialConfig.toolsShowcaseThemes,
+    initialToolsShowcase?.themes,
   ]);
 
   // Allow closing preview modal with Escape
@@ -675,51 +703,47 @@ export function AdminHeroButtonsSection({
     });
   };
 
-  const handleSave = async () => {
-    setSaving(true);
-    const sanitizedWide = sanitizeHeroWideCardsSettings(selectedWideCards);
-    setSelectedWideCards(sanitizedWide);
+  const handleSelectToolsTheme = (
+    cardKey: HomeToolsCardKey,
+    themeId: HomeToolsCardThemeId
+  ) => {
+    setSelectedToolsThemes((prev) => ({
+      ...prev,
+      [cardKey]: themeId,
+    }));
+  };
+
+  const handleSaveToolsThemes = async () => {
+    setSavingTools(true);
+    const sanitizedTools = sanitizeHomeToolsShowcaseThemes(selectedToolsThemes);
+    setSelectedToolsThemes(sanitizedTools);
     try {
-      const saved = await adminSaveHeroButtonsThemeConfig(
-        adminUid,
-        selectedTheme,
-        selectedInstitutePng,
-        selectedHeadlineMode,
-        selectedShowLogos,
-        selectedCustomThemes,
-        sanitizedWide
-      );
-      onConfigSaved(saved);
+      const savedTools = await adminSaveToolsShowcaseThemesConfig(adminUid, sanitizedTools);
+      onToolsShowcaseSaved?.(savedTools);
+      const shimmerCount = Object.values(savedTools.themes).filter(
+        (v) => v === 'obsidian-blue-shimmer'
+      ).length;
       onNotify(
-        `Saved: ${saved.headlineMode === 'counselling-live' ? 'Counselling LIVE' : 'Default'} headline (${
-          saved.showHeadlineIiserLogos ? '7 logos ON' : '7 logos OFF'
-        }), ${getThemeLabel(saved.themeId)} theme & ${
-          getHeroInstitutePngOption(saved.institutePng).label
-        }.`
+        shimmerCount > 0
+          ? `Saved Explore Tools & Programs card themes (${shimmerCount} Obsidian Blue Shimmer).`
+          : 'Saved Explore Tools & Programs card themes (All Default).'
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (/permission|insufficient/i.test(msg)) {
         onNotify(
-          'Firestore rejected saving this theme (PERMISSION_DENIED) — ensure updated firestore.rules are deployed, then save again.'
+          'Firestore rejected saving card themes (PERMISSION_DENIED) — ensure updated firestore.rules are deployed, then save again.',
+          'err'
         );
       } else {
         onNotify(
-          `Could not save hero buttons to Firestore${msg ? `: ${msg}` : '. Please check your connection and try again.'}`
+          `Could not save card themes${msg ? `: ${msg}` : '. Please check your connection and try again.'}`,
+          'err'
         );
       }
     } finally {
-      setSaving(false);
+      setSavingTools(false);
     }
-  };
-
-  const handleReset = () => {
-    setSelectedTheme(initialConfig.themeId || 'status-badges');
-    setSelectedInstitutePng(initialConfig.institutePng || 'iisc');
-    setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
-    setSelectedShowLogos(initialShowLogos);
-    setSelectedCustomThemes(initialCustomThemes);
-    setSelectedWideCards(initialWideCards);
   };
 
   const customThemesDirty = HERO_BUTTON_SLOT_META.some(
@@ -742,13 +766,91 @@ export function AdminHeroButtonsSection({
       );
     });
 
-  const isDirty =
+  const toolsThemesDirty = HOME_TOOLS_SHOWCASE_CARD_META.some(
+    (c) =>
+      selectedToolsThemes[c.key] !==
+      (initialToolsThemes[c.key] ?? DEFAULT_HOME_TOOLS_SHOWCASE_THEMES[c.key])
+  );
+
+  const heroSettingsDirty =
     selectedTheme !== initialConfig.themeId ||
     selectedInstitutePng !== initialInstitute ||
     selectedHeadlineMode !== initialHeadline ||
     selectedShowLogos !== initialShowLogos ||
     customThemesDirty ||
     wideCardsDirty;
+
+  const isDirty = heroSettingsDirty || toolsThemesDirty;
+
+  const handleSave = async () => {
+    setSaving(true);
+    const sanitizedWide = sanitizeHeroWideCardsSettings(selectedWideCards);
+    const sanitizedTools = sanitizeHomeToolsShowcaseThemes(selectedToolsThemes);
+    setSelectedWideCards(sanitizedWide);
+    setSelectedToolsThemes(sanitizedTools);
+    try {
+      const shouldSaveHero = heroSettingsDirty || !toolsThemesDirty;
+      let savedHero: HeroButtonsThemeConfig | null = null;
+      if (shouldSaveHero) {
+        savedHero = await adminSaveHeroButtonsThemeConfig(
+          adminUid,
+          selectedTheme,
+          selectedInstitutePng,
+          selectedHeadlineMode,
+          selectedShowLogos,
+          selectedCustomThemes,
+          sanitizedWide
+        );
+        onConfigSaved(savedHero);
+      }
+
+      if (toolsThemesDirty) {
+        const savedTools = await adminSaveToolsShowcaseThemesConfig(adminUid, sanitizedTools);
+        onToolsShowcaseSaved?.(savedTools);
+      }
+
+      if (savedHero && toolsThemesDirty) {
+        onNotify(
+          `Saved: ${savedHero.headlineMode === 'counselling-live' ? 'Counselling LIVE' : 'Default'} headline, ${getThemeLabel(savedHero.themeId)} theme & Tools card themes.`
+        );
+      } else if (savedHero) {
+        onNotify(
+          `Saved: ${savedHero.headlineMode === 'counselling-live' ? 'Counselling LIVE' : 'Default'} headline (${
+            savedHero.showHeadlineIiserLogos ? '7 logos ON' : '7 logos OFF'
+          }), ${getThemeLabel(savedHero.themeId)} theme & ${
+            getHeroInstitutePngOption(savedHero.institutePng).label
+          }.`
+        );
+      } else {
+        onNotify('Saved Explore Tools & Programs card themes!');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/permission|insufficient/i.test(msg)) {
+        onNotify(
+          'Firestore rejected saving this theme (PERMISSION_DENIED) — ensure updated firestore.rules are deployed, then save again.',
+          'err'
+        );
+      } else {
+        onNotify(
+          `Could not save hero settings to Firestore${msg ? `: ${msg}` : '. Please check your connection and try again.'}`,
+          'err'
+        );
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReset = () => {
+    setSelectedTheme(initialConfig.themeId || 'status-badges');
+    setSelectedInstitutePng(initialConfig.institutePng || 'iisc');
+    setSelectedHeadlineMode(initialConfig.headlineMode || 'default');
+    setSelectedShowLogos(initialShowLogos);
+    setSelectedCustomThemes(initialCustomThemes);
+    setSelectedWideCards(initialWideCards);
+    setSelectedToolsThemes(initialToolsThemes);
+  };
 
   const selectedPngOpt = getHeroInstitutePngOption(selectedInstitutePng);
   const priceDropPreview =
@@ -1538,6 +1640,130 @@ export function AdminHeroButtonsSection({
             </div>
           </div>
         )}
+      </div>
+
+      {/* Home Page "Explore IATx-EDGE Tools & Programs" 5 Card Themes */}
+      <div className="cs-card-obsidian p-5 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+          <div className="space-y-0.5">
+            <h3 className="font-display text-base font-bold text-white flex items-center gap-2">
+              <LayoutGrid className="w-4 h-4 text-blue-400" aria-hidden="true" />
+              <span>Explore IATx-EDGE Tools &amp; Programs — Card Themes</span>
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Choose whether each of the 5 homepage feature cards keeps its current default dark metallic surface or switches to Obsidian Blue Shimmer.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSelectedToolsThemes({ ...DEFAULT_HOME_TOOLS_SHOWCASE_THEMES })}
+              className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] text-[11px] font-semibold text-zinc-200 cursor-pointer transition-colors"
+            >
+              Reset All to Default
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedToolsThemes({
+                  nsicgp: 'obsidian-blue-shimmer',
+                  subscription: 'obsidian-blue-shimmer',
+                  institutes: 'obsidian-blue-shimmer',
+                  'college-space': 'obsidian-blue-shimmer',
+                  'rank-predictor': 'obsidian-blue-shimmer',
+                })
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-[#1a38ff]/20 hover:bg-[#1a38ff]/30 border border-[#1a38ff]/50 text-[11px] font-semibold text-blue-200 cursor-pointer transition-colors"
+            >
+              All Obsidian Shimmer
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveToolsThemes}
+              disabled={savingTools || saving}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-display text-[11.5px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-[0_0_16px_-4px_rgba(16,185,129,0.55)]"
+            >
+              <Save className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{savingTools ? 'Saving...' : 'Save Card Themes'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {HOME_TOOLS_SHOWCASE_CARD_META.map((card, idx) => {
+            const activeTheme = selectedToolsThemes[card.key] ?? 'default';
+            return (
+              <div
+                key={card.key}
+                className="rounded-xl bg-[#09090d] border border-white/[0.09] p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] text-zinc-500">
+                        0{idx + 1}
+                      </span>
+                      <span className="font-display text-sm font-bold text-white truncate">
+                        {card.label}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-zinc-400 truncate">
+                      {card.subline}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectToolsTheme(card.key, 'default')}
+                    className={`min-h-[40px] px-3 py-2 rounded-[9px] text-[11.5px] font-semibold bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                      activeTheme === 'default'
+                        ? 'border-emerald-400 ring-2 ring-emerald-400/50 text-white'
+                        : 'border-zinc-700/60 text-zinc-300 opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    <span className="truncate">Current Default</span>
+                    {activeTheme === 'default' && (
+                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {activeTheme === 'obsidian-blue-shimmer' ? (
+                    <div className="bento-decider-shell" style={{ borderRadius: '9px' }}>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectToolsTheme(card.key, 'obsidian-blue-shimmer')}
+                        style={{
+                          borderRadius: '8px',
+                          background:
+                            'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+                        }}
+                        className="relative z-10 w-full min-h-[38px] px-3 py-2 text-[11.5px] font-semibold text-white flex items-center justify-between gap-1.5 overflow-hidden cursor-pointer"
+                      >
+                        <div className="bento-decider-sheen" aria-hidden="true" />
+                        <span className="relative z-10 truncate">Obsidian Blue Shimmer</span>
+                        <Check className="relative z-10 w-3.5 h-3.5 text-blue-400 shrink-0 stroke-[3]" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectToolsTheme(card.key, 'obsidian-blue-shimmer')}
+                      style={{
+                        background:
+                          'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+                      }}
+                      className="min-h-[40px] px-3 py-2 rounded-[9px] text-[11.5px] font-semibold border border-[#1a38ff]/45 text-zinc-200 hover:border-[#1a38ff]/80 hover:text-white flex items-center justify-between gap-1.5 cursor-pointer transition-all"
+                    >
+                      <span className="truncate">Obsidian Blue Shimmer</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Inline Live Preview Box */}

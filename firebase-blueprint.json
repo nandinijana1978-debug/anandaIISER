@@ -327,7 +327,7 @@
     },
     "HeroButtonsThemeConfig": {
       "title": "Hero Buttons Theme & Institute PNG Config",
-      "description": "Single public-read config controlling homepage hero 5-button styling, per-button 5-gradient theme mapping, Theme 5 full-width rectangular cards settings, and floating institute cutout PNG (doc ID: heroButtonsTheme).",
+      "description": "Single public-read config controlling homepage hero 5-button styling, per-button 5-gradient theme mapping, Theme 5 full-width rectangular cards settings, Explore Tools & Programs 5-card showcase themes, and floating institute cutout PNG (doc ID: heroButtonsTheme).",
       "type": "object",
       "properties": {
         "themeId": { "type": "string", "enum": ["status-badges", "halftone-silver", "glow-pills", "custom-5-themes", "full-width-cards"] },
@@ -336,10 +336,47 @@
         "showHeadlineIiserLogos": { "type": "boolean" },
         "buttonCustomThemes": { "type": "object" },
         "wideCardsSettings": { "type": "object" },
+        "toolsShowcaseThemes": { "type": "object" },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["themeId", "updatedBy", "updatedAt"]
+    },
+    "ToolsShowcaseThemesConfig": {
+      "title": "Explore Tools & Programs Card Themes Config",
+      "description": "Public-read site config controlling per-card surface themes ('default' or 'obsidian-blue-shimmer') for the 5 Explore IATx-EDGE Tools & Programs showcase cards on Home (doc ID: toolsShowcaseThemes).",
+      "type": "object",
+      "properties": {
+        "themes": {
+          "type": "object",
+          "properties": {
+            "nsicgp": { "type": "string", "enum": ["default", "obsidian-blue-shimmer"] },
+            "subscription": { "type": "string", "enum": ["default", "obsidian-blue-shimmer"] },
+            "institutes": { "type": "string", "enum": ["default", "obsidian-blue-shimmer"] },
+            "college-space": { "type": "string", "enum": ["default", "obsidian-blue-shimmer"] },
+            "rank-predictor": { "type": "string", "enum": ["default", "obsidian-blue-shimmer"] }
+          },
+          "required": ["nsicgp", "subscription", "institutes", "college-space", "rank-predictor"]
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["themes", "updatedBy", "updatedAt"]
+    },
+    "CollegeSpaceConfig": {
+      "title": "College Space Hero Cutout & Degree Card Themes Config",
+      "description": "Public-read site configuration controlling the College Space hero cutout PNG beside the headline and per-degree card surface themes across all 10 degrees (doc ID: collegeSpaceConfig).",
+      "type": "object",
+      "properties": {
+        "heroCutoutPng": {
+          "type": "string",
+          "enum": ["university-hall", "cheering-graduate", "bright-classroom", "virtual-growth", "clocktower", "iiser-admin", "none"]
+        },
+        "degreeCardThemes": { "type": "object" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroCutoutPng", "degreeCardThemes", "updatedBy", "updatedAt"]
     },
     "SharedResourceCard": {
       "title": "Shared Resource Card (II Resource Board)",
@@ -519,7 +556,7 @@
       "description": "Global switch (siteConfig/counsellingWorkflow) selecting System 1 (apps_script) or System 2 (admin_approval) for both modes.",
       "type": "object",
       "properties": {
-        "deliveryMode": { "type": "string", "enum": ["apps_script", "admin_approval"] },
+        "deliveryMode": { "type": "string", "enum": ["system_3", "apps_script", "admin_approval"] },
         "reviewWindowText": { "type": "string", "minLength": 1, "maxLength": 80 },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -543,6 +580,18 @@
         "modeB": { "type": "object" },
         "customOrderIds": { "type": ["array", "null"] },
         "adminCustomOrderIds": { "type": ["array", "null"] },
+        "compactAnswers": { "type": ["object", "null"], "description": "Versioned compact integer option-code payload for quiz answers." },
+        "fixedResult": { "type": ["object", "null"], "description": "Admin-locked snapshot (orderIds, chanceCodes, marks, categoryCode, revision, lockedBy)." },
+        "fixedOutdated": { "type": "boolean", "description": "True when a newer student revision replaced answers after a previous lock." },
+        "deliveryMethod": { "type": "string", "enum": ["none", "email", "website"] },
+        "websiteAccessGranted": { "type": "boolean" },
+        "websiteAccessUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
+        "websiteAccessUpdatedBy": { "type": ["string", "null"], "maxLength": 128 },
+        "websiteAccessUpdatedByName": { "type": ["string", "null"], "maxLength": 80 },
+        "websiteAccessSeenAt": { "type": ["string", "null"], "format": "date-time" },
+        "websiteAccessExpiresAt": { "type": ["string", "null"], "format": "date-time", "description": "Optional expiration timestamp for website PDF access; null means active until revoked." },
+        "studentDeliveryPref": { "type": "string", "enum": ["none", "email", "website"] },
+        "complaint": { "type": ["object", "null"], "description": "Single latest complaint slot (max 30 words / 200 chars, status open or resolved)." },
         "resubmitState": { "type": "string", "enum": ["none", "requested", "allowed"] },
         "resubmitRequestedAt": { "type": ["string", "null"], "format": "date-time" },
         "resubmitAllowedAt": { "type": ["string", "null"], "format": "date-time" },
@@ -669,7 +718,7 @@
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards (audience all or legacy)." },
     "/restrictedNotices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Audience-restricted auto-expiring notice board offers (signed_in or subscribers)." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, snapshotQuickAccess, collegeDeciderAccess, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },

@@ -8,6 +8,7 @@ import {
   BEFORE_EXAM_NOTICE_BODY,
   BEFORE_EXAM_NOTICE_HEADING,
   buildDeciderReportModel,
+  type DeciderReportModel,
 } from './reportModel';
 import type {
   DeciderEvaluationResult,
@@ -192,6 +193,16 @@ export async function buildDeciderPdf(params: {
   content: PremiumDeciderContent | null;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
   const model = buildDeciderReportModel(params);
+  return buildDeciderPdfFromModel(model);
+}
+
+/**
+ * Generates an A4 jsPDF directly from a pre-built DeciderReportModel.
+ * Used for locked/fixed student guidance PDFs so live scoring is never rerun.
+ */
+export async function buildDeciderPdfFromModel(
+  model: DeciderReportModel
+): Promise<{ pdf: JsPdfType; filename: string }> {
   const isBeforeExam = model.mode === 'before_exam';
   const [{ jsPDF }, brandSquareDataUrl] = await Promise.all([
     import('jspdf'),
@@ -1569,6 +1580,14 @@ export async function downloadDeciderPdf(params: {
   content: PremiumDeciderContent | null;
 }): Promise<void> {
   const { pdf, filename } = await buildDeciderPdf(params);
+  pdf.save(filename);
+}
+
+/**
+ * Downloads a PDF built strictly from a pre-built DeciderReportModel (e.g. locked snapshot).
+ */
+export async function downloadDeciderPdfFromModel(model: DeciderReportModel): Promise<void> {
+  const { pdf, filename } = await buildDeciderPdfFromModel(model);
   pdf.save(filename);
 }
 

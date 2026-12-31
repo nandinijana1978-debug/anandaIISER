@@ -957,4 +957,549 @@ describe('College Decider counselling code security rules', () => {
       })
     );
   });
+
+  it('allows admin to save collegeSpaceConfig and toolsShowcaseThemes while rejecting invalid themes and non-admins', async () => {
+    const aDb = adminDb();
+    const dbA = studentDb(USER_A, USER_A_EMAIL);
+
+    const validDegreeThemes = {
+      'data-science-ai-ml': 'obsidian-blue-shimmer',
+      'iiser-physics': 'silver-halftone',
+      'iiser-chemistry': 'silver-halftone',
+      'iiser-biology': 'silver-halftone',
+      'iiser-mathematics': 'silver-halftone',
+      'earth-science': 'silver-halftone',
+      'btech-cse': 'purple-halftone',
+      'btech-civil': 'silver-halftone',
+      'btech-biotech': 'silver-halftone',
+      optometry: 'obsidian-blue-shimmer',
+    };
+
+    await assertSucceeds(
+      setDoc(doc(aDb, 'siteConfig', 'collegeSpaceConfig'), {
+        heroCutoutPng: 'university-hall',
+        degreeCardThemes: validDegreeThemes,
+        updatedBy: ADMIN_UID,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(aDb, 'siteConfig', 'collegeSpaceConfig'), {
+        heroCutoutPng: 'university-hall',
+        degreeCardThemes: {
+          ...validDegreeThemes,
+          'iiser-physics': 'neon-invalid',
+        },
+        updatedBy: ADMIN_UID,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(dbA, 'siteConfig', 'collegeSpaceConfig'), {
+        heroCutoutPng: 'university-hall',
+        degreeCardThemes: validDegreeThemes,
+        updatedBy: USER_A,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(aDb, 'siteConfig', 'toolsShowcaseThemes'), {
+        themes: {
+          nsicgp: 'obsidian-blue-shimmer',
+          subscription: 'default',
+          institutes: 'default',
+          'college-space': 'obsidian-blue-shimmer',
+          'rank-predictor': 'default',
+        },
+        updatedBy: ADMIN_UID,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(aDb, 'siteConfig', 'toolsShowcaseThemes'), {
+        themes: {
+          nsicgp: 'invalid-theme',
+          subscription: 'default',
+          institutes: 'default',
+          'college-space': 'default',
+          'rank-predictor': 'default',
+        },
+        updatedBy: ADMIN_UID,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    await assertFails(
+      setDoc(doc(dbA, 'siteConfig', 'toolsShowcaseThemes'), {
+        themes: {
+          nsicgp: 'obsidian-blue-shimmer',
+          subscription: 'default',
+          institutes: 'default',
+          'college-space': 'default',
+          'rank-predictor': 'default',
+        },
+        updatedBy: USER_A,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('enforces System 2 fixedResult lock, delivery method, seen flag, and 30-word complaint rules', async () => {
+    const dbA = studentDb(USER_A, USER_A_EMAIL);
+    const aDb = adminDb();
+    const reqId = `${USER_A}_after_exam`;
+
+    const sampleCompact = {
+      v: 1,
+      c: Array(28).fill(0),
+      m: 146,
+      em: 158,
+      p: [1, 4],
+      pr: [5, 4],
+      sec: [4],
+      r: [2, 3, 5, 4, 2, 5, 3, 4],
+      sr: [2, 3, 5, 4, 5],
+    };
+
+    const sampleFixed = {
+      v: 1,
+      mode: 'after_exam',
+      orderIds: [7, 1, 9],
+      chanceCodes: [3, 1, 2],
+      ineligibleMaths: false,
+      marks: 146,
+      expectedMarks: 158,
+      categoryCode: 2,
+      answersVersion: 1,
+      builtFromRevision: 1,
+      counsellingCode: 'NSI27-AE-0001',
+      studentName: 'Student A',
+      lockedAt: serverTimestamp(),
+      lockedByUid: ADMIN_UID,
+      lockedByName: 'Admin',
+    };
+
+    // Seed baseline request owned by USER_A
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'counsellingRequests', reqId), {
+        requestId: reqId,
+        userId: USER_A,
+        studentName: 'Student A',
+        studentEmail: USER_A_EMAIL,
+        mode: 'after_exam',
+        counsellingCode: 'NSI27-AE-0001',
+        status: 'pending',
+        revisionNumber: 1,
+        modeA: { homeState: 'Odisha' },
+        modeB: { category: 'OBC-NCL', marks: '146' },
+        compactAnswers: sampleCompact,
+        customOrderIds: null,
+        adminCustomOrderIds: null,
+        resubmitState: 'none',
+        resubmitRequestedAt: null,
+        resubmitAllowedAt: null,
+        resubmitOutcome: 'none',
+        resubmitOutcomeAt: null,
+        pendingResubmitData: null,
+        previousRevisionSnapshot: null,
+        schemaVersion: 2,
+        submittedAt: Timestamp.now(),
+        updatedAt: Timestamp.now(),
+        sentAt: null,
+      });
+    });
+
+    // Student can update own delivery preference
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        studentDeliveryPref: 'website',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student CANNOT tamper with fixedResult, adminCustomOrderIds, or websiteAccessGranted
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        fixedResult: sampleFixed,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        adminCustomOrderIds: [1, 2, 3],
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        websiteAccessGranted: true,
+        deliveryMethod: 'website',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student CANNOT submit complaint before website access is granted
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'Please review my order.',
+          status: 'open',
+          createdAt: serverTimestamp(),
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Admin CANNOT grant website access before fixing settings
+    await assertFails(
+      updateDoc(doc(aDb, 'counsellingRequests', reqId), {
+        deliveryMethod: 'website',
+        websiteAccessGranted: true,
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: ADMIN_UID,
+        websiteAccessUpdatedByName: 'Admin',
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Admin fixes settings atomically
+    await assertSucceeds(
+      updateDoc(doc(aDb, 'counsellingRequests', reqId), {
+        adminCustomOrderIds: [7, 1, 9],
+        compactAnswers: sampleCompact,
+        fixedResult: sampleFixed,
+        fixedOutdated: false,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Admin enables website access after lock
+    await assertSucceeds(
+      updateDoc(doc(aDb, 'counsellingRequests', reqId), {
+        deliveryMethod: 'website',
+        websiteAccessGranted: true,
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: ADMIN_UID,
+        websiteAccessUpdatedByName: 'Admin',
+        websiteAccessSeenAt: null,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student can record websiteAccessSeenAt
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        websiteAccessSeenAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student CANNOT submit complaint > 200 chars or > 30 words
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'a'.repeat(201),
+          status: 'open',
+          createdAt: serverTimestamp(),
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: Array.from({ length: 31 }, (_, i) => `w${i + 1}`).join(' '),
+          status: 'open',
+          createdAt: serverTimestamp(),
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student submits valid short complaint
+    await assertSucceeds(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'Please double check my home state preference order.',
+          status: 'open',
+          createdAt: serverTimestamp(),
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Student CANNOT overwrite open complaint with another one or mark resolved
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'Second open complaint should be rejected.',
+          status: 'open',
+          createdAt: serverTimestamp(),
+          resolvedAt: null,
+          resolvedBy: null,
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(dbA, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'Please double check my home state preference order.',
+          status: 'resolved',
+          createdAt: Timestamp.now(),
+          resolvedAt: serverTimestamp(),
+          resolvedBy: 'Student',
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Admin resolves complaint
+    await assertSucceeds(
+      updateDoc(doc(aDb, 'counsellingRequests', reqId), {
+        complaint: {
+          text: 'Please double check my home state preference order.',
+          status: 'resolved',
+          createdAt: Timestamp.now(),
+          resolvedAt: serverTimestamp(),
+          resolvedBy: 'Admin',
+        },
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // Admin unlocks and revokes website access
+    await assertSucceeds(
+      updateDoc(doc(aDb, 'counsellingRequests', reqId), {
+        fixedResult: null,
+        fixedOutdated: false,
+        websiteAccessGranted: false,
+        deliveryMethod: 'none',
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: ADMIN_UID,
+        websiteAccessUpdatedByName: 'Admin',
+        updatedAt: serverTimestamp(),
+      })
+    );
+  });
+
+  it('allows 24-field Before Exam compactAnswers create for admin (stale code) and subscribed student, and after Delete-my-data', async () => {
+    const REAL_ADMIN_UID = 'P4irjhIY7dZEixZHOlbLpx1v0or1';
+    const SUB_UID = 'student_sub_001';
+    const SUB_EMAIL = 'student_sub@example.com';
+
+    const make24Payload = (uid: string, email: string, code: string) => ({
+      requestId: `${uid}_before_exam`,
+      userId: uid,
+      studentName: 'CHUGEN RUXSS',
+      studentEmail: email,
+      mode: 'before_exam' as const,
+      counsellingCode: code,
+      status: 'pending' as const,
+      revisionNumber: 1,
+      modeA: {
+        hasClass12Maths: 'yes',
+        primarySubject: 'che',
+        secondarySubjects: ['mat'],
+        careerGoal: 'exploring',
+        btechBranch: 'any',
+        btechBranchStrict: '',
+        scienceVsBranchChoice: '',
+        firstPriorityStrength: 4,
+        instituteImportance: 4,
+        nearHomeImportance: 2,
+        economicsInterest: 'open',
+        cdsPreference: 'open_cds',
+        explicitPicks: [7, 6, 4],
+        explicitPickRatings: { '4': 2, '6': 3, '7': 2 },
+        explicitPickConditionAccepted: true,
+        explicitPickCriteriaAcknowledged: true,
+        explicitPickPlacementChoice: '',
+        explicitPickSubWarningAck: false,
+        degreeTrack: 'all',
+        btechFallback: '',
+        expectedMarksBeforeExam: '150',
+        codingComfort: 'learn',
+        campusSetting: 'legacy',
+        preferredRegion: 'Anywhere',
+        homeState: 'Manipur',
+        distancePref: 'anywhere',
+        weatherPref: 'adjust',
+        nirfImportance: 3,
+        campusAgePref: 'balanced',
+        mattersMore: 'Institute',
+        subjectInterestRatings: { bio: 1, che: 5, cs: 3, mat: 4, phy: 2 },
+      },
+      modeB: {
+        studentName: 'CHUGEN RUXSS',
+        category: 'General',
+        marks: '110',
+        crlRank: '',
+        categoryRank: '',
+        ratings: { bio: 1, che: 5, phy: 2, mat: 4, env: 3, cs: 3, eng: 3, eco: 3 },
+        notes: '',
+      },
+      compactAnswers: {
+        v: 1,
+        c: [0, 1, 2, 3, 4, 0, 0, 4, 4, 2, 1, 1, 1, 1, 0, 0, 0, 1, 0, 15, 0, 1, 1, 3, 1, 0, 0, 0],
+        m: 110,
+        em: 150,
+        p: [7, 6, 4],
+        pr: [2, 3, 2],
+        sec: [4],
+        r: [1, 5, 2, 4, 3, 3, 3, 3],
+        sr: [1, 5, 3, 4, 2],
+      },
+      customOrderIds: null,
+      adminCustomOrderIds: null,
+      resubmitState: 'none' as const,
+      resubmitRequestedAt: null,
+      resubmitAllowedAt: null,
+      resubmitOutcome: 'none' as const,
+      resubmitOutcomeAt: null,
+      pendingResubmitData: null,
+      previousRevisionSnapshot: null,
+      schemaVersion: 2,
+      submittedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      sentAt: null,
+    });
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'siteConfig', 'collegeDeciderAccess'), {
+        accessMode: 'subscribers_and_selected',
+        allowedUserIds: [],
+      });
+      await setDoc(doc(db, 'subscriptions', `${SUB_UID}_nsicgp_season_2`), {
+        status: 'active',
+        expiryDate: '2027-12-31',
+      });
+      for (const uid of [REAL_ADMIN_UID, SUB_UID]) {
+        await setDoc(doc(db, 'collegeDeciderConsents', uid), {
+          userId: uid,
+          consentVersion: 'v2_database_12m',
+          under18ParentAgreed: true,
+        });
+      }
+      await setDoc(doc(db, 'collegeDeciderCodes', REAL_ADMIN_UID), {
+        userId: REAL_ADMIN_UID,
+        beforeExamBaseCode: 'NSI27-BE-001',
+        beforeExamNumber: 1,
+        beforeExamEditCount: 0,
+        beforeExamLatestCode: 'NSI27-BE-001',
+        updatedAt: serverTimestamp(),
+      });
+      await setDoc(doc(db, 'collegeDeciderCodes', SUB_UID), {
+        userId: SUB_UID,
+        beforeExamBaseCode: 'NSI27-BE-002',
+        beforeExamNumber: 2,
+        beforeExamEditCount: 0,
+        beforeExamLatestCode: 'NSI27-BE-002',
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    const realAdminDb = studentDb(REAL_ADMIN_UID, ADMIN_EMAIL);
+    const subDb = studentDb(SUB_UID, SUB_EMAIL);
+
+    // Admin with stale editCount (0) submitting NSI27-BE-001-ED-3
+    await assertSucceeds(
+      runTransaction(realAdminDb, async (tx) => {
+        await tx.get(doc(realAdminDb, 'counsellingRequests', `${REAL_ADMIN_UID}_before_exam`));
+        await tx.get(doc(realAdminDb, 'collegeDeciderCodes', REAL_ADMIN_UID));
+        tx.set(
+          doc(realAdminDb, 'counsellingRequests', `${REAL_ADMIN_UID}_before_exam`),
+          make24Payload(REAL_ADMIN_UID, ADMIN_EMAIL, 'NSI27-BE-001-ED-3')
+        );
+      })
+    );
+
+    // Non-admin subscribed student submitting exact 24-field payload
+    await assertSucceeds(
+      runTransaction(subDb, async (tx) => {
+        await tx.get(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`));
+        await tx.get(doc(subDb, 'collegeDeciderCodes', SUB_UID));
+        tx.set(
+          doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`),
+          make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002')
+        );
+      })
+    );
+
+    // Delete-my-data flow: delete user docs while keeping collegeDeciderCodes intact, re-save consent, resubmit
+    await assertSucceeds(deleteDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`)));
+    await assertSucceeds(deleteDoc(doc(subDb, 'collegeDeciderConsents', SUB_UID)));
+    // Without consent, non-admin student is rejected
+    await assertFails(
+      setDoc(
+        doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`),
+        make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002')
+      )
+    );
+    // Re-save consent and resubmit -> succeeds
+    await assertSucceeds(
+      setDoc(doc(subDb, 'collegeDeciderConsents', SUB_UID), {
+        userId: SUB_UID,
+        consentVersion: 'v2_database_12m',
+        under18ParentAgreed: true,
+        acceptedAt: serverTimestamp(),
+      })
+    );
+    await assertSucceeds(
+      runTransaction(subDb, async (tx) => {
+        await tx.get(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`));
+        await tx.get(doc(subDb, 'collegeDeciderCodes', SUB_UID));
+        tx.set(
+          doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`),
+          make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002')
+        );
+      })
+    );
+
+    // Security regression: reject forged initial-state fields and out-of-range compactAnswers marks on create
+    await assertSucceeds(deleteDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`)));
+    await assertFails(
+      setDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`), {
+        ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002'),
+        websiteAccessGranted: true,
+      })
+    );
+    await assertFails(
+      setDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`), {
+        ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002'),
+        resubmitState: 'allowed',
+      })
+    );
+    await assertFails(
+      setDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`), {
+        ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002'),
+        compactAnswers: {
+          ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002').compactAnswers,
+          m: 999,
+        },
+      })
+    );
+    await assertFails(
+      setDoc(doc(subDb, 'counsellingRequests', `${SUB_UID}_before_exam`), {
+        ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002'),
+        compactAnswers: {
+          ...make24Payload(SUB_UID, SUB_EMAIL, 'NSI27-BE-002').compactAnswers,
+          em: -1,
+        },
+      })
+    );
+  });
 });

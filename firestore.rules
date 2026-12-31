@@ -11,9 +11,11 @@ service cloud.firestore {
     // ADMINISTRATOR ACCESS (SPARK-ONLY SECURITY)
     // ---------------------------------------------------------
     function isAdmin() {
-      return isSignedIn()
+      return request.auth != null
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'ajana2006@gmail.com';
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'ajana2006@gmail.com';
     }
 
     // ---------------------------------------------------------
@@ -105,9 +107,9 @@ service cloud.firestore {
     }
 
     function isNotSuspended() {
-      return !exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        || !('accountStatus' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data)
-        || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus != 'suspended';
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return !exists(userPath)
+        || get(userPath).data.get('accountStatus', '') != 'suspended';
     }
 
     function isSubUnexpired(subData) {
@@ -131,10 +133,13 @@ service cloud.firestore {
         && email.lower() == request.auth.token.email.lower();
     }
 
+    function isActiveUnexpiredSub(subData) {
+      return subData.status == 'active' && isSubUnexpired(subData);
+    }
+
     function hasActiveNsicgpSubscriptionCore() {
-      return exists(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2'))
-        && get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data.status == 'active'
-        && isSubUnexpired(get(/databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2')).data);
+      let subPath = /databases/$(database)/documents/subscriptions/$(request.auth.uid + '_nsicgp_season_2');
+      return exists(subPath) && isActiveUnexpiredSub(get(subPath).data);
     }
 
     function hasActiveNsicgpSubscription() {
@@ -143,24 +148,28 @@ service cloud.firestore {
         && hasActiveNsicgpSubscriptionCore();
     }
 
-    function hasCollegeDeciderAccess() {
-      return isVerifiedUser() && isNotSuspended() && (
-        !exists(/databases/$(database)/documents/siteConfig/collegeDeciderAccess)
-          ? hasActiveNsicgpSubscriptionCore()
-          : (
-            get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'all_verified'
-            || (
-              get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_and_selected'
-              && (
-                hasActiveNsicgpSubscriptionCore()
-                || request.auth.uid in get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.get('allowedUserIds', [])
-              )
-            )
-            || (
-              get(/databases/$(database)/documents/siteConfig/collegeDeciderAccess).data.accessMode == 'subscribers_only'
-              && hasActiveNsicgpSubscriptionCore()
-            )
+    function hasCollegeDeciderAccessForConfig(cfg) {
+      let mode = cfg.accessMode;
+      return mode == 'all_verified'
+        || (
+          mode == 'subscribers_and_selected'
+          && (
+            hasActiveNsicgpSubscriptionCore()
+            || request.auth.uid in cfg.get('allowedUserIds', [])
           )
+        )
+        || (
+          mode == 'subscribers_only'
+          && hasActiveNsicgpSubscriptionCore()
+        );
+    }
+
+    function hasCollegeDeciderAccess() {
+      let cfgPath = /databases/$(database)/documents/siteConfig/collegeDeciderAccess;
+      return isVerifiedUser() && isNotSuspended() && (
+        !exists(cfgPath)
+          ? hasActiveNsicgpSubscriptionCore()
+          : hasCollegeDeciderAccessForConfig(get(cfgPath).data)
       );
     }
 
@@ -250,7 +259,7 @@ service cloud.firestore {
           'referenceId', 'note', 'status', 'adminNote', 'reviewedBy', 'createdAt'
         ])
         && data.userId is string && data.userId == request.auth.uid
-        && isValidEmail(data.userEmail) && data.userEmail == request.auth.token.email
+        && isMatchingAuthEmail(data.userEmail)
         && data.productId is string && data.productId == 'nsicgp_season_2'
         && data.amount is number && data.amount >= 0 && data.amount <= 99999
         && data.currency is string && data.currency == 'INR'
@@ -631,60 +640,136 @@ service cloud.firestore {
     }
 
     function isValidHeroWideCardItem(item) {
+      let ks = item.keys();
       return item is map
-        && item.keys().hasAll(['title', 'description', 'surfaceTheme'])
-        && item.keys().hasOnly(['title', 'description', 'surfaceTheme'])
+        && ks.size() == 3
+        && ks.hasAll(['title', 'description', 'surfaceTheme'])
         && item.title is string && item.title.size() >= 1 && item.title.size() <= 40
         && item.description is string && item.description.size() <= 140
         && isValidHeroWideCardSurfaceTheme(item.surfaceTheme);
     }
 
     function isValidHeroWideCardsSettings(ws) {
+      let ks = ws.keys();
+      let cards = ws.cards;
+      let cks = cards.keys();
       return ws is map
-        && ws.keys().hasAll(['cardHeightPx', 'cardMinWidthPx', 'borderRadiusPx', 'cards'])
-        && ws.keys().hasOnly(['cardHeightPx', 'cardMinWidthPx', 'borderRadiusPx', 'cards'])
-        && ws.cardHeightPx is int && ws.cardHeightPx >= 80 && ws.cardHeightPx <= 150
-        && ws.cardMinWidthPx is int && ws.cardMinWidthPx >= 200 && ws.cardMinWidthPx <= 420
-        && ws.borderRadiusPx is int && ws.borderRadiusPx >= 0 && ws.borderRadiusPx <= 8
-        && ws.cards is map
-        && ws.cards.keys().hasAll([
-          'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+        && ks.size() == 4
+        && ks.hasAll(['cardHeightPx', 'cardMinWidthPx', 'borderRadiusPx', 'cards'])
+        && ws.cardHeightPx is number && ws.cardHeightPx >= 80 && ws.cardHeightPx <= 150
+        && ws.cardMinWidthPx is number && ws.cardMinWidthPx >= 200 && ws.cardMinWidthPx <= 420
+        && ws.borderRadiusPx is number && ws.borderRadiusPx >= 0 && ws.borderRadiusPx <= 8
+        && cards is map
+        && cks.size() == 5
+        && cks.hasAll(['counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'])
+        && isValidHeroWideCardItem(cards.counselling)
+        && isValidHeroWideCardItem(cards.rankPredictor)
+        && isValidHeroWideCardItem(cards.collegeSpace)
+        && isValidHeroWideCardItem(cards.videoGuides)
+        && isValidHeroWideCardItem(cards.noticeBoard);
+    }
+
+    function isValidHomeToolsShowcaseTheme(val) {
+      return val is string && val in ['default', 'obsidian-blue-shimmer'];
+    }
+
+    function isValidToolsShowcaseThemesConfig(data) {
+      return data.keys().hasAll(['themes', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['themes', 'updatedBy', 'updatedAt'])
+        && data.themes is map
+        && data.themes.keys().hasAll([
+          'nsicgp', 'subscription', 'institutes', 'college-space', 'rank-predictor'
         ])
-        && ws.cards.keys().hasOnly([
-          'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
+        && data.themes.keys().hasOnly([
+          'nsicgp', 'subscription', 'institutes', 'college-space', 'rank-predictor'
         ])
-        && isValidHeroWideCardItem(ws.cards.counselling)
-        && isValidHeroWideCardItem(ws.cards.rankPredictor)
-        && isValidHeroWideCardItem(ws.cards.collegeSpace)
-        && isValidHeroWideCardItem(ws.cards.videoGuides)
-        && isValidHeroWideCardItem(ws.cards.noticeBoard);
+        && isValidHomeToolsShowcaseTheme(data.themes['nsicgp'])
+        && isValidHomeToolsShowcaseTheme(data.themes['subscription'])
+        && isValidHomeToolsShowcaseTheme(data.themes['institutes'])
+        && isValidHomeToolsShowcaseTheme(data.themes['college-space'])
+        && isValidHomeToolsShowcaseTheme(data.themes['rank-predictor'])
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHeroButtonCustomThemesMap(bct) {
+      let ks = bct.keys();
+      return bct is map
+        && ks.size() == 5
+        && ks.hasAll(['counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'])
+        && isValidHeroButtonThemeName(bct.counselling)
+        && isValidHeroButtonThemeName(bct.rankPredictor)
+        && isValidHeroButtonThemeName(bct.collegeSpace)
+        && isValidHeroButtonThemeName(bct.videoGuides)
+        && isValidHeroButtonThemeName(bct.noticeBoard);
+    }
+
+    function isValidToolsShowcaseThemesMap(tst) {
+      let ks = tst.keys();
+      return tst is map
+        && ks.size() == 5
+        && ks.hasAll(['nsicgp', 'subscription', 'institutes', 'college-space', 'rank-predictor'])
+        && isValidHomeToolsShowcaseTheme(tst['nsicgp'])
+        && isValidHomeToolsShowcaseTheme(tst['subscription'])
+        && isValidHomeToolsShowcaseTheme(tst['institutes'])
+        && isValidHomeToolsShowcaseTheme(tst['college-space'])
+        && isValidHomeToolsShowcaseTheme(tst['rank-predictor']);
     }
 
     function isValidHeroButtonsThemeConfig(data) {
-      return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly([
+      let ks = data.keys();
+      return ks.hasAll(['themeId', 'updatedBy', 'updatedAt'])
+        && ks.hasOnly([
           'themeId', 'institutePng', 'headlineMode', 'showHeadlineIiserLogos',
-          'buttonCustomThemes', 'wideCardsSettings', 'updatedBy', 'updatedAt'
+          'buttonCustomThemes', 'wideCardsSettings', 'toolsShowcaseThemes', 'updatedBy', 'updatedAt'
         ])
         && data.themeId is string && data.themeId in ['status-badges', 'halftone-silver', 'glow-pills', 'custom-5-themes', 'full-width-cards']
         && (!('institutePng' in data) || (data.institutePng is string && data.institutePng in ['iisc', 'iiser-tvm', 'iiser-tvm-festive']))
         && (!('headlineMode' in data) || (data.headlineMode is string && data.headlineMode in ['default', 'counselling-live']))
         && (!('showHeadlineIiserLogos' in data) || data.showHeadlineIiserLogos is bool)
-        && (!('buttonCustomThemes' in data) || (
-          data.buttonCustomThemes is map
-          && data.buttonCustomThemes.keys().hasAll([
-            'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
-          ])
-          && data.buttonCustomThemes.keys().hasOnly([
-            'counselling', 'rankPredictor', 'collegeSpace', 'videoGuides', 'noticeBoard'
-          ])
-          && isValidHeroButtonThemeName(data.buttonCustomThemes.counselling)
-          && isValidHeroButtonThemeName(data.buttonCustomThemes.rankPredictor)
-          && isValidHeroButtonThemeName(data.buttonCustomThemes.collegeSpace)
-          && isValidHeroButtonThemeName(data.buttonCustomThemes.videoGuides)
-          && isValidHeroButtonThemeName(data.buttonCustomThemes.noticeBoard)
-        ))
+        && (!('buttonCustomThemes' in data) || isValidHeroButtonCustomThemesMap(data.buttonCustomThemes))
         && (!('wideCardsSettings' in data) || isValidHeroWideCardsSettings(data.wideCardsSettings))
+        && (!('toolsShowcaseThemes' in data) || isValidToolsShowcaseThemesMap(data.toolsShowcaseThemes))
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCollegeSpaceCutoutPng(val) {
+      return val is string && val in [
+        'university-hall', 'cheering-graduate', 'bright-classroom',
+        'virtual-growth', 'clocktower', 'iiser-admin', 'none'
+      ];
+    }
+
+    function isValidCollegeSpaceDegreeTheme(val) {
+      return val is string && val in ['purple-halftone', 'silver-halftone', 'obsidian-blue-shimmer'];
+    }
+
+    function isValidCollegeSpaceConfig(data) {
+      return data.keys().hasAll(['heroCutoutPng', 'degreeCardThemes', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['heroCutoutPng', 'degreeCardThemes', 'updatedBy', 'updatedAt'])
+        && isValidCollegeSpaceCutoutPng(data.heroCutoutPng)
+        && data.degreeCardThemes is map
+        && data.degreeCardThemes.keys().hasAll([
+          'data-science-ai-ml', 'iiser-physics', 'iiser-chemistry', 'iiser-biology',
+          'iiser-mathematics', 'earth-science', 'btech-cse', 'btech-civil',
+          'btech-biotech', 'optometry'
+        ])
+        && data.degreeCardThemes.keys().hasOnly([
+          'data-science-ai-ml', 'iiser-physics', 'iiser-chemistry', 'iiser-biology',
+          'iiser-mathematics', 'earth-science', 'btech-cse', 'btech-civil',
+          'btech-biotech', 'optometry'
+        ])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['data-science-ai-ml'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['iiser-physics'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['iiser-chemistry'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['iiser-biology'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['iiser-mathematics'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['earth-science'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['btech-cse'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['btech-civil'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['btech-biotech'])
+        && isValidCollegeSpaceDegreeTheme(data.degreeCardThemes['optometry'])
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }
@@ -811,10 +896,14 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function hasValidDeciderConsentData(d) {
+      return d.consentVersion == 'v2_database_12m'
+        && d.under18ParentAgreed == true;
+    }
+
     function hasValidDeciderConsent() {
-      return exists(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid))
-        && get(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid)).data.consentVersion == 'v2_database_12m'
-        && get(/databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid)).data.under18ParentAgreed == true;
+      let consentPath = /databases/$(database)/documents/collegeDeciderConsents/$(request.auth.uid);
+      return exists(consentPath) && hasValidDeciderConsentData(get(consentPath).data);
     }
 
     function isValidCounsellingWorkflowConfig(data) {
@@ -831,10 +920,11 @@ service cloud.firestore {
     }
 
     function isValidPendingResubmitData(val) {
+      let ks = val.keys();
       return val == null || (
         val is map
-        && val.keys().hasAll(['studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'stagedAt'])
-        && val.keys().hasOnly(['studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'stagedAt'])
+        && ks.size() == 6
+        && ks.hasAll(['studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'stagedAt'])
         && val.studentName is string && val.studentName.size() <= 120
         && val.counsellingCode is string && val.counsellingCode.size() <= 40
         && val.modeA is map
@@ -845,10 +935,11 @@ service cloud.firestore {
     }
 
     function isValidPreviousRevisionSnapshot(val) {
+      let ks = val.keys();
       return val == null || (
         val is map
-        && val.keys().hasAll(['revisionNumber', 'studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'archivedAt'])
-        && val.keys().hasOnly(['revisionNumber', 'studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'archivedAt'])
+        && ks.size() == 7
+        && ks.hasAll(['revisionNumber', 'studentName', 'counsellingCode', 'modeA', 'modeB', 'customOrderIds', 'archivedAt'])
         && val.revisionNumber is int && val.revisionNumber >= 1 && val.revisionNumber <= 1000
         && val.studentName is string && val.studentName.size() <= 120
         && val.counsellingCode is string && val.counsellingCode.size() <= 40
@@ -859,43 +950,387 @@ service cloud.firestore {
       );
     }
 
-    function isValidCounsellingRequest(data, requestId) {
-      return data.keys().hasAll([
-          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
-          'status', 'revisionNumber', 'modeA', 'modeB', 'submittedAt', 'updatedAt', 'sentAt'
+    function isValidDeliveryMethod(val) {
+      return val is string && val in ['none', 'email', 'website'];
+    }
+
+    function isValidCompactAnswers(val) {
+      return val == null || (
+        val is map
+        && val.keys().size() == 9
+        && val.keys().hasAll(['v', 'c', 'm', 'em', 'p', 'pr', 'sec', 'r', 'sr'])
+        && val.v is int && val.v >= 0 && val.v <= 100
+        && val.c is list && val.c.size() <= 40
+        && (val.m == null || (val.m is number && val.m >= 0 && val.m <= 240))
+        && (val.em == null || (val.em is number && val.em >= 0 && val.em <= 240))
+        && val.p is list && val.p.size() <= 3
+        && val.pr is list && val.pr.size() <= 3
+        && val.sec is list && val.sec.size() <= 3
+        && val.r is list && val.r.size() <= 10
+        && val.sr is list && val.sr.size() <= 10
+      );
+    }
+
+    function isValidFixedResult(val) {
+      let ks = val.keys();
+      return val == null || (
+        val is map
+        && ks.size() == 15
+        && ks.hasAll([
+          'v', 'mode', 'orderIds', 'chanceCodes', 'ineligibleMaths', 'marks',
+          'expectedMarks', 'categoryCode', 'answersVersion', 'builtFromRevision',
+          'counsellingCode', 'studentName', 'lockedAt', 'lockedByUid', 'lockedByName'
         ])
-        && data.keys().hasOnly([
-          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
-          'status', 'revisionNumber', 'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
-          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
-          'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData', 'previousRevisionSnapshot',
-          'schemaVersion', 'submittedAt', 'updatedAt', 'sentAt'
-        ])
-        && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
+        && val.v is int && val.v >= 1 && val.v <= 100
+        && val.mode is string && val.mode in ['before_exam', 'after_exam']
+        && val.orderIds is list && val.orderIds.size() <= 13
+        && val.chanceCodes is list && val.chanceCodes.size() <= 13
+        && val.ineligibleMaths is bool
+        && (val.marks == null || (val.marks is number && val.marks >= 0 && val.marks <= 240))
+        && (val.expectedMarks == null || (val.expectedMarks is number && val.expectedMarks >= 0 && val.expectedMarks <= 240))
+        && val.categoryCode is int && val.categoryCode >= 0 && val.categoryCode <= 20
+        && val.answersVersion is int && val.answersVersion >= 0 && val.answersVersion <= 100
+        && val.builtFromRevision is int && val.builtFromRevision >= 1 && val.builtFromRevision <= 1000
+        && val.counsellingCode is string && val.counsellingCode.size() <= 40
+        && val.studentName is string && val.studentName.size() <= 120
+        && val.lockedAt is timestamp
+        && val.lockedByUid is string && val.lockedByUid.size() >= 1 && val.lockedByUid.size() <= 128
+        && val.lockedByName is string && val.lockedByName.size() >= 1 && val.lockedByName.size() <= 80
+      );
+    }
+
+    function isValidComplaint(val) {
+      let ks = val.keys();
+      return val == null || (
+        val is map
+        && ks.size() == 5
+        && ks.hasAll(['text', 'status', 'createdAt', 'resolvedAt', 'resolvedBy'])
+        && val.text is string
+        && val.text.size() >= 1
+        && val.text.size() <= 200
+        && val.text.matches('^\\s*\\S+(\\s+\\S+){0,29}\\s*$')
+        && val.status is string && val.status in ['open', 'resolved']
+        && val.createdAt is timestamp
+        && (val.resolvedAt == null || val.resolvedAt is timestamp)
+        && (val.resolvedBy == null || (val.resolvedBy is string && val.resolvedBy.size() <= 80))
+      );
+    }
+
+    function isValidCounsellingRequestCore(data, requestId) {
+      return data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
         && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
-        && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
         && data.mode is string && data.mode in ['before_exam', 'after_exam']
         && data.requestId == data.userId + '_' + data.mode
         && data.studentName is string && data.studentName.size() <= 120
-        && isValidEmail(data.studentEmail)
         && data.counsellingCode is string && data.counsellingCode.size() <= 40
         && data.status is string && data.status in ['pending', 'in_review', 'sent']
         && data.revisionNumber is int && data.revisionNumber >= 1 && data.revisionNumber <= 1000
         && data.modeA is map
         && data.modeB is map
-        && (!('customOrderIds' in data) || isValidOptionalOrderList(data.customOrderIds))
-        && (!('adminCustomOrderIds' in data) || isValidOptionalOrderList(data.adminCustomOrderIds))
-        && (!('resubmitState' in data) || (data.resubmitState is string && data.resubmitState in ['none', 'requested', 'allowed']))
-        && (!('resubmitRequestedAt' in data) || data.resubmitRequestedAt == null || data.resubmitRequestedAt is timestamp)
-        && (!('resubmitAllowedAt' in data) || data.resubmitAllowedAt == null || data.resubmitAllowedAt is timestamp)
-        && (!('resubmitOutcome' in data) || (data.resubmitOutcome is string && data.resubmitOutcome in ['none', 'allowed', 'applied', 'declined', 'revoked']))
-        && (!('resubmitOutcomeAt' in data) || data.resubmitOutcomeAt == null || data.resubmitOutcomeAt is timestamp)
-        && (!('pendingResubmitData' in data) || isValidPendingResubmitData(data.pendingResubmitData))
-        && (!('previousRevisionSnapshot' in data) || isValidPreviousRevisionSnapshot(data.previousRevisionSnapshot))
-        && (!('schemaVersion' in data) || (data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100))
         && data.submittedAt is timestamp
         && data.updatedAt is timestamp
         && (data.sentAt == null || data.sentAt is timestamp);
+    }
+
+    function isValidCounsellingCreateKeys(data) {
+      let ks = data.keys();
+      return ks.hasAll([
+          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
+          'status', 'revisionNumber', 'modeA', 'modeB', 'submittedAt', 'updatedAt', 'sentAt'
+        ])
+        && ks.hasOnly([
+          'requestId', 'userId', 'studentName', 'studentEmail', 'mode', 'counsellingCode',
+          'status', 'revisionNumber', 'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
+          'compactAnswers', 'fixedResult', 'fixedOutdated',
+          'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
+          'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
+          'websiteAccessExpiresAt',
+          'studentDeliveryPref', 'complaint',
+          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
+          'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData', 'previousRevisionSnapshot',
+          'schemaVersion', 'submittedAt', 'updatedAt', 'sentAt'
+        ]);
+    }
+
+    function isValidCounsellingCreateInitialState(inc) {
+      return inc.status == 'pending'
+        && inc.revisionNumber == 1
+        && inc.sentAt == null
+        && (!('customOrderIds' in inc) || isValidOptionalOrderList(inc.customOrderIds))
+        && (!('compactAnswers' in inc) || isValidCompactAnswers(inc.compactAnswers))
+        && inc.get('adminCustomOrderIds', null) == null
+        && inc.get('fixedResult', null) == null
+        && inc.get('fixedOutdated', false) == false
+        && inc.get('deliveryMethod', 'none') == 'none'
+        && inc.get('websiteAccessGranted', false) == false
+        && inc.get('websiteAccessUpdatedAt', null) == null
+        && inc.get('websiteAccessUpdatedBy', null) == null
+        && inc.get('websiteAccessUpdatedByName', null) == null
+        && inc.get('websiteAccessSeenAt', null) == null
+        && inc.get('websiteAccessExpiresAt', null) == null
+        && inc.get('studentDeliveryPref', 'none') == 'none'
+        && inc.get('complaint', null) == null
+        && inc.get('resubmitState', 'none') == 'none'
+        && inc.get('resubmitRequestedAt', null) == null
+        && inc.get('resubmitAllowedAt', null) == null
+        && inc.get('resubmitOutcome', 'none') == 'none'
+        && inc.get('resubmitOutcomeAt', null) == null
+        && inc.get('pendingResubmitData', null) == null
+        && inc.get('previousRevisionSnapshot', null) == null
+        && (!('schemaVersion' in inc) || inc.schemaVersion in [1, 2]);
+    }
+
+    function isCounsellingStudentBranchA(inc, ex, changed, isAdm) {
+      return inc.resubmitState == 'requested'
+        && ex.get('resubmitState', 'none') in ['none', 'requested']
+        && changed.hasOnly([
+          'resubmitState', 'resubmitRequestedAt', 'pendingResubmitData',
+          'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
+        ])
+        && (isAdm || (hasCollegeDeciderAccess() && hasValidDeciderConsent()))
+        && isValidTimestamp(inc.resubmitRequestedAt)
+        && inc.get('resubmitOutcome', 'none') == 'none'
+        && inc.get('resubmitOutcomeAt', null) == null
+        && inc.revisionNumber == ex.revisionNumber
+        && inc.status == ex.status
+        && (
+          !('pendingResubmitData' in changed)
+          || inc.pendingResubmitData == null
+          || (isValidPendingResubmitData(inc.pendingResubmitData) && inc.pendingResubmitData.stagedAt == request.time)
+        );
+    }
+
+    function isCounsellingStudentBranchB1(inc, ex, changed, isAdm) {
+      return ex.get('resubmitState', 'none') == 'allowed'
+        && inc.revisionNumber == ex.revisionNumber + 1
+        && changed.hasOnly([
+          'studentName', 'studentEmail', 'counsellingCode', 'status',
+          'revisionNumber', 'modeA', 'modeB', 'compactAnswers', 'customOrderIds',
+          'adminCustomOrderIds', 'resubmitState', 'resubmitRequestedAt',
+          'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt',
+          'pendingResubmitData', 'previousRevisionSnapshot',
+          'fixedOutdated', 'websiteAccessGranted', 'deliveryMethod',
+          'schemaVersion', 'updatedAt', 'sentAt'
+        ])
+        && (isAdm || (hasCollegeDeciderAccess() && hasValidDeciderConsent()))
+        && isMatchingAuthEmail(inc.studentEmail)
+        && inc.studentName is string && inc.studentName.size() <= 120
+        && inc.counsellingCode is string && inc.counsellingCode.size() <= 40
+        && inc.modeA is map
+        && inc.modeB is map
+        && inc.status == 'pending'
+        && inc.sentAt == null
+        && (!('customOrderIds' in changed) || isValidOptionalOrderList(inc.customOrderIds))
+        && (!('adminCustomOrderIds' in changed) || isValidOptionalOrderList(inc.adminCustomOrderIds))
+        && (!('compactAnswers' in changed) || isValidCompactAnswers(inc.compactAnswers))
+        && inc.get('resubmitState', 'none') == 'none'
+        && inc.get('resubmitRequestedAt', null) == null
+        && inc.get('resubmitAllowedAt', null) == null
+        && inc.get('resubmitOutcome', 'none') == 'none'
+        && inc.get('resubmitOutcomeAt', null) == null
+        && inc.get('pendingResubmitData', null) == null
+        && isValidPreviousRevisionSnapshot(inc.previousRevisionSnapshot)
+        && inc.previousRevisionSnapshot is map
+        && inc.previousRevisionSnapshot.revisionNumber == ex.revisionNumber
+        && inc.previousRevisionSnapshot.studentName == ex.studentName
+        && inc.previousRevisionSnapshot.counsellingCode == ex.counsellingCode
+        && inc.previousRevisionSnapshot.modeA == ex.modeA
+        && inc.previousRevisionSnapshot.modeB == ex.modeB
+        && inc.previousRevisionSnapshot.customOrderIds == ex.get('customOrderIds', null)
+        && inc.previousRevisionSnapshot.archivedAt == request.time
+        && isCounsellingCodeRevisionBound(ex.userId, ex.mode, ex.counsellingCode, inc.counsellingCode)
+        && (!('schemaVersion' in inc) || inc.schemaVersion in [1, 2])
+        && (!('fixedOutdated' in changed) || (ex.get('fixedResult', null) is map && inc.fixedOutdated == true))
+        && (!('websiteAccessGranted' in changed) || inc.websiteAccessGranted == false)
+        && (!('deliveryMethod' in changed) || (inc.deliveryMethod == 'none' && ex.get('deliveryMethod', 'none') == 'website'));
+    }
+
+    function isCounsellingStudentBranchB2(inc, ex, changed, isAdm) {
+      return ex.get('resubmitState', 'none') == 'allowed'
+        && inc.revisionNumber == ex.revisionNumber
+        && changed.hasOnly(['resubmitState', 'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'])
+        && (isAdm || (hasCollegeDeciderAccess() && hasValidDeciderConsent()))
+        && inc.resubmitState == 'none'
+        && inc.resubmitAllowedAt == null
+        && inc.get('resubmitOutcome', 'none') == 'none'
+        && inc.get('resubmitOutcomeAt', null) == null
+        && inc.status == ex.status;
+    }
+
+    function isCounsellingStudentBranchC(inc, changed) {
+      return changed.hasOnly(['studentDeliveryPref', 'updatedAt'])
+        && isValidDeliveryMethod(inc.studentDeliveryPref);
+    }
+
+    function isCounsellingStudentBranchD(inc, ex, changed) {
+      return changed.hasOnly(['complaint', 'updatedAt'])
+        && ex.get('websiteAccessGranted', false) == true
+        && ex.get('deliveryMethod', 'none') == 'website'
+        && ex.get('fixedResult', null) is map
+        && ex.get('fixedOutdated', false) != true
+        && (ex.get('websiteAccessExpiresAt', null) == null || ex.websiteAccessExpiresAt > request.time)
+        && (ex.get('complaint', null) == null || ex.complaint.status != 'open')
+        && isValidComplaint(inc.complaint)
+        && inc.complaint is map
+        && inc.complaint.status == 'open'
+        && inc.complaint.createdAt == request.time
+        && inc.complaint.resolvedAt == null
+        && inc.complaint.resolvedBy == null;
+    }
+
+    function isCounsellingStudentBranchE(inc, changed) {
+      return changed.hasOnly(['websiteAccessSeenAt', 'updatedAt'])
+        && inc.websiteAccessSeenAt == request.time;
+    }
+
+    function isCounsellingAdminBranch1(inc, ex, changed) {
+      return inc.revisionNumber == ex.revisionNumber
+        && inc.studentEmail == ex.studentEmail
+        && changed.hasOnly([
+          'status', 'adminCustomOrderIds', 'compactAnswers',
+          'fixedResult', 'fixedOutdated',
+          'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
+          'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
+          'websiteAccessExpiresAt',
+          'complaint',
+          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
+          'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData',
+          'updatedAt', 'sentAt'
+        ])
+        && (!('status' in changed) || (inc.status is string && inc.status in ['pending', 'in_review', 'sent']))
+        && (!('adminCustomOrderIds' in changed) || isValidOptionalOrderList(inc.adminCustomOrderIds))
+        && (!('compactAnswers' in changed) || isValidCompactAnswers(inc.compactAnswers))
+        && (!('fixedOutdated' in changed) || inc.fixedOutdated is bool)
+        && (!('deliveryMethod' in changed) || isValidDeliveryMethod(inc.deliveryMethod))
+        && (!('websiteAccessGranted' in changed) || inc.websiteAccessGranted is bool)
+        && (!('websiteAccessUpdatedAt' in changed) || inc.websiteAccessUpdatedAt == null || inc.websiteAccessUpdatedAt is timestamp)
+        && (!('websiteAccessUpdatedByName' in changed) || inc.websiteAccessUpdatedByName == null || (inc.websiteAccessUpdatedByName is string && inc.websiteAccessUpdatedByName.size() <= 80))
+        && (!('websiteAccessSeenAt' in changed) || inc.websiteAccessSeenAt == null || inc.websiteAccessSeenAt is timestamp)
+        && (!('websiteAccessExpiresAt' in changed) || inc.websiteAccessExpiresAt == null || inc.websiteAccessExpiresAt is timestamp)
+        && (!('pendingResubmitData' in changed) || isValidPendingResubmitData(inc.pendingResubmitData))
+        && (
+          !('adminCustomOrderIds' in changed || 'compactAnswers' in changed)
+          || ex.get('fixedResult', null) == null
+          || ex.get('fixedOutdated', false) == true
+          || ('fixedResult' in changed)
+        )
+        && (
+          inc.get('websiteAccessGranted', false) != true
+          || (
+            inc.get('fixedResult', null) is map
+            && inc.get('fixedOutdated', false) != true
+            && inc.get('deliveryMethod', 'none') == 'website'
+          )
+        )
+        && (
+          !('fixedResult' in changed)
+          || inc.fixedResult == null
+          || (
+            isValidFixedResult(inc.fixedResult)
+            && inc.fixedResult.lockedByUid == request.auth.uid
+            && inc.fixedResult.lockedAt == request.time
+            && inc.fixedResult.builtFromRevision == inc.revisionNumber
+          )
+        )
+        && (
+          !('websiteAccessUpdatedBy' in changed)
+          || inc.websiteAccessUpdatedBy == null
+          || inc.websiteAccessUpdatedBy == request.auth.uid
+        )
+        && (
+          !('complaint' in changed)
+          || inc.complaint == null
+          || (
+            isValidComplaint(inc.complaint)
+            && (inc.complaint.status != 'resolved' || inc.complaint.resolvedAt == request.time)
+          )
+        )
+        && (
+          !('status' in changed || 'sentAt' in changed)
+          || (
+            (inc.status != 'sent' || inc.sentAt is timestamp)
+            && (inc.status == 'sent' || inc.sentAt == null)
+          )
+        )
+        && (
+          !('resubmitOutcome' in changed)
+          || (inc.resubmitOutcome == 'none' && inc.resubmitOutcomeAt == null)
+          || (inc.resubmitOutcome in ['allowed', 'declined', 'revoked'] && isValidTimestamp(inc.resubmitOutcomeAt))
+        )
+        && (
+          !('resubmitState' in changed)
+          || (
+            (inc.resubmitState == 'allowed' && isValidTimestamp(inc.resubmitAllowedAt))
+            || (
+              inc.resubmitState == 'none'
+              && inc.resubmitRequestedAt == null
+              && inc.resubmitAllowedAt == null
+              && inc.get('pendingResubmitData', null) == null
+            )
+          )
+        );
+    }
+
+    function isCounsellingAdminBranch2(inc, ex, changed) {
+      return inc.revisionNumber == ex.revisionNumber + 1
+        && ex.get('pendingResubmitData', null) is map
+        && inc.studentEmail == ex.studentEmail
+        && inc.studentName is string && inc.studentName.size() <= 120
+        && inc.counsellingCode is string && inc.counsellingCode.size() <= 40
+        && inc.modeA is map
+        && inc.modeB is map
+        && (!('customOrderIds' in changed) || isValidOptionalOrderList(inc.customOrderIds))
+        && (!('compactAnswers' in changed) || isValidCompactAnswers(inc.compactAnswers))
+        && (!('fixedOutdated' in changed) || inc.fixedOutdated is bool)
+        && inc.status == 'pending'
+        && inc.sentAt == null
+        && inc.adminCustomOrderIds == null
+        && inc.pendingResubmitData == null
+        && inc.resubmitState == 'none'
+        && inc.resubmitRequestedAt == null
+        && inc.resubmitAllowedAt == null
+        && inc.resubmitOutcome == 'applied'
+        && isValidTimestamp(inc.resubmitOutcomeAt)
+        && isValidPreviousRevisionSnapshot(inc.previousRevisionSnapshot)
+        && inc.previousRevisionSnapshot is map
+        && inc.previousRevisionSnapshot.revisionNumber == ex.revisionNumber
+        && inc.previousRevisionSnapshot.archivedAt == request.time
+        && (!('websiteAccessGranted' in changed) || inc.websiteAccessGranted == false)
+        && (!('deliveryMethod' in changed) || (isValidDeliveryMethod(inc.deliveryMethod) && inc.deliveryMethod != 'website'))
+        && isCounsellingCodeRevisionBound(ex.userId, ex.mode, ex.counsellingCode, inc.counsellingCode)
+        && changed.hasOnly([
+          'studentName', 'counsellingCode', 'status', 'revisionNumber',
+          'modeA', 'modeB', 'compactAnswers', 'customOrderIds', 'adminCustomOrderIds',
+          'pendingResubmitData', 'previousRevisionSnapshot',
+          'fixedOutdated', 'websiteAccessGranted', 'deliveryMethod',
+          'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
+          'resubmitOutcome', 'resubmitOutcomeAt', 'sentAt', 'updatedAt'
+        ]);
+    }
+
+    function isCounsellingStudentUpdate(inc, ex, changed, isAdm) {
+      return isCounsellingStudentBranchA(inc, ex, changed, isAdm)
+        || isCounsellingStudentBranchB1(inc, ex, changed, isAdm)
+        || isCounsellingStudentBranchB2(inc, ex, changed, isAdm)
+        || isCounsellingStudentBranchC(inc, changed)
+        || isCounsellingStudentBranchD(inc, ex, changed)
+        || isCounsellingStudentBranchE(inc, changed);
+    }
+
+    function isCounsellingUpdateAllowed(inc, ex, requestId) {
+      let changed = inc.diff(ex).affectedKeys();
+      let isAdm = isAdmin();
+      let isVerOwn = isVerifiedUser() && request.auth.uid == ex.userId;
+      return isValidTimestamp(inc.updatedAt)
+        && inc.requestId == requestId
+        && inc.userId == ex.userId
+        && inc.mode == ex.mode
+        && inc.requestId == ex.requestId
+        && inc.submittedAt == ex.submittedAt
+        && (
+          (isAdm && (isCounsellingAdminBranch1(inc, ex, changed) || isCounsellingAdminBranch2(inc, ex, changed)))
+          || (isVerOwn && isCounsellingStudentUpdate(inc, ex, changed, isAdm))
+        );
     }
 
     function isValidCollegeDeciderContent(data) {
@@ -1002,30 +1437,50 @@ service cloud.firestore {
       return editCount == 0 ? base : base + '-ED-' + string(editCount);
     }
 
+    function isCounterAfterValid(afterData, mode, claimedNumber) {
+      return afterData.mode == mode
+        && afterData.lastIssued == claimedNumber
+        && afterData.updatedAt == request.time;
+    }
+
     function isCounterBoundForNewMode(mode, claimedNumber) {
       let counterPath = /databases/$(database)/documents/collegeDeciderCounters/$(mode);
       return existsAfter(counterPath)
-        && getAfter(counterPath).data.mode == mode
-        && getAfter(counterPath).data.lastIssued == claimedNumber
-        && getAfter(counterPath).data.updatedAt == request.time
+        && isCounterAfterValid(getAfter(counterPath).data, mode, claimedNumber)
         && (
           (!exists(counterPath) && claimedNumber == 1)
           || (exists(counterPath) && claimedNumber == get(counterPath).data.lastIssued + 1)
         );
     }
 
+    function isCodeAfterValidForCounter(afterData, mode, issuedNumber) {
+      return afterData.updatedAt == request.time
+        && (
+          (mode == 'before_exam'
+            && ('beforeExamNumber' in afterData)
+            && afterData.beforeExamNumber == issuedNumber)
+          || (mode == 'after_exam'
+            && ('afterExamNumber' in afterData)
+            && afterData.afterExamNumber == issuedNumber)
+        );
+    }
+
     function isCodeDocBoundForCounter(mode, issuedNumber) {
       let codePath = /databases/$(database)/documents/collegeDeciderCodes/$(request.auth.uid);
       return existsAfter(codePath)
-        && getAfter(codePath).data.updatedAt == request.time
-        && (
-          (mode == 'before_exam'
-            && ('beforeExamNumber' in getAfter(codePath).data)
-            && getAfter(codePath).data.beforeExamNumber == issuedNumber)
-          || (mode == 'after_exam'
-            && ('afterExamNumber' in getAfter(codePath).data)
-            && getAfter(codePath).data.afterExamNumber == issuedNumber)
-        );
+        && isCodeAfterValidForCounter(getAfter(codePath).data, mode, issuedNumber);
+    }
+
+    function isBeCodeRevisionAfterValid(oldCodeData, newCodeData, newCode) {
+      return newCodeData.updatedAt == request.time
+        && newCodeData.beforeExamEditCount == oldCodeData.get('beforeExamEditCount', 0) + 1
+        && newCodeData.beforeExamLatestCode == newCode;
+    }
+
+    function isAeCodeRevisionAfterValid(oldCodeData, newCodeData, newCode) {
+      return newCodeData.updatedAt == request.time
+        && newCodeData.afterExamEditCount == oldCodeData.get('afterExamEditCount', 0) + 1
+        && newCodeData.afterExamLatestCode == newCode;
     }
 
     function isCounsellingCodeRevisionBound(userId, mode, oldCode, newCode) {
@@ -1033,24 +1488,20 @@ service cloud.firestore {
       return mode == 'before_exam'
         ? (
             (exists(codePath) && ('beforeExamBaseCode' in get(codePath).data))
-              ? (
-                  existsAfter(codePath)
-                  && getAfter(codePath).data.updatedAt == request.time
-                  && getAfter(codePath).data.beforeExamEditCount == get(codePath).data.beforeExamEditCount + 1
-                  && getAfter(codePath).data.beforeExamLatestCode == newCode
-                )
+              ? (existsAfter(codePath) && isBeCodeRevisionAfterValid(get(codePath).data, getAfter(codePath).data, newCode))
               : newCode == oldCode
           )
         : (
             (exists(codePath) && ('afterExamBaseCode' in get(codePath).data))
-              ? (
-                  existsAfter(codePath)
-                  && getAfter(codePath).data.updatedAt == request.time
-                  && getAfter(codePath).data.afterExamEditCount == get(codePath).data.afterExamEditCount + 1
-                  && getAfter(codePath).data.afterExamLatestCode == newCode
-                )
+              ? (existsAfter(codePath) && isAeCodeRevisionAfterValid(get(codePath).data, getAfter(codePath).data, newCode))
               : newCode == oldCode
           );
+    }
+
+    function isAppliedReqAfterValid(afterData, latestCode) {
+      return afterData.resubmitOutcome == 'applied'
+        && afterData.counsellingCode == latestCode
+        && afterData.updatedAt == request.time;
     }
 
     function isValidAdminCodeRevisionUpdate(userId, oldData, newData) {
@@ -1060,27 +1511,24 @@ service cloud.firestore {
       return (
         changed.hasOnly(['beforeExamEditCount', 'beforeExamLatestCode', 'updatedAt'])
         && ('beforeExamBaseCode' in oldData)
-        && newData.beforeExamEditCount == oldData.beforeExamEditCount + 1
+        && newData.beforeExamEditCount == oldData.get('beforeExamEditCount', 0) + 1
         && newData.beforeExamLatestCode == formatLatestCode(oldData.beforeExamBaseCode, newData.beforeExamEditCount)
         && existsAfter(bePath)
-        && getAfter(bePath).data.resubmitOutcome == 'applied'
-        && getAfter(bePath).data.counsellingCode == newData.beforeExamLatestCode
-        && getAfter(bePath).data.updatedAt == request.time
+        && isAppliedReqAfterValid(getAfter(bePath).data, newData.beforeExamLatestCode)
       ) || (
         changed.hasOnly(['afterExamEditCount', 'afterExamLatestCode', 'updatedAt'])
         && ('afterExamBaseCode' in oldData)
-        && newData.afterExamEditCount == oldData.afterExamEditCount + 1
+        && newData.afterExamEditCount == oldData.get('afterExamEditCount', 0) + 1
         && newData.afterExamLatestCode == formatLatestCode(oldData.afterExamBaseCode, newData.afterExamEditCount)
         && existsAfter(aePath)
-        && getAfter(aePath).data.resubmitOutcome == 'applied'
-        && getAfter(aePath).data.counsellingCode == newData.afterExamLatestCode
-        && getAfter(aePath).data.updatedAt == request.time
+        && isAppliedReqAfterValid(getAfter(aePath).data, newData.afterExamLatestCode)
       );
     }
 
     function isValidCollegeDeciderCounter(data, mode) {
-      return data.keys().hasAll(['mode', 'lastIssued', 'updatedAt'])
-        && data.keys().hasOnly(['mode', 'lastIssued', 'updatedAt'])
+      let ks = data.keys();
+      return ks.size() == 3
+        && ks.hasAll(['mode', 'lastIssued', 'updatedAt'])
         && data.mode is string && data.mode == mode && mode in ['before_exam', 'after_exam']
         && data.lastIssued is int && data.lastIssued >= 1
         && data.updatedAt is timestamp;
@@ -1590,7 +2038,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'snapshotQuickAccess', 'collegeDeciderAccess', 'navbarConfig', 'peakCounselling']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling']
         || (configId == 'peakCounsellingDraft' && isAdmin())
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
@@ -1606,8 +2054,10 @@ service cloud.firestore {
               || (configId == 'popupAd' && isValidPopupAdConfig(incoming()))
               || (configId == 'snapshotTheme' && isValidSnapshotThemeConfig(incoming()))
               || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
+              || (configId == 'toolsShowcaseThemes' && isValidToolsShowcaseThemesConfig(incoming()))
               || (configId == 'snapshotQuickAccess' && isValidSnapshotQuickAccessConfig(incoming()))
               || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
+              || (configId == 'collegeSpaceConfig' && isValidCollegeSpaceConfig(incoming()))
               || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
               || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
               || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
@@ -1696,7 +2146,7 @@ service cloud.firestore {
         && (isAdmin() || hasCollegeDeciderAccess())
         && isValidCollegeDeciderUsage(incoming(), userId)
         && incoming().userId == request.auth.uid
-        && incoming().email == request.auth.token.email
+        && isMatchingAuthEmail(incoming().email)
         && incoming().usedCollegeDecider == true
         && incoming().adminSeen == false
         && isValidTimestamp(incoming().lastUsedAt);
@@ -1712,7 +2162,7 @@ service cloud.firestore {
           && (isAdmin() || hasCollegeDeciderAccess())
           && isValidCollegeDeciderUsage(incoming(), userId)
           && incoming().userId == request.auth.uid
-          && incoming().email == request.auth.token.email
+          && isMatchingAuthEmail(incoming().email)
           && incoming().usedCollegeDecider == true
           && incoming().adminSeen == false
           && (existing().pdfDownloaded == false || incoming().pdfDownloaded == true)
@@ -1765,185 +2215,16 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(requestId)
         && isVerifiedUser()
-        && (isAdmin() || hasCollegeDeciderAccess())
-        && hasValidDeciderConsent()
-        && isValidCounsellingRequest(incoming(), requestId)
-        && incoming().userId == request.auth.uid
-        && isMatchingAuthEmail(incoming().studentEmail)
-        && incoming().status == 'pending'
-        && incoming().revisionNumber == 1
-        && incoming().sentAt == null
-        && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
-        && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
-        && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
-        && (!('resubmitOutcome' in incoming()) || incoming().resubmitOutcome == 'none')
-        && (!('resubmitOutcomeAt' in incoming()) || incoming().resubmitOutcomeAt == null)
-        && (!('pendingResubmitData' in incoming()) || incoming().pendingResubmitData == null)
-        && (!('previousRevisionSnapshot' in incoming()) || incoming().previousRevisionSnapshot == null)
-        && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
-        && isValidTimestamp(incoming().submittedAt)
-        && isValidTimestamp(incoming().updatedAt);
+        && (isAdmin() || (hasCollegeDeciderAccess() && hasValidDeciderConsent()))
+        && isValidCounsellingCreateKeys(request.resource.data)
+        && isValidCounsellingRequestCore(request.resource.data, requestId)
+        && request.resource.data.userId == request.auth.uid
+        && isMatchingAuthEmail(request.resource.data.studentEmail)
+        && isValidCounsellingCreateInitialState(request.resource.data)
+        && isValidTimestamp(request.resource.data.submittedAt)
+        && isValidTimestamp(request.resource.data.updatedAt);
       allow update: if isValidId(requestId)
-        && isValidCounsellingRequest(incoming(), requestId)
-        && isValidTimestamp(incoming().updatedAt)
-        && incoming().userId == existing().userId
-        && incoming().mode == existing().mode
-        && incoming().requestId == existing().requestId
-        && incoming().submittedAt == existing().submittedAt
-        && (
-          // Student Branch A: Request resubmit or stage updated answers (NEVER self-approve/apply!)
-          (
-            isVerifiedUser()
-            && isOwner(existing().userId)
-            && (isAdmin() || hasCollegeDeciderAccess())
-            && hasValidDeciderConsent()
-            && existing().get('resubmitState', 'none') in ['none', 'requested']
-            && incoming().resubmitState == 'requested'
-            && isValidTimestamp(incoming().resubmitRequestedAt)
-            && incoming().get('resubmitOutcome', 'none') == 'none'
-            && incoming().get('resubmitOutcomeAt', null) == null
-            && incoming().revisionNumber == existing().revisionNumber
-            && incoming().status == existing().status
-            && (
-              !('pendingResubmitData' in incoming())
-              || incoming().pendingResubmitData == null
-              || incoming().pendingResubmitData.stagedAt == request.time
-            )
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'resubmitState', 'resubmitRequestedAt', 'pendingResubmitData',
-              'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
-            ])
-          )
-          // Student Branch B1: Direct submit with changed answers after Admin unlock
-          || (
-            isVerifiedUser()
-            && isOwner(existing().userId)
-            && (isAdmin() || hasCollegeDeciderAccess())
-            && hasValidDeciderConsent()
-            && existing().get('resubmitState', 'none') == 'allowed'
-            && isMatchingAuthEmail(incoming().studentEmail)
-            && incoming().status == 'pending'
-            && incoming().revisionNumber == existing().revisionNumber + 1
-            && incoming().sentAt == null
-            && (!('resubmitState' in incoming()) || incoming().resubmitState == 'none')
-            && (!('resubmitRequestedAt' in incoming()) || incoming().resubmitRequestedAt == null)
-            && (!('resubmitAllowedAt' in incoming()) || incoming().resubmitAllowedAt == null)
-            && incoming().get('resubmitOutcome', 'none') == 'none'
-            && incoming().get('resubmitOutcomeAt', null) == null
-            && incoming().get('pendingResubmitData', null) == null
-            && incoming().previousRevisionSnapshot is map
-            && incoming().previousRevisionSnapshot.revisionNumber == existing().revisionNumber
-            && incoming().previousRevisionSnapshot.studentName == existing().studentName
-            && incoming().previousRevisionSnapshot.counsellingCode == existing().counsellingCode
-            && incoming().previousRevisionSnapshot.modeA == existing().modeA
-            && incoming().previousRevisionSnapshot.modeB == existing().modeB
-            && incoming().previousRevisionSnapshot.customOrderIds == existing().get('customOrderIds', null)
-            && incoming().previousRevisionSnapshot.archivedAt == request.time
-            && isCounsellingCodeRevisionBound(
-              existing().userId,
-              existing().mode,
-              existing().counsellingCode,
-              incoming().counsellingCode
-            )
-            && (!('schemaVersion' in incoming()) || incoming().schemaVersion in [1, 2])
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'studentName', 'studentEmail', 'counsellingCode', 'status',
-              'revisionNumber', 'modeA', 'modeB', 'customOrderIds',
-              'adminCustomOrderIds', 'resubmitState', 'resubmitRequestedAt',
-              'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt',
-              'pendingResubmitData', 'previousRevisionSnapshot',
-              'schemaVersion', 'updatedAt', 'sentAt'
-            ])
-          )
-          // Student Branch B2: No-op close after Admin unlock when submitted answers are unchanged
-          || (
-            isVerifiedUser()
-            && isOwner(existing().userId)
-            && (isAdmin() || hasCollegeDeciderAccess())
-            && hasValidDeciderConsent()
-            && existing().get('resubmitState', 'none') == 'allowed'
-            && incoming().resubmitState == 'none'
-            && incoming().resubmitAllowedAt == null
-            && incoming().get('resubmitOutcome', 'none') == 'none'
-            && incoming().get('resubmitOutcomeAt', null) == null
-            && incoming().revisionNumber == existing().revisionNumber
-            && incoming().status == existing().status
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'resubmitState', 'resubmitAllowedAt', 'resubmitOutcome', 'resubmitOutcomeAt', 'updatedAt'
-            ])
-          )
-          // Admin Branch 1: Status transition, unlock (no staged data), decline, or revoke
-          || (
-            isAdmin()
-            && incoming().revisionNumber == existing().revisionNumber
-            && incoming().studentEmail == existing().studentEmail
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'adminCustomOrderIds', 'resubmitState',
-              'resubmitRequestedAt', 'resubmitAllowedAt',
-              'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData',
-              'updatedAt', 'sentAt'
-            ])
-            && (
-              !(
-                'status' in incoming().diff(existing()).affectedKeys()
-                || 'sentAt' in incoming().diff(existing()).affectedKeys()
-              )
-              || (
-                (incoming().status != 'sent' || incoming().sentAt is timestamp)
-                && (incoming().status == 'sent' || incoming().sentAt == null)
-              )
-            )
-            && (
-              !('resubmitOutcome' in incoming().diff(existing()).affectedKeys())
-              || (incoming().resubmitOutcome == 'none' && incoming().resubmitOutcomeAt == null)
-              || (incoming().resubmitOutcome in ['allowed', 'declined', 'revoked'] && isValidTimestamp(incoming().resubmitOutcomeAt))
-            )
-            && (
-              !('resubmitState' in incoming().diff(existing()).affectedKeys())
-              || (
-                (incoming().resubmitState == 'allowed' && isValidTimestamp(incoming().resubmitAllowedAt))
-                || (
-                  incoming().resubmitState == 'none'
-                  && incoming().resubmitRequestedAt == null
-                  && incoming().resubmitAllowedAt == null
-                  && incoming().get('pendingResubmitData', null) == null
-                )
-              )
-            )
-          )
-          // Admin Branch 2: Atomic staged promotion (Allow Resubmit when pendingResubmitData exists)
-          || (
-            isAdmin()
-            && existing().get('pendingResubmitData', null) is map
-            && incoming().revisionNumber == existing().revisionNumber + 1
-            && incoming().studentEmail == existing().studentEmail
-            && incoming().status == 'pending'
-            && incoming().sentAt == null
-            && incoming().adminCustomOrderIds == null
-            && incoming().pendingResubmitData == null
-            && incoming().resubmitState == 'none'
-            && incoming().resubmitRequestedAt == null
-            && incoming().resubmitAllowedAt == null
-            && incoming().resubmitOutcome == 'applied'
-            && isValidTimestamp(incoming().resubmitOutcomeAt)
-            && incoming().previousRevisionSnapshot is map
-            && incoming().previousRevisionSnapshot.revisionNumber == existing().revisionNumber
-            && incoming().previousRevisionSnapshot.archivedAt == request.time
-            && isCounsellingCodeRevisionBound(
-              existing().userId,
-              existing().mode,
-              existing().counsellingCode,
-              incoming().counsellingCode
-            )
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'studentName', 'counsellingCode', 'status', 'revisionNumber',
-              'modeA', 'modeB', 'customOrderIds', 'adminCustomOrderIds',
-              'pendingResubmitData', 'previousRevisionSnapshot',
-              'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
-              'resubmitOutcome', 'resubmitOutcomeAt', 'sentAt', 'updatedAt'
-            ])
-          )
-        );
+        && isCounsellingUpdateAllowed(request.resource.data, resource.data, requestId);
       allow delete: if isValidId(requestId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
@@ -2009,8 +2290,8 @@ service cloud.firestore {
                 && incoming().beforeExamBaseCode == existing().beforeExamBaseCode
                 && incoming().beforeExamNumber == existing().beforeExamNumber
                 && (
-                  incoming().beforeExamEditCount == existing().beforeExamEditCount
-                  || incoming().beforeExamEditCount == existing().beforeExamEditCount + 1
+                  incoming().beforeExamEditCount == existing().get('beforeExamEditCount', 0)
+                  || incoming().beforeExamEditCount == existing().get('beforeExamEditCount', 0) + 1
                 )
               )
             )
@@ -2029,8 +2310,8 @@ service cloud.firestore {
                 && incoming().afterExamBaseCode == existing().afterExamBaseCode
                 && incoming().afterExamNumber == existing().afterExamNumber
                 && (
-                  incoming().afterExamEditCount == existing().afterExamEditCount
-                  || incoming().afterExamEditCount == existing().afterExamEditCount + 1
+                  incoming().afterExamEditCount == existing().get('afterExamEditCount', 0)
+                  || incoming().afterExamEditCount == existing().get('afterExamEditCount', 0) + 1
                 )
               )
             )

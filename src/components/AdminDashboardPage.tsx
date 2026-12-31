@@ -97,10 +97,21 @@ import {
   type HeroButtonsThemeConfig,
 } from '../services/heroButtonsTheme';
 import {
+  DEFAULT_TOOLS_SHOWCASE_CONFIG,
+  loadToolsShowcaseThemesConfig,
+  type ToolsShowcaseSiteConfig,
+} from '../services/toolsShowcaseTheme';
+import {
+  DEFAULT_COLLEGE_SPACE_CONFIG,
+  loadCollegeSpaceConfig,
+  type CollegeSpaceSiteConfig,
+} from '../services/collegeSpaceConfig';
+import {
   DEFAULT_PEAK_COUNSELLING_CONFIG,
   loadPeakCounsellingDraft,
   type PeakCounsellingConfig,
 } from '../services/peakCounselling';
+import { AdminCollegeSpaceSection } from './AdminCollegeSpaceSection';
 import { AdminPeakCounsellingSection } from './AdminPeakCounsellingSection';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
@@ -167,6 +178,7 @@ type AdminTab =
   | 'ads'
   | 'card-design'
   | 'hero-buttons'
+  | 'college-space'
   | 'peak-counselling'
   | 'claims'
   | 'subscriptions'
@@ -218,6 +230,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     useState<SnapshotQuickAccessConfig>(DEFAULT_SNAPSHOT_QUICK_ACCESS);
   const [heroButtonsThemeConfig, setHeroButtonsThemeConfig] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
+  const [toolsShowcaseConfig, setToolsShowcaseConfig] =
+    useState<ToolsShowcaseSiteConfig>(DEFAULT_TOOLS_SHOWCASE_CONFIG);
+  const [collegeSpaceConfig, setCollegeSpaceConfig] =
+    useState<CollegeSpaceSiteConfig>(DEFAULT_COLLEGE_SPACE_CONFIG);
   const [peakCounsellingConfig, setPeakCounsellingConfig] =
     useState<PeakCounsellingConfig>(DEFAULT_PEAK_COUNSELLING_CONFIG);
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
@@ -342,6 +358,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         cardThemeConfig,
         quickAccessConfig,
         heroThemeConfig,
+        toolsThemesCfg,
+        csConfig,
         peakConfig,
         reqRows,
         failureRows,
@@ -354,8 +372,17 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         loadSnapshotThemeConfig().catch(() => DEFAULT_SNAPSHOT_THEME),
         loadSnapshotQuickAccessConfig().catch(() => DEFAULT_SNAPSHOT_QUICK_ACCESS),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
+        loadToolsShowcaseThemesConfig().catch(() => DEFAULT_TOOLS_SHOWCASE_CONFIG),
+        loadCollegeSpaceConfig().catch(() => DEFAULT_COLLEGE_SPACE_CONFIG),
         loadPeakCounsellingDraft().catch(() => DEFAULT_PEAK_COUNSELLING_CONFIG),
-        adminListCounsellingRequests(300).catch(() => []),
+        adminListCounsellingRequests(500).catch((err) => {
+          console.error('Failed to load counselling requests:', err);
+          setToast({
+            msg: formatAdminError(err, 'Could not load counselling requests.'),
+            kind: 'err',
+          });
+          return [];
+        }),
         adminLoadArchiveFailures().catch(() => []),
         adminLoadDeciderUsage().catch(() => []),
       ]);
@@ -374,6 +401,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setSnapshotThemeConfig(cardThemeConfig);
       setSnapshotQuickAccessConfig(quickAccessConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
+      setToolsShowcaseConfig(toolsThemesCfg);
+      setCollegeSpaceConfig(csConfig);
       setPeakCounsellingConfig(peakConfig);
       setCounsellingRequests(reqRows);
       setArchiveFailures(failureRows);
@@ -422,7 +451,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   }, [user]);
 
   useEffect(() => {
-    if (!user || user.email !== 'ajana2006@gmail.com') return;
+    if (!user || !user.emailVerified || user.email?.toLowerCase() !== 'ajana2006@gmail.com') return;
     const unsub = adminSubscribeUnseenCount((count) => {
       setUnseenRoadmapsCount(count);
     });
@@ -674,6 +703,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     { id: 'ads', group: 'design', label: 'Advertisement', shortLabel: 'Ads', icon: Megaphone },
     { id: 'card-design', group: 'design', label: 'Card Design', shortLabel: 'Card Design', icon: Gift },
     { id: 'hero-buttons', group: 'design', label: 'Hero Buttons', shortLabel: 'Hero', icon: LayoutGrid },
+    { id: 'college-space', group: 'design', label: 'College Space', shortLabel: 'College Space', icon: BookOpen },
     { id: 'peak-counselling', group: 'counselling', label: 'Peak Counselling Control', shortLabel: 'Peak Mode', icon: Zap },
   ];
 
@@ -1026,7 +1056,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
                   }`}
                 >
-                  All (17)
+                  All ({mobileNavItems.length})
                 </button>
                 {MOBILE_NAV_GROUPS.map((grp) => {
                   const selected = mobileNavGroupFilter === grp.id;
@@ -1195,6 +1225,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                               : 'Classic'
                     })`,
                   },
+                  { id: 'college-space', label: 'College Space' },
                 ],
               },
             ] as {
@@ -2068,7 +2099,18 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
           <AdminHeroButtonsSection
             adminUid={user.uid}
             initialConfig={heroButtonsThemeConfig}
+            initialToolsShowcase={toolsShowcaseConfig}
             onConfigSaved={(saved) => setHeroButtonsThemeConfig(saved)}
+            onToolsShowcaseSaved={(saved) => setToolsShowcaseConfig(saved)}
+            onNotify={notify}
+          />
+        )}
+        {/* COLLEGE SPACE CUTOUT PNG & DEGREE CARD THEMES */}
+        {tab === 'college-space' && (
+          <AdminCollegeSpaceSection
+            adminUid={user.uid}
+            initialConfig={collegeSpaceConfig}
+            onConfigSaved={(saved) => setCollegeSpaceConfig(saved)}
             onNotify={notify}
           />
         )}

@@ -140,6 +140,7 @@ export function StudentDashboardPage({
     user: user ? { uid: user.uid, emailVerified: user.emailVerified } : null,
     accountStatus,
     isSubscriber: isSubscribed,
+    isAdmin,
     accessConfig: deciderAccessConfig,
   });
   const activeSub = subscriptions.find((s) => s.productId === PAYMENT_CONFIG.product.id);

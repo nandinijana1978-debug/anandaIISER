@@ -9,10 +9,21 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  Timestamp,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../../firebase';
 import { formatSequentialCode, isLegacyHashCode } from './counsellingCode';
+import {
+  COMPACT_ANSWERS_SCHEMA_VERSION,
+  encodeCompactAnswers,
+  validateComplaintText,
+  type CompactAnswersPayload,
+  type ComplaintRecord,
+  type DeliveryMethod,
+  type FixedResultSnapshot,
+} from './compactGuidanceCodec';
 import { EMPTY_MODE_A, EMPTY_MODE_B } from './programs';
 import type { DeciderCodeRecord, DeciderMode, ModeAAnswers, ModeBAnswers } from './types';
 
@@ -81,6 +92,49 @@ export interface CounsellingRequestRecord {
   updatedAt: unknown;
   sentAt: unknown | null;
   lastSubmitAction?: SubmitRequestOutcomeKind;
+  // Additive System 2 fixed-result, delivery-choice, notification & complaint fields
+  compactAnswers?: CompactAnswersPayload | null;
+  fixedResult?: FixedResultSnapshot | null;
+  fixedOutdated?: boolean;
+  deliveryMethod?: DeliveryMethod;
+  websiteAccessGranted?: boolean;
+  websiteAccessUpdatedAt?: unknown | null;
+  websiteAccessUpdatedBy?: string | null;
+  websiteAccessUpdatedByName?: string | null;
+  websiteAccessSeenAt?: unknown | null;
+  websiteAccessExpiresAt?: unknown | null;
+  studentDeliveryPref?: DeliveryMethod;
+  complaint?: ComplaintRecord | null;
+}
+
+export function isFixedResultOutdated(req: CounsellingRequestRecord | null | undefined): boolean {
+  if (!req || !req.fixedResult) return false;
+  return Boolean(req.fixedOutdated) || req.fixedResult.builtFromRevision !== req.revisionNumber;
+}
+
+export function isWebsiteAccessExpired(
+  req: CounsellingRequestRecord | null | undefined,
+  nowMs: number = Date.now()
+): boolean {
+  if (!req?.websiteAccessExpiresAt) return false;
+  const expiresMs = getRequestTimestampMs(req.websiteAccessExpiresAt);
+  return expiresMs > 0 && expiresMs <= nowMs;
+}
+
+export function hasAnyWebsiteAccessRecord(
+  req: CounsellingRequestRecord | null | undefined
+): boolean {
+  if (!req) return false;
+  return Boolean(
+    req.websiteAccessGranted &&
+      req.deliveryMethod === 'website' &&
+      req.fixedResult &&
+      !isFixedResultOutdated(req)
+  );
+}
+
+export function hasActiveWebsiteAccess(req: CounsellingRequestRecord | null | undefined): boolean {
+  return hasAnyWebsiteAccessRecord(req) && !isWebsiteAccessExpired(req);
 }
 
 export const DEFAULT_WORKFLOW_CONFIG: CounsellingWorkflowConfig = {
@@ -289,6 +343,90 @@ function parsePreviousRevisionSnapshot(raw: unknown): PreviousRevisionSnapshot |
   };
 }
 
+function parseDeliveryMethod(raw: unknown): DeliveryMethod {
+  return raw === 'email' || raw === 'website' ? raw : 'none';
+}
+
+function parseCompactAnswersField(raw: unknown): CompactAnswersPayload | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.c)) return null;
+  return {
+    v: typeof obj.v === 'number' && Number.isInteger(obj.v) ? obj.v : 0,
+    c: obj.c.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)).slice(0, 40),
+    m: typeof obj.m === 'number' && Number.isFinite(obj.m) ? obj.m : null,
+    em: typeof obj.em === 'number' && Number.isFinite(obj.em) ? obj.em : null,
+    p: Array.isArray(obj.p)
+      ? obj.p.filter((x): x is number => typeof x === 'number' && Number.isInteger(x)).slice(0, 3)
+      : [],
+    pr: Array.isArray(obj.pr)
+      ? obj.pr.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)).slice(0, 3)
+      : [],
+    sec: Array.isArray(obj.sec)
+      ? obj.sec.filter((x): x is number => typeof x === 'number' && Number.isInteger(x)).slice(0, 3)
+      : [],
+    r: Array.isArray(obj.r)
+      ? obj.r.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)).slice(0, 8)
+      : [],
+    sr: Array.isArray(obj.sr)
+      ? obj.sr.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)).slice(0, 5)
+      : [],
+  };
+}
+
+function parseFixedResultField(raw: unknown): FixedResultSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.orderIds) || !Array.isArray(obj.chanceCodes)) return null;
+  const mode: DeciderMode = obj.mode === 'before_exam' ? 'before_exam' : 'after_exam';
+  return {
+    v: typeof obj.v === 'number' && Number.isInteger(obj.v) ? obj.v : 1,
+    mode,
+    orderIds: obj.orderIds
+      .filter((x): x is number => typeof x === 'number' && Number.isInteger(x))
+      .slice(0, 13),
+    chanceCodes: obj.chanceCodes
+      .filter((x): x is number => typeof x === 'number' && Number.isInteger(x))
+      .slice(0, 13),
+    ineligibleMaths: Boolean(obj.ineligibleMaths),
+    marks: typeof obj.marks === 'number' && Number.isFinite(obj.marks) ? obj.marks : null,
+    expectedMarks:
+      typeof obj.expectedMarks === 'number' && Number.isFinite(obj.expectedMarks)
+        ? obj.expectedMarks
+        : null,
+    categoryCode:
+      typeof obj.categoryCode === 'number' && Number.isInteger(obj.categoryCode)
+        ? obj.categoryCode
+        : 0,
+    answersVersion:
+      typeof obj.answersVersion === 'number' && Number.isInteger(obj.answersVersion)
+        ? obj.answersVersion
+        : COMPACT_ANSWERS_SCHEMA_VERSION,
+    builtFromRevision:
+      typeof obj.builtFromRevision === 'number' && Number.isInteger(obj.builtFromRevision)
+        ? obj.builtFromRevision
+        : 1,
+    counsellingCode: typeof obj.counsellingCode === 'string' ? obj.counsellingCode : '',
+    studentName: typeof obj.studentName === 'string' ? obj.studentName : '',
+    lockedAt: obj.lockedAt ?? null,
+    lockedByUid: typeof obj.lockedByUid === 'string' ? obj.lockedByUid : '',
+    lockedByName: typeof obj.lockedByName === 'string' ? obj.lockedByName : 'Admin',
+  };
+}
+
+function parseComplaintField(raw: unknown): ComplaintRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.text !== 'string' || !obj.text.trim()) return null;
+  return {
+    text: obj.text.slice(0, 200),
+    status: obj.status === 'resolved' ? 'resolved' : 'open',
+    createdAt: obj.createdAt ?? null,
+    resolvedAt: obj.resolvedAt ?? null,
+    resolvedBy: typeof obj.resolvedBy === 'string' ? obj.resolvedBy : null,
+  };
+}
+
 function parseCounsellingRequestDoc(
   docId: string,
   raw: Record<string, unknown>
@@ -312,6 +450,8 @@ function parseCounsellingRequestDoc(
     typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion)
       ? Math.max(1, Math.floor(raw.schemaVersion))
       : 1;
+  const fixedResult = parseFixedResultField(raw.fixedResult);
+  const effectiveRev = Math.max(1, rawRev);
   return {
     requestId: String(raw.requestId ?? docId),
     userId: String(raw.userId ?? ''),
@@ -320,7 +460,7 @@ function parseCounsellingRequestDoc(
     mode,
     counsellingCode: String(raw.counsellingCode ?? ''),
     status,
-    revisionNumber: Math.max(1, rawRev),
+    revisionNumber: effectiveRev,
     modeA: normalizeModeAForCompare(raw.modeA as Partial<ModeAAnswers> | undefined),
     modeB: normalizeModeBForCompare(raw.modeB as Partial<ModeBAnswers> | undefined),
     customOrderIds: sanitizeOrderList(raw.customOrderIds),
@@ -336,6 +476,18 @@ function parseCounsellingRequestDoc(
     submittedAt: raw.submittedAt ?? null,
     updatedAt: raw.updatedAt ?? null,
     sentAt: raw.sentAt ?? null,
+    compactAnswers: parseCompactAnswersField(raw.compactAnswers),
+    fixedResult,
+    fixedOutdated: Boolean(raw.fixedOutdated) || (fixedResult ? fixedResult.builtFromRevision !== effectiveRev : false),
+    deliveryMethod: parseDeliveryMethod(raw.deliveryMethod),
+    websiteAccessGranted: Boolean(raw.websiteAccessGranted),
+    websiteAccessUpdatedAt: raw.websiteAccessUpdatedAt ?? null,
+    websiteAccessUpdatedBy: typeof raw.websiteAccessUpdatedBy === 'string' ? raw.websiteAccessUpdatedBy : null,
+    websiteAccessUpdatedByName: typeof raw.websiteAccessUpdatedByName === 'string' ? raw.websiteAccessUpdatedByName : null,
+    websiteAccessSeenAt: raw.websiteAccessSeenAt ?? null,
+    websiteAccessExpiresAt: raw.websiteAccessExpiresAt ?? null,
+    studentDeliveryPref: parseDeliveryMethod(raw.studentDeliveryPref),
+    complaint: parseComplaintField(raw.complaint),
   };
 }
 
@@ -524,10 +676,13 @@ export async function submitCounsellingRequest(params: {
     ? params.customOrderIds.slice(0, 13)
     : null;
 
+  let failedStep = 'commit_transaction';
   try {
     const result = await runTransaction(db, async (tx) => {
       // Read all required documents before any write (Firestore transaction invariant).
+      failedStep = 'read_request';
       const snap = await tx.get(ref);
+      failedStep = 'read_code';
       const codeSnap = await tx.get(codeRef);
       const existingCodeRaw = codeSnap.exists()
         ? (codeSnap.data() as Record<string, unknown>)
@@ -540,6 +695,7 @@ export async function submitCounsellingRequest(params: {
       );
 
       // Only read the counter upfront when this is a first-time request lacking a permanent base code.
+      failedStep = 'read_counter';
       const counterSnap = !snap.exists() && !hasModeBase ? await tx.get(counterRef) : null;
 
       if (!snap.exists()) {
@@ -557,11 +713,13 @@ export async function submitCounsellingRequest(params: {
           const newBaseCode = formatSequentialCode(params.mode, nextSeq, 0);
           effectiveCode = newBaseCode;
 
+          failedStep = 'write_counter';
           tx.set(counterRef, {
             mode: params.mode,
             lastIssued: nextSeq,
             updatedAt: serverTimestamp(),
           });
+          failedStep = 'write_code';
           tx.set(
             codeRef,
             buildOwnerCodeDocPayload({
@@ -577,6 +735,11 @@ export async function submitCounsellingRequest(params: {
           );
         }
 
+        const compactPayload = encodeCompactAnswers({
+          mode: params.mode,
+          modeA: cleanModeA,
+          modeB: cleanModeB,
+        });
         const docData = {
           requestId,
           userId: params.userId,
@@ -588,6 +751,7 @@ export async function submitCounsellingRequest(params: {
           revisionNumber: 1,
           modeA: cleanModeA,
           modeB: cleanModeB,
+          compactAnswers: compactPayload,
           customOrderIds: cleanCustomOrder,
           adminCustomOrderIds: null,
           resubmitState: 'none' as CounsellingResubmitState,
@@ -602,7 +766,9 @@ export async function submitCounsellingRequest(params: {
           updatedAt: serverTimestamp(),
           sentAt: null,
         };
+        failedStep = 'write_request';
         tx.set(ref, docData);
+        failedStep = 'commit_transaction';
         return {
           ...docData,
           submittedAt: new Date(),
@@ -635,6 +801,7 @@ export async function submitCounsellingRequest(params: {
       if (existing.resubmitState === 'allowed') {
         if (isEqual) {
           // No-op guard: do not bump revision, -ED-N, or re-queue unchanged duplicate data
+          failedStep = 'update_request_noop';
           tx.update(ref, {
             resubmitState: 'none',
             resubmitAllowedAt: null,
@@ -642,6 +809,7 @@ export async function submitCounsellingRequest(params: {
             resubmitOutcomeAt: null,
             updatedAt: serverTimestamp(),
           });
+          failedStep = 'commit_transaction';
           return {
             ...existing,
             resubmitState: 'none' as CounsellingResubmitState,
@@ -664,6 +832,7 @@ export async function submitCounsellingRequest(params: {
             nextEditCount
           );
           effectiveCode = nextLatest;
+          failedStep = 'update_code_revision';
           tx.set(
             codeRef,
             buildOwnerCodeDocPayload({
@@ -689,6 +858,14 @@ export async function submitCounsellingRequest(params: {
           customOrderIds: liveRaw.customOrderIds ?? null,
           archivedAt: serverTimestamp(),
         };
+        const nextCompact = encodeCompactAnswers({
+          mode: params.mode,
+          modeA: cleanModeA,
+          modeB: cleanModeB,
+        });
+        const hadFixed = Boolean(existing.fixedResult);
+        const pauseWebsite = Boolean(existing.websiteAccessGranted || existing.deliveryMethod === 'website');
+        failedStep = 'update_request_direct';
         tx.update(ref, {
           studentName: cleanName,
           studentEmail: cleanEmail,
@@ -697,6 +874,7 @@ export async function submitCounsellingRequest(params: {
           revisionNumber: nextRev,
           modeA: cleanModeA,
           modeB: cleanModeB,
+          compactAnswers: nextCompact,
           customOrderIds: cleanCustomOrder,
           adminCustomOrderIds: null,
           resubmitState: 'none',
@@ -707,9 +885,17 @@ export async function submitCounsellingRequest(params: {
           pendingResubmitData: null,
           previousRevisionSnapshot: priorSnapshot,
           schemaVersion: CURRENT_COUNSELLING_REQUEST_SCHEMA_VERSION,
+          ...(hadFixed ? { fixedOutdated: true } : {}),
+          ...(pauseWebsite
+            ? {
+                websiteAccessGranted: false,
+                ...(existing.deliveryMethod === 'website' ? { deliveryMethod: 'none' } : {}),
+              }
+            : {}),
           updatedAt: serverTimestamp(),
           sentAt: null,
         });
+        failedStep = 'commit_transaction';
         return {
           ...existing,
           studentName: cleanName,
@@ -719,6 +905,7 @@ export async function submitCounsellingRequest(params: {
           revisionNumber: nextRev,
           modeA: cleanModeA,
           modeB: cleanModeB,
+          compactAnswers: nextCompact,
           customOrderIds: cleanCustomOrder,
           adminCustomOrderIds: null,
           resubmitState: 'none' as CounsellingResubmitState,
@@ -727,6 +914,13 @@ export async function submitCounsellingRequest(params: {
           resubmitOutcome: 'none' as CounsellingResubmitOutcome,
           resubmitOutcomeAt: null,
           pendingResubmitData: null,
+          ...(hadFixed ? { fixedOutdated: true } : {}),
+          ...(pauseWebsite
+            ? {
+                websiteAccessGranted: false,
+                ...(existing.deliveryMethod === 'website' ? { deliveryMethod: 'none' as DeliveryMethod } : {}),
+              }
+            : {}),
           previousRevisionSnapshot: {
             revisionNumber: existing.revisionNumber,
             studentName: existing.studentName,
@@ -745,6 +939,7 @@ export async function submitCounsellingRequest(params: {
 
       // Branch A: Non-blocking resubmit request or staged update (previous active data & -ED-N stay frozen)
       if (isEqual) {
+        failedStep = 'update_request_requested';
         tx.update(ref, {
           resubmitState: 'requested',
           resubmitRequestedAt: serverTimestamp(),
@@ -753,6 +948,7 @@ export async function submitCounsellingRequest(params: {
           resubmitOutcomeAt: null,
           updatedAt: serverTimestamp(),
         });
+        failedStep = 'commit_transaction';
         return {
           ...existing,
           resubmitState: 'requested' as CounsellingResubmitState,
@@ -773,6 +969,7 @@ export async function submitCounsellingRequest(params: {
         customOrderIds: cleanCustomOrder,
         stagedAt: serverTimestamp(),
       };
+      failedStep = 'update_request_staged';
       tx.update(ref, {
         resubmitState: 'requested',
         resubmitRequestedAt: serverTimestamp(),
@@ -781,6 +978,7 @@ export async function submitCounsellingRequest(params: {
         resubmitOutcomeAt: null,
         updatedAt: serverTimestamp(),
       });
+      failedStep = 'commit_transaction';
       return {
         ...existing,
         resubmitState: 'requested' as CounsellingResubmitState,
@@ -802,6 +1000,13 @@ export async function submitCounsellingRequest(params: {
     return result;
   } catch (err) {
     if (err instanceof ResubmitGateError) throw err;
+    console.error('[CollegeDecider] submitCounsellingRequest failed', {
+      step: failedStep,
+      mode: params.mode,
+      path,
+      code: (err as { code?: string })?.code ?? 'unknown',
+      message: err instanceof Error ? err.message : String(err),
+    });
     handleFirestoreError(err, OperationType.WRITE, path);
     throw err;
   }
@@ -1018,6 +1223,13 @@ export async function adminSetResubmitStateAtomic(params: {
             staged.customOrderIds && staged.customOrderIds.length > 0
               ? staged.customOrderIds.slice(0, 13)
               : null;
+          const nextCompact = encodeCompactAnswers({
+            mode: live.mode,
+            modeA: cleanModeA,
+            modeB: cleanModeB,
+          });
+          const hadFixed = Boolean(live.fixedResult);
+          const pauseWebsite = Boolean(live.websiteAccessGranted || live.deliveryMethod === 'website');
           tx.update(ref, {
             studentName: staged.studentName.slice(0, 120),
             counsellingCode: nextCounsellingCode.slice(0, 40),
@@ -1025,6 +1237,7 @@ export async function adminSetResubmitStateAtomic(params: {
             revisionNumber: nextRev,
             modeA: cleanModeA,
             modeB: cleanModeB,
+            compactAnswers: nextCompact,
             customOrderIds: cleanOrder,
             adminCustomOrderIds: null,
             pendingResubmitData: null,
@@ -1034,6 +1247,13 @@ export async function adminSetResubmitStateAtomic(params: {
             resubmitAllowedAt: null,
             resubmitOutcome: 'applied',
             resubmitOutcomeAt: serverTimestamp(),
+            ...(hadFixed ? { fixedOutdated: true } : {}),
+            ...(pauseWebsite
+              ? {
+                  websiteAccessGranted: false,
+                  ...(live.deliveryMethod === 'website' ? { deliveryMethod: 'none' } : {}),
+                }
+              : {}),
             sentAt: null,
             updatedAt: serverTimestamp(),
           });
@@ -1045,9 +1265,17 @@ export async function adminSetResubmitStateAtomic(params: {
             revisionNumber: nextRev,
             modeA: cleanModeA,
             modeB: cleanModeB,
+            compactAnswers: nextCompact,
             customOrderIds: cleanOrder,
             adminCustomOrderIds: null,
             pendingResubmitData: null,
+            ...(hadFixed ? { fixedOutdated: true } : {}),
+            ...(pauseWebsite
+              ? {
+                  websiteAccessGranted: false,
+                  ...(live.deliveryMethod === 'website' ? { deliveryMethod: 'none' as DeliveryMethod } : {}),
+                }
+              : {}),
             previousRevisionSnapshot: {
               revisionNumber: live.revisionNumber,
               studentName: live.studentName,
@@ -1135,6 +1363,11 @@ export async function adminSaveRequestCustomOrderAtomic(params: {
       if (live.revisionNumber !== params.expectedRevision) {
         throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
       }
+      if (live.fixedResult && !isFixedResultOutdated(live)) {
+        throw new FixedLockConflictError(
+          'Preference order is locked by Fixed Settings for this revision. Unlock in Review before editing order.'
+        );
+      }
       tx.update(ref, {
         adminCustomOrderIds: cleanOrder,
         updatedAt: serverTimestamp(),
@@ -1146,7 +1379,7 @@ export async function adminSaveRequestCustomOrderAtomic(params: {
       };
     });
   } catch (err) {
-    if (err instanceof StaleRevisionError) throw err;
+    if (err instanceof StaleRevisionError || err instanceof FixedLockConflictError) throw err;
     handleFirestoreError(err, OperationType.UPDATE, path);
     throw err;
   }
@@ -1318,4 +1551,359 @@ export function auditCounsellingCodeMismatches(
 
   return rows;
 }
+
+/* -------------------------------------------------------------------------- */
+/* System 2 Additive Fixed-Result, Delivery, Seen & Complaint Transactions     */
+/* -------------------------------------------------------------------------- */
+
+export class FixedLockConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FixedLockConflictError';
+  }
+}
+
+export async function adminFixRequestSettingsAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  adminCustomOrderIds: number[] | null;
+  fixedResult: Omit<FixedResultSnapshot, 'lockedAt'>;
+  compactAnswers: CompactAnswersPayload;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  const cleanOrder =
+    params.adminCustomOrderIds && params.adminCustomOrderIds.length > 0
+      ? params.adminCustomOrderIds.slice(0, 13)
+      : null;
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      if (
+        live.fixedResult &&
+        !isFixedResultOutdated(live) &&
+        live.fixedResult.builtFromRevision === live.revisionNumber
+      ) {
+        throw new FixedLockConflictError(
+          `Already fixed by ${live.fixedResult.lockedByName} for Revision #${live.revisionNumber}. Refresh or unlock before re-fixing.`
+        );
+      }
+      const nextFixed = {
+        ...params.fixedResult,
+        builtFromRevision: live.revisionNumber,
+        lockedAt: serverTimestamp(),
+      };
+      tx.update(ref, {
+        adminCustomOrderIds: cleanOrder,
+        compactAnswers: params.compactAnswers,
+        fixedResult: nextFixed,
+        fixedOutdated: false,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        adminCustomOrderIds: cleanOrder,
+        compactAnswers: params.compactAnswers,
+        fixedResult: { ...nextFixed, lockedAt: new Date() },
+        fixedOutdated: false,
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError || err instanceof FixedLockConflictError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminUnlockRequestSettingsAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  adminUid: string;
+  adminName: string;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      const nextDelivery: DeliveryMethod =
+        live.deliveryMethod === 'website' ? 'none' : (live.deliveryMethod ?? 'none');
+      tx.update(ref, {
+        fixedResult: null,
+        fixedOutdated: false,
+        websiteAccessGranted: false,
+        deliveryMethod: nextDelivery,
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        websiteAccessExpiresAt: null,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        fixedResult: null,
+        fixedOutdated: false,
+        websiteAccessGranted: false,
+        deliveryMethod: nextDelivery,
+        websiteAccessUpdatedAt: new Date(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        websiteAccessExpiresAt: null,
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminSetDeliveryMethodAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  method: 'email' | 'website';
+  adminUid: string;
+  adminName: string;
+  expiresAt?: Date | null;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      if (params.method === 'website') {
+        if (!live.fixedResult || isFixedResultOutdated(live)) {
+          throw new FixedLockConflictError(
+            'Fix settings for this student (on the current revision) before granting website access.'
+          );
+        }
+      }
+      const grantingWebsite = params.method === 'website';
+      const normalizedExpiry = grantingWebsite && params.expiresAt instanceof Date ? params.expiresAt : null;
+      const wasExpired = isWebsiteAccessExpired(live);
+      const shouldClearSeen = grantingWebsite && (!live.websiteAccessGranted || wasExpired);
+      tx.update(ref, {
+        deliveryMethod: params.method,
+        websiteAccessGranted: grantingWebsite,
+        websiteAccessExpiresAt: normalizedExpiry ? Timestamp.fromDate(normalizedExpiry) : null,
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        // Clear previous seen timestamp when newly granting or re-granting after expiry
+        ...(shouldClearSeen ? { websiteAccessSeenAt: null } : {}),
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        deliveryMethod: params.method,
+        websiteAccessGranted: grantingWebsite,
+        websiteAccessExpiresAt: normalizedExpiry,
+        websiteAccessUpdatedAt: new Date(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        ...(shouldClearSeen ? { websiteAccessSeenAt: null } : {}),
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError || err instanceof FixedLockConflictError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminRevokeWebsiteAccessAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  adminUid: string;
+  adminName: string;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      const nextDelivery: DeliveryMethod =
+        live.deliveryMethod === 'website' ? 'none' : (live.deliveryMethod ?? 'none');
+      tx.update(ref, {
+        deliveryMethod: nextDelivery,
+        websiteAccessGranted: false,
+        websiteAccessExpiresAt: null,
+        websiteAccessUpdatedAt: serverTimestamp(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        deliveryMethod: nextDelivery,
+        websiteAccessGranted: false,
+        websiteAccessExpiresAt: null,
+        websiteAccessUpdatedAt: new Date(),
+        websiteAccessUpdatedBy: params.adminUid.slice(0, 128),
+        websiteAccessUpdatedByName: params.adminName.slice(0, 80),
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminResolveComplaintAtomic(params: {
+  requestId: string;
+  adminName: string;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (!live.complaint) {
+        throw new Error('No complaint found on this request.');
+      }
+      const nextComplaint: ComplaintRecord = {
+        ...live.complaint,
+        status: 'resolved',
+        resolvedAt: serverTimestamp(),
+        resolvedBy: params.adminName.slice(0, 80),
+      };
+      tx.update(ref, {
+        complaint: nextComplaint,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        complaint: {
+          ...nextComplaint,
+          resolvedAt: new Date(),
+        },
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function studentSetDeliveryPref(params: {
+  userId: string;
+  mode: DeciderMode;
+  pref: DeliveryMethod;
+}): Promise<void> {
+  const requestId = getCounsellingRequestDocId(params.userId, params.mode);
+  const path = `counsellingRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'counsellingRequests', requestId), {
+      studentDeliveryPref: params.pref,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function studentSubmitComplaint(params: {
+  userId: string;
+  mode: DeciderMode;
+  text: string;
+}): Promise<ComplaintRecord> {
+  const check = validateComplaintText(params.text);
+  if (!check.ok) {
+    throw new Error(check.error || 'Invalid complaint text.');
+  }
+  const requestId = getCounsellingRequestDocId(params.userId, params.mode);
+  const ref = doc(db, 'counsellingRequests', requestId);
+  const path = `counsellingRequests/${requestId}`;
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('Request record not found.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (!hasActiveWebsiteAccess(live)) {
+        throw new Error('Complaints can only be submitted when website PDF access is active.');
+      }
+      if (live.complaint?.status === 'open') {
+        throw new Error('You already have an open complaint. Wait until the admin resolves it.');
+      }
+      const record: ComplaintRecord = {
+        text: check.trimmed,
+        status: 'open',
+        createdAt: serverTimestamp(),
+        resolvedAt: null,
+        resolvedBy: null,
+      };
+      tx.update(ref, {
+        complaint: record,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...record,
+        createdAt: new Date(),
+      };
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function studentMarkWebsiteAccessSeen(params: {
+  userId: string;
+  mode: DeciderMode;
+}): Promise<void> {
+  const requestId = getCounsellingRequestDocId(params.userId, params.mode);
+  const path = `counsellingRequests/${requestId}`;
+  try {
+    await updateDoc(doc(db, 'counsellingRequests', requestId), {
+      websiteAccessSeenAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    // Non-blocking UI acknowledgement; ignore silently if offline
+    console.warn('Could not mark website access seen:', path, err);
+  }
+}
+
 

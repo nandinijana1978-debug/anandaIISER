@@ -4,7 +4,7 @@
  */
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, FolderKanban, X } from 'lucide-react';
+import { ArrowLeft, FileDown, FolderKanban, X } from 'lucide-react';
 import { AudienceSection } from './components/AudienceSection';
 import { CollegeSpacePage } from './components/CollegeSpacePage';
 import { ContactFooter } from './components/ContactFooter';
@@ -52,6 +52,12 @@ import {
   loadHeroButtonsThemeConfig,
   type HeroButtonsThemeConfig,
 } from './services/heroButtonsTheme';
+import {
+  DEFAULT_TOOLS_SHOWCASE_CONFIG,
+  TOOLS_SHOWCASE_THEMES_UPDATED_EVENT,
+  loadToolsShowcaseThemesConfig,
+  type ToolsShowcaseSiteConfig,
+} from './services/toolsShowcaseTheme';
 import { useFirebase } from './components/FirebaseProvider';
 import { PAYMENT_CONFIG } from './config/paymentConfig';
 import {
@@ -69,6 +75,7 @@ import {
   buildStudentCounsellingAlerts,
   buildStudentSubAlerts,
   getUnreadEvents,
+  markEventIdsSeen,
   NOTIFICATIONS_UPDATED_EVENT,
 } from './services/localNotifications';
 import { THEME_CLASSES } from './theme/cardTheme';
@@ -177,6 +184,8 @@ export default function App() {
     useState<SnapshotQuickAccessConfig>(DEFAULT_SNAPSHOT_QUICK_ACCESS);
   const [heroButtonsTheme, setHeroButtonsTheme] =
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
+  const [toolsShowcaseConfig, setToolsShowcaseConfig] =
+    useState<ToolsShowcaseSiteConfig>(DEFAULT_TOOLS_SHOWCASE_CONFIG);
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
   const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
@@ -240,17 +249,33 @@ export default function App() {
         // Keep default hero buttons theme silently if unavailable
       });
 
+    void loadToolsShowcaseThemesConfig()
+      .then((cfg) => {
+        if (!cancelled) setToolsShowcaseConfig(cfg);
+      })
+      .catch(() => {
+        // Keep default tools showcase themes silently if unavailable
+      });
+
     const handleHeroButtonsUpdated = (event: Event) => {
       const detail = (event as CustomEvent<HeroButtonsThemeConfig>).detail;
       if (!cancelled && detail) {
         setHeroButtonsTheme(detail);
       }
     };
+    const handleToolsShowcaseUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<ToolsShowcaseSiteConfig>).detail;
+      if (!cancelled && detail) {
+        setToolsShowcaseConfig(detail);
+      }
+    };
     window.addEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
+    window.addEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
 
     return () => {
       cancelled = true;
       window.removeEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
+      window.removeEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
     };
   }, []);
 
@@ -294,6 +319,12 @@ export default function App() {
     void loadHeroButtonsThemeConfig()
       .then((cfg) => {
         if (!cancelled) setHeroButtonsTheme(cfg);
+      })
+      .catch(() => {});
+
+    void loadToolsShowcaseThemesConfig()
+      .then((cfg) => {
+        if (!cancelled) setToolsShowcaseConfig(cfg);
       })
       .catch(() => {});
 
@@ -398,6 +429,17 @@ export default function App() {
   })();
   const studentUnreadNotifCount = studentUnreadCounts.total;
   const studentCounsellingUnreadCount = studentUnreadCounts.counselling;
+  const unreadWebsiteAccessAlert = (() => {
+    if (!user || activePage === 'admin') return null;
+    void studentNotifTick;
+    const unread = getUnreadEvents(
+      user.uid,
+      'student_counselling',
+      buildStudentCounsellingAlerts(studentCounsellingReqs, user.email),
+      false
+    );
+    return unread.find((a) => a.kind === 'website_access_granted') ?? null;
+  })();
 
   useEffect(() => {
     if (!resourceToastVisible) return;
@@ -576,8 +618,15 @@ export default function App() {
     [activePage]
   );
 
+  const isLightWorkspacePage =
+    activePage === 'rank-predictor' || activePage === 'college-decider';
+
   return (
-    <div className={`min-h-screen flex flex-col ${THEME_CLASSES.pageBg} text-[#FAFAFA]`}>
+    <div
+      className={`min-h-screen flex flex-col ${
+        isLightWorkspacePage ? 'bg-white text-[#0F171E]' : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
+      }`}
+    >
       <Navbar
         activePage={activePage}
         noticeCount={noticeCount}
@@ -592,11 +641,13 @@ export default function App() {
         {activePage !== 'home' && (
           <div
             className={`lg:hidden w-full ${
-              activePage === 'rank-predictor' || activePage === 'college-decider' || activePage === 'roadmap-generator'
-                ? 'bg-[#F4F5F7]'
-                : activePage === 'internship-hunt'
-                  ? 'bg-[#04050e]'
-                  : 'bg-[#09090B]'
+              isLightWorkspacePage
+                ? 'bg-transparent relative z-10'
+                : activePage === 'roadmap-generator'
+                  ? 'bg-[#F4F5F7]'
+                  : activePage === 'internship-hunt'
+                    ? 'bg-[#04050e]'
+                    : 'bg-[#09090B]'
             }`}
           >
             <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
@@ -605,7 +656,7 @@ export default function App() {
                 onClick={() => handleNavigatePage('home')}
                 aria-label="Back to home page"
                 className={`inline-flex items-center gap-1 py-1.5 -my-1.5 pr-3 text-[11.5px] font-medium tracking-tight transition-opacity cursor-pointer ${
-                  activePage === 'rank-predictor' || activePage === 'college-decider' || activePage === 'roadmap-generator'
+                  isLightWorkspacePage || activePage === 'roadmap-generator'
                     ? 'text-[#0F171E] opacity-50 hover:opacity-90 active:opacity-100'
                     : 'text-white opacity-45 hover:opacity-90 active:opacity-100'
                 }`}
@@ -640,7 +691,10 @@ export default function App() {
               onOpenSubscription={() => handleNavigatePage('subscription')}
               onNavigatePage={handleNavigatePage}
             />
-            <ProductsSection onNavigatePage={handleNavigatePage} />
+            <ProductsSection
+              onNavigatePage={handleNavigatePage}
+              toolsShowcaseThemes={toolsShowcaseConfig.themes}
+            />
             <PlatformTracksSection onNavigatePage={handleNavigatePage} />
             <ContentPillarsSection onSelectPillar={handleSelectPillar} />
             <TopVideosSection
@@ -742,7 +796,11 @@ export default function App() {
         )}
       </main>
 
-      <ContactFooter onNavigatePage={handleNavigatePage} />
+      <ContactFooter
+        onNavigatePage={handleNavigatePage}
+        offsetForSidebar={activePage === 'rank-predictor' || activePage === 'college-decider'}
+        theme={activePage === 'rank-predictor' || activePage === 'college-decider' ? 'light' : 'dark'}
+      />
 
       <OtherVideosModal
         isOpen={archiveOpen}
@@ -788,6 +846,46 @@ export default function App() {
               type="button"
               onClick={() => setResourceToastVisible(false)}
               aria-label="Dismiss notification"
+              className="p-1 rounded-lg hover:bg-white/15 cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* One-time red popup when admin enables direct website Guidance PDF access */}
+      {unreadWebsiteAccessAlert && user && activePage !== 'admin' && !(resourceToastVisible && sharedResourceCount > 0) && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed top-[76px] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-sm"
+        >
+          <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-red-600 text-white border border-red-300/60 px-3.5 py-2.5 shadow-[0_18px_40px_-10px_rgba(220,38,38,0.68)]">
+            <button
+              type="button"
+              onClick={() => {
+                markEventIdsSeen(user.uid, [unreadWebsiteAccessAlert.id]);
+                handleNavigatePage('college-decider');
+              }}
+              className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+            >
+              <span className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <FileDown className="w-4 h-4 text-white" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-xs font-bold">
+                  {unreadWebsiteAccessAlert.title}
+                </span>
+                <span className="block text-[11px] text-red-50/95 mt-0.5">
+                  Tap to open College Decider → My Guidance PDF
+                </span>
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => markEventIdsSeen(user.uid, [unreadWebsiteAccessAlert.id])}
+              aria-label="Dismiss guidance PDF notification"
               className="p-1 rounded-lg hover:bg-white/15 cursor-pointer shrink-0"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />

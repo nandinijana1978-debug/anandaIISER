@@ -2,13 +2,19 @@ import { BRAND_INFO, PageId } from '../data/iatxPortalData';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { Reveal } from './Reveal';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
+import {
+  DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
+  type HomeToolsCardKey,
+  type HomeToolsShowcaseThemesMap,
+} from '../services/heroButtonsTheme';
 
 interface ProductsSectionProps {
   onNavigatePage: (page: PageId) => void;
+  toolsShowcaseThemes?: HomeToolsShowcaseThemesMap;
 }
 
 interface ProductShowcaseItem {
-  id: string;
+  id: HomeToolsCardKey;
   page: PageId;
   title: string;
   subtitle: string;
@@ -21,7 +27,10 @@ interface ProductShowcaseItem {
   imagePosition: 'center' | 'top';
 }
 
-export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
+export function ProductsSection({
+  onNavigatePage,
+  toolsShowcaseThemes = DEFAULT_HOME_TOOLS_SHOWCASE_THEMES,
+}: ProductsSectionProps) {
   const { priceLabel } = useNsicgpConfig();
 
   const items: ProductShowcaseItem[] = [
@@ -135,14 +144,32 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
         </Reveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 items-stretch">
-          {items.map((item, idx) => (
-            <Reveal key={item.id} delay={idx * 60} variant="scale" className="h-full">
+          {items.map((item, idx) => {
+            const isShimmer =
+              toolsShowcaseThemes?.[item.id] === 'obsidian-blue-shimmer';
+            const cardButton = (
               <button
                 type="button"
                 onClick={() => onNavigatePage(item.page)}
-                className="group w-full h-full p-2.5 sm:p-3 flex flex-row sm:flex-col items-stretch gap-2.5 min-[400px]:gap-3 sm:gap-0 text-left cursor-pointer rounded-[8px] bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] hover:from-[#2B2E38] hover:via-[#16181F] hover:to-[#07070A] border border-zinc-600/45 hover:border-zinc-500/70 shadow-[0_20px_42px_-16px_rgba(0,0,0,0.9)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                style={
+                  isShimmer
+                    ? {
+                        background:
+                          'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+                        borderRadius: '8px',
+                      }
+                    : undefined
+                }
+                className={`group w-full h-full p-2.5 sm:p-3 flex flex-row sm:flex-col items-stretch gap-2.5 min-[400px]:gap-3 sm:gap-0 text-left cursor-pointer rounded-[8px] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+                  isShimmer
+                    ? 'relative z-10 overflow-hidden hover:brightness-[1.07]'
+                    : 'bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] hover:from-[#2B2E38] hover:via-[#16181F] hover:to-[#07070A] border border-zinc-600/45 hover:border-zinc-500/70 shadow-[0_20px_42px_-16px_rgba(0,0,0,0.9)] hover:-translate-y-1'
+                }`}
               >
-                <div className="relative w-[104px] min-[400px]:w-[112px] sm:w-full self-stretch sm:self-auto min-h-[104px] sm:min-h-0 sm:aspect-[16/9] rounded-[7px] overflow-hidden bg-[#101116] border border-zinc-700/40 shrink-0">
+                {isShimmer && (
+                  <span aria-hidden="true" className="bento-decider-sheen z-0" />
+                )}
+                <div className="relative z-10 w-[104px] min-[400px]:w-[112px] sm:w-full self-stretch sm:self-auto min-h-[104px] sm:min-h-0 sm:aspect-[16/9] rounded-[7px] overflow-hidden bg-[#101116] border border-zinc-700/40 shrink-0">
                   <img
                     src={item.imageSrc}
                     alt={item.imageAlt}
@@ -156,7 +183,7 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
                   />
                 </div>
 
-                <div className="pt-0.5 sm:pt-3.5 px-0.5 flex flex-col flex-1 min-w-0 justify-between sm:justify-start">
+                <div className="relative z-10 pt-0.5 sm:pt-3.5 px-0.5 flex flex-col flex-1 min-w-0 justify-between sm:justify-start">
                   <div className="min-w-0">
                     <div className="flex items-start justify-between gap-1.5">
                       <h3 className="font-display text-[13.5px] min-[400px]:text-[14.5px] sm:text-[15px] xl:text-[16px] font-bold text-white tracking-tight leading-snug line-clamp-2 sm:line-clamp-none">
@@ -183,8 +210,20 @@ export function ProductsSection({ onNavigatePage }: ProductsSectionProps) {
                   </div>
                 </div>
               </button>
-            </Reveal>
-          ))}
+            );
+
+            return (
+              <Reveal key={item.id} delay={idx * 60} variant="scale" className="h-full">
+                {isShimmer ? (
+                  <div className="bento-decider-shell h-full" style={{ borderRadius: '9px' }}>
+                    {cardButton}
+                  </div>
+                ) : (
+                  cardButton
+                )}
+              </Reveal>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -15,6 +15,7 @@ import {
   FileText,
   Inbox,
   Loader2,
+  Lock,
   Mail,
   RefreshCw,
   RotateCcw,
@@ -24,6 +25,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AdminRequestReviewModal } from './AdminRequestReviewModal';
 import { AdminRequestsCsvModal } from './AdminRequestsCsvModal';
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
@@ -31,8 +33,12 @@ import {
   CURRENT_DECIDER_RULES_VERSION,
   DECIDER_PROGRAMS,
 } from '../features/collegeDecider/programs';
-import { downloadDeciderPdf } from '../features/collegeDecider/reportGenerator';
+import {
+  downloadDeciderPdf,
+  downloadDeciderPdfFromModel,
+} from '../features/collegeDecider/reportGenerator';
 import { buildDeciderReportModel } from '../features/collegeDecider/reportModel';
+import { buildReportModelFromFixedResult } from '../features/collegeDecider/compactGuidanceCodec';
 import { evaluateCollegeDecider } from '../features/collegeDecider/scoring';
 import { loadPremiumDeciderContent } from '../features/collegeDecider/storage';
 import type {
@@ -51,7 +57,12 @@ import {
   adminSetResubmitStateAtomic,
   adminTransitionRequestStatusAtomic,
   auditCounsellingCodeMismatches,
+  FixedLockConflictError,
   getRequestTimestampMs,
+  hasActiveWebsiteAccess,
+  hasAnyWebsiteAccessRecord,
+  isFixedResultOutdated,
+  isWebsiteAccessExpired,
   loadCounsellingWorkflowConfig,
   StaleRevisionError,
   type CodeMismatchAuditRow,
@@ -65,7 +76,28 @@ interface AdminCounsellingRequestsSectionProps {
 }
 
 type PurgeAgeFilter = '90d' | '180d' | '365d' | 'all';
-type QueueTab = CounsellingRequestStatus | 'resubmit_requested';
+type InventoryMode = 'before_exam' | 'after_exam';
+type QueueTab = CounsellingRequestStatus | 'resubmit_requested' | 'open_complaints';
+
+interface ModeQueueCounts {
+  total: number;
+  pending: number;
+  in_review: number;
+  sent: number;
+  resubmit_requested: number;
+  open_complaints: number;
+}
+
+function emptyModeCounts(): ModeQueueCounts {
+  return {
+    total: 0,
+    pending: 0,
+    in_review: 0,
+    sent: 0,
+    resubmit_requested: 0,
+    open_complaints: 0,
+  };
+}
 
 interface DiffComparableSubmission {
   studentName: string;
@@ -279,6 +311,7 @@ export function AdminCounsellingRequestsSection({
 }: AdminCounsellingRequestsSectionProps) {
   const [requests, setRequests] = useState<CounsellingRequestRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [modeTab, setModeTab] = useState<InventoryMode>('before_exam');
   const [statusTab, setStatusTab] = useState<QueueTab>('pending');
   const [searchText, setSearchText] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -309,6 +342,7 @@ export function AdminCounsellingRequestsSection({
 
   // Full-width Admin Document Generator view state
   const [activeRequest, setActiveRequest] = useState<CounsellingRequestRecord | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<CounsellingRequestRecord | null>(null);
   const [loadedRevision, setLoadedRevision] = useState<number>(1);
   const [orderDraft, setOrderDraft] = useState<number[] | null | undefined>(undefined);
   const [orderDirty, setOrderDirty] = useState(false);
@@ -355,25 +389,34 @@ export function AdminCounsellingRequestsSection({
     onPendingCountChange?.(requests.filter((r) => r.status === 'pending').length);
   }, [requests, onPendingCountChange]);
 
-  const counts = useMemo(() => {
-    let pending = 0;
-    let in_review = 0;
-    let sent = 0;
-    let resubmit_requested = 0;
+  const countsByMode = useMemo(() => {
+    const result: Record<InventoryMode, ModeQueueCounts> = {
+      before_exam: emptyModeCounts(),
+      after_exam: emptyModeCounts(),
+    };
     for (const r of requests) {
-      if (r.status === 'pending') pending += 1;
-      else if (r.status === 'in_review') in_review += 1;
-      else sent += 1;
-      if (r.resubmitState === 'requested') resubmit_requested += 1;
+      const bucket = r.mode === 'after_exam' ? result.after_exam : result.before_exam;
+      bucket.total += 1;
+      if (r.status === 'pending') bucket.pending += 1;
+      else if (r.status === 'in_review') bucket.in_review += 1;
+      else bucket.sent += 1;
+      if (r.resubmitState === 'requested') bucket.resubmit_requested += 1;
+      if (r.complaint?.status === 'open') bucket.open_complaints += 1;
     }
-    return { pending, in_review, sent, resubmit_requested };
+    return result;
   }, [requests]);
+
+  const counts = countsByMode[modeTab];
+  const activeModeLabel = modeTab === 'after_exam' ? 'After Exam' : 'Before Exam';
 
   const filteredRequests = useMemo(() => {
     const q = searchText.trim().toLowerCase();
     return requests.filter((r) => {
+      if (r.mode !== modeTab) return false;
       if (statusTab === 'resubmit_requested') {
         if (r.resubmitState !== 'requested') return false;
+      } else if (statusTab === 'open_complaints') {
+        if (r.complaint?.status !== 'open') return false;
       } else if (r.status !== statusTab) {
         return false;
       }
@@ -385,7 +428,7 @@ export function AdminCounsellingRequestsSection({
         r.userId.toLowerCase().includes(q)
       );
     });
-  }, [requests, statusTab, searchText]);
+  }, [requests, modeTab, statusTab, searchText]);
 
   const sentRequestsMatchingFilter = useMemo(() => {
     const now = Date.now();
@@ -398,12 +441,12 @@ export function AdminCounsellingRequestsSection({
             ? now - 365 * 86_400_000
             : Number.POSITIVE_INFINITY;
     return requests.filter((r) => {
-      if (r.status !== 'sent') return false;
+      if (r.mode !== modeTab || r.status !== 'sent') return false;
       if (purgeAgeFilter === 'all') return true;
       const ts = getRequestTimestampMs(r.sentAt || r.updatedAt || r.submittedAt);
       return ts > 0 && ts <= cutoffMs;
     });
-  }, [requests, purgeAgeFilter]);
+  }, [requests, modeTab, purgeAgeFilter]);
 
   const handleCopyEmail = async (email: string, key: string) => {
     try {
@@ -588,17 +631,28 @@ export function AdminCounsellingRequestsSection({
     return buildDisplayRows(evaluation.ordered, syntheticSession.modeA);
   }, [evaluation, syntheticSession]);
 
+  const isActiveOutdated = Boolean(activeRequest && isFixedResultOutdated(activeRequest));
+  const isActiveLockedCurrent = Boolean(activeRequest?.fixedResult && !isActiveOutdated);
+
   const reportModel = useMemo(() => {
-    if (!pdfPreviewOpen || !syntheticSession || !evaluation) return null;
+    if (!pdfPreviewOpen) return null;
+    if (isActiveLockedCurrent && activeRequest?.fixedResult) {
+      return buildReportModelFromFixedResult({
+        fixedResult: activeRequest.fixedResult,
+        compactAnswers: activeRequest.compactAnswers,
+        content: deciderContent,
+      });
+    }
+    if (!syntheticSession || !evaluation) return null;
     return buildDeciderReportModel({
       session: syntheticSession,
       evaluation,
       content: deciderContent,
     });
-  }, [pdfPreviewOpen, syntheticSession, evaluation, deciderContent]);
+  }, [pdfPreviewOpen, isActiveLockedCurrent, activeRequest, syntheticSession, evaluation, deciderContent]);
 
   const handleMoveRow = (rowIndex: number, direction: -1 | 1) => {
-    if (staleConflict) return;
+    if (staleConflict || isActiveLockedCurrent) return;
     const nextIdx = rowIndex + direction;
     if (nextIdx < 0 || nextIdx >= displayRows.length) return;
     const nextOrder = moveDisplayRow(displayRows, rowIndex, direction);
@@ -607,13 +661,17 @@ export function AdminCounsellingRequestsSection({
   };
 
   const handleResetSuggestedOrder = () => {
-    if (staleConflict) return;
+    if (staleConflict || isActiveLockedCurrent) return;
     setOrderDraft(null);
     setOrderDirty(true);
   };
 
   const handleSaveAdjustedOrder = async () => {
     if (!activeRequest || staleConflict) return;
+    if (isActiveLockedCurrent) {
+      onNotify('Preference order is locked by Fixed Settings. Unlock in Review before editing.', 'err');
+      return;
+    }
     setSavingOrder(true);
     try {
       const updated = await adminSaveRequestCustomOrderAtomic({
@@ -636,6 +694,9 @@ export function AdminCounsellingRequestsSection({
         });
         replaceRequestInList(err.latestRecord);
         onNotify(err.message, 'err');
+      } else if (err instanceof FixedLockConflictError) {
+        onNotify(err.message, 'err');
+        void handleReloadLatestRevision();
       } else {
         onNotify(err instanceof Error ? err.message : 'Failed to save adjusted order.', 'err');
       }
@@ -652,7 +713,7 @@ export function AdminCounsellingRequestsSection({
     }
     setUpdatingStatus(true);
     try {
-      if (orderDirty) {
+      if (orderDirty && !isActiveLockedCurrent) {
         await adminSaveRequestCustomOrderAtomic({
           requestId: activeRequest.requestId,
           expectedRevision: loadedRevision,
@@ -697,11 +758,20 @@ export function AdminCounsellingRequestsSection({
     setPdfError(null);
     try {
       // Strictly local PDF generation — NEVER triggers Apps Script or Drive/Sheets writes!
-      await downloadDeciderPdf({
-        session: syntheticSession,
-        evaluation,
-        content: deciderContent,
-      });
+      if (isActiveLockedCurrent && activeRequest?.fixedResult) {
+        const lockedModel = buildReportModelFromFixedResult({
+          fixedResult: activeRequest.fixedResult,
+          compactAnswers: activeRequest.compactAnswers,
+          content: deciderContent,
+        });
+        await downloadDeciderPdfFromModel(lockedModel);
+      } else {
+        await downloadDeciderPdf({
+          session: syntheticSession,
+          evaluation,
+          content: deciderContent,
+        });
+      }
       onNotify(`Downloaded PDF for ${activeRequest?.studentName || 'student'} (no Drive/Sheets upload).`);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate PDF.';
@@ -736,6 +806,7 @@ export function AdminCounsellingRequestsSection({
     const today = new Date().toISOString().slice(0, 10);
     const payload = {
       exportedAt: new Date().toISOString(),
+      mode: modeTab,
       filter: purgeAgeFilter,
       count: sentRequestsMatchingFilter.length,
       requests: sentRequestsMatchingFilter,
@@ -744,13 +815,13 @@ export function AdminCounsellingRequestsSection({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `counselling-sent-requests-${today}.json`;
+    a.download = `counselling-${modeTab}-sent-requests-${today}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1500);
     setExportedBackupIds(sentRequestsMatchingFilter.map((r) => r.requestId));
-    onNotify(`Downloaded backup JSON for ${sentRequestsMatchingFilter.length} Sent request(s).`);
+    onNotify(`Downloaded backup JSON for ${sentRequestsMatchingFilter.length} ${activeModeLabel} Sent request(s).`);
   };
 
   const handleConfirmPurgeSent = async () => {
@@ -848,6 +919,18 @@ export function AdminCounsellingRequestsSection({
               <span className="px-2.5 py-1 rounded-full bg-white/[0.06] border border-white/[0.12] text-[11px] font-semibold text-zinc-200">
                 {activeRequest.mode === 'after_exam' ? 'After Exam' : 'Before Exam'}
               </span>
+              {isActiveLockedCurrent && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/40 text-[11px] font-bold text-blue-200">
+                  <Lock className="w-3 h-3" />
+                  <span>Fixed / Locked</span>
+                </span>
+              )}
+              {isActiveOutdated && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/45 text-[11px] font-bold text-amber-200">
+                  <AlertTriangle className="w-3 h-3" />
+                  <span>Lock Outdated</span>
+                </span>
+              )}
               {activeRequest.resubmitState === 'requested' && (
                 <>
                   <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200">
@@ -961,6 +1044,14 @@ export function AdminCounsellingRequestsSection({
                   Decline Resubmit
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setReviewTarget(activeRequest)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-500 text-xs font-bold cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                <span>Review &amp; Lock</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1196,24 +1287,54 @@ export function AdminCounsellingRequestsSection({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={Boolean(staleConflict)}
+                disabled={Boolean(staleConflict) || isActiveLockedCurrent}
                 onClick={handleResetSuggestedOrder}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#DFE3E8] hover:border-zinc-400 text-xs font-semibold text-[#0F171E] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset to Suggested</span>
               </button>
               <button
                 type="button"
-                disabled={savingOrder || !orderDirty || Boolean(staleConflict)}
+                disabled={savingOrder || !orderDirty || Boolean(staleConflict) || isActiveLockedCurrent}
                 onClick={() => void handleSaveAdjustedOrder()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F171E] hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-45"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F171E] hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{savingOrder ? 'Saving...' : orderDirty ? 'Save Adjusted Order*' : 'Order Saved'}</span>
+                <span>
+                  {isActiveLockedCurrent
+                    ? 'Locked (Read-only)'
+                    : savingOrder
+                      ? 'Saving...'
+                      : orderDirty
+                        ? 'Save Adjusted Order*'
+                        : 'Order Saved'}
+                </span>
               </button>
             </div>
           </div>
+
+          {isActiveLockedCurrent && activeRequest.fixedResult && (
+            <div
+              role="status"
+              className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950"
+            >
+              <div className="flex items-start gap-2 min-w-0">
+                <Lock className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                <p className="leading-relaxed">
+                  <strong>Fixed Settings Active (Rev #{activeRequest.fixedResult.builtFromRevision}):</strong>{' '}
+                  Preview and Download PDF strictly use the locked snapshot. Order edits are blocked until you unlock this student in Review &amp; Lock.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewTarget(activeRequest)}
+                className="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold cursor-pointer shrink-0"
+              >
+                Unlock / Manage in Review
+              </button>
+            </div>
+          )}
 
           {evaluation.notices.length > 0 && (
             <div className="rounded-xl bg-blue-50 border border-blue-200 p-3.5 space-y-1 text-xs text-blue-900">
@@ -1297,19 +1418,19 @@ export function AdminCounsellingRequestsSection({
                 <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
-                    disabled={idx === 0 || Boolean(staleConflict)}
+                    disabled={idx === 0 || Boolean(staleConflict) || isActiveLockedCurrent}
                     aria-label={`Move ${row.displayName} up`}
                     onClick={() => handleMoveRow(idx, -1)}
-                    className="p-2 rounded-lg bg-[#F4F5F7] border border-[#DFE3E8] hover:bg-zinc-200 text-[#0F171E] cursor-pointer disabled:opacity-35"
+                    className="p-2 rounded-lg bg-[#F4F5F7] border border-[#DFE3E8] hover:bg-zinc-200 text-[#0F171E] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    disabled={idx === displayRows.length - 1 || Boolean(staleConflict)}
+                    disabled={idx === displayRows.length - 1 || Boolean(staleConflict) || isActiveLockedCurrent}
                     aria-label={`Move ${row.displayName} down`}
                     onClick={() => handleMoveRow(idx, 1)}
-                    className="p-2 rounded-lg bg-[#F4F5F7] border border-[#DFE3E8] hover:bg-zinc-200 text-[#0F171E] cursor-pointer disabled:opacity-35"
+                    className="p-2 rounded-lg bg-[#F4F5F7] border border-[#DFE3E8] hover:bg-zinc-200 text-[#0F171E] cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
                   </button>
@@ -1496,8 +1617,111 @@ export function AdminCounsellingRequestsSection({
         </section>
       )}
 
-      {/* Status Tabs & Search */}
+      {/* Separate Before Exam & After Exam Directories */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3" role="tablist" aria-label="Counselling inventory directories">
+        {(
+          [
+            {
+              mode: 'before_exam' as InventoryMode,
+              title: 'Before Exam Inventory',
+              subtitle: 'Expected marks & pre-exam guidance requests',
+              accentActive: 'border-sky-400/60 bg-sky-500/12 shadow-[0_0_0_1px_rgba(56,189,248,0.22)]',
+              badgeClass: 'bg-sky-500/20 border-sky-400/40 text-sky-200',
+            },
+            {
+              mode: 'after_exam' as InventoryMode,
+              title: 'After Exam Inventory',
+              subtitle: 'Final exam marks / CRL rank guidance requests',
+              accentActive: 'border-emerald-400/60 bg-emerald-500/12 shadow-[0_0_0_1px_rgba(52,211,153,0.22)]',
+              badgeClass: 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200',
+            },
+          ] as const
+        ).map((dir) => {
+          const dirCounts = countsByMode[dir.mode];
+          const isActive = modeTab === dir.mode;
+          return (
+            <button
+              key={dir.mode}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                setModeTab(dir.mode);
+                setExportedBackupIds(null);
+              }}
+              className={`rounded-2xl border p-4 text-left transition-all cursor-pointer space-y-2.5 ${
+                isActive
+                  ? dir.accentActive
+                  : 'bg-[#111114] border-white/[0.1] hover:border-white/25 hover:bg-white/[0.04]'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-base font-bold text-white flex items-center gap-2">
+                    <span>{dir.title}</span>
+                  </p>
+                  <p className="text-[11.5px] text-zinc-400 mt-0.5">{dir.subtitle}</p>
+                </div>
+                <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-bold tabular-nums shrink-0 ${dir.badgeClass}`}>
+                  {dirCounts.total} total
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums">
+                <span className="px-2 py-0.5 rounded-md bg-white/[0.07] text-zinc-200">
+                  Pending: {dirCounts.pending}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-white/[0.05] text-zinc-300">
+                  In Review: {dirCounts.in_review}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-white/[0.05] text-zinc-300">
+                  Sent: {dirCounts.sent}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-md ${
+                    dirCounts.resubmit_requested > 0
+                      ? 'bg-amber-500/20 text-amber-200'
+                      : 'bg-white/[0.05] text-zinc-400'
+                  }`}
+                >
+                  Resubmit: {dirCounts.resubmit_requested}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-md ${
+                    dirCounts.open_complaints > 0
+                      ? 'bg-red-500/20 text-red-200'
+                      : 'bg-white/[0.05] text-zinc-400'
+                  }`}
+                >
+                  Complaints: {dirCounts.open_complaints}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Status Tabs & Search (scoped to active inventory directory) */}
       <section className="rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                modeTab === 'after_exam' ? 'bg-emerald-400' : 'bg-sky-400'
+              }`}
+              aria-hidden="true"
+            />
+            <h3 className="text-sm font-bold text-white">
+              {activeModeLabel} Inventory Directory
+            </h3>
+            <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
+              ({counts.total} {counts.total === 1 ? 'record' : 'records'})
+            </span>
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            Showing only {activeModeLabel.toLowerCase()} requests in the tabs below
+          </p>
+        </div>
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
             {(
@@ -1506,6 +1730,7 @@ export function AdminCounsellingRequestsSection({
                 { id: 'in_review', label: `In Review (${counts.in_review})` },
                 { id: 'sent', label: `Sent (${counts.sent})` },
                 { id: 'resubmit_requested', label: `Resubmit Req. (${counts.resubmit_requested})` },
+                { id: 'open_complaints', label: `Open Complaints (${counts.open_complaints})` },
               ] as { id: QueueTab; label: string }[]
             ).map((t) => (
               <button
@@ -1516,7 +1741,9 @@ export function AdminCounsellingRequestsSection({
                   statusTab === t.id
                     ? t.id === 'resubmit_requested'
                       ? 'bg-amber-400 text-zinc-950'
-                      : 'bg-white text-zinc-950'
+                      : t.id === 'open_complaints'
+                        ? 'bg-red-500 text-white'
+                        : 'bg-white text-zinc-950'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -1531,7 +1758,7 @@ export function AdminCounsellingRequestsSection({
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="Search name, email, code, UID..."
+              placeholder={`Search ${activeModeLabel.toLowerCase()} name, email, code...`}
               className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/40 border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
             />
           </div>
@@ -1543,7 +1770,7 @@ export function AdminCounsellingRequestsSection({
             <div className="flex items-start gap-2.5 text-xs text-zinc-300 max-w-2xl">
               <Archive className="w-4 h-4 text-zinc-400 shrink-0 mt-0.5" />
               <span>
-                <strong className="text-white">Annual cycle retention:</strong> Sent requests stay in Firestore until pruned. After an admission cycle ends, export older Sent requests as a local JSON backup and purge them to keep your database lightweight across years.
+                <strong className="text-white">Annual cycle retention ({activeModeLabel}):</strong> Sent requests stay in Firestore until pruned. After an admission cycle ends, export older {activeModeLabel} Sent requests as a local JSON backup and purge them to keep your database lightweight across years.
               </span>
             </div>
             <button
@@ -1557,7 +1784,7 @@ export function AdminCounsellingRequestsSection({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.08] border border-white/[0.14] hover:bg-white/[0.14] text-xs font-semibold text-white cursor-pointer disabled:opacity-45 shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export &amp; Purge Sent Requests</span>
+              <span>Export &amp; Purge {activeModeLabel} Sent</span>
             </button>
           </div>
         )}
@@ -1573,15 +1800,19 @@ export function AdminCounsellingRequestsSection({
             <Clock className="w-5 h-5 text-zinc-500 mx-auto" />
             <p className="text-sm font-semibold text-zinc-300">
               {statusTab === 'resubmit_requested'
-                ? 'No resubmit requests right now'
-                : `No ${statusPillMeta(statusTab).label.toLowerCase()} requests`}
+                ? `No ${activeModeLabel} resubmit requests right now`
+                : statusTab === 'open_complaints'
+                  ? `No ${activeModeLabel} open complaints right now`
+                  : `No ${activeModeLabel} ${statusPillMeta(statusTab).label.toLowerCase()} requests`}
             </p>
             <p className="text-xs text-zinc-500">
               {statusTab === 'pending'
-                ? 'When System 2 is active and a student clicks Submit Counselling Guide Request, it appears here.'
+                ? `When System 2 is active and a student submits a ${activeModeLabel.toLowerCase()} request, it appears here.`
                 : statusTab === 'resubmit_requested'
-                  ? 'When a student clicks Request a Resubmit, it appears here for your approval.'
-                  : 'No matching records in this tab right now.'}
+                  ? `When a student clicks Request a Resubmit in ${activeModeLabel}, it appears here for your approval.`
+                  : statusTab === 'open_complaints'
+                    ? `When a student with ${activeModeLabel.toLowerCase()} website PDF access sends a complaint, it appears here.`
+                    : `No matching ${activeModeLabel.toLowerCase()} records in this tab right now.`}
             </p>
           </div>
         ) : (
@@ -1632,6 +1863,42 @@ export function AdminCounsellingRequestsSection({
                           Resubmit Allowed
                         </span>
                       )}
+                      {req.fixedResult && isFixedResultOutdated(req) && (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-[10px] font-bold text-amber-200">
+                          Outdated
+                        </span>
+                      )}
+                      {req.fixedResult && !isFixedResultOutdated(req) && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/40 text-[10px] font-bold text-blue-200">
+                          Fixed
+                        </span>
+                      )}
+                      <span
+                        className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${
+                          hasActiveWebsiteAccess(req)
+                            ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                            : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
+                              ? 'bg-red-500/15 border-red-400/40 text-red-200'
+                              : req.deliveryMethod === 'email'
+                                ? 'bg-sky-500/15 border-sky-400/35 text-sky-200'
+                                : 'bg-white/[0.05] border-white/[0.12] text-zinc-400'
+                        }`}
+                      >
+                        {hasActiveWebsiteAccess(req)
+                          ? req.websiteAccessExpiresAt
+                            ? `Website access until ${new Date(getRequestTimestampMs(req.websiteAccessExpiresAt)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                            : 'Website access given'
+                          : hasAnyWebsiteAccessRecord(req) && isWebsiteAccessExpired(req)
+                            ? 'Website access expired'
+                            : req.deliveryMethod === 'email'
+                              ? 'Email'
+                              : 'Not decided'}
+                      </span>
+                      {req.complaint?.status === 'open' && (
+                        <span className="px-2 py-0.5 rounded-full bg-red-500/20 border border-red-400/45 text-[10px] font-bold text-red-200">
+                          Complaint open
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
@@ -1657,8 +1924,17 @@ export function AdminCounsellingRequestsSection({
                       </a>
                     </div>
 
+                    {req.complaint?.status === 'open' && (
+                      <p className="text-[11px] text-red-200 bg-red-500/10 border border-red-400/25 rounded-lg px-2.5 py-1.5">
+                        <strong>Complaint:</strong> {req.complaint.text}
+                      </p>
+                    )}
+
                     <p className="text-[11px] text-zinc-500">
                       Submitted: {formatDateTime(req.submittedAt)} · Updated: {formatDateTime(req.updatedAt)}
+                      {req.studentDeliveryPref && req.studentDeliveryPref !== 'none'
+                        ? ` · Prefers: ${req.studentDeliveryPref === 'website' ? 'Website' : 'Email'}`
+                        : ''}
                       {req.sentAt ? ` · Sent: ${formatDateTime(req.sentAt)}` : ''}
                       {req.resubmitRequestedAt
                         ? ` · Resubmit Req.: ${formatDateTime(req.resubmitRequestedAt)}`
@@ -1703,6 +1979,14 @@ export function AdminCounsellingRequestsSection({
                         Decline Resubmit
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => setReviewTarget(req)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-500 text-xs font-bold cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Review</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleOpenGenerator(req)}
@@ -1798,7 +2082,7 @@ export function AdminCounsellingRequestsSection({
             <div className="flex items-start justify-between gap-2">
               <h4 className="text-base font-bold text-white flex items-center gap-2">
                 <Archive className="w-4 h-4 text-emerald-400" />
-                <span>Export &amp; Purge Sent Requests</span>
+                <span>Export &amp; Purge {activeModeLabel} Sent Requests</span>
               </h4>
               <button
                 type="button"
@@ -1812,12 +2096,12 @@ export function AdminCounsellingRequestsSection({
             </div>
 
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Step 1 downloads a local JSON backup of matching <strong className="text-zinc-200">Sent</strong> requests. Step 2 unlocks after the backup downloads and deletes <strong className="text-zinc-200">only</strong> those exported records (Pending and In Review requests—or any student who resubmits right before purging—are always preserved).
+              Step 1 downloads a local JSON backup of matching <strong className="text-zinc-200">{activeModeLabel} Sent</strong> requests. Step 2 unlocks after the backup downloads and deletes <strong className="text-zinc-200">only</strong> those exported records (Pending and In Review requests—or any student who resubmits right before purging—are always preserved).
             </p>
 
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-zinc-200 block">
-                Select Sent requests to archive &amp; prune
+                Select {activeModeLabel} Sent requests to archive &amp; prune
               </label>
               <select
                 value={purgeAgeFilter}
@@ -1831,10 +2115,10 @@ export function AdminCounsellingRequestsSection({
                 <option value="90d">Older than 90 days</option>
                 <option value="180d">Older than 6 months</option>
                 <option value="365d">Older than 1 year (recommended annual cleanup)</option>
-                <option value="all">All Sent requests ({counts.sent})</option>
+                <option value="all">All {activeModeLabel} Sent requests ({counts.sent})</option>
               </select>
               <p className="text-[11px] text-zinc-400">
-                Matching Sent records: <strong className="text-white">{sentRequestsMatchingFilter.length}</strong>
+                Matching {activeModeLabel} Sent records: <strong className="text-white">{sentRequestsMatchingFilter.length}</strong>
               </p>
             </div>
 
@@ -1889,6 +2173,27 @@ export function AdminCounsellingRequestsSection({
         reviewWindowText={reviewWindowText}
         onNotify={onNotify}
       />
+
+      {/* Full-Page Student Review, Lock & Delivery Modal */}
+      {reviewTarget && (
+        <AdminRequestReviewModal
+          request={reviewTarget}
+          deciderContent={deciderContent}
+          onClose={() => setReviewTarget(null)}
+          onRequestUpdated={(updated) => {
+            replaceRequestInList(updated);
+            setReviewTarget(updated);
+            setActiveRequest((prev) => {
+              if (!prev || prev.requestId !== updated.requestId) return prev;
+              setLoadedRevision(updated.revisionNumber);
+              setOrderDraft(undefined);
+              setOrderDirty(false);
+              return updated;
+            });
+          }}
+          onNotify={onNotify}
+        />
+      )}
     </div>
   );
 }
