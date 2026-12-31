@@ -6,8 +6,13 @@ import {
   INDIAN_STATES_AND_UTS,
 } from './programs';
 import {
+  buildDisplayRows,
+  BTECH_PORTAL_ENTRY_NOTE,
+} from './displayRows';
+import {
   getExplicitPickRating,
   getFirstPickDisplayState,
+  type FirstPickDisplayState,
 } from './explicitPickRules';
 import {
   buildDocumentChecklist,
@@ -17,6 +22,7 @@ import {
   FULL_DISCLAIMER_HEADING,
   FULL_DISCLAIMER_PARAGRAPHS,
   FULL_TERMS_CLAUSES,
+  mapDisplayRowToOrderEntry,
   type DeciderReportModel,
   type ReportExplicitPickEntry,
   type ReportJustificationEntry,
@@ -32,11 +38,16 @@ import {
   getSubjectLabel,
 } from './reportNarratives';
 import {
+  evaluateCollegeDecider,
+  getNearHomeAdvisory,
+  LOWER_PICK_NOTE,
+} from './scoring';
+import {
   formatMinMarksLine,
   formatScheduleLine,
   resolveCounsellingSettings,
 } from './settings';
-import { buildPriorityLegend, getRowSubjectBadges } from './subjectBadges';
+import { buildPriorityLegend } from './subjectBadges';
 import type {
   ChanceLabel,
   DeciderEvaluationResult,
@@ -662,12 +673,26 @@ export function buildReportModelFromFixedResult(params: {
   if (validSecondaries.length > 0) {
     const sSubj = getSubjectLabel(validSecondaries[0]);
     if (sSubj) prefPieces.push(`Secondary Priority: ${sSubj}`);
+    if (validSecondaries.length > 1 && validSecondaries[1] !== validSecondaries[0]) {
+      const tSubj = getSubjectLabel(validSecondaries[1]);
+      if (tSubj) prefPieces.push(`Tertiary Priority: ${tSubj}`);
+    }
   } else {
     const branchLbl = formatBtechBranchLabel(modeA.btechBranch);
     if (branchLbl && modeA.btechBranch !== 'not_interested') {
       prefPieces.push(`B.Tech Branch: ${branchLbl}`);
-    } else if (modeA.economicsInterest === 'want' || modeA.economicsInterest === 'open') {
+    } else if (
+      modeA.economicsInterest === 'want' ||
+      modeA.economicsInterest === 'open' ||
+      modeA.economicsInterest === 'first_priority' ||
+      modeA.economicsInterest === 'interested_with_subjects'
+    ) {
       prefPieces.push(`Economics: ${formatEconomicsInterestText(modeA.economicsInterest)}`);
+    } else if (
+      modeA.cdsPreference === 'open_cds' ||
+      modeA.cdsPreference === 'yes_prefer'
+    ) {
+      prefPieces.push('Track: Open to Kolkata CDS');
     }
   }
 
@@ -690,19 +715,18 @@ export function buildReportModelFromFixedResult(params: {
     chanceById.set(id, CHANCE_CODE_TO_LABEL[code] ?? null);
   });
 
-  // Build exact ranked rows & full justifications strictly from fixedResult.orderIds & fixedResult.chanceCodes
-  const mainOrderItems: ReportOrderEntry[] = [];
+  // Build locked rows strictly from fixedResult.orderIds & fixedResult.chanceCodes,
+  // then group contiguous Bhopal B.Tech branches via buildDisplayRows just like live PDFs.
   const lockedScoredItems: ScoredProgramResult[] = [];
   fixedResult.orderIds.forEach((id, idx) => {
     const prog = DECIDER_PROGRAMS.find((p) => p.id === id);
     if (!prog) return;
     const eligibleMaths = !(fixedResult.ineligibleMaths && prog.mathsRequired);
     const chanceLabel = mode === 'after_exam' && eligibleMaths ? (chanceById.get(id) ?? null) : null;
-    const chanceSummary = chanceLabel ? `Chance: ${chanceLabel}` : null;
     const reasonText = eligibleMaths
       ? `Locked at preference #${idx + 1} by the admin after manual review of your submitted answers.`
       : 'Requires Class 12 Mathematics for eligibility under current admission rules.';
-    const scoredItem: ScoredProgramResult = {
+    lockedScoredItems.push({
       program: prog,
       fitScore: 0,
       confidencePct: 0,
@@ -712,31 +736,101 @@ export function buildReportModelFromFixedResult(params: {
       chanceDetail: null,
       closingRankText: null,
       targetMarksText: null,
-    };
-    lockedScoredItems.push(scoredItem);
-    mainOrderItems.push({
-      rank: idx + 1,
-      programId: prog.id,
-      programIds: [prog.id],
-      isGroupedBtech: false,
-      programName: prog.name,
-      eligibleMaths,
-      mathsRequired: prog.mathsRequired,
-      chanceLabel,
-      chanceSummary,
-      portalNote: null,
-      reasons: [reasonText],
-      subjectBadges: getRowSubjectBadges([prog.id], eligibleMaths, modeA, content),
     });
   });
 
-  const justifications: ReportJustificationEntry[] = lockedScoredItems.map((scored, idx) => ({
-    rank: idx + 1,
-    programName: scored.program.name,
-    programIds: [scored.program.id],
-    eligibleMaths: scored.eligibleMaths,
-    body: buildProgrammeJustificationParagraph(scored, sessionForLabels, content),
-  }));
+  const displayRows = buildDisplayRows(lockedScoredItems, modeA);
+  const mainOrderItems: ReportOrderEntry[] = displayRows.map((row) =>
+    mapDisplayRowToOrderEntry(row, mode, modeA, content)
+  );
+  const hasGroupedBtech = displayRows.some((r) => r.isGroupedBtech && r.eligibleMaths);
+
+  // Also restore Second Priority Subject preference order ("Alternative View")
+  let alternativeView: DeciderReportModel['alternativeView'] = null;
+  let altEvalCappedNotices: DeciderEvaluationResult['cappedPickNotices'] = undefined;
+  let altFirstPickDisplay: FirstPickDisplayState | null = null;
+  const validSecondSubj = modeA.secondarySubjects.find(
+    (s) => s && s !== modeA.primarySubject
+  );
+  if (validSecondSubj) {
+    const altSubjectKey = validSecondSubj as TagKey;
+    const altSubjectLabel = getSubjectLabel(altSubjectKey) || altSubjectKey;
+    const altModeA: ModeAAnswers = {
+      ...modeA,
+      primarySubject: altSubjectKey,
+      secondarySubjects: [],
+      scienceVsBranchChoice: '' as const,
+      explicitPicks: [],
+    };
+    const altEval = evaluateCollegeDecider({
+      mode,
+      modeA: altModeA,
+      modeB,
+      tagMatrix: content?.tagMatrix,
+      customOrderIds: null,
+    });
+    altEvalCappedNotices = altEval.cappedPickNotices;
+    const altLockedOrdered: ScoredProgramResult[] = altEval.ordered.map((item) => {
+      const eligibleMaths = !(fixedResult.ineligibleMaths && item.program.mathsRequired);
+      const lockedChance =
+        mode === 'after_exam' && eligibleMaths
+          ? (chanceById.has(item.program.id) ? (chanceById.get(item.program.id) ?? null) : item.chanceLabel)
+          : null;
+      return {
+        ...item,
+        eligibleMaths,
+        chanceLabel: lockedChance,
+      };
+    });
+    const altDisplayRows = buildDisplayRows(altLockedOrdered, altModeA);
+    altFirstPickDisplay = getFirstPickDisplayState({
+      modeA,
+      displayRows: altDisplayRows,
+    });
+    alternativeView = {
+      subjectLabel: altSubjectLabel,
+      items: altDisplayRows.map((row) =>
+        mapDisplayRowToOrderEntry(row, mode, modeA, content)
+      ),
+    };
+  }
+
+  const justifications: ReportJustificationEntry[] = displayRows.map((row) => {
+    if (row.isGroupedBtech) {
+      if (!row.eligibleMaths) {
+        return {
+          rank: row.displayRank,
+          programName: row.displayName,
+          isGroupedBtech: true,
+          programIds: row.programIds,
+          eligibleMaths: false,
+          body: `Covers the three 4-year B.Tech branches at IISER Bhopal (${row.items.map((s) => s.program.shortName).join(', ')}). Generally, without Class 12 Mathematics, admission to this programme is not possible, so no admission chance is shown and it is listed at the bottom. For more information, check the 2027 eligibility criteria here: ${eligibilityUrl}`,
+        };
+      }
+      const branchNotes = row.items.map((branchItem) => {
+        const shortLabel = branchItem.program.shortName;
+        return `${shortLabel}: ${buildProgrammeJustificationParagraph(branchItem, sessionForLabels, content)}`;
+      });
+      return {
+        rank: row.displayRank,
+        programName: row.displayName,
+        isGroupedBtech: true,
+        programIds: row.programIds,
+        eligibleMaths: true,
+        body: `${branchNotes.join('  ')}  ${BTECH_PORTAL_ENTRY_NOTE}`,
+      };
+    }
+
+    const single = row.items[0];
+    return {
+      rank: row.displayRank,
+      programName: row.displayName,
+      isGroupedBtech: false,
+      programIds: row.programIds,
+      eligibleMaths: row.eligibleMaths,
+      body: buildProgrammeJustificationParagraph(single, sessionForLabels, content),
+    };
+  });
 
   const lockedEvalForAdvice: DeciderEvaluationResult = {
     track: 'science_default',
@@ -744,31 +838,56 @@ export function buildReportModelFromFixedResult(params: {
     suggestedOrderIds: [...fixedResult.orderIds],
     activeOrderIds: [...fixedResult.orderIds],
     notices: [],
-    nearHomeNote: null,
-    nirfReminder: false,
+    nearHomeNote: getNearHomeAdvisory(modeA),
+    nirfReminder: typeof modeA.nirfImportance === 'number' && modeA.nirfImportance >= 4,
     mathsExcludedCount: lockedScoredItems.filter((item) => !item.eligibleMaths).length,
   };
 
   const priorityLegend = buildPriorityLegend(modeA);
   const firstPickDisplay = getFirstPickDisplayState({
     modeA,
-    displayRows: mainOrderItems.map((it) => ({
-      key: `fixed-${it.programId}`,
-      displayRank: it.rank,
-      displayName: it.programName,
-      state: DECIDER_PROGRAMS.find((p) => p.id === it.programId)?.state ?? '',
-      region: DECIDER_PROGRAMS.find((p) => p.id === it.programId)?.region ?? 'North',
-      programIds: [it.programId],
-      isGroupedBtech: false,
-      eligibleMaths: it.eligibleMaths,
-      mathsRequired: it.mathsRequired,
-      chanceLabel: (it.chanceLabel as ChanceLabel | null) ?? null,
-      chanceSummary: it.chanceSummary ?? null,
-      ruleMoved: false,
-      reasons: it.reasons,
-      items: [],
-    })),
+    displayRows,
   });
+
+  let topPickDisplacedNote: string | null = null;
+  let altTopPickDisplacedNote: string | null = null;
+  const firstPickId = modeA.explicitPicks?.[0];
+  const firstPickProg =
+    typeof firstPickId === 'number'
+      ? DECIDER_PROGRAMS.find((p) => p.id === firstPickId)
+      : undefined;
+  const firstPickIsMathsIneligible = Boolean(
+    firstPickProg && fixedResult.ineligibleMaths && firstPickProg.mathsRequired
+  );
+  if (
+    typeof firstPickId === 'number' &&
+    firstPickProg &&
+    !firstPickIsMathsIneligible &&
+    modeA.explicitPickConditionAccepted !== true
+  ) {
+    const mainRank =
+      mainOrderItems.findIndex((item) =>
+        item.programIds ? item.programIds.includes(firstPickId) : item.programId === firstPickId
+      ) + 1;
+    if (mainRank > 1) {
+      topPickDisplacedNote = LOWER_PICK_NOTE;
+    }
+
+    if (alternativeView) {
+      const cappedAlt = altEvalCappedNotices?.find((n) => n.programId === firstPickId);
+      if (cappedAlt) {
+        altTopPickDisplacedNote = cappedAlt.message;
+      } else {
+        const altRank =
+          alternativeView.items.findIndex((item) =>
+            item.programIds ? item.programIds.includes(firstPickId) : item.programId === firstPickId
+          ) + 1;
+        if (altRank > 1) {
+          altTopPickDisplacedNote = LOWER_PICK_NOTE;
+        }
+      }
+    }
+  }
 
   const explicitPickEntries: ReportExplicitPickEntry[] = (modeA.explicitPicks ?? [])
     .map((id) => DECIDER_PROGRAMS.find((p) => p.id === id))
@@ -809,9 +928,9 @@ export function buildReportModelFromFixedResult(params: {
     mainOrderItems,
     priorityLegend,
     firstPickDisplay,
-    altFirstPickDisplay: null,
-    nearHomeNote: null,
-    alternativeView: null,
+    altFirstPickDisplay,
+    nearHomeNote: lockedEvalForAdvice.nearHomeNote,
+    alternativeView,
     verified2027: Boolean(content?.verified2027),
     unverifiedBannerText: counsellingNoticeLine,
     counsellingNoticeLine,
@@ -823,8 +942,8 @@ export function buildReportModelFromFixedResult(params: {
     admissionsUrl,
     telegramUrl,
     otherInstitutesNote,
-    topPickDisplacedNote: null,
-    altTopPickDisplacedNote: null,
+    topPickDisplacedNote,
+    altTopPickDisplacedNote,
     justifications,
     counsellingAdviceParas: [
       `This document was generated strictly from your admin-reviewed and locked preference order (Revision #${fixedResult.builtFromRevision}, fixed by ${fixedResult.lockedByName}). It does not change when live predictor formulas update.`,
@@ -835,7 +954,7 @@ export function buildReportModelFromFixedResult(params: {
       `Locked snapshot built from Revision #${fixedResult.builtFromRevision} (answers schema v${fixedResult.answersVersion}).`,
       marksLine,
     ],
-    nirfReminder: false,
+    nirfReminder: lockedEvalForAdvice.nirfReminder,
     top3Highlights: mainOrderItems.slice(0, 3),
     quizRows: buildQuizAnswerRows(sessionForLabels),
     explicitPickEntries,
@@ -843,8 +962,8 @@ export function buildReportModelFromFixedResult(params: {
     roundTips: buildRoundTips({
       content,
       admissionsUrl,
-      rowCount: mainOrderItems.length,
-      hasGroupedBtech: false,
+      rowCount: displayRows.length,
+      hasGroupedBtech,
     }),
     documentChecklist: buildDocumentChecklist({
       content,

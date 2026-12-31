@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { EMPTY_MODE_A, EMPTY_MODE_B } from './programs';
+import { DECIDER_PROGRAMS, EMPTY_MODE_A, EMPTY_MODE_B } from './programs';
 import {
   buildFixedResultSnapshot,
   buildReportModelFromFixedResult,
@@ -216,6 +216,72 @@ describe('compactGuidanceCodec', () => {
     assert.equal(model.marksHeading, 'IAT Marks: 146 / 240');
     assert.equal(model.category, 'OBC-NCL');
     assert.equal(model.isCustomOrder, true);
+    assert.ok(model.alternativeView, 'Expected alternativeView for secondary subject');
+    assert.equal(model.alternativeView.subjectLabel, 'Maths');
+    const altProg7 = model.alternativeView.items.find((it) => it.programId === 7);
+    assert.equal(altProg7?.chanceLabel, 'Less likely, but possible');
+    const altBtechRow = model.alternativeView.items.find(
+      (it) => it.programId === 9 || it.programIds?.includes(9)
+    );
+    assert.ok(altBtechRow, 'Expected program 9 (standalone or grouped B.Tech) in alternativeView');
+    assert.match(
+      `${altBtechRow.chanceLabel ?? ''} ${altBtechRow.chanceSummary ?? ''}`,
+      /Borderline/
+    );
+  });
+
+  it('groups contiguous Bhopal B.Tech branches and includes both priority orders for full 13-program fixed snapshots', () => {
+    const modeA = makeSampleModeA();
+    const modeB = makeSampleModeB();
+    const compactAnswers = encodeCompactAnswers({ mode: 'after_exam', modeA, modeB });
+
+    // Place Bhopal B.Tech branches [10, 9, 11] contiguously alongside the remaining 10 programs
+    const orderedIds = [1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 10, 9, 11];
+    const fullOrder = orderedIds.map((id) => {
+      const program = DECIDER_PROGRAMS.find((p) => p.id === id)!;
+      return {
+        program,
+        eligibleMaths: true,
+        chanceLabel: (id === 10 || id === 9 || id === 11 ? 'Borderline' : 'Likely') as
+          | 'Likely'
+          | 'Borderline',
+      };
+    });
+
+    const fixed = buildFixedResultSnapshot({
+      mode: 'after_exam',
+      ordered: fullOrder,
+      modeA,
+      modeB,
+      revisionNumber: 2,
+      answersVersion: COMPACT_ANSWERS_SCHEMA_VERSION,
+      counsellingCode: 'NSI27-AE-0042',
+      studentName: 'Aarav Sen',
+      lockedByUid: 'admin-uid-1',
+      lockedByName: 'Admin',
+      lockedAt: new Date('2026-12-30T10:00:00Z'),
+    });
+
+    const model = buildReportModelFromFixedResult({
+      fixedResult: fixed,
+      compactAnswers,
+      content: null,
+    });
+
+    // 13 programs collapse into 11 rows because contiguous [10, 9, 11] are grouped
+    assert.equal(model.mainOrderItems.length, 11);
+    const groupedRow = model.mainOrderItems.find((it) => it.isGroupedBtech);
+    assert.ok(groupedRow, 'Expected grouped Bhopal B.Tech row in locked mainOrderItems');
+    assert.deepEqual(groupedRow.programIds, [10, 9, 11]);
+    assert.equal(groupedRow.chanceLabel, 'Borderline');
+
+    // Second priority subject ('mat' -> Mathematics) produces alternative preference order with grouped B.Tech
+    assert.ok(model.alternativeView);
+    assert.equal(model.alternativeView.subjectLabel, 'Maths');
+    assert.equal(model.alternativeView.items.length, 11);
+    const altGroupedRow = model.alternativeView.items.find((it) => it.isGroupedBtech);
+    assert.ok(altGroupedRow, 'Expected grouped Bhopal B.Tech row in alternativeView');
+    assert.equal(altGroupedRow.chanceLabel, 'Borderline');
   });
 
   it('enforces 30-word and 200-character complaint limits', () => {

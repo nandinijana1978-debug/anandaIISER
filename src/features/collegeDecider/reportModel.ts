@@ -92,7 +92,7 @@ export interface ReportExplicitPickEntry {
   ratingText?: string;
 }
 
-function mapDisplayRowToOrderEntry(
+export function mapDisplayRowToOrderEntry(
   row: DisplayPreferenceRow,
   mode: DeciderSessionState['mode'],
   modeA: DeciderSessionState['modeA'],

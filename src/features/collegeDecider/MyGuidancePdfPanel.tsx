@@ -567,10 +567,10 @@ export function MyGuidancePdfPanel({
 
           {/* Locked Preference Order List (hidden if paused or expired) */}
           {!activeBlocked && (
-            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-3.5">
+            <section className="rounded-3xl bg-white/95 border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
               <div className="space-y-1">
                 <h3 className="font-display text-lg font-bold text-[#0F171E]">
-                  Locked Preference Order ({activeModel.mainOrderItems.length})
+                  {activeModel.mainOrderTitle} ({activeModel.mainOrderItems.length})
                 </h3>
                 <p className="text-xs sm:text-sm text-[#475569]">
                   This order is locked after admin review and cannot be rearranged here. If you spot a genuine mistake, send a short note below.
@@ -580,39 +580,95 @@ export function MyGuidancePdfPanel({
               <ol className="space-y-2">
                 {activeModel.mainOrderItems.map((item) => (
                   <li
-                    key={item.programId}
+                    key={item.isGroupedBtech ? `btech-${item.rank}` : item.programId}
                     className={`rounded-2xl border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-sm ${
                       item.eligibleMaths
                         ? 'bg-[#F8FAFC] border-[#E2E8F0]'
                         : 'bg-red-50/60 border-red-200'
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-7 h-7 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <span className="w-7 h-7 rounded-full bg-[#0F171E] text-white text-xs font-bold flex items-center justify-center shrink-0 tabular-nums mt-0.5">
                         {item.rank}
                       </span>
-                      <span
-                        className={`font-semibold break-words ${
-                          item.eligibleMaths ? 'text-[#0F171E]' : 'text-red-700'
-                        }`}
-                      >
-                        {item.programName}
-                      </span>
+                      <div className="min-w-0 space-y-0.5">
+                        <span
+                          className={`font-semibold break-words block ${
+                            item.eligibleMaths ? 'text-[#0F171E]' : 'text-red-700'
+                          }`}
+                        >
+                          {item.programName}
+                        </span>
+                        {item.portalNote && item.eligibleMaths && (
+                          <span className="text-[11px] italic text-[#475569] block">
+                            {item.portalNote}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {!item.eligibleMaths ? (
                       <span className="px-2.5 py-1 rounded-full bg-red-100 border border-red-200 text-xs font-bold text-red-700">
                         Needs Class 12 Maths
                       </span>
                     ) : (
-                      item.chanceLabel && (
+                      (item.chanceSummary || item.chanceLabel) && (
                         <span className="px-2.5 py-1 rounded-full bg-white border border-[#CBD5E1] text-xs font-bold text-[#334155]">
-                          {item.chanceLabel}
+                          {item.chanceSummary || item.chanceLabel}
                         </span>
                       )
                     )}
                   </li>
                 ))}
               </ol>
+
+              {activeModel.alternativeView && (
+                <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                  <div className="space-y-1">
+                    <h4 className="font-display text-base font-bold text-[#0F171E]">
+                      Alternative Preference Order — According to {activeModel.alternativeView.subjectLabel} ({activeModel.alternativeView.items.length})
+                    </h4>
+                    <p className="text-xs text-[#475569]">
+                      Reference order for your second priority subject ({activeModel.alternativeView.subjectLabel}), keeping your Maths eligibility and locked chances intact.
+                    </p>
+                  </div>
+                  <ol className="space-y-1.5">
+                    {activeModel.alternativeView.items.map((item) => (
+                      <li
+                        key={item.isGroupedBtech ? `alt-btech-${item.rank}` : `alt-${item.programId}`}
+                        className={`rounded-xl border px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm ${
+                          item.eligibleMaths
+                            ? 'bg-[#F8FAFC] border-[#E2E8F0]'
+                            : 'bg-red-50/60 border-red-200'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-6 h-6 rounded-full bg-slate-700 text-white text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums">
+                            {item.rank}
+                          </span>
+                          <span
+                            className={`font-medium break-words ${
+                              item.eligibleMaths ? 'text-[#0F171E]' : 'text-red-700'
+                            }`}
+                          >
+                            {item.programName}
+                          </span>
+                        </div>
+                        {!item.eligibleMaths ? (
+                          <span className="px-2 py-0.5 rounded-full bg-red-100 border border-red-200 text-[11px] font-bold text-red-700">
+                            Needs Class 12 Maths
+                          </span>
+                        ) : (
+                          (item.chanceSummary || item.chanceLabel) && (
+                            <span className="px-2 py-0.5 rounded-full bg-white border border-[#CBD5E1] text-[11px] font-semibold text-[#334155]">
+                              {item.chanceSummary || item.chanceLabel}
+                            </span>
+                          )
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
             </section>
           )}
 
