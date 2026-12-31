@@ -71,6 +71,7 @@ function buildModelFor(
     content,
     fallbackModeB: req.modeB,
     customPdfNotice: req.customPdfNotice ?? null,
+    includeVerifiedStamp: Boolean(req.includeVerifiedStamp),
   });
 }
 

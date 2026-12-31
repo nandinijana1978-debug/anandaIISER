@@ -1058,7 +1058,7 @@ service cloud.firestore {
           'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
           'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
           'websiteAccessExpiresAt',
-          'studentDeliveryPref', 'complaint', 'customPdfNotice',
+          'studentDeliveryPref', 'complaint', 'customPdfNotice', 'includeVerifiedStamp',
           'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
           'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData', 'previousRevisionSnapshot',
           'schemaVersion', 'submittedAt', 'updatedAt', 'sentAt'
@@ -1084,6 +1084,7 @@ service cloud.firestore {
         && inc.get('studentDeliveryPref', 'none') == 'none'
         && inc.get('complaint', null) == null
         && inc.get('customPdfNotice', null) == null
+        && inc.get('includeVerifiedStamp', false) == false
         && inc.get('resubmitState', 'none') == 'none'
         && inc.get('resubmitRequestedAt', null) == null
         && inc.get('resubmitAllowedAt', null) == null
@@ -1209,7 +1210,7 @@ service cloud.firestore {
           'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
           'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
           'websiteAccessExpiresAt',
-          'complaint', 'customPdfNotice',
+          'complaint', 'customPdfNotice', 'includeVerifiedStamp',
           'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
           'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData',
           'updatedAt', 'sentAt'
@@ -1226,6 +1227,7 @@ service cloud.firestore {
         && (!('websiteAccessExpiresAt' in changed) || inc.websiteAccessExpiresAt == null || inc.websiteAccessExpiresAt is timestamp)
         && (!('pendingResubmitData' in changed) || isValidPendingResubmitData(inc.pendingResubmitData))
         && (!('customPdfNotice' in changed) || isValidCustomPdfNotice(inc.customPdfNotice))
+        && (!('includeVerifiedStamp' in changed) || inc.includeVerifiedStamp is bool)
         && (
           !('adminCustomOrderIds' in changed || 'compactAnswers' in changed)
           || ex.get('fixedResult', null) == null

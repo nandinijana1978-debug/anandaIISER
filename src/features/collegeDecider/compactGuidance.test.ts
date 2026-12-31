@@ -410,12 +410,14 @@ describe('compactGuidanceCodec', () => {
       evaluation,
       content: null,
       customPdfNotice: afterPrefsNotice,
+      includeVerifiedStamp: true,
     });
     assert.deepEqual(liveModel.customNotice, {
       title: 'Mentor Note',
       body: 'Keep IISER Pune above Bhopal for your preference.',
       position: 'after_preferences',
     });
+    assert.equal(liveModel.includeVerifiedStamp, true);
 
     const fixed = buildFixedResultSnapshot({
       mode: 'after_exam',
@@ -441,12 +443,14 @@ describe('compactGuidanceCodec', () => {
         body: 'Verify Round 1 date on portal.',
         position: 'footer',
       },
+      includeVerifiedStamp: true,
     });
     assert.deepEqual(fixedModelFooter.customNotice, {
       title: 'Counselling Update',
       body: 'Verify Round 1 date on portal.',
       position: 'footer',
     });
+    assert.equal(fixedModelFooter.includeVerifiedStamp, true);
 
     const fixedModelDisabled = buildReportModelFromFixedResult({
       fixedResult: fixed,
@@ -460,5 +464,6 @@ describe('compactGuidanceCodec', () => {
       },
     });
     assert.equal(fixedModelDisabled.customNotice, null);
+    assert.equal(fixedModelDisabled.includeVerifiedStamp, false);
   });
 });

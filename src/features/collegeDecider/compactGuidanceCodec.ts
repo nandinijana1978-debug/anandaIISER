@@ -628,8 +628,9 @@ export function buildReportModelFromFixedResult(params: {
   content: PremiumDeciderContent | null;
   fallbackModeB?: Partial<ModeBAnswers> | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): DeciderReportModel {
-  const { fixedResult, compactAnswers, content, fallbackModeB, customPdfNotice } = params;
+  const { fixedResult, compactAnswers, content, fallbackModeB, customPdfNotice, includeVerifiedStamp } = params;
   const decoded = decodeCompactAnswers(compactAnswers, {
     fallbackMode: fixedResult.mode,
     fallbackStudentName: fixedResult.studentName,
@@ -947,6 +948,7 @@ export function buildReportModelFromFixedResult(params: {
     nearHomeNote: lockedEvalForAdvice.nearHomeNote,
     alternativeView,
     customNotice: resolveActiveCustomNotice(customPdfNotice),
+    includeVerifiedStamp: Boolean(includeVerifiedStamp),
     verified2027: Boolean(content?.verified2027),
     unverifiedBannerText: counsellingNoticeLine,
     counsellingNoticeLine,

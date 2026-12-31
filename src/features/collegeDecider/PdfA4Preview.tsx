@@ -296,11 +296,20 @@ export function PdfA4Preview({
                 />
               )}
             </div>
-            <div className="text-right leading-tight">
-              <div className="text-xs sm:text-sm text-black">Anand IISER</div>
-              <div className="text-[11px] font-bold tracking-wide text-[#3B3838] mt-0.5">
-                SUBSCRIBER REPORT
+            <div className="flex items-center justify-end gap-3 shrink-0">
+              <div className="text-right leading-tight">
+                <div className="text-xs sm:text-sm text-black">Anand IISER</div>
+                <div className="text-[11px] font-bold tracking-wide text-[#3B3838] mt-0.5">
+                  SUBSCRIBER REPORT
+                </div>
               </div>
+              {model.includeVerifiedStamp && (
+                <img
+                  src={CHANNEL.verifiedSealUrl}
+                  alt="IATX Edge NSICGP Verified Seal"
+                  className="w-16 h-16 sm:w-[74px] sm:h-[74px] object-contain mix-blend-multiply -rotate-3 select-none pointer-events-none shrink-0"
+                />
+              )}
             </div>
           </div>
 

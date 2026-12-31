@@ -108,6 +108,7 @@ export interface CounsellingRequestRecord {
   studentDeliveryPref?: DeliveryMethod;
   complaint?: ComplaintRecord | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }
 
 export function isFixedResultOutdated(req: CounsellingRequestRecord | null | undefined): boolean {
@@ -513,6 +514,7 @@ function parseCounsellingRequestDoc(
     studentDeliveryPref: parseDeliveryMethod(raw.studentDeliveryPref),
     complaint: parseComplaintField(raw.complaint),
     customPdfNotice: parseCustomPdfNoticeField(raw.customPdfNotice),
+    includeVerifiedStamp: Boolean(raw.includeVerifiedStamp),
   };
 }
 
@@ -1646,6 +1648,7 @@ export async function adminFixRequestSettingsAtomic(params: {
   fixedResult: Omit<FixedResultSnapshot, 'lockedAt'>;
   compactAnswers: CompactAnswersPayload;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<CounsellingRequestRecord> {
   const path = `counsellingRequests/${params.requestId}`;
   const ref = doc(db, 'counsellingRequests', params.requestId);
@@ -1655,6 +1658,8 @@ export async function adminFixRequestSettingsAtomic(params: {
       : null;
   const hasNoticeArg = params.customPdfNotice !== undefined;
   const cleanNotice = hasNoticeArg ? sanitizeCustomPdfNotice(params.customPdfNotice) : undefined;
+  const hasStampArg = params.includeVerifiedStamp !== undefined;
+  const cleanStamp = hasStampArg ? Boolean(params.includeVerifiedStamp) : undefined;
 
   try {
     return await runTransaction(db, async (tx) => {
@@ -1686,6 +1691,7 @@ export async function adminFixRequestSettingsAtomic(params: {
         fixedResult: nextFixed,
         fixedOutdated: false,
         ...(hasNoticeArg ? { customPdfNotice: cleanNotice ?? null } : {}),
+        ...(hasStampArg ? { includeVerifiedStamp: cleanStamp } : {}),
         updatedAt: serverTimestamp(),
       });
       return {
@@ -1695,6 +1701,7 @@ export async function adminFixRequestSettingsAtomic(params: {
         fixedResult: { ...nextFixed, lockedAt: new Date() },
         fixedOutdated: false,
         ...(hasNoticeArg ? { customPdfNotice: cleanNotice ?? null } : {}),
+        ...(hasStampArg ? { includeVerifiedStamp: cleanStamp } : {}),
         updatedAt: new Date(),
       };
     });
@@ -1709,10 +1716,13 @@ export async function adminUpdateCustomPdfNoticeAtomic(params: {
   requestId: string;
   expectedRevision: number;
   customPdfNotice: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<CounsellingRequestRecord> {
   const path = `counsellingRequests/${params.requestId}`;
   const ref = doc(db, 'counsellingRequests', params.requestId);
   const cleanNotice = sanitizeCustomPdfNotice(params.customPdfNotice);
+  const hasStampArg = params.includeVerifiedStamp !== undefined;
+  const cleanStamp = hasStampArg ? Boolean(params.includeVerifiedStamp) : undefined;
 
   try {
     return await runTransaction(db, async (tx) => {
@@ -1726,11 +1736,13 @@ export async function adminUpdateCustomPdfNoticeAtomic(params: {
       }
       tx.update(ref, {
         customPdfNotice: cleanNotice,
+        ...(hasStampArg ? { includeVerifiedStamp: cleanStamp } : {}),
         updatedAt: serverTimestamp(),
       });
       return {
         ...live,
         customPdfNotice: cleanNotice,
+        ...(hasStampArg ? { includeVerifiedStamp: cleanStamp } : {}),
         updatedAt: new Date(),
       };
     });

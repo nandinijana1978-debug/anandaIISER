@@ -593,6 +593,7 @@
         "studentDeliveryPref": { "type": "string", "enum": ["none", "email", "website"] },
         "complaint": { "type": ["object", "null"], "description": "Single latest complaint slot (max 30 words / 200 chars, status open or resolved)." },
         "customPdfNotice": { "type": ["object", "null"], "description": "Optional admin-authored per-request custom notice rendered inside the student's PDF either after the preference orders or in the document footer." },
+        "includeVerifiedStamp": { "type": "boolean", "description": "Optional admin-controlled flag to place the circular IATX Edge Verified seal in the top corner of the student's PDF." },
         "resubmitState": { "type": "string", "enum": ["none", "requested", "allowed"] },
         "resubmitRequestedAt": { "type": ["string", "null"], "format": "date-time" },
         "resubmitAllowedAt": { "type": ["string", "null"], "format": "date-time" },

@@ -190,6 +190,7 @@ export interface DeciderReportModel {
     items: ReportOrderEntry[];
   } | null;
   customNotice: ResolvedCustomPdfNotice | null;
+  includeVerifiedStamp: boolean;
   verified2027: boolean;
   unverifiedBannerText: string;
   counsellingNoticeLine: string;
@@ -483,8 +484,9 @@ export function buildDeciderReportModel(params: {
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): DeciderReportModel {
-  const { session, evaluation, content, customPdfNotice } = params;
+  const { session, evaluation, content, customPdfNotice, includeVerifiedStamp } = params;
   const displayName = session.modeB.studentName.trim() || 'IAT 2027 Aspirant';
   const counsellingCode = generateCounsellingCode(session);
 
@@ -729,6 +731,7 @@ export function buildDeciderReportModel(params: {
     nearHomeNote: evaluation.nearHomeNote,
     alternativeView,
     customNotice: resolveActiveCustomNotice(customPdfNotice),
+    includeVerifiedStamp: Boolean(includeVerifiedStamp),
     verified2027: Boolean(content?.verified2027),
     unverifiedBannerText: counsellingNoticeLine,
     counsellingNoticeLine,

@@ -19,6 +19,7 @@ import {
   Unlock,
   X,
 } from 'lucide-react';
+import { CHANNEL } from '../data/channelData';
 import { useFirebase } from './FirebaseProvider';
 import {
   AdminResubmitConfirmModal,
@@ -216,6 +217,9 @@ export function AdminRequestReviewModal({
   const [noticePosition, setNoticePosition] = useState<CustomPdfNoticePosition>(
     request.customPdfNotice?.position === 'footer' ? 'footer' : 'after_preferences'
   );
+  const [includeVerifiedStamp, setIncludeVerifiedStamp] = useState<boolean>(
+    Boolean(request.includeVerifiedStamp)
+  );
 
   const isOutdated = isFixedResultOutdated(req);
   const isFixedCurrent = Boolean(req.fixedResult && !isOutdated);
@@ -318,6 +322,9 @@ export function AdminRequestReviewModal({
     );
   }, [draftCustomNotice, savedCustomNotice]);
 
+  const stampDirty = includeVerifiedStamp !== Boolean(req.includeVerifiedStamp);
+  const pdfOptionsDirty = noticeDirty || stampDirty;
+
   // Live preview: show fixed snapshot when currently locked & no unsaved draft edits, else live working order
   const previewModel = useMemo(() => {
     if (isFixedCurrent && !orderDraft && req.fixedResult) {
@@ -327,6 +334,7 @@ export function AdminRequestReviewModal({
         content: deciderContent,
         fallbackModeB: req.modeB,
         customPdfNotice: draftCustomNotice,
+        includeVerifiedStamp,
       });
     }
     return buildDeciderReportModel({
@@ -334,11 +342,12 @@ export function AdminRequestReviewModal({
       evaluation,
       content: deciderContent,
       customPdfNotice: draftCustomNotice,
+      includeVerifiedStamp,
     });
-  }, [isFixedCurrent, orderDraft, req.fixedResult, req.compactAnswers, req.modeB, syntheticSession, evaluation, deciderContent, draftCustomNotice]);
+  }, [isFixedCurrent, orderDraft, req.fixedResult, req.compactAnswers, req.modeB, syntheticSession, evaluation, deciderContent, draftCustomNotice, includeVerifiedStamp]);
 
   const handleRequestClose = () => {
-    if (orderDirty || noticeDirty) {
+    if (orderDirty || pdfOptionsDirty) {
       setConfirmState({ kind: 'close' });
       return;
     }
@@ -388,6 +397,7 @@ export function AdminRequestReviewModal({
       setNoticeTitle(fresh.customPdfNotice?.title ?? '');
       setNoticeBody(fresh.customPdfNotice?.body ?? '');
       setNoticePosition(fresh.customPdfNotice?.position === 'footer' ? 'footer' : 'after_preferences');
+      setIncludeVerifiedStamp(Boolean(fresh.includeVerifiedStamp));
       setStaleConflict(null);
       onRequestUpdated(fresh);
       onNotify(`Refreshed Rev #${fresh.revisionNumber}.`);
@@ -441,6 +451,7 @@ export function AdminRequestReviewModal({
         fixedResult: fixedWithoutTs,
         compactAnswers,
         customPdfNotice: draftCustomNotice,
+        includeVerifiedStamp,
       });
       setReq(updated);
       setLoadedRev(updated.revisionNumber);
@@ -482,15 +493,12 @@ export function AdminRequestReviewModal({
         requestId: req.requestId,
         expectedRevision: loadedRev,
         customPdfNotice: draftCustomNotice,
+        includeVerifiedStamp,
       });
       setReq(updated);
       setLoadedRev(updated.revisionNumber);
       onRequestUpdated(updated);
-      onNotify(
-        updated.customPdfNotice?.enabled
-          ? 'Saved custom notice to this student’s fixed PDF.'
-          : 'Removed active custom notice from this student’s fixed PDF.'
-      );
+      onNotify('Saved PDF notice and stamp options to this student’s fixed PDF.');
     } catch (err) {
       if (err instanceof StaleRevisionError) {
         setStaleConflict({ expected: err.expectedRevision, actual: err.actualRevision });
@@ -735,6 +743,7 @@ export function AdminRequestReviewModal({
           evaluation,
           content: deciderContent,
           customPdfNotice: draftCustomNotice,
+          includeVerifiedStamp,
         });
       }
       onNotify(`Downloaded PDF for ${req.studentName || 'student'}.`);
@@ -1165,7 +1174,37 @@ export function AdminRequestReviewModal({
                 </div>
               )}
 
-              {isFixedCurrent && noticeDirty && (
+              {/* Verified Stamp Option (right alongside Custom Notice, editable before or after fixing) */}
+              <div className="pt-2 border-t border-white/[0.08]">
+                <label className="flex items-center justify-between gap-2.5 cursor-pointer select-none">
+                  <span className="flex items-start gap-2.5 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={includeVerifiedStamp}
+                      disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                      onChange={(e) => setIncludeVerifiedStamp(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 rounded border-white/30 bg-[#141418] text-blue-500 focus:ring-blue-500 cursor-pointer shrink-0"
+                    />
+                    <span className="space-y-0.5 min-w-0">
+                      <span className="text-xs font-bold text-white block">
+                        Include IATX Edge Verified Stamp on PDF
+                      </span>
+                      <span className="text-[11px] text-zinc-400 block leading-snug">
+                        Places the circular verified seal in the top-right corner of the student&apos;s PDF.
+                      </span>
+                    </span>
+                  </span>
+                  <img
+                    src={CHANNEL.verifiedSealUrl}
+                    alt="IATX Edge Verified Seal preview"
+                    className={`w-9 h-9 rounded-md bg-white p-0.5 object-contain shrink-0 transition-opacity ${
+                      includeVerifiedStamp ? 'opacity-100 ring-2 ring-blue-400' : 'opacity-45'
+                    }`}
+                  />
+                </label>
+              </div>
+
+              {isFixedCurrent && pdfOptionsDirty && (
                 <button
                   type="button"
                   disabled={Boolean(busyAction) || Boolean(staleConflict)}
@@ -1179,8 +1218,12 @@ export function AdminRequestReviewModal({
                   )}
                   <span>
                     {busyAction === 'save_notice'
-                      ? 'Saving Notice...'
-                      : 'Save Notice to Fixed PDF'}
+                      ? 'Saving PDF Options...'
+                      : noticeDirty && stampDirty
+                        ? 'Save Notice & Stamp to Fixed PDF'
+                        : stampDirty
+                          ? 'Save Stamp Setting to Fixed PDF'
+                          : 'Save Notice to Fixed PDF'}
                   </span>
                 </button>
               )}
@@ -1576,7 +1619,7 @@ export function AdminRequestReviewModal({
             </h3>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {confirmState.kind === 'close' &&
-                'You have unsaved adjustments (preference order or custom notice). Closing now will discard those draft edits.'}
+                'You have unsaved adjustments (preference order, custom notice, or stamp setting). Closing now will discard those draft edits.'}
               {confirmState.kind === 'unlock' &&
                 'Unlocking removes the student’s locked snapshot and pauses website PDF access until you re-fix settings.'}
               {confirmState.kind === 'revoke_website' &&

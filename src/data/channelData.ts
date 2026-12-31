@@ -84,6 +84,7 @@ export const CHANNEL = {
   mentorAvatarUrl: publicAsset('assets/aistudio/Anand_IISER_Cinematic_Chafdcfnel_Branding_8fbf7682.png'),
   snapshotBannerUrl: publicAsset('assets/aistudio/Anand_IISER_Cinematic_Channel_Branding_ba65e49d.png'),
   iiserLogoUrl: publicAsset('assets/aistudio/image_277155e3.png'),
+  verifiedSealUrl: publicAsset('assets/aistudio/Distressed_IATX_Edge_Verified_Seal__1__f412be57.png'),
   summary:
     'Evergreen strategy, verified subject prep, campus reality inside IISER Thiruvananthapuram, and practical Python/DSA tutorials — built to support IAT/NEST aspirants, parents, and college undergrads across India.',
   dataNote:

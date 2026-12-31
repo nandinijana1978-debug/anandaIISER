@@ -59,6 +59,7 @@ interface ArimoFontCache {
 
 let cachedArimoFonts: ArimoFontCache | null = null;
 let cachedBrandSquarePng: string | null = null;
+let cachedVerifiedStampPng: string | null = null;
 
 function uint8ToBase64(bytes: Uint8Array): string {
   let binary = '';
@@ -189,11 +190,52 @@ async function loadSquareBrandDataUrl(): Promise<string | null> {
   return null;
 }
 
+async function loadVerifiedStampDataUrl(): Promise<string | null> {
+  if (cachedVerifiedStampPng) return cachedVerifiedStampPng;
+
+  const stampSrc = CHANNEL.verifiedSealUrl;
+  const img = await loadImageElement(stampSrc);
+  if (img && typeof document !== 'undefined') {
+    try {
+      const size = 320;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, size, size);
+        const imageData = ctx.getImageData(0, 0, size, size);
+        const d = imageData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          // Make pure/near-white background transparent so ink stamps cleanly over paper
+          if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) {
+            d[i + 3] = 0;
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+        cachedVerifiedStampPng = canvas.toDataURL('image/png');
+        return cachedVerifiedStampPng;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
+  const rawB64 = await fetchAssetBase64(stampSrc);
+  if (rawB64) {
+    cachedVerifiedStampPng = `data:image/png;base64,${rawB64}`;
+    return cachedVerifiedStampPng;
+  }
+
+  return null;
+}
+
 export async function buildDeciderPdf(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
   const model = buildDeciderReportModel(params);
   return buildDeciderPdfFromModel(model);
@@ -207,16 +249,17 @@ export async function buildDeciderPdfFromModel(
   model: DeciderReportModel
 ): Promise<{ pdf: JsPdfType; filename: string }> {
   const isBeforeExam = model.mode === 'before_exam';
-  const [{ jsPDF }, brandSquareDataUrl] = await Promise.all([
+  const [{ jsPDF }, brandSquareDataUrl, verifiedStampDataUrl] = await Promise.all([
     import('jspdf'),
     loadSquareBrandDataUrl(),
+    model.includeVerifiedStamp ? loadVerifiedStampDataUrl() : Promise.resolve(null),
   ]);
 
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const fontFamily = await loadArimoFontFamily(pdf);
   const currencySign = fontFamily === 'Arimo' ? '₹' : 'Rs ';
 
-  let y = 98;
+  let y = model.includeVerifiedStamp && verifiedStampDataUrl ? 104 : 98;
 
   const drawWatermarkOnCurrentPage = () => {
     try {
@@ -272,16 +315,30 @@ export async function buildDeciderPdfFromModel(
       pdf.text('AI', HEADER_IMG_X + HEADER_IMG_SIZE / 2, HEADER_IMG_Y + 23, { align: 'center' });
     }
 
+    const hasPage1Stamp = Boolean(pageNumber === 1 && model.includeVerifiedStamp && verifiedStampDataUrl);
+    const stampSize = 60;
+    const stampX = PAGE_W - 38 - stampSize;
+    const stampY = 12;
+    const headerRightX = hasPage1Stamp ? stampX - 10 : PAGE_W - MARGIN_X;
+
     pdf.setFont(fontFamily, 'normal');
     pdf.setFontSize(10);
     pdf.setTextColor(...COLOR_BLACK);
-    pdf.text('Anand IISER', PAGE_W - MARGIN_X, 34, { align: 'right' });
+    pdf.text('Anand IISER', headerRightX, 34, { align: 'right' });
 
     if (pageNumber === 1) {
       pdf.setFont(fontFamily, 'bold');
       pdf.setFontSize(8.5);
       pdf.setTextColor(...COLOR_HEADING);
-      pdf.text('SUBSCRIBER REPORT', PAGE_W - MARGIN_X, 46, { align: 'right' });
+      pdf.text('SUBSCRIBER REPORT', headerRightX, 46, { align: 'right' });
+    }
+
+    if (hasPage1Stamp && verifiedStampDataUrl) {
+      try {
+        pdf.addImage(verifiedStampDataUrl, 'PNG', stampX, stampY, stampSize, stampSize);
+      } catch {
+        // Ignore stamp draw error gracefully
+      }
     }
   };
 
@@ -1677,6 +1734,7 @@ export async function createDeciderPdfBlobUrl(params: {
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<{ blobUrl: string; filename: string }> {
   const { pdf, filename } = await buildDeciderPdf(params);
   const blob = pdf.output('blob');
@@ -1692,6 +1750,7 @@ export async function downloadDeciderPdf(params: {
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<void> {
   const { pdf, filename } = await buildDeciderPdf(params);
   pdf.save(filename);
@@ -1714,6 +1773,7 @@ export async function downloadAndReturnDeciderPdfBlob(params: {
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
   customPdfNotice?: CustomPdfNotice | null;
+  includeVerifiedStamp?: boolean;
 }): Promise<{ blob: Blob; filename: string }> {
   const { pdf, filename } = await buildDeciderPdf(params);
   const blob = pdf.output('blob');

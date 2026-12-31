@@ -503,7 +503,7 @@ export function LightWorkspaceShell({
         {showSidebar && (
           <aside
             aria-label={`${pageTitle} navigation`}
-            className={`decider-no-print print:hidden hidden md:flex flex-col shrink-0 bg-gradient-to-b from-white/90 via-white/76 to-white/52 backdrop-blur-md border-r border-[#0F171E]/[0.06] shadow-[inset_-1px_0_0_rgba(255,255,255,0.85)] transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pl-[env(safe-area-inset-left)] ${
+            className={`decider-no-print print:hidden hidden md:flex flex-col shrink-0 bg-[radial-gradient(120%_55%_at_15%_0%,rgba(255,255,255,0.72),transparent_62%),radial-gradient(110%_50%_at_95%_48%,rgba(218,223,229,0.62),transparent_68%),linear-gradient(165deg,rgba(245,246,248,0.86)_0%,rgba(236,239,243,0.78)_48%,rgba(229,233,238,0.82)_100%)] backdrop-blur-xl backdrop-saturate-150 border-r border-[#0F171E]/[0.09] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),inset_-1px_0_0_rgba(255,255,255,0.55),6px_0_24px_-16px_rgba(15,23,42,0.12)] transition-[width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] pl-[env(safe-area-inset-left)] ${
               isDesktopFixed
                 ? 'fixed top-16 left-0 bottom-0 z-20 w-[248px]'
                 : `sticky top-16 h-[calc(100dvh-64px)] ${
