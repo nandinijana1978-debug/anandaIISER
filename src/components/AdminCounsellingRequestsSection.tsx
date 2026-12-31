@@ -569,6 +569,7 @@ export function AdminCounsellingRequestsSection({
         compactAnswers: activeRequest.compactAnswers,
         content: deciderContent,
         fallbackModeB: activeRequest.modeB,
+        customPdfNotice: activeRequest.customPdfNotice ?? null,
       });
     }
     if (!syntheticSession || !evaluation) return null;
@@ -576,6 +577,7 @@ export function AdminCounsellingRequestsSection({
       session: syntheticSession,
       evaluation,
       content: deciderContent,
+      customPdfNotice: activeRequest?.customPdfNotice ?? null,
     });
   }, [pdfPreviewOpen, isActiveLockedCurrent, activeRequest, syntheticSession, evaluation, deciderContent]);
 
@@ -692,6 +694,7 @@ export function AdminCounsellingRequestsSection({
           compactAnswers: activeRequest.compactAnswers,
           content: deciderContent,
           fallbackModeB: activeRequest.modeB,
+          customPdfNotice: activeRequest.customPdfNotice ?? null,
         });
         await downloadDeciderPdfFromModel(lockedModel);
       } else {
@@ -699,6 +702,7 @@ export function AdminCounsellingRequestsSection({
           session: syntheticSession,
           evaluation,
           content: deciderContent,
+          customPdfNotice: activeRequest?.customPdfNotice ?? null,
         });
       }
       onNotify(`Downloaded PDF for ${activeRequest?.studentName || 'student'} (no Drive/Sheets upload).`);

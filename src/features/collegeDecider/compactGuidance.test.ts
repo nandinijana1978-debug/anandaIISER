@@ -8,14 +8,20 @@ import {
   COMPLAINT_MAX_CHARS,
   COMPLAINT_MAX_WORDS,
   COMPACT_ANSWERS_SCHEMA_VERSION,
+  CUSTOM_NOTICE_MAX_BODY,
+  CUSTOM_NOTICE_MAX_TITLE,
   countWords,
   decodeCompactAnswers,
   encodeCompactAnswers,
   estimateAdditiveFieldsBytes,
   FIXED_RESULT_SCHEMA_VERSION,
+  resolveActiveCustomNotice,
+  sanitizeCustomPdfNotice,
   validateComplaintText,
   type CompactAnswersPayload,
 } from './compactGuidanceCodec';
+import { buildDeciderReportModel } from './reportModel';
+import { evaluateCollegeDecider } from './scoring';
 import type { ModeAAnswers, ModeBAnswers, ProgramMeta } from './types';
 
 function makeSampleModeA(): ModeAAnswers {
@@ -346,5 +352,113 @@ describe('compactGuidanceCodec', () => {
     console.log(
       `[metric] additive bytes (no complaint): ${bytesWithoutComplaint} B, (with complaint): ${bytesWithComplaint} B`
     );
+  });
+
+  it('sanitizes customPdfNotice and propagates active notices into both live and fixed PDF models', () => {
+    // Enabled but completely empty collapses to null
+    assert.equal(
+      sanitizeCustomPdfNotice({ enabled: true, title: '   ', body: '\n  ', position: 'footer' }),
+      null
+    );
+    assert.equal(
+      resolveActiveCustomNotice({ enabled: false, title: 'Saved Draft', body: 'Hidden', position: 'after_preferences' }),
+      null
+    );
+
+    // Enforces max bounds & normalizes CRLF -> LF
+    const longTitle = 'T'.repeat(CUSTOM_NOTICE_MAX_TITLE + 25);
+    const longBody = `Line1\r\n${'B'.repeat(CUSTOM_NOTICE_MAX_BODY + 50)}`;
+    const sanitized = sanitizeCustomPdfNotice({
+      enabled: true,
+      title: longTitle,
+      body: longBody,
+      position: 'footer',
+    });
+    assert.ok(sanitized);
+    assert.equal(sanitized.title.length, CUSTOM_NOTICE_MAX_TITLE);
+    assert.equal(sanitized.body.length, CUSTOM_NOTICE_MAX_BODY);
+    assert.equal(sanitized.body.includes('\r'), false);
+    assert.equal(sanitized.position, 'footer');
+
+    const modeA = makeSampleModeA();
+    const modeB = makeSampleModeB();
+    const compactAnswers = encodeCompactAnswers({ mode: 'after_exam', modeA, modeB });
+    const evaluation = evaluateCollegeDecider({
+      mode: 'after_exam',
+      modeA,
+      modeB,
+    });
+
+    const afterPrefsNotice = {
+      enabled: true,
+      title: 'Mentor Note',
+      body: 'Keep IISER Pune above Bhopal for your preference.',
+      position: 'after_preferences' as const,
+    };
+
+    const liveModel = buildDeciderReportModel({
+      session: {
+        mode: 'after_exam',
+        modeA,
+        modeB,
+        customOrderIds: null,
+        saveToCloudAgreed: true,
+        helpfulFeedback: '',
+        counsellingCode: 'NSI27-AE-0101',
+        updatedAtIso: '2026-12-30T10:00:00Z',
+      },
+      evaluation,
+      content: null,
+      customPdfNotice: afterPrefsNotice,
+    });
+    assert.deepEqual(liveModel.customNotice, {
+      title: 'Mentor Note',
+      body: 'Keep IISER Pune above Bhopal for your preference.',
+      position: 'after_preferences',
+    });
+
+    const fixed = buildFixedResultSnapshot({
+      mode: 'after_exam',
+      ordered: evaluation.ordered,
+      modeA,
+      modeB,
+      revisionNumber: 1,
+      answersVersion: COMPACT_ANSWERS_SCHEMA_VERSION,
+      counsellingCode: 'NSI27-AE-0101',
+      studentName: 'Aarav Sen',
+      lockedByUid: 'admin-uid-1',
+      lockedByName: 'Admin',
+      lockedAt: new Date('2026-12-30T10:00:00Z'),
+    });
+
+    const fixedModelFooter = buildReportModelFromFixedResult({
+      fixedResult: fixed,
+      compactAnswers,
+      content: null,
+      customPdfNotice: {
+        enabled: true,
+        title: 'Counselling Update',
+        body: 'Verify Round 1 date on portal.',
+        position: 'footer',
+      },
+    });
+    assert.deepEqual(fixedModelFooter.customNotice, {
+      title: 'Counselling Update',
+      body: 'Verify Round 1 date on portal.',
+      position: 'footer',
+    });
+
+    const fixedModelDisabled = buildReportModelFromFixedResult({
+      fixedResult: fixed,
+      compactAnswers,
+      content: null,
+      customPdfNotice: {
+        enabled: false,
+        title: 'Disabled Notice',
+        body: 'Should not appear',
+        position: 'after_preferences',
+      },
+    });
+    assert.equal(fixedModelDisabled.customNotice, null);
   });
 });

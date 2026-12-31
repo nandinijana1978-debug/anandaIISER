@@ -8,7 +8,9 @@ import {
   BEFORE_EXAM_NOTICE_BODY,
   BEFORE_EXAM_NOTICE_HEADING,
   buildDeciderReportModel,
+  type CustomPdfNotice,
   type DeciderReportModel,
+  type ResolvedCustomPdfNotice,
 } from './reportModel';
 import type {
   DeciderEvaluationResult,
@@ -191,6 +193,7 @@ export async function buildDeciderPdf(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
   const model = buildDeciderReportModel(params);
   return buildDeciderPdfFromModel(model);
@@ -848,6 +851,106 @@ export async function buildDeciderPdfFromModel(
     y += boxH + 10;
   };
 
+  const writeCustomAdminNoticeBox = (notice: ResolvedCustomPdfNotice) => {
+    const padX = 12;
+    const padY = 10;
+    const innerW = CONTENT_W - padX * 2;
+    const headFontSize = 11.5;
+    const headLineH = 15.5;
+    const bodyFontSize = 10.5;
+    const bodyLineH = 14.5;
+    const hasTitle = Boolean(notice.title.trim());
+    const hasBody = Boolean(notice.body.trim());
+
+    pdf.setFont(fontFamily, 'bold');
+    pdf.setFontSize(headFontSize);
+    const headLines = hasTitle
+      ? (pdf.splitTextToSize(notice.title.trim(), innerW) as string[])
+      : [];
+
+    pdf.setFont(fontFamily, 'normal');
+    pdf.setFontSize(bodyFontSize);
+    const bodyLines: string[] = [];
+    if (hasBody) {
+      for (const rawLine of notice.body.trim().split('\n')) {
+        if (!rawLine.trim()) {
+          bodyLines.push('');
+        } else {
+          const wrapped = pdf.splitTextToSize(rawLine, innerW) as string[];
+          bodyLines.push(...wrapped);
+        }
+      }
+    }
+
+    const gapBetween = hasTitle && hasBody ? 5 : 0;
+    const boxH =
+      padY * 2 +
+      headLines.length * headLineH +
+      gapBetween +
+      bodyLines.length * bodyLineH -
+      3;
+
+    const maxPageBodyH = MAX_Y - BODY_TOP_CONTINUATION;
+    if (boxH + 8 <= maxPageBodyH) {
+      ensureSpace(boxH + 10);
+      pdf.setFillColor(239, 246, 255); // #EFF6FF
+      pdf.setDrawColor(30, 58, 138); // #1E3A8A
+      pdf.setLineWidth(1.2);
+      pdf.roundedRect(MARGIN_X, y, CONTENT_W, boxH, 4, 4, 'FD');
+
+      let ty = y + padY + headFontSize - 2;
+      if (hasTitle) {
+        pdf.setFont(fontFamily, 'bold');
+        pdf.setFontSize(headFontSize);
+        pdf.setTextColor(30, 58, 138);
+        for (const hl of headLines) {
+          pdf.text(hl, MARGIN_X + padX, ty);
+          ty += headLineH;
+        }
+        if (hasBody) ty += gapBetween - 1;
+      }
+
+      if (hasBody) {
+        pdf.setFont(fontFamily, 'normal');
+        pdf.setFontSize(bodyFontSize);
+        pdf.setTextColor(15, 23, 42);
+        for (const bl of bodyLines) {
+          if (bl) pdf.text(bl, MARGIN_X + padX, ty);
+          ty += bodyLineH;
+        }
+      }
+
+      y += boxH + 10;
+    } else {
+      // Long custom notice fallback: flow cleanly across pages with a crisp left accent rule
+      if (hasTitle) {
+        writeWrappedParagraph(notice.title.trim(), {
+          fontSize: headFontSize,
+          style: 'bold',
+          color: [30, 58, 138],
+          lineHeight: headLineH,
+          spaceAfter: hasBody ? 4 : 8,
+        });
+      }
+      if (hasBody) {
+        for (const rawLine of notice.body.trim().split('\n')) {
+          if (!rawLine.trim()) {
+            y += 6;
+          } else {
+            writeWrappedParagraph(rawLine, {
+              fontSize: bodyFontSize,
+              style: 'normal',
+              color: [15, 23, 42],
+              lineHeight: bodyLineH,
+              spaceAfter: 3,
+            });
+          }
+        }
+        y += 6;
+      }
+    }
+  };
+
   // =====================================================================
   // PAGE 1 TITLE BLOCK (MATCHING REFERENCE LAYOUT & 2027 BRANDING)
   // =====================================================================
@@ -1170,6 +1273,10 @@ export async function buildDeciderPdfFromModel(
     }
 
     y += 10;
+  }
+
+  if (model.customNotice && model.customNotice.position === 'after_preferences') {
+    writeCustomAdminNoticeBox(model.customNotice);
   }
 
   if (!isBeforeExam) {
@@ -1535,6 +1642,11 @@ export async function buildDeciderPdfFromModel(
     }
   }
 
+  if (model.customNotice && model.customNotice.position === 'footer') {
+    y += 8;
+    writeCustomAdminNoticeBox(model.customNotice);
+  }
+
   // =====================================================================
   // STAMP PAGE FOOTERS WITH FINAL PAGE COUNT
   // =====================================================================
@@ -1564,6 +1676,7 @@ export async function createDeciderPdfBlobUrl(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): Promise<{ blobUrl: string; filename: string }> {
   const { pdf, filename } = await buildDeciderPdf(params);
   const blob = pdf.output('blob');
@@ -1578,6 +1691,7 @@ export async function downloadDeciderPdf(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): Promise<void> {
   const { pdf, filename } = await buildDeciderPdf(params);
   pdf.save(filename);
@@ -1599,6 +1713,7 @@ export async function downloadAndReturnDeciderPdfBlob(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): Promise<{ blob: Blob; filename: string }> {
   const { pdf, filename } = await buildDeciderPdf(params);
   const blob = pdf.output('blob');

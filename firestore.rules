@@ -1016,6 +1016,19 @@ service cloud.firestore {
       );
     }
 
+    function isValidCustomPdfNotice(val) {
+      return val == null || (
+        val is map
+        && val.keys().size() == 4
+        && val.keys().hasAll(['enabled', 'title', 'body', 'position'])
+        && val.enabled is bool
+        && val.title is string && val.title.size() <= 120
+        && val.body is string && val.body.size() <= 1200
+        && val.position is string && val.position in ['after_preferences', 'footer']
+        && (!val.enabled || val.body.size() > 0 || val.title.size() > 0)
+      );
+    }
+
     function isValidCounsellingRequestCore(data, requestId) {
       return data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
         && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
@@ -1045,7 +1058,7 @@ service cloud.firestore {
           'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
           'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
           'websiteAccessExpiresAt',
-          'studentDeliveryPref', 'complaint',
+          'studentDeliveryPref', 'complaint', 'customPdfNotice',
           'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
           'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData', 'previousRevisionSnapshot',
           'schemaVersion', 'submittedAt', 'updatedAt', 'sentAt'
@@ -1070,6 +1083,7 @@ service cloud.firestore {
         && inc.get('websiteAccessExpiresAt', null) == null
         && inc.get('studentDeliveryPref', 'none') == 'none'
         && inc.get('complaint', null) == null
+        && inc.get('customPdfNotice', null) == null
         && inc.get('resubmitState', 'none') == 'none'
         && inc.get('resubmitRequestedAt', null) == null
         && inc.get('resubmitAllowedAt', null) == null
@@ -1195,7 +1209,7 @@ service cloud.firestore {
           'deliveryMethod', 'websiteAccessGranted', 'websiteAccessUpdatedAt',
           'websiteAccessUpdatedBy', 'websiteAccessUpdatedByName', 'websiteAccessSeenAt',
           'websiteAccessExpiresAt',
-          'complaint',
+          'complaint', 'customPdfNotice',
           'resubmitState', 'resubmitRequestedAt', 'resubmitAllowedAt',
           'resubmitOutcome', 'resubmitOutcomeAt', 'pendingResubmitData',
           'updatedAt', 'sentAt'
@@ -1211,6 +1225,7 @@ service cloud.firestore {
         && (!('websiteAccessSeenAt' in changed) || inc.websiteAccessSeenAt == null || inc.websiteAccessSeenAt is timestamp)
         && (!('websiteAccessExpiresAt' in changed) || inc.websiteAccessExpiresAt == null || inc.websiteAccessExpiresAt is timestamp)
         && (!('pendingResubmitData' in changed) || isValidPendingResubmitData(inc.pendingResubmitData))
+        && (!('customPdfNotice' in changed) || isValidCustomPdfNotice(inc.customPdfNotice))
         && (
           !('adminCustomOrderIds' in changed || 'compactAnswers' in changed)
           || ex.get('fixedResult', null) == null

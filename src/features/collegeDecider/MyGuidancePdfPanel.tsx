@@ -70,6 +70,7 @@ function buildModelFor(
     compactAnswers: req.compactAnswers,
     content,
     fallbackModeB: req.modeB,
+    customPdfNotice: req.customPdfNotice ?? null,
   });
 }
 

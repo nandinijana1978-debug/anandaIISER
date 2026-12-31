@@ -19,10 +19,16 @@ import {
   buildOtherInstClauses,
   buildQuizAnswerRows,
   buildRoundTips,
+  CUSTOM_NOTICE_MAX_BODY,
+  CUSTOM_NOTICE_MAX_TITLE,
   FULL_DISCLAIMER_HEADING,
   FULL_DISCLAIMER_PARAGRAPHS,
   FULL_TERMS_CLAUSES,
   mapDisplayRowToOrderEntry,
+  resolveActiveCustomNotice,
+  sanitizeCustomPdfNotice,
+  type CustomPdfNotice,
+  type CustomPdfNoticePosition,
   type DeciderReportModel,
   type ReportExplicitPickEntry,
   type ReportJustificationEntry,
@@ -68,6 +74,14 @@ export const COMPLAINT_MAX_CHARS = 200;
 
 export type DeliveryMethod = 'none' | 'email' | 'website';
 export type ComplaintStatus = 'open' | 'resolved';
+export {
+  CUSTOM_NOTICE_MAX_BODY,
+  CUSTOM_NOTICE_MAX_TITLE,
+  resolveActiveCustomNotice,
+  sanitizeCustomPdfNotice,
+  type CustomPdfNotice,
+  type CustomPdfNoticePosition,
+};
 
 /**
  * Storage-efficient compact representation of a student's quiz answers.
@@ -613,8 +627,9 @@ export function buildReportModelFromFixedResult(params: {
   compactAnswers: CompactAnswersPayload | null | undefined;
   content: PremiumDeciderContent | null;
   fallbackModeB?: Partial<ModeBAnswers> | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): DeciderReportModel {
-  const { fixedResult, compactAnswers, content, fallbackModeB } = params;
+  const { fixedResult, compactAnswers, content, fallbackModeB, customPdfNotice } = params;
   const decoded = decodeCompactAnswers(compactAnswers, {
     fallbackMode: fixedResult.mode,
     fallbackStudentName: fixedResult.studentName,
@@ -931,6 +946,7 @@ export function buildReportModelFromFixedResult(params: {
     altFirstPickDisplay,
     nearHomeNote: lockedEvalForAdvice.nearHomeNote,
     alternativeView,
+    customNotice: resolveActiveCustomNotice(customPdfNotice),
     verified2027: Boolean(content?.verified2027),
     unverifiedBannerText: counsellingNoticeLine,
     counsellingNoticeLine,

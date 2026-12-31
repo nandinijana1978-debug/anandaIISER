@@ -18,9 +18,11 @@ import { formatSequentialCode, isLegacyHashCode } from './counsellingCode';
 import {
   COMPACT_ANSWERS_SCHEMA_VERSION,
   encodeCompactAnswers,
+  sanitizeCustomPdfNotice,
   validateComplaintText,
   type CompactAnswersPayload,
   type ComplaintRecord,
+  type CustomPdfNotice,
   type DeliveryMethod,
   type FixedResultSnapshot,
 } from './compactGuidanceCodec';
@@ -105,6 +107,7 @@ export interface CounsellingRequestRecord {
   websiteAccessExpiresAt?: unknown | null;
   studentDeliveryPref?: DeliveryMethod;
   complaint?: ComplaintRecord | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }
 
 export function isFixedResultOutdated(req: CounsellingRequestRecord | null | undefined): boolean {
@@ -442,6 +445,12 @@ function parseComplaintField(raw: unknown): ComplaintRecord | null {
   };
 }
 
+function parseCustomPdfNoticeField(raw: unknown): CustomPdfNotice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Partial<CustomPdfNotice>;
+  return sanitizeCustomPdfNotice(obj);
+}
+
 function parseCounsellingRequestDoc(
   docId: string,
   raw: Record<string, unknown>
@@ -503,6 +512,7 @@ function parseCounsellingRequestDoc(
     websiteAccessExpiresAt: raw.websiteAccessExpiresAt ?? null,
     studentDeliveryPref: parseDeliveryMethod(raw.studentDeliveryPref),
     complaint: parseComplaintField(raw.complaint),
+    customPdfNotice: parseCustomPdfNoticeField(raw.customPdfNotice),
   };
 }
 
@@ -1635,6 +1645,7 @@ export async function adminFixRequestSettingsAtomic(params: {
   adminCustomOrderIds: number[] | null;
   fixedResult: Omit<FixedResultSnapshot, 'lockedAt'>;
   compactAnswers: CompactAnswersPayload;
+  customPdfNotice?: CustomPdfNotice | null;
 }): Promise<CounsellingRequestRecord> {
   const path = `counsellingRequests/${params.requestId}`;
   const ref = doc(db, 'counsellingRequests', params.requestId);
@@ -1642,6 +1653,8 @@ export async function adminFixRequestSettingsAtomic(params: {
     params.adminCustomOrderIds && params.adminCustomOrderIds.length > 0
       ? params.adminCustomOrderIds.slice(0, 13)
       : null;
+  const hasNoticeArg = params.customPdfNotice !== undefined;
+  const cleanNotice = hasNoticeArg ? sanitizeCustomPdfNotice(params.customPdfNotice) : undefined;
 
   try {
     return await runTransaction(db, async (tx) => {
@@ -1672,6 +1685,7 @@ export async function adminFixRequestSettingsAtomic(params: {
         compactAnswers: params.compactAnswers,
         fixedResult: nextFixed,
         fixedOutdated: false,
+        ...(hasNoticeArg ? { customPdfNotice: cleanNotice ?? null } : {}),
         updatedAt: serverTimestamp(),
       });
       return {
@@ -1680,11 +1694,48 @@ export async function adminFixRequestSettingsAtomic(params: {
         compactAnswers: params.compactAnswers,
         fixedResult: { ...nextFixed, lockedAt: new Date() },
         fixedOutdated: false,
+        ...(hasNoticeArg ? { customPdfNotice: cleanNotice ?? null } : {}),
         updatedAt: new Date(),
       };
     });
   } catch (err) {
     if (err instanceof StaleRevisionError || err instanceof FixedLockConflictError) throw err;
+    handleFirestoreError(err, OperationType.UPDATE, path);
+    throw err;
+  }
+}
+
+export async function adminUpdateCustomPdfNoticeAtomic(params: {
+  requestId: string;
+  expectedRevision: number;
+  customPdfNotice: CustomPdfNotice | null;
+}): Promise<CounsellingRequestRecord> {
+  const path = `counsellingRequests/${params.requestId}`;
+  const ref = doc(db, 'counsellingRequests', params.requestId);
+  const cleanNotice = sanitizeCustomPdfNotice(params.customPdfNotice);
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        throw new Error('This counselling request no longer exists.');
+      }
+      const live = parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
+      if (live.revisionNumber !== params.expectedRevision) {
+        throw new StaleRevisionError(params.expectedRevision, live.revisionNumber, live);
+      }
+      tx.update(ref, {
+        customPdfNotice: cleanNotice,
+        updatedAt: serverTimestamp(),
+      });
+      return {
+        ...live,
+        customPdfNotice: cleanNotice,
+        updatedAt: new Date(),
+      };
+    });
+  } catch (err) {
+    if (err instanceof StaleRevisionError) throw err;
     handleFirestoreError(err, OperationType.UPDATE, path);
     throw err;
   }

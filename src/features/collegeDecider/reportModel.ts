@@ -118,6 +118,56 @@ export function mapDisplayRowToOrderEntry(
   };
 }
 
+export type CustomPdfNoticePosition = 'after_preferences' | 'footer';
+
+export interface CustomPdfNotice {
+  enabled: boolean;
+  title: string;
+  body: string;
+  position: CustomPdfNoticePosition;
+}
+
+export interface ResolvedCustomPdfNotice {
+  title: string;
+  body: string;
+  position: CustomPdfNoticePosition;
+}
+
+export const CUSTOM_NOTICE_MAX_TITLE = 120;
+export const CUSTOM_NOTICE_MAX_BODY = 1200;
+
+export function sanitizeCustomPdfNotice(
+  raw: Partial<CustomPdfNotice> | null | undefined
+): CustomPdfNotice | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const enabled = Boolean(raw.enabled);
+  const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, CUSTOM_NOTICE_MAX_TITLE) : '';
+  const body =
+    typeof raw.body === 'string'
+      ? raw.body.replace(/\r\n/g, '\n').trim().slice(0, CUSTOM_NOTICE_MAX_BODY)
+      : '';
+  const position: CustomPdfNoticePosition = raw.position === 'footer' ? 'footer' : 'after_preferences';
+  if (enabled && !title && !body) {
+    return null;
+  }
+  if (!enabled && !title && !body) {
+    return null;
+  }
+  return { enabled, title, body, position };
+}
+
+export function resolveActiveCustomNotice(
+  raw: CustomPdfNotice | null | undefined
+): ResolvedCustomPdfNotice | null {
+  const clean = sanitizeCustomPdfNotice(raw);
+  if (!clean || !clean.enabled || (!clean.title && !clean.body)) return null;
+  return {
+    title: clean.title,
+    body: clean.body,
+    position: clean.position,
+  };
+}
+
 export interface DeciderReportModel {
   displayName: string;
   counsellingCode: string;
@@ -139,6 +189,7 @@ export interface DeciderReportModel {
     subjectLabel: string;
     items: ReportOrderEntry[];
   } | null;
+  customNotice: ResolvedCustomPdfNotice | null;
   verified2027: boolean;
   unverifiedBannerText: string;
   counsellingNoticeLine: string;
@@ -431,8 +482,9 @@ export function buildDeciderReportModel(params: {
   session: DeciderSessionState;
   evaluation: DeciderEvaluationResult;
   content: PremiumDeciderContent | null;
+  customPdfNotice?: CustomPdfNotice | null;
 }): DeciderReportModel {
-  const { session, evaluation, content } = params;
+  const { session, evaluation, content, customPdfNotice } = params;
   const displayName = session.modeB.studentName.trim() || 'IAT 2027 Aspirant';
   const counsellingCode = generateCounsellingCode(session);
 
@@ -676,6 +728,7 @@ export function buildDeciderReportModel(params: {
     altFirstPickDisplay,
     nearHomeNote: evaluation.nearHomeNote,
     alternativeView,
+    customNotice: resolveActiveCustomNotice(customPdfNotice),
     verified2027: Boolean(content?.verified2027),
     unverifiedBannerText: counsellingNoticeLine,
     counsellingNoticeLine,

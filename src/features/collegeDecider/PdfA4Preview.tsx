@@ -10,6 +10,7 @@ import {
   BEFORE_EXAM_NOTICE_HEADING,
   type DeciderReportModel,
   type ReportOrderEntry,
+  type ResolvedCustomPdfNotice,
 } from './reportModel';
 
 interface PdfA4PreviewProps {
@@ -178,6 +179,26 @@ function BeforeExamOfficialBanner() {
       <p className="text-xs sm:text-[14px] font-bold leading-snug">
         {BEFORE_EXAM_NOTICE_BODY}
       </p>
+    </div>
+  );
+}
+
+function CustomAdminNoticeBox({ notice }: { notice: ResolvedCustomPdfNotice }) {
+  return (
+    <div
+      role="note"
+      className="rounded-lg border-[1.5px] border-[#1E3A8A] bg-[#EFF6FF] px-4 py-3 text-[#0F172A] space-y-1.5"
+    >
+      {notice.title && (
+        <p className="text-xs sm:text-sm font-bold text-[#1E3A8A] leading-snug break-words">
+          {notice.title}
+        </p>
+      )}
+      {notice.body && (
+        <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-line break-words text-[#0F172A]">
+          {renderLinkedText(notice.body, '#1D4ED8')}
+        </p>
+      )}
     </div>
   );
 }
@@ -513,6 +534,10 @@ export function PdfA4Preview({
             </section>
           )}
 
+          {model.customNotice?.position === 'after_preferences' && (
+            <CustomAdminNoticeBox notice={model.customNotice} />
+          )}
+
           {!isBeforeExam && (
             <>
           {/* 3. WHEN TO FREEZE OR FLOAT */}
@@ -810,6 +835,13 @@ export function PdfA4Preview({
               ))}
             </ul>
           </section>
+
+          {/* Optional Admin Footer Custom Notice */}
+          {model.customNotice?.position === 'footer' && (
+            <div className="pt-2">
+              <CustomAdminNoticeBox notice={model.customNotice} />
+            </div>
+          )}
 
           {/* Sheet Footer */}
           <div className="pt-4 mt-4 border-t border-[#ECEEF1] text-[11px] text-[#585C63]">

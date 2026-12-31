@@ -28,7 +28,12 @@ import {
   buildFixedResultSnapshot,
   buildReportModelFromFixedResult,
   COMPACT_ANSWERS_SCHEMA_VERSION,
+  CUSTOM_NOTICE_MAX_BODY,
+  CUSTOM_NOTICE_MAX_TITLE,
   encodeCompactAnswers,
+  sanitizeCustomPdfNotice,
+  type CustomPdfNotice,
+  type CustomPdfNoticePosition,
 } from '../features/collegeDecider/compactGuidanceCodec';
 import { buildDisplayRows, moveDisplayRow } from '../features/collegeDecider/displayRows';
 import { PdfA4Preview } from '../features/collegeDecider/PdfA4Preview';
@@ -56,6 +61,7 @@ import {
   adminSetResubmitStateAtomic,
   adminTransitionRequestStatusAtomic,
   adminUnlockRequestSettingsAtomic,
+  adminUpdateCustomPdfNoticeAtomic,
   FixedLockConflictError,
   getRequestTimestampMs,
   hasActiveWebsiteAccess,
@@ -197,6 +203,20 @@ export function AdminRequestReviewModal({
     return toLocalDateInputValue(Date.now() + 30 * 86_400_000);
   });
 
+  // Optional per-request custom PDF notice state (editable before OR after fixing)
+  const [noticeEnabled, setNoticeEnabled] = useState<boolean>(
+    Boolean(request.customPdfNotice?.enabled)
+  );
+  const [noticeTitle, setNoticeTitle] = useState<string>(
+    request.customPdfNotice?.title ?? ''
+  );
+  const [noticeBody, setNoticeBody] = useState<string>(
+    request.customPdfNotice?.body ?? ''
+  );
+  const [noticePosition, setNoticePosition] = useState<CustomPdfNoticePosition>(
+    request.customPdfNotice?.position === 'footer' ? 'footer' : 'after_preferences'
+  );
+
   const isOutdated = isFixedResultOutdated(req);
   const isFixedCurrent = Boolean(req.fixedResult && !isOutdated);
   const hasWebsiteRecord = hasAnyWebsiteAccessRecord(req);
@@ -272,6 +292,32 @@ export function AdminRequestReviewModal({
     [syntheticSession]
   );
 
+  const draftCustomNotice = useMemo<CustomPdfNotice | null>(() => {
+    if (!noticeEnabled && !noticeTitle.trim() && !noticeBody.trim()) return null;
+    return {
+      enabled: noticeEnabled,
+      title: noticeTitle.trim().slice(0, CUSTOM_NOTICE_MAX_TITLE),
+      body: noticeBody.replace(/\r\n/g, '\n').trim().slice(0, CUSTOM_NOTICE_MAX_BODY),
+      position: noticePosition,
+    };
+  }, [noticeEnabled, noticeTitle, noticeBody, noticePosition]);
+
+  const savedCustomNotice = useMemo(
+    () => sanitizeCustomPdfNotice(req.customPdfNotice),
+    [req.customPdfNotice]
+  );
+
+  const noticeDirty = useMemo(() => {
+    const a = sanitizeCustomPdfNotice(draftCustomNotice);
+    const b = savedCustomNotice;
+    return (
+      Boolean(a?.enabled) !== Boolean(b?.enabled) ||
+      (a?.title ?? '') !== (b?.title ?? '') ||
+      (a?.body ?? '') !== (b?.body ?? '') ||
+      (a?.position ?? 'after_preferences') !== (b?.position ?? 'after_preferences')
+    );
+  }, [draftCustomNotice, savedCustomNotice]);
+
   // Live preview: show fixed snapshot when currently locked & no unsaved draft edits, else live working order
   const previewModel = useMemo(() => {
     if (isFixedCurrent && !orderDraft && req.fixedResult) {
@@ -280,17 +326,19 @@ export function AdminRequestReviewModal({
         compactAnswers: req.compactAnswers,
         content: deciderContent,
         fallbackModeB: req.modeB,
+        customPdfNotice: draftCustomNotice,
       });
     }
     return buildDeciderReportModel({
       session: syntheticSession,
       evaluation,
       content: deciderContent,
+      customPdfNotice: draftCustomNotice,
     });
-  }, [isFixedCurrent, orderDraft, req.fixedResult, req.compactAnswers, syntheticSession, evaluation, deciderContent]);
+  }, [isFixedCurrent, orderDraft, req.fixedResult, req.compactAnswers, req.modeB, syntheticSession, evaluation, deciderContent, draftCustomNotice]);
 
   const handleRequestClose = () => {
-    if (orderDirty) {
+    if (orderDirty || noticeDirty) {
       setConfirmState({ kind: 'close' });
       return;
     }
@@ -336,6 +384,10 @@ export function AdminRequestReviewModal({
       setLoadedRev(fresh.revisionNumber);
       setOrderDraft(undefined);
       setOrderDirty(false);
+      setNoticeEnabled(Boolean(fresh.customPdfNotice?.enabled));
+      setNoticeTitle(fresh.customPdfNotice?.title ?? '');
+      setNoticeBody(fresh.customPdfNotice?.body ?? '');
+      setNoticePosition(fresh.customPdfNotice?.position === 'footer' ? 'footer' : 'after_preferences');
       setStaleConflict(null);
       onRequestUpdated(fresh);
       onNotify(`Refreshed Rev #${fresh.revisionNumber}.`);
@@ -350,6 +402,10 @@ export function AdminRequestReviewModal({
     if (busyAction || staleConflict) return;
     if (!adminUid) {
       reportActionError('Admin session is not signed in. Please refresh and sign in as admin.');
+      return;
+    }
+    if (noticeEnabled && !noticeTitle.trim() && !noticeBody.trim()) {
+      reportActionError('Enter a custom notice title or text, or untick the custom notice checkbox before fixing.');
       return;
     }
     setBusyAction('fix');
@@ -384,6 +440,7 @@ export function AdminRequestReviewModal({
         adminCustomOrderIds: effectiveOrder,
         fixedResult: fixedWithoutTs,
         compactAnswers,
+        customPdfNotice: draftCustomNotice,
       });
       setReq(updated);
       setLoadedRev(updated.revisionNumber);
@@ -403,6 +460,44 @@ export function AdminRequestReviewModal({
       } else {
         reportActionError(err instanceof Error ? err.message : 'Failed to fix settings.');
       }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSaveNoticeToFixed = async () => {
+    if (busyAction || staleConflict) return;
+    if (!adminUid) {
+      reportActionError('Admin session is not signed in. Please refresh and sign in as admin.');
+      return;
+    }
+    if (noticeEnabled && !noticeTitle.trim() && !noticeBody.trim()) {
+      reportActionError('Enter a custom notice title or text, or untick the custom notice checkbox before saving.');
+      return;
+    }
+    setBusyAction('save_notice');
+    setActionError(null);
+    try {
+      const updated = await adminUpdateCustomPdfNoticeAtomic({
+        requestId: req.requestId,
+        expectedRevision: loadedRev,
+        customPdfNotice: draftCustomNotice,
+      });
+      setReq(updated);
+      setLoadedRev(updated.revisionNumber);
+      onRequestUpdated(updated);
+      onNotify(
+        updated.customPdfNotice?.enabled
+          ? 'Saved custom notice to this student’s fixed PDF.'
+          : 'Removed active custom notice from this student’s fixed PDF.'
+      );
+    } catch (err) {
+      if (err instanceof StaleRevisionError) {
+        setStaleConflict({ expected: err.expectedRevision, actual: err.actualRevision });
+        setReq(err.latestRecord);
+        onRequestUpdated(err.latestRecord);
+      }
+      reportActionError(err instanceof Error ? err.message : 'Could not save custom notice.');
     } finally {
       setBusyAction(null);
     }
@@ -639,6 +734,7 @@ export function AdminRequestReviewModal({
           session: syntheticSession,
           evaluation,
           content: deciderContent,
+          customPdfNotice: draftCustomNotice,
         });
       }
       onNotify(`Downloaded PDF for ${req.studentName || 'student'}.`);
@@ -965,6 +1061,128 @@ export function AdminRequestReviewModal({
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                   Fixed
                 </span>
+              )}
+            </div>
+
+            {/* Optional Per-User Custom PDF Notice (Before or After Fixing) */}
+            <div className="rounded-xl bg-black/30 border border-white/[0.1] p-3 space-y-2.5">
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={noticeEnabled}
+                  disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                  onChange={(e) => setNoticeEnabled(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-white/30 bg-[#141418] text-blue-500 focus:ring-blue-500 cursor-pointer shrink-0"
+                />
+                <div className="space-y-0.5 min-w-0">
+                  <span className="text-xs font-bold text-white block">
+                    Include custom notice inside this user&apos;s PDF
+                  </span>
+                  <span className="text-[11px] text-zinc-400 block leading-snug">
+                    Optional notice with custom title &amp; text shown after the preference orders or in the footer.
+                  </span>
+                </div>
+              </label>
+
+              {noticeEnabled && (
+                <div className="space-y-2.5 pt-1 border-t border-white/[0.08]">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor={`custom-notice-title-${req.requestId}`}
+                      className="text-[11px] font-semibold text-zinc-300 block"
+                    >
+                      Custom Notice Title
+                    </label>
+                    <input
+                      id={`custom-notice-title-${req.requestId}`}
+                      type="text"
+                      maxLength={CUSTOM_NOTICE_MAX_TITLE}
+                      value={noticeTitle}
+                      onChange={(e) => setNoticeTitle(e.target.value)}
+                      placeholder="e.g. Important Note From Mentor"
+                      className="w-full px-3 py-2 rounded-lg bg-[#141418] border border-white/[0.16] text-xs text-white placeholder:text-zinc-500"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor={`custom-notice-body-${req.requestId}`}
+                        className="text-[11px] font-semibold text-zinc-300"
+                      >
+                        Custom Notice Text
+                      </label>
+                      <span className="text-[10.5px] text-zinc-400 tabular-nums">
+                        {noticeBody.length} / {CUSTOM_NOTICE_MAX_BODY}
+                      </span>
+                    </div>
+                    <textarea
+                      id={`custom-notice-body-${req.requestId}`}
+                      rows={3}
+                      maxLength={CUSTOM_NOTICE_MAX_BODY}
+                      value={noticeBody}
+                      onChange={(e) => setNoticeBody(e.target.value)}
+                      placeholder="Write a short custom notice to display in this student's PDF..."
+                      className="w-full px-3 py-2 rounded-lg bg-[#141418] border border-white/[0.16] text-xs text-white placeholder:text-zinc-500 leading-relaxed"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-semibold text-zinc-300">
+                      Position Inside PDF
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setNoticePosition('after_preferences')}
+                        className={`text-left px-2.5 py-2 rounded-lg border text-[11px] cursor-pointer transition-colors ${
+                          noticePosition === 'after_preferences'
+                            ? 'bg-blue-500/20 border-blue-400/55 text-blue-100 font-bold'
+                            : 'bg-white/[0.04] border-white/[0.1] text-zinc-300 hover:bg-white/[0.09]'
+                        }`}
+                      >
+                        <span className="block">After Preference Orders</span>
+                        <span className="block text-[10px] font-normal opacity-80 mt-0.5">
+                          Before Freeze &amp; Float section
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNoticePosition('footer')}
+                        className={`text-left px-2.5 py-2 rounded-lg border text-[11px] cursor-pointer transition-colors ${
+                          noticePosition === 'footer'
+                            ? 'bg-blue-500/20 border-blue-400/55 text-blue-100 font-bold'
+                            : 'bg-white/[0.04] border-white/[0.1] text-zinc-300 hover:bg-white/[0.09]'
+                        }`}
+                      >
+                        <span className="block">PDF Footer</span>
+                        <span className="block text-[10px] font-normal opacity-80 mt-0.5">
+                          Bottom of the document
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {isFixedCurrent && noticeDirty && (
+                <button
+                  type="button"
+                  disabled={Boolean(busyAction) || Boolean(staleConflict)}
+                  onClick={() => void handleSaveNoticeToFixed()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[38px] rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white cursor-pointer disabled:opacity-45"
+                >
+                  {busyAction === 'save_notice' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {busyAction === 'save_notice'
+                      ? 'Saving Notice...'
+                      : 'Save Notice to Fixed PDF'}
+                  </span>
+                </button>
               )}
             </div>
 
@@ -1351,14 +1569,14 @@ export function AdminRequestReviewModal({
         >
           <div className="w-full max-w-md rounded-2xl bg-[#141418] border border-white/[0.16] p-5 space-y-4">
             <h3 className="text-base font-bold text-white">
-              {confirmState.kind === 'close' && 'Discard unsaved order changes?'}
+              {confirmState.kind === 'close' && 'Discard unsaved changes?'}
               {confirmState.kind === 'unlock' && 'Unlock fixed settings?'}
               {confirmState.kind === 'revoke_website' && 'Revoke website PDF access?'}
               {confirmState.kind === 'switch_delivery' && 'Switch delivery method?'}
             </h3>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {confirmState.kind === 'close' &&
-                'You have unsaved preference order adjustments. Closing now will discard those draft edits.'}
+                'You have unsaved adjustments (preference order or custom notice). Closing now will discard those draft edits.'}
               {confirmState.kind === 'unlock' &&
                 'Unlocking removes the student’s locked snapshot and pauses website PDF access until you re-fix settings.'}
               {confirmState.kind === 'revoke_website' &&
