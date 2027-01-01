@@ -611,17 +611,26 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'themeId', 'expiresAt', 'backgroundPreset', 'customGradientFrom', 'customGradientTo',
-          'showSantaHat', 'showSnowCap', 'showGiftBoxes', 'showOrnaments', 'updatedBy', 'updatedAt'
+          'showSantaHat', 'showSnowCap', 'showGiftBoxes', 'showOrnaments',
+          'showPartyPopper', 'showConfetti', 'showFireworks', 'showYearBadge',
+          'updatedBy', 'updatedAt'
         ])
-        && data.themeId is string && data.themeId in ['default', 'christmas']
+        && data.themeId is string && data.themeId in ['default', 'christmas', 'new-year']
         && (data.expiresAt == null || data.expiresAt is timestamp)
-        && data.backgroundPreset is string && data.backgroundPreset in ['default', 'pine-green', 'crimson-night', 'midnight-snow', 'custom']
+        && data.backgroundPreset is string && data.backgroundPreset in [
+          'default', 'midnight-gold', 'royal-amethyst', 'champagne-noir',
+          'pine-green', 'crimson-night', 'midnight-snow', 'custom'
+        ]
         && isValidHexColorOrEmpty(data.customGradientFrom)
         && isValidHexColorOrEmpty(data.customGradientTo)
         && data.showSantaHat is bool
         && data.showSnowCap is bool
         && data.showGiftBoxes is bool
         && data.showOrnaments is bool
+        && (!('showPartyPopper' in data) || data.showPartyPopper is bool)
+        && (!('showConfetti' in data) || data.showConfetti is bool)
+        && (!('showFireworks' in data) || data.showFireworks is bool)
+        && (!('showYearBadge' in data) || data.showYearBadge is bool)
         && data.updatedBy is string && data.updatedBy == request.auth.uid
         && data.updatedAt is timestamp;
     }

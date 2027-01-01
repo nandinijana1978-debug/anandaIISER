@@ -404,6 +404,154 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
         </aside>
       )}
 
+      {/* Major Counselling Tools Row — Theme 5 Frosted-Glass Obsidian Bento Cards (3 Exclusive Features at Top) */}
+      <section
+        aria-labelledby="exclusive-counselling-features-heading"
+        className="border-b border-white/[0.06] bg-obsidian-grid"
+      >
+        <div className={`${THEME_CLASSES.container} pt-6 pb-6 sm:pt-8 sm:pb-7 space-y-3.5`}>
+          <h2
+            id="exclusive-counselling-features-heading"
+            className="font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
+          >
+            EXCLUSIVE Counselling Features
+          </h2>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
+            {/* 1. College Decider (Subscriber Only — Premium Shimmer Border + Solid #1a38ff Badge) */}
+            <div className="bento-decider-shell h-full">
+              <button
+                type="button"
+                onClick={() => onNavigatePage('college-decider')}
+                style={{
+                  ...bentoCardStyle,
+                  borderWidth: 0,
+                  borderStyle: 'none',
+                  borderColor: 'transparent',
+                  borderRadius: `${DEFAULT_HERO_WIDE_CARDS_SETTINGS.borderRadiusPx}px`,
+                }}
+                className="group relative z-10 overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:brightness-[1.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                <span aria-hidden="true" className="bento-decider-sheen z-0" />
+
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                >
+                  <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                </span>
+
+                <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[#1a38ff] text-[10.5px] font-mono font-bold uppercase tracking-wider text-white shadow-[0_2px_12px_rgba(26,56,255,0.45)]">
+                      Subscriber Only
+                    </span>
+                  </div>
+                  <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                    College Decider
+                  </span>
+                  <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-300 line-clamp-2">
+                    Mentor-reviewed IISER &amp; IISc choice-filling preference order built from your goals.
+                  </span>
+                </div>
+
+                {!deciderStickerError && (
+                  <img
+                    src={publicAsset('assets/aistudio/Counseling_Guidance_Sticker_Illustration__1__9f1fa9bf.png')}
+                    alt="One-on-one counselling guidance illustration"
+                    referrerPolicy="no-referrer"
+                    onError={() => setDeciderStickerError(true)}
+                    className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[142px] sm:w-[158px] h-auto -bottom-3 -right-4"
+                  />
+                )}
+              </button>
+            </div>
+
+            {/* 2. Free IAT/JEE Roadmap Generator (LIVE + Bigger FREE tag) */}
+            <button
+              type="button"
+              onClick={() => onNavigatePage('roadmap-generator')}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-20 sm:pr-24">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-emerald-400 text-zinc-950 font-display text-[13px] sm:text-[14px] font-black uppercase tracking-wider leading-none shadow-[0_2px_10px_rgba(52,211,153,0.4)]">
+                    FREE
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                    LIVE
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  IAT/JEE Roadmap Generator
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Build a personalized study roadmap for IAT &amp; JEE prep at zero cost.
+                </span>
+              </div>
+
+              {!roadmapStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/Neoclassical_University_Hall_Sticker__1__32d368f6.png')}
+                  alt="University hall illustration"
+                  referrerPolicy="no-referrer"
+                  onError={() => setRoadmapStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[96px] sm:w-[108px] h-auto -bottom-3 -right-2"
+                />
+              )}
+            </button>
+
+            {/* 3. FREE IAT-27 Rank Predictor */}
+            <button
+              type="button"
+              onClick={() => onNavigatePage('rank-predictor')}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                    FREE
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  IAT-27 Rank Predictor
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Estimate your IAT 2027 rank &amp; safe IISER campus targets from marks.
+                </span>
+              </div>
+
+              {!rankStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/Rank_Predictor_Achievement_Analytics__1__f35e37d8.png')}
+                  alt="Rank predictor leaderboard and upward growth sticker"
+                  referrerPolicy="no-referrer"
+                  onError={() => setRankStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[124px] sm:w-[138px] h-auto -bottom-2.5 right-2.5"
+                />
+              )}
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* Hero: Clean Editorial Product Pitch + Pure CSS/SVG ₹139 Price Artwork Card */}
       <section className={`bg-obsidian-grid border-b border-white/[0.06] ${isPeak ? 'relative' : ''}`}>
         {isPeak && (
@@ -429,10 +577,20 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
               <div className="space-y-6">
                 <div className="space-y-4">
-                  {isPeak && (
+                  {isPeak ? (
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 text-xs font-bold shadow-sm">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                       <span>Live Counselling Season Active</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 text-xs font-bold shadow-sm">
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>
+                        Heavy Discount Live
+                        {nsicgpConfig.discountPercent > 0
+                          ? ` · ${nsicgpConfig.discountPercent}% OFF`
+                          : ' · Advance Booking Open'}
+                      </span>
                     </div>
                   )}
 
@@ -668,154 +826,6 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Major Counselling Tools Row — Theme 5 Frosted-Glass Obsidian Bento Cards */}
-      <section
-        aria-labelledby="exclusive-counselling-features-heading"
-        className="border-b border-white/[0.06] bg-obsidian-grid"
-      >
-        <div className={`${THEME_CLASSES.container} py-5 sm:py-6 space-y-3.5`}>
-          <h2
-            id="exclusive-counselling-features-heading"
-            className="font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
-          >
-            EXCLUSIVE Counselling Features
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
-            {/* 1. College Decider (Subscriber Only — Premium Shimmer Border + Solid #1a38ff Badge) */}
-            <div className="bento-decider-shell h-full">
-              <button
-                type="button"
-                onClick={() => onNavigatePage('college-decider')}
-                style={{
-                  ...bentoCardStyle,
-                  borderWidth: 0,
-                  borderStyle: 'none',
-                  borderColor: 'transparent',
-                  borderRadius: `${DEFAULT_HERO_WIDE_CARDS_SETTINGS.borderRadiusPx}px`,
-                }}
-                className="group relative z-10 overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:brightness-[1.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <span aria-hidden="true" className="bento-decider-sheen z-0" />
-
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
-                >
-                  <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
-                </span>
-
-                <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[#1a38ff] text-[10.5px] font-mono font-bold uppercase tracking-wider text-white shadow-[0_2px_12px_rgba(26,56,255,0.45)]">
-                      Subscriber Only
-                    </span>
-                  </div>
-                  <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                    College Decider
-                  </span>
-                  <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-300 line-clamp-2">
-                    Mentor-reviewed IISER &amp; IISc choice-filling preference order built from your goals.
-                  </span>
-                </div>
-
-                {!deciderStickerError && (
-                  <img
-                    src={publicAsset('assets/aistudio/Counseling_Guidance_Sticker_Illustration__1__9f1fa9bf.png')}
-                    alt="One-on-one counselling guidance illustration"
-                    referrerPolicy="no-referrer"
-                    onError={() => setDeciderStickerError(true)}
-                    className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[142px] sm:w-[158px] h-auto -bottom-3 -right-4"
-                  />
-                )}
-              </button>
-            </div>
-
-            {/* 2. Free IAT/JEE Roadmap Generator (LIVE + Bigger FREE tag) */}
-            <button
-              type="button"
-              onClick={() => onNavigatePage('roadmap-generator')}
-              style={bentoCardStyle}
-              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
-              >
-                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
-              </span>
-
-              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-20 sm:pr-24">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-emerald-400 text-zinc-950 font-display text-[13px] sm:text-[14px] font-black uppercase tracking-wider leading-none shadow-[0_2px_10px_rgba(52,211,153,0.4)]">
-                    FREE
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-                    LIVE
-                  </span>
-                </div>
-                <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                  IAT/JEE Roadmap Generator
-                </span>
-                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
-                  Build a personalized study roadmap for IAT &amp; JEE prep at zero cost.
-                </span>
-              </div>
-
-              {!roadmapStickerError && (
-                <img
-                  src={publicAsset('assets/aistudio/Neoclassical_University_Hall_Sticker__1__32d368f6.png')}
-                  alt="University hall illustration"
-                  referrerPolicy="no-referrer"
-                  onError={() => setRoadmapStickerError(true)}
-                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[96px] sm:w-[108px] h-auto -bottom-3 -right-2"
-                />
-              )}
-            </button>
-
-            {/* 3. FREE IAT-27 Rank Predictor */}
-            <button
-              type="button"
-              onClick={() => onNavigatePage('rank-predictor')}
-              style={bentoCardStyle}
-              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
-              >
-                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
-              </span>
-
-              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
-                    FREE
-                  </span>
-                </div>
-                <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
-                  IAT-27 Rank Predictor
-                </span>
-                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
-                  Estimate your IAT 2027 rank &amp; safe IISER campus targets from marks.
-                </span>
-              </div>
-
-              {!rankStickerError && (
-                <img
-                  src={publicAsset('assets/aistudio/Rank_Predictor_Achievement_Analytics__1__f35e37d8.png')}
-                  alt="Rank predictor leaderboard and upward growth sticker"
-                  referrerPolicy="no-referrer"
-                  onError={() => setRankStickerError(true)}
-                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[124px] sm:w-[138px] h-auto -bottom-2.5 right-2.5"
-                />
-              )}
-            </button>
           </div>
         </div>
       </section>

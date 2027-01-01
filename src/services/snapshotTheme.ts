@@ -8,10 +8,13 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
-export type SnapshotThemeId = 'default' | 'christmas';
+export type SnapshotThemeId = 'default' | 'christmas' | 'new-year';
 
 export type SnapshotBackgroundPreset =
   | 'default'
+  | 'midnight-gold'
+  | 'royal-amethyst'
+  | 'champagne-noir'
   | 'pine-green'
   | 'crimson-night'
   | 'midnight-snow'
@@ -27,6 +30,10 @@ export interface SnapshotThemeConfig {
   showSnowCap: boolean;
   showGiftBoxes: boolean;
   showOrnaments: boolean;
+  showPartyPopper?: boolean;
+  showConfetti?: boolean;
+  showFireworks?: boolean;
+  showYearBadge?: boolean;
   updatedBy?: string;
   updatedAt?: unknown;
 }
@@ -46,6 +53,30 @@ export const SNAPSHOT_BG_PRESETS: {
     from: '',
     to: '',
     borderColor: '',
+  },
+  {
+    id: 'midnight-gold',
+    label: 'Midnight & Gold',
+    description: 'Deep starry midnight navy with radiant golden amber shimmer',
+    from: '#0f172a',
+    to: '#07090e',
+    borderColor: 'rgba(250, 204, 21, 0.38)',
+  },
+  {
+    id: 'royal-amethyst',
+    label: 'Royal Amethyst',
+    description: 'Regal celebratory purple fading into midnight with champagne light',
+    from: '#3b124d',
+    to: '#0e0414',
+    borderColor: 'rgba(216, 180, 254, 0.36)',
+  },
+  {
+    id: 'champagne-noir',
+    label: 'Champagne Bronze',
+    description: 'Warm champagne luxury glow fading into deep obsidian charcoal',
+    from: '#38220f',
+    to: '#0d0804',
+    borderColor: 'rgba(253, 224, 71, 0.38)',
   },
   {
     id: 'pine-green',
@@ -84,13 +115,17 @@ export const SNAPSHOT_BG_PRESETS: {
 export const DEFAULT_SNAPSHOT_THEME: SnapshotThemeConfig = {
   themeId: 'default',
   expiresAt: null,
-  backgroundPreset: 'pine-green',
-  customGradientFrom: '#1d5739',
-  customGradientTo: '#0d261a',
+  backgroundPreset: 'midnight-gold',
+  customGradientFrom: '#0f172a',
+  customGradientTo: '#07090e',
   showSantaHat: true,
   showSnowCap: true,
   showGiftBoxes: true,
   showOrnaments: true,
+  showPartyPopper: true,
+  showConfetti: true,
+  showFireworks: true,
+  showYearBadge: true,
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
@@ -103,12 +138,17 @@ export function normalizeHexColor(raw: unknown, fallback = ''): string {
 }
 
 function mapThemeId(raw: unknown): SnapshotThemeId {
-  return raw === 'christmas' ? 'christmas' : 'default';
+  if (raw === 'christmas') return 'christmas';
+  if (raw === 'new-year') return 'new-year';
+  return 'default';
 }
 
 function mapBackgroundPreset(raw: unknown): SnapshotBackgroundPreset {
   if (
     raw === 'default' ||
+    raw === 'midnight-gold' ||
+    raw === 'royal-amethyst' ||
+    raw === 'champagne-noir' ||
     raw === 'pine-green' ||
     raw === 'crimson-night' ||
     raw === 'midnight-snow' ||
@@ -116,7 +156,7 @@ function mapBackgroundPreset(raw: unknown): SnapshotBackgroundPreset {
   ) {
     return raw;
   }
-  return 'pine-green';
+  return 'midnight-gold';
 }
 
 export function isSnapshotThemeActive(
@@ -138,9 +178,39 @@ export function resolveSnapshotBackgroundStyle(
     return undefined;
   }
 
+  if (config.backgroundPreset === 'midnight-gold') {
+    return {
+      background:
+        'radial-gradient(circle at 18% 12%, rgba(250, 204, 21, 0.22) 0%, transparent 58%), radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.2) 0%, transparent 60%), linear-gradient(155deg, #0f172a 0%, #060810 100%)',
+      borderColor: 'rgba(250, 204, 21, 0.38)',
+      boxShadow:
+        '0 24px 56px -20px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(254, 240, 138, 0.35), 0 0 24px -6px rgba(250, 204, 21, 0.15)',
+    };
+  }
+
+  if (config.backgroundPreset === 'royal-amethyst') {
+    return {
+      background:
+        'radial-gradient(circle at 20% 15%, rgba(216, 180, 254, 0.26) 0%, transparent 62%), radial-gradient(circle at 80% 85%, rgba(244, 114, 182, 0.18) 0%, transparent 60%), linear-gradient(155deg, #3b124d 0%, #0e0414 100%)',
+      borderColor: 'rgba(216, 180, 254, 0.36)',
+      boxShadow:
+        '0 24px 56px -20px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(245, 208, 254, 0.32), 0 0 24px -6px rgba(168, 85, 247, 0.18)',
+    };
+  }
+
+  if (config.backgroundPreset === 'champagne-noir') {
+    return {
+      background:
+        'radial-gradient(circle at 18% 12%, rgba(253, 224, 71, 0.28) 0%, transparent 60%), radial-gradient(circle at 82% 82%, rgba(217, 119, 6, 0.22) 0%, transparent 60%), linear-gradient(155deg, #38220f 0%, #0d0804 100%)',
+      borderColor: 'rgba(253, 224, 71, 0.38)',
+      boxShadow:
+        '0 24px 56px -20px rgba(0, 0, 0, 0.94), inset 0 1px 0 rgba(254, 249, 195, 0.36), 0 0 24px -6px rgba(234, 179, 8, 0.18)',
+    };
+  }
+
   if (config.backgroundPreset === 'custom') {
-    const from = normalizeHexColor(config.customGradientFrom, '#1d5739');
-    const to = normalizeHexColor(config.customGradientTo, '#0d261a');
+    const from = normalizeHexColor(config.customGradientFrom, '#0f172a');
+    const to = normalizeHexColor(config.customGradientTo, '#07090e');
     return {
       background: `radial-gradient(circle at 18% 12%, ${from}dd 0%, transparent 62%), linear-gradient(155deg, ${from} 0%, ${to} 100%)`,
       borderColor: 'rgba(255, 255, 255, 0.24)',
@@ -190,6 +260,10 @@ export async function loadSnapshotThemeConfig(): Promise<SnapshotThemeConfig> {
       showSnowCap: typeof data.showSnowCap === 'boolean' ? data.showSnowCap : true,
       showGiftBoxes: typeof data.showGiftBoxes === 'boolean' ? data.showGiftBoxes : true,
       showOrnaments: typeof data.showOrnaments === 'boolean' ? data.showOrnaments : true,
+      showPartyPopper: typeof data.showPartyPopper === 'boolean' ? data.showPartyPopper : true,
+      showConfetti: typeof data.showConfetti === 'boolean' ? data.showConfetti : true,
+      showFireworks: typeof data.showFireworks === 'boolean' ? data.showFireworks : true,
+      showYearBadge: typeof data.showYearBadge === 'boolean' ? data.showYearBadge : true,
       updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
       updatedAt: data.updatedAt,
     };
@@ -204,10 +278,14 @@ export interface SaveSnapshotThemeInput {
   backgroundPreset: SnapshotBackgroundPreset;
   customGradientFrom: string;
   customGradientTo: string;
-  showSantaHat: boolean;
-  showSnowCap: boolean;
-  showGiftBoxes: boolean;
-  showOrnaments: boolean;
+  showSantaHat?: boolean;
+  showSnowCap?: boolean;
+  showGiftBoxes?: boolean;
+  showOrnaments?: boolean;
+  showPartyPopper?: boolean;
+  showConfetti?: boolean;
+  showFireworks?: boolean;
+  showYearBadge?: boolean;
 }
 
 export async function adminSaveSnapshotThemeConfig(
@@ -226,7 +304,7 @@ export async function adminSaveSnapshotThemeConfig(
   );
 
   if (backgroundPreset === 'custom' && (!customGradientFrom || !customGradientTo)) {
-    throw new Error('Custom gradient requires valid 6-digit hex colors (e.g. #1d5739).');
+    throw new Error('Custom gradient requires valid 6-digit hex colors (e.g. #0f172a).');
   }
 
   const expiresAt =
@@ -240,10 +318,14 @@ export async function adminSaveSnapshotThemeConfig(
     backgroundPreset,
     customGradientFrom,
     customGradientTo,
-    showSantaHat: Boolean(input.showSantaHat),
-    showSnowCap: Boolean(input.showSnowCap),
-    showGiftBoxes: Boolean(input.showGiftBoxes),
-    showOrnaments: Boolean(input.showOrnaments),
+    showSantaHat: input.showSantaHat !== undefined ? Boolean(input.showSantaHat) : true,
+    showSnowCap: input.showSnowCap !== undefined ? Boolean(input.showSnowCap) : true,
+    showGiftBoxes: input.showGiftBoxes !== undefined ? Boolean(input.showGiftBoxes) : true,
+    showOrnaments: input.showOrnaments !== undefined ? Boolean(input.showOrnaments) : true,
+    showPartyPopper: input.showPartyPopper !== undefined ? Boolean(input.showPartyPopper) : true,
+    showConfetti: input.showConfetti !== undefined ? Boolean(input.showConfetti) : true,
+    showFireworks: input.showFireworks !== undefined ? Boolean(input.showFireworks) : true,
+    showYearBadge: input.showYearBadge !== undefined ? Boolean(input.showYearBadge) : true,
     updatedBy: adminUid,
   };
 

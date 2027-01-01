@@ -4,6 +4,7 @@ import {
   Check,
   Gift,
   Palette,
+  PartyPopper,
   RotateCcw,
   Save,
   Snowflake,
@@ -60,6 +61,18 @@ export function AdminSnapshotThemeSection({
   const [showSnowCap, setShowSnowCap] = useState(initialConfig.showSnowCap);
   const [showGiftBoxes, setShowGiftBoxes] = useState(initialConfig.showGiftBoxes);
   const [showOrnaments, setShowOrnaments] = useState(initialConfig.showOrnaments);
+  const [showPartyPopper, setShowPartyPopper] = useState(
+    initialConfig.showPartyPopper !== undefined ? initialConfig.showPartyPopper : true
+  );
+  const [showConfetti, setShowConfetti] = useState(
+    initialConfig.showConfetti !== undefined ? initialConfig.showConfetti : true
+  );
+  const [showFireworks, setShowFireworks] = useState(
+    initialConfig.showFireworks !== undefined ? initialConfig.showFireworks : true
+  );
+  const [showYearBadge, setShowYearBadge] = useState(
+    initialConfig.showYearBadge !== undefined ? initialConfig.showYearBadge : true
+  );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -72,6 +85,18 @@ export function AdminSnapshotThemeSection({
     setShowSnowCap(initialConfig.showSnowCap);
     setShowGiftBoxes(initialConfig.showGiftBoxes);
     setShowOrnaments(initialConfig.showOrnaments);
+    setShowPartyPopper(
+      initialConfig.showPartyPopper !== undefined ? initialConfig.showPartyPopper : true
+    );
+    setShowConfetti(
+      initialConfig.showConfetti !== undefined ? initialConfig.showConfetti : true
+    );
+    setShowFireworks(
+      initialConfig.showFireworks !== undefined ? initialConfig.showFireworks : true
+    );
+    setShowYearBadge(
+      initialConfig.showYearBadge !== undefined ? initialConfig.showYearBadge : true
+    );
   }, [initialConfig]);
 
   const draftConfig: SnapshotThemeConfig = {
@@ -84,6 +109,10 @@ export function AdminSnapshotThemeSection({
     showSnowCap,
     showGiftBoxes,
     showOrnaments,
+    showPartyPopper,
+    showConfetti,
+    showFireworks,
+    showYearBadge,
   };
 
   const liveActive = isSnapshotThemeActive(initialConfig);
@@ -106,13 +135,19 @@ export function AdminSnapshotThemeSection({
         showSnowCap,
         showGiftBoxes,
         showOrnaments,
+        showPartyPopper,
+        showConfetti,
+        showFireworks,
+        showYearBadge,
       });
       onConfigSaved(saved);
-      onNotify(
+      const themeLabel =
         saved.themeId === 'default'
           ? 'Homepage snapshot card reset to the default design.'
-          : `Christmas card design saved live${expiryDate ? ` (auto-expires ${expiryDate})` : ''}.`
-      );
+          : saved.themeId === 'new-year'
+            ? `New Year festive card design saved live${expiryDate ? ` (auto-expires ${expiryDate})` : ''}.`
+            : `Christmas card design saved live${expiryDate ? ` (auto-expires ${expiryDate})` : ''}.`;
+      onNotify(themeLabel);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to save card design.');
     } finally {
@@ -126,13 +161,17 @@ export function AdminSnapshotThemeSection({
       const saved = await adminSaveSnapshotThemeConfig(adminUid, {
         themeId: 'default',
         expiresAtDate: null,
-        backgroundPreset: 'pine-green',
+        backgroundPreset: 'midnight-gold',
         customGradientFrom: DEFAULT_SNAPSHOT_THEME.customGradientFrom,
         customGradientTo: DEFAULT_SNAPSHOT_THEME.customGradientTo,
         showSantaHat: true,
         showSnowCap: true,
         showGiftBoxes: true,
         showOrnaments: true,
+        showPartyPopper: true,
+        showConfetti: true,
+        showFireworks: true,
+        showYearBadge: true,
       });
       onConfigSaved(saved);
       onNotify('Homepage snapshot card reverted to default design.');
@@ -156,11 +195,17 @@ export function AdminSnapshotThemeSection({
             <span
               className={`font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border ${
                 liveActive
-                  ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-200'
+                  ? initialConfig.themeId === 'new-year'
+                    ? 'bg-amber-500/20 border-amber-400/35 text-amber-200'
+                    : 'bg-emerald-500/20 border-emerald-400/35 text-emerald-200'
                   : 'bg-white/[0.06] border-white/[0.12] text-zinc-300'
               }`}
             >
-              {liveActive ? 'Christmas Live' : 'Default Active'}
+              {liveActive
+                ? initialConfig.themeId === 'new-year'
+                  ? 'New Year Live'
+                  : 'Christmas Live'
+                : 'Default Active'}
             </span>
           </div>
           <p className="text-xs text-zinc-400 leading-relaxed">
@@ -191,28 +236,79 @@ export function AdminSnapshotThemeSection({
             <label className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-400 block">
               Card Theme Selection
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
                 onClick={() => setThemeId('default')}
                 className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer space-y-1 ${
                   themeId === 'default'
-                    ? 'bg-white/[0.09] border-white text-white'
+                    ? 'bg-white/[0.09] border-white text-white shadow-sm'
                     : 'bg-white/[0.03] border-white/[0.1] text-zinc-300 hover:bg-white/[0.06]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold">Default Design</span>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-display text-sm font-bold">Default</span>
                   {themeId === 'default' && <Check className="w-4 h-4 text-white shrink-0" />}
                 </div>
                 <p className="text-[11px] text-zinc-400">
-                  Original smoked glass card with no seasonal overlays.
+                  Original smoked glass card without seasonal overlays.
                 </p>
               </button>
 
               <button
                 type="button"
-                onClick={() => setThemeId('christmas')}
+                onClick={() => {
+                  setThemeId('new-year');
+                  if (backgroundPreset === 'pine-green' || backgroundPreset === 'crimson-night') {
+                    setBackgroundPreset('midnight-gold');
+                  }
+                  if (!expiryDate) {
+                    setExpiryDate('2027-01-15');
+                  }
+                }}
+                className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer space-y-1 ${
+                  themeId === 'new-year'
+                    ? 'border-amber-300/80 text-white shadow-[0_0_24px_-8px_rgba(251,191,36,0.5)]'
+                    : 'bg-white/[0.03] border-white/[0.1] text-zinc-300 hover:bg-white/[0.06]'
+                }`}
+                style={
+                  themeId === 'new-year'
+                    ? {
+                        background:
+                          'linear-gradient(145deg, rgba(59,18,77,0.85) 0%, rgba(15,23,42,0.95) 100%)',
+                      }
+                    : undefined
+                }
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-display text-sm font-bold flex items-center gap-1.5 text-amber-200">
+                    <PartyPopper className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span>New Year</span>
+                  </span>
+                  {themeId === 'new-year' && (
+                    <Check className="w-4 h-4 text-amber-300 shrink-0" />
+                  )}
+                </div>
+                <p className="text-[11px] text-zinc-300">
+                  Party hat, 2027 crest, fireworks &amp; gold midnight theme.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setThemeId('christmas');
+                  if (
+                    backgroundPreset === 'midnight-gold' ||
+                    backgroundPreset === 'royal-amethyst' ||
+                    backgroundPreset === 'champagne-noir'
+                  ) {
+                    setBackgroundPreset('pine-green');
+                  }
+                  if (!expiryDate) {
+                    setExpiryDate('2027-01-05');
+                  }
+                }}
                 className={`rounded-xl border p-3.5 text-left transition-all cursor-pointer space-y-1 ${
                   themeId === 'christmas'
                     ? 'border-emerald-300/80 text-white shadow-[0_0_24px_-10px_rgba(52,211,153,0.45)]'
@@ -227,17 +323,17 @@ export function AdminSnapshotThemeSection({
                     : undefined
                 }
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-display text-sm font-bold flex items-center gap-1.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="font-display text-sm font-bold flex items-center gap-1.5 text-emerald-200">
                     <Snowflake className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
-                    <span>Christmas Festive</span>
+                    <span>Christmas</span>
                   </span>
                   {themeId === 'christmas' && (
                     <Check className="w-4 h-4 text-emerald-200 shrink-0" />
                   )}
                 </div>
                 <p className="text-[11px] text-zinc-300">
-                  Santa hat, fallen snow, red &amp; yellow gift boxes, baubles &amp; green theme.
+                  Santa hat, fallen snow, red gifts &amp; evergreen theme.
                 </p>
               </button>
             </div>
@@ -251,57 +347,118 @@ export function AdminSnapshotThemeSection({
           >
             <label className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Festive Object Layers</span>
+              <span>
+                {themeId === 'new-year'
+                  ? 'New Year Celebratory Object Layers'
+                  : themeId === 'christmas'
+                    ? 'Christmas Festive Object Layers'
+                    : 'Seasonal Object Layers (Select a theme above)'}
+              </span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {[
-                {
-                  checked: showSantaHat,
-                  onChange: setShowSantaHat,
-                  title: 'Top-Right Santa Hat',
-                  desc: 'Tilted crimson velvet hat with fluffy white brim & pom-pom',
-                },
-                {
-                  checked: showSnowCap,
-                  onChange: setShowSnowCap,
-                  title: 'Top-Edge Fallen Snow',
-                  desc: 'Layered white snow drift draping across the top border',
-                },
-                {
-                  checked: showGiftBoxes,
-                  onChange: setShowGiftBoxes,
-                  title: 'Bottom-Left Gift Boxes',
-                  desc: 'Overflowing red gift boxes tied with golden-yellow ribbons',
-                },
-                {
-                  checked: showOrnaments,
-                  onChange: setShowOrnaments,
-                  title: 'Snowflakes, Stars & Baubles',
-                  desc: 'Subtle background evergreens sparkle without blocking text',
-                },
-              ].map((item) => (
-                <label
-                  key={item.title}
-                  className={`flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-colors ${
-                    item.checked
-                      ? 'bg-white/[0.06] border-white/25'
-                      : 'bg-white/[0.02] border-white/[0.08]'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={item.checked}
-                    onChange={(e) => item.onChange(e.target.checked)}
-                    className="mt-0.5 accent-emerald-400 w-4 h-4 cursor-pointer shrink-0"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-white">{item.title}</span>
-                    <span className="block text-[11px] text-zinc-400 leading-snug mt-0.5">
-                      {item.desc}
-                    </span>
-                  </span>
-                </label>
-              ))}
+              {themeId === 'new-year' ? (
+                <>
+                  {[
+                    {
+                      checked: showPartyPopper,
+                      onChange: setShowPartyPopper,
+                      title: 'Top-Right Party Hat',
+                      desc: 'Gilded cone party hat with golden foil stripes & radiating streamers',
+                    },
+                    {
+                      checked: showYearBadge,
+                      onChange: setShowYearBadge,
+                      title: 'Bottom-Left 2027 Crest',
+                      desc: 'Opulent gold & obsidian medallion with 2027 and Happy New Year banner',
+                    },
+                    {
+                      checked: showFireworks,
+                      onChange: setShowFireworks,
+                      title: 'Radiant Fireworks Bursts',
+                      desc: 'Golden, cyan, and amethyst celebration starbursts and sparkler embers',
+                    },
+                    {
+                      checked: showConfetti,
+                      onChange: setShowConfetti,
+                      title: 'Confetti & Golden Garland',
+                      desc: 'Delicate top golden garland, starbursts, and colorful floating confetti',
+                    },
+                  ].map((item) => (
+                    <label
+                      key={item.title}
+                      className={`flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-colors ${
+                        item.checked
+                          ? 'bg-amber-500/[0.08] border-amber-400/30'
+                          : 'bg-white/[0.02] border-white/[0.08]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={(e) => item.onChange(e.target.checked)}
+                        className="mt-0.5 accent-amber-400 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold text-white">{item.title}</span>
+                        <span className="block text-[11px] text-zinc-400 leading-snug mt-0.5">
+                          {item.desc}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </>
+              ) : (
+                <>
+                  {[
+                    {
+                      checked: showSantaHat,
+                      onChange: setShowSantaHat,
+                      title: 'Top-Right Santa Hat',
+                      desc: 'Tilted crimson velvet hat with fluffy white brim & pom-pom',
+                    },
+                    {
+                      checked: showSnowCap,
+                      onChange: setShowSnowCap,
+                      title: 'Top-Edge Fallen Snow',
+                      desc: 'Layered white snow drift draping across the top border',
+                    },
+                    {
+                      checked: showGiftBoxes,
+                      onChange: setShowGiftBoxes,
+                      title: 'Bottom-Left Gift Boxes',
+                      desc: 'Overflowing red gift boxes tied with golden-yellow ribbons',
+                    },
+                    {
+                      checked: showOrnaments,
+                      onChange: setShowOrnaments,
+                      title: 'Snowflakes, Stars & Baubles',
+                      desc: 'Subtle background evergreens sparkle without blocking text',
+                    },
+                  ].map((item) => (
+                    <label
+                      key={item.title}
+                      className={`flex items-start gap-2.5 rounded-xl border p-3 cursor-pointer transition-colors ${
+                        item.checked
+                          ? 'bg-emerald-500/[0.08] border-emerald-400/30'
+                          : 'bg-white/[0.02] border-white/[0.08]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.checked}
+                        onChange={(e) => item.onChange(e.target.checked)}
+                        className="mt-0.5 accent-emerald-400 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold text-white">{item.title}</span>
+                        <span className="block text-[11px] text-zinc-400 leading-snug mt-0.5">
+                          {item.desc}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </>
+              )}
             </div>
           </div>
 
@@ -315,7 +472,7 @@ export function AdminSnapshotThemeSection({
               <Palette className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>Card Background Gradient</span>
             </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
               {SNAPSHOT_BG_PRESETS.map((preset) => {
                 const selected = backgroundPreset === preset.id;
                 return (
@@ -413,6 +570,20 @@ export function AdminSnapshotThemeSection({
               </button>
               <button
                 type="button"
+                onClick={() => setExpiryDate('2027-01-10')}
+                className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-200 hover:bg-white/[0.1] cursor-pointer"
+              >
+                Jan 10, 2027
+              </button>
+              <button
+                type="button"
+                onClick={() => setExpiryDate('2027-01-15')}
+                className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-200 hover:bg-white/[0.1] cursor-pointer"
+              >
+                Jan 15, 2027
+              </button>
+              <button
+                type="button"
                 onClick={() => setExpiryDate('')}
                 className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.1] text-[11px] text-zinc-400 hover:text-white cursor-pointer"
               >
@@ -437,7 +608,9 @@ export function AdminSnapshotThemeSection({
                 ? 'Saving Live Design…'
                 : themeId === 'default'
                   ? 'Save Default Design'
-                  : 'Save & Publish Festive Card'}
+                  : themeId === 'new-year'
+                    ? 'Save & Publish New Year Card'
+                    : 'Save & Publish Christmas Card'}
             </span>
           </button>
         </div>
@@ -449,7 +622,11 @@ export function AdminSnapshotThemeSection({
               Live Card Preview
             </span>
             <span className="font-mono text-[10px] text-zinc-500">
-              {themeId === 'default' ? 'Original Default' : 'Christmas Overlay'}
+              {themeId === 'default'
+                ? 'Original Default'
+                : themeId === 'new-year'
+                  ? 'New Year Overlay'
+                  : 'Christmas Overlay'}
             </span>
           </div>
 
@@ -458,10 +635,10 @@ export function AdminSnapshotThemeSection({
               className="relative glass-profile-card w-full max-w-[330px] p-4 flex flex-col gap-3"
               style={previewStyle}
             >
-              {themeId === 'christmas' && (
+              {themeId !== 'default' && (
                 <SnapshotThemeOverlay
                   config={draftConfig}
-                  idPrefix="adminPreviewXmas"
+                  idPrefix="adminPreviewSnapshot"
                 />
               )}
 

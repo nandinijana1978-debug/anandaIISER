@@ -1225,7 +1225,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   },
                   {
                     id: 'card-design',
-                    label: `Card Design (${isSnapshotThemeActive(snapshotThemeConfig) ? 'Festive' : 'Default'})`,
+                    label: `Card Design (${
+                      isSnapshotThemeActive(snapshotThemeConfig)
+                        ? snapshotThemeConfig.themeId === 'new-year'
+                          ? 'New Year'
+                          : 'Christmas'
+                        : 'Default'
+                    })`,
                   },
                   {
                     id: 'hero-buttons',

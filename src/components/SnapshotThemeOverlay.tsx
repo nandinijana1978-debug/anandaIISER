@@ -358,13 +358,11 @@ function RedGiftBoxes({
   );
 }
 
-export function SnapshotThemeOverlay({
+function ChristmasOverlay({
   config,
   compact = false,
   idPrefix = 'snapXmas',
 }: SnapshotThemeOverlayProps) {
-  if (config.themeId !== 'christmas') return null;
-
   return (
     <>
       {/* Ambient background snowflakes, stars & baubles (behind card content, z-0) */}
@@ -448,4 +446,417 @@ export function SnapshotThemeOverlay({
       )}
     </>
   );
+}
+
+function NewYearPartyHat({
+  compact,
+  idPrefix,
+}: {
+  compact: boolean;
+  idPrefix: string;
+}) {
+  const coneGrad = `${idPrefix}ConeGrad`;
+  const foilGrad = `${idPrefix}FoilGrad`;
+  const pomGrad = `${idPrefix}PomGrad`;
+  const shadowId = `${idPrefix}NyHatShadow`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute z-20 ${
+        compact
+          ? '-top-[34px] -right-[16px] w-[96px] h-[86px]'
+          : '-top-[46px] -right-[24px] w-[130px] h-[116px]'
+      }`}
+    >
+      <svg
+        viewBox="0 0 160 140"
+        className="w-full h-full overflow-visible"
+        style={{
+          filter: 'drop-shadow(0 14px 20px rgba(0, 0, 0, 0.7))',
+          transform: 'rotate(10deg)',
+        }}
+      >
+        <defs>
+          <linearGradient id={coneGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1e1b4b" />
+            <stop offset="35%" stopColor="#312e81" />
+            <stop offset="75%" stopColor="#1e1b4b" />
+            <stop offset="100%" stopColor="#090d16" />
+          </linearGradient>
+          <linearGradient id={foilGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fef08a" />
+            <stop offset="32%" stopColor="#facc15" />
+            <stop offset="70%" stopColor="#ca8a04" />
+            <stop offset="100%" stopColor="#854d0e" />
+          </linearGradient>
+          <radialGradient id={pomGrad} cx="35%" cy="32%" r="68%">
+            <stop offset="0%" stopColor="#fffbeb" />
+            <stop offset="42%" stopColor="#fde047" />
+            <stop offset="85%" stopColor="#eab308" />
+            <stop offset="100%" stopColor="#a16207" />
+          </radialGradient>
+          <radialGradient id={shadowId} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#000000" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Ambient base shadow */}
+        <ellipse cx="88" cy="116" rx="46" ry="12" fill={`url(#${shadowId})`} />
+
+        {/* Party cone main body */}
+        <path
+          d="M86 16 L128 108 C112 118, 64 118, 48 108 Z"
+          fill={`url(#${coneGrad})`}
+        />
+
+        {/* Diagonal metallic gold foil stripes */}
+        <path
+          d="M74 44 L98 44 L106 62 L82 62 Z"
+          fill={`url(#${foilGrad})`}
+        />
+        <path
+          d="M62 72 L112 72 L120 88 L70 88 Z"
+          fill={`url(#${foilGrad})`}
+        />
+
+        {/* Gilded celebration stars on cone */}
+        <polygon points="88,28 90,34 96,35 91,39 93,45 88,41 83,45 85,39 80,35 86,34" fill="#fde047" />
+        <polygon points="76,52 77,56 81,57 78,60 79,64 76,61 73,64 74,60 71,57 75,56" fill="#facc15" />
+        <polygon points="102,78 103,82 107,83 104,86 105,90 102,87 99,90 100,86 97,83 101,82" fill="#fef08a" />
+
+        {/* Metallic scalloped golden brim */}
+        <path
+          d="M46 106 C62 120, 114 120, 130 106 C128 114, 110 125, 88 125 C66 125, 48 114, 46 106 Z"
+          fill={`url(#${foilGrad})`}
+        />
+
+        {/* Starburst streamer pom-pom at tip */}
+        <circle cx="86" cy="16" r="10" fill={`url(#${pomGrad})`} />
+        {/* Radiating golden celebratory streamers from pom-pom */}
+        <path
+          d="M86 16 Q96 2, 106 4 Q94 10, 86 16"
+          fill="#fde047"
+        />
+        <path
+          d="M86 16 Q76 2, 66 6 Q78 12, 86 16"
+          fill="#fef08a"
+        />
+        <path
+          d="M86 16 Q88 -4, 86 -8 Q83 -4, 86 16"
+          fill="#facc15"
+        />
+        <path
+          d="M86 16 Q98 14, 110 18 Q96 18, 86 16"
+          fill="#ca8a04"
+        />
+      </svg>
+    </div>
+  );
+}
+
+function CelebrationCrest2027({
+  compact,
+  idPrefix,
+}: {
+  compact: boolean;
+  idPrefix: string;
+}) {
+  const goldMedal = `${idPrefix}GoldMedal`;
+  const ribbonGrad = `${idPrefix}RibbonGrad`;
+  const enamelGrad = `${idPrefix}EnamelGrad`;
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute z-20 ${
+        compact
+          ? '-bottom-[14px] -left-[10px] w-[88px] h-[80px]'
+          : '-bottom-[18px] -left-[14px] w-[116px] h-[104px]'
+      }`}
+    >
+      <svg
+        viewBox="0 0 130 116"
+        className="w-full h-full overflow-visible"
+        style={{ filter: 'drop-shadow(0 14px 20px rgba(0, 0, 0, 0.75))' }}
+      >
+        <defs>
+          <linearGradient id={goldMedal} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fef9c3" />
+            <stop offset="28%" stopColor="#facc15" />
+            <stop offset="65%" stopColor="#ca8a04" />
+            <stop offset="100%" stopColor="#78350f" />
+          </linearGradient>
+          <linearGradient id={enamelGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#1e1b4b" />
+            <stop offset="50%" stopColor="#0f172a" />
+            <stop offset="100%" stopColor="#020617" />
+          </linearGradient>
+          <linearGradient id={ribbonGrad} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#fde047" />
+            <stop offset="45%" stopColor="#eab308" />
+            <stop offset="100%" stopColor="#92400e" />
+          </linearGradient>
+        </defs>
+
+        {/* Backing golden ribbon swallowtails */}
+        <polygon points="36,74 18,106 38,100 48,106 42,76" fill="#ca8a04" />
+        <polygon points="84,74 102,106 82,100 72,106 78,76" fill="#a16207" />
+
+        {/* Medallion outer starburst rim */}
+        <circle cx="60" cy="48" r="40" fill={`url(#${goldMedal})`} />
+        {/* Specular inner rim */}
+        <circle cx="60" cy="48" r="36" fill="none" stroke="#fef08a" strokeWidth="1.5" />
+        {/* Rich obsidian/navy enamel core */}
+        <circle cx="60" cy="48" r="33" fill={`url(#${enamelGrad})`} />
+
+        {/* Little top celebratory stars */}
+        <polygon points="60,20 62,24 66,25 63,28 64,32 60,30 56,32 57,28 54,25 58,24" fill="#fde047" />
+        <polygon points="46,24 47,27 50,27 48,30 49,33 46,31 43,33 44,30 42,27 45,27" fill="#facc15" />
+        <polygon points="74,24 75,27 78,27 76,30 77,33 74,31 71,33 72,30 70,27 73,27" fill="#facc15" />
+
+        {/* Year 2027 in gleaming gold */}
+        <text
+          x="60"
+          y="49"
+          textAnchor="middle"
+          fill={`url(#${goldMedal})`}
+          fontSize="18"
+          fontWeight="900"
+          fontFamily="system-ui, -apple-system, sans-serif"
+          letterSpacing="0.06em"
+          style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.85))' }}
+        >
+          2027
+        </text>
+
+        {/* Mini celebration sparkle flutes icon below */}
+        <g transform="translate(60, 60) scale(0.75)">
+          <path d="M-8,-6 L-2,4 L-2,8 L-6,8 M-2,8 L2,8 M2,8 L2,4 L8,-6" fill="none" stroke="#fde047" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="-5" cy="-2" r="1.2" fill="#ffffff" />
+          <circle cx="5" cy="-2" r="1.2" fill="#ffffff" />
+        </g>
+
+        {/* Gilded banner curved ribbon: HAPPY NEW YEAR */}
+        <g transform="translate(0, 10)">
+          <rect x="14" y="66" width="92" height="18" rx="4" fill={`url(#${ribbonGrad})`} stroke="#fef08a" strokeWidth="0.8" />
+          <text
+            x="60"
+            y="79"
+            textAnchor="middle"
+            fill="#1e1b4b"
+            fontSize="8"
+            fontWeight="900"
+            fontFamily="system-ui, -apple-system, sans-serif"
+            letterSpacing="0.12em"
+          >
+            HAPPY NEW YEAR
+          </text>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+function NewYearGoldenGarland({
+  compact,
+  idPrefix,
+}: {
+  compact: boolean;
+  idPrefix: string;
+}) {
+  const goldGradId = `${idPrefix}NyGarlandGrad`;
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none select-none absolute left-0 right-0 z-[15] overflow-visible ${
+        compact ? '-top-[5px] h-[16px]' : '-top-[6px] h-[20px]'
+      }`}
+    >
+      <svg
+        viewBox="0 0 420 28"
+        preserveAspectRatio="none"
+        className="w-full h-full overflow-visible"
+        style={{ filter: 'drop-shadow(0 2px 4px rgba(250, 204, 21, 0.35))' }}
+      >
+        <defs>
+          <linearGradient id={goldGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#fef08a" stopOpacity="0.2" />
+            <stop offset="20%" stopColor="#facc15" stopOpacity="0.9" />
+            <stop offset="50%" stopColor="#ffffff" stopOpacity="0.95" />
+            <stop offset="75%" stopColor="#facc15" stopOpacity="0.85" />
+            <stop offset="100%" stopColor="#ca8a04" stopOpacity="0.2" />
+          </linearGradient>
+        </defs>
+        {/* Shimmering gilded scallop garland ribbon across top */}
+        <path
+          d="M0 2 Q35 14, 70 4 Q105 16, 140 4 Q175 16, 210 4 Q245 16, 280 4 Q315 14, 350 4 Q385 14, 420 2"
+          fill="none"
+          stroke={`url(#${goldGradId})`}
+          strokeWidth="1.8"
+        />
+        {/* Delicate golden sparkle drops */}
+        <circle cx="35" cy="11" r="1.8" fill="#fef08a" />
+        <circle cx="105" cy="13" r="1.8" fill="#ffffff" />
+        <circle cx="175" cy="13" r="1.8" fill="#fde047" />
+        <circle cx="245" cy="13" r="1.8" fill="#fef08a" />
+        <circle cx="315" cy="11" r="1.8" fill="#ffffff" />
+        <circle cx="385" cy="11" r="1.8" fill="#fde047" />
+      </svg>
+    </div>
+  );
+}
+
+function SparklingFirework({
+  className,
+  color = '#fde047',
+}: {
+  className?: string;
+  color?: string;
+}) {
+  return (
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true" className={className}>
+      <g stroke={color} strokeWidth="1.5" strokeLinecap="round">
+        <path d="M18 2v10M18 24v10M2 18h10M24 18h10M6.7 6.7l7.1 7.1M22.2 22.2l7.1 7.1M6.7 29.3l7.1-7.1M22.2 13.8l7.1-7.1" />
+      </g>
+      <circle cx="18" cy="18" r="3" fill="#ffffff" />
+      <circle cx="18" cy="5" r="1.2" fill={color} />
+      <circle cx="18" cy="31" r="1.2" fill={color} />
+      <circle cx="5" cy="18" r="1.2" fill={color} />
+      <circle cx="31" cy="18" r="1.2" fill={color} />
+    </svg>
+  );
+}
+
+function NewYearOverlay({
+  config,
+  compact = false,
+  idPrefix = 'snapNy',
+}: SnapshotThemeOverlayProps) {
+  const showPopper = config.showPartyPopper !== false;
+  const showBadge = config.showYearBadge !== false;
+  const showConfetti = config.showConfetti !== false;
+  const showFireworks = config.showFireworks !== false;
+
+  return (
+    <>
+      {/* Ambient background celebratory fireworks, stars & confetti flakes (z-0) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute inset-0 overflow-hidden rounded-[inherit] z-0"
+      >
+        {/* Soft golden stardust vignette sheen */}
+        <div
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              'radial-gradient(rgba(250,204,21,0.22) 1px, transparent 1px)',
+            backgroundSize: '22px 22px',
+          }}
+        />
+
+        {/* Fireworks bursts */}
+        {showFireworks && (
+          <>
+            <SparklingFirework
+              color="#fde047"
+              className={`absolute opacity-80 drop-shadow-[0_0_12px_rgba(250,204,21,0.6)] ${
+                compact ? 'top-3 left-3 w-7 h-7' : 'top-10 left-5 w-10 h-10'
+              }`}
+            />
+            <SparklingFirework
+              color="#38bdf8"
+              className={`absolute opacity-70 drop-shadow-[0_0_12px_rgba(56,189,248,0.55)] ${
+                compact ? 'bottom-10 right-3 w-6 h-6' : 'top-24 right-6 w-9 h-9'
+              }`}
+            />
+            {!compact && (
+              <>
+                <SparklingFirework
+                  color="#e879f9"
+                  className="absolute bottom-20 left-4 w-8 h-8 opacity-65 drop-shadow-[0_0_10px_rgba(232,121,249,0.5)]"
+                />
+                <SparklingFirework
+                  color="#facc15"
+                  className="absolute top-[48%] right-4 w-7 h-7 opacity-75 drop-shadow-[0_0_10px_rgba(250,204,21,0.5)]"
+                />
+              </>
+            )}
+          </>
+        )}
+
+        {/* Confetti flakes & ribbons */}
+        {showConfetti && (
+          <>
+            {/* Top golden stars */}
+            <GoldStar
+              className={`absolute drop-shadow-[0_2px_8px_rgba(250,204,21,0.6)] ${
+                compact ? 'top-2 right-12 w-3.5 h-3.5' : 'top-14 right-12 w-4.5 h-4.5'
+              }`}
+            />
+            <GoldStar
+              className={`absolute drop-shadow-[0_2px_8px_rgba(250,204,21,0.5)] ${
+                compact ? 'top-12 left-1/3 w-3 h-3' : 'top-22 left-10 w-4 h-4'
+              }`}
+            />
+            {!compact && (
+              <GoldStar className="absolute bottom-[38%] right-8 w-3.5 h-3.5 opacity-90 drop-shadow-[0_2px_8px_rgba(250,204,21,0.5)]" />
+            )}
+
+            {/* Geometric colorful confetti bits */}
+            <span
+              className={`absolute rounded-sm bg-amber-400 rotate-12 opacity-80 ${
+                compact ? 'top-6 left-12 w-2 h-1' : 'top-16 left-24 w-2.5 h-1.5'
+              }`}
+            />
+            <span
+              className={`absolute rounded-sm bg-cyan-400 -rotate-45 opacity-75 ${
+                compact ? 'bottom-16 left-1/2 w-1.5 h-2.5' : 'bottom-20 left-1/3 w-2 h-3'
+              }`}
+            />
+            <span
+              className={`absolute rounded-full bg-pink-400 opacity-75 ${
+                compact ? 'top-14 right-1/4 w-2 h-2' : 'top-32 right-1/4 w-2.5 h-2.5'
+              }`}
+            />
+            <span
+              className={`absolute rounded-sm bg-emerald-400 rotate-45 opacity-75 ${
+                compact ? 'bottom-20 right-10 w-2 h-1' : 'bottom-28 right-14 w-2.5 h-1.5'
+              }`}
+            />
+          </>
+        )}
+      </div>
+
+      {/* Top golden sparkle garland */}
+      {showConfetti && (
+        <NewYearGoldenGarland compact={compact} idPrefix={idPrefix} />
+      )}
+
+      {/* Tilted New Year celebration cone party hat on top-right */}
+      {showPopper && (
+        <NewYearPartyHat compact={compact} idPrefix={idPrefix} />
+      )}
+
+      {/* Opulent 2027 HAPPY NEW YEAR celebration crest on bottom-left */}
+      {showBadge && (
+        <CelebrationCrest2027 compact={compact} idPrefix={idPrefix} />
+      )}
+    </>
+  );
+}
+
+export function SnapshotThemeOverlay({
+  config,
+  compact = false,
+  idPrefix = 'snapTheme',
+}: SnapshotThemeOverlayProps) {
+  if (config.themeId === 'christmas') {
+    return <ChristmasOverlay config={config} compact={compact} idPrefix={idPrefix} />;
+  }
+  if (config.themeId === 'new-year') {
+    return <NewYearOverlay config={config} compact={compact} idPrefix={idPrefix} />;
+  }
+  return null;
 }
