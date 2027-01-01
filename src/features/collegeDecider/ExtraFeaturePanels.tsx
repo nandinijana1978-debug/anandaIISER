@@ -1,19 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   Briefcase,
   Check,
-  CheckCircle2,
-  ChevronDown,
   Download,
   ExternalLink,
   FileCheck2,
-  Filter,
   Printer,
   RotateCcw,
-  Search,
-  Sparkles,
 } from 'lucide-react';
 import { CHANNEL, publicAsset } from '../../data/channelData';
 import {
@@ -29,6 +23,16 @@ import {
   type DoxStatus,
 } from './doxChecklistContent';
 import { downloadDoxChecklistPdf } from './doxChecklistPdf';
+import {
+  ALT_EMPTY_SELECTIONS,
+  ALT_INTEREST_OPTIONS,
+  ALT_STAGE_OPTIONS,
+  buildAltPathsModel,
+  type AltPathInterest,
+  type AltPathSelections,
+  type AltPathStage,
+} from './alternatePathsContent';
+import { downloadAltPathsPdf } from './alternatePathsPdf';
 
 export type CollegeDeciderExtraSection = 'dox_documents' | 'alternate_careers';
 
@@ -791,302 +795,603 @@ export function DoxDocumentListPanel() {
 }
 
 /* ========================================================================= */
-/* 2. Alternate Career Guidance (Starter Placeholder — FREE)                 */
+/* 2. Alternate Career Paths / Backup Plans (Evergreen PDF — FREE)           */
 /* ========================================================================= */
 
-type CareerTrack = 'all' | 'research' | 'tech' | 'engineering' | 'life_policy';
-
-interface CareerPathItem {
-  id: string;
-  track: Exclude<CareerTrack, 'all'>;
-  trackLabel: string;
-  title: string;
-  summary: string;
-  degrees: string;
-  entryRoutes: string;
-  sampleRoles: string;
-  considerations: string;
-}
-
-const CAREER_TRACK_TABS: { id: CareerTrack; label: string }[] = [
-  { id: 'all', label: 'All Paths' },
-  { id: 'research', label: 'Research & Academia' },
-  { id: 'tech', label: 'Data & AI' },
-  { id: 'engineering', label: 'Engineering & Design' },
-  { id: 'life_policy', label: 'Bio, Law & Policy' },
-];
-
-const STARTER_CAREER_PATHS: CareerPathItem[] = [
-  {
-    id: 'path-data-ai',
-    track: 'tech',
-    trackLabel: 'Data & AI',
-    title: 'Data Science, Quantitative Analytics & Applied AI',
-    summary:
-      'Strong math, statistics, and scientific computing habits transfer smoothly into machine learning, product analytics, and applied research roles.',
-    degrees: 'BS Data Science, B.Stat/B.Math (ISI), BS Economics, Integrated M.Sc. Mathematics',
-    entryRoutes: 'ISI / CMI exams, CUET, JEE Main, online diplomas & project portfolios',
-    sampleRoles: 'Data Scientist · ML Engineer · Research Analyst · Quant Associate',
-    considerations:
-      'Build real coding projects in Python and statistics early, regardless of which undergraduate institute you join.',
-  },
-  {
-    id: 'path-biotech',
-    track: 'life_policy',
-    trackLabel: 'Bio, Law & Policy',
-    title: 'Biotechnology, Bioinformatics & Clinical Research',
-    summary:
-      'Combine biology with computation or lab science to contribute to genomics, diagnostics, pharmaceutical R&D, or medical devices.',
-    degrees: 'B.Tech Biotechnology, BS/B.Sc. Life Sciences, M.Sc. Bioinformatics, B.Pharm',
-    entryRoutes: 'CUET, state biotech programs, GATE-BT / GAT-B for postgraduate specialisation',
-    sampleRoles: 'Bioinformatics Analyst · Clinical Research Coordinator · R&D Associate',
-    considerations:
-      'Wet-lab exposure and summer internships matter heavily when targeting top research labs or biotech firms.',
-  },
-  {
-    id: 'path-pure-alt',
-    track: 'research',
-    trackLabel: 'Research & Academia',
-    title: 'Alternative Basic Science Institutes & Integrated Degrees',
-    summary:
-      'IISERs are not the only strong route for pure science—several central universities and autonomous institutes offer vibrant research cultures.',
-    degrees: 'Integrated M.Sc. (NISER, CEBS, Central Universities), B.Sc. (Hons) Research',
-    entryRoutes: 'NEST, CUET-UG, IACS UPST, ISI / CMI entrance exams',
-    sampleRoles: 'Doctoral Fellow · Lab Scientist · University Faculty · Research Associate',
-    considerations:
-      'Compare faculty research areas, lab infrastructure, and summer fellowship flexibility rather than brand names alone.',
-  },
-  {
-    id: 'path-engineering-alt',
-    track: 'engineering',
-    trackLabel: 'Engineering & Design',
-    title: 'Applied Engineering, Robotics & Interdisciplinary Design',
-    summary:
-      'Ideal if you enjoy building prototypes, systems, and human-centered products alongside core physics and mathematics.',
-    degrees: 'B.Tech (CS / ECE / Mechanical / Energy), B.Des, Computational Physics',
-    entryRoutes: 'JEE Main, COMEDK / state CETs, UCEED / NID for design',
-    sampleRoles: 'Hardware Engineer · Product Designer · Robotics Engineer · Systems Architect',
-    considerations:
-      'Hands-on clubs, hackathons, and maker portfolios often differentiate candidates much more than exam ranks.',
-  },
-  {
-    id: 'path-scicomm',
-    track: 'research',
-    trackLabel: 'Research & Academia',
-    title: 'Science Communication, EdTech & Technical Writing',
-    summary:
-      'Translate complex scientific ideas into clear educational media, journalism, documentaries, or curriculum systems.',
-    degrees: 'Any B.Sc./BS degree paired with writing, media, or journalism specialisation',
-    entryRoutes: 'Direct campus experience, editorial fellowships, digital content portfolios',
-    sampleRoles: 'Curriculum Designer · Science Journalist · Educational Content Lead',
-    considerations:
-      'Start publishing concise explanations or visual notes during college to demonstrate clarity and audience sense.',
-  },
-  {
-    id: 'path-policy-law',
-    track: 'life_policy',
-    trackLabel: 'Bio, Law & Policy',
-    title: 'Science Policy, Intellectual Property & Patent Law',
-    summary:
-      'Work at the intersection of science, regulation, climate policy, and technology patents advising startups, institutes, and governments.',
-    degrees: 'B.Sc./B.Tech + LLB (IP Law), Master’s in Public Policy, Environmental Studies',
-    entryRoutes: 'CLAT/NLSAT, CUET-PG, policy fellowships, Indian Patent Agent Exam',
-    sampleRoles: 'Patent Analyst · Climate Policy Associate · Regulatory Affairs Specialist',
-    considerations:
-      'A science undergraduate background is a major advantage when qualifying as a technical patent or policy specialist.',
-  },
-];
-
 export function AlternateCareerGuidancePanel() {
-  const [activeTrack, setActiveTrack] = useState<CareerTrack>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(STARTER_CAREER_PATHS[0].id);
+  const [selections, setSelections] = useState<AltPathSelections>(() => ({
+    ...ALT_EMPTY_SELECTIONS,
+  }));
+  const [generatedAt, setGeneratedAt] = useState<Date>(() => new Date());
   const [heroImgError, setHeroImgError] = useState(false);
+  const [brandImgFailed, setBrandImgFailed] = useState(false);
+  const [pdfGenerating, setPdfGenerating] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
-  const filteredPaths = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return STARTER_CAREER_PATHS.filter((path) => {
-      if (activeTrack !== 'all' && path.track !== activeTrack) return false;
-      if (!q) return true;
-      return (
-        path.title.toLowerCase().includes(q) ||
-        path.summary.toLowerCase().includes(q) ||
-        path.degrees.toLowerCase().includes(q) ||
-        path.sampleRoles.toLowerCase().includes(q)
+  const updateSelections = (updater: (prev: AltPathSelections) => AltPathSelections) => {
+    setPdfError(null);
+    setGeneratedAt(new Date());
+    setSelections(updater);
+  };
+
+  const handleReset = () => {
+    setPdfError(null);
+    setGeneratedAt(new Date());
+    setSelections({ ...ALT_EMPTY_SELECTIONS });
+  };
+
+  const model = useMemo(() => buildAltPathsModel(selections, generatedAt), [
+    selections,
+    generatedAt,
+  ]);
+
+  const isFocusInterest =
+    selections.interest === 'research_science' ||
+    selections.interest === 'engineering_tech';
+
+  const handleDownloadPdf = async () => {
+    if (pdfGenerating) return;
+    setPdfError(null);
+    setPdfGenerating(true);
+    try {
+      await downloadAltPathsPdf(model, selections.interest);
+    } catch {
+      setPdfError(
+        'Could not generate the PDF right now. Please use the Print / Save as PDF button to save your guide from the preview.'
       );
-    });
-  }, [activeTrack, searchQuery]);
+    } finally {
+      setPdfGenerating(false);
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Header with responsive crossroads illustration */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+    <div className="space-y-6 overflow-x-hidden">
+      {/* Screen Header with responsive crossroads illustration (hidden when printing) */}
+      <div className="decider-no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[#ECFDF5] border border-[#A7F3D0] text-[11px] font-mono font-bold uppercase tracking-wider text-[#065F46]">
               FREE
             </span>
-            <span className="text-[12px] font-medium text-[#64748B]">
-              Sample guide · Curated updates coming soon
-            </span>
           </div>
           <h2 className="font-display text-[22px] sm:text-[26px] font-bold tracking-[-0.02em] text-[#0F171E] leading-tight flex items-center gap-2.5">
             <Briefcase className="w-6 h-6 text-[#059669] shrink-0" aria-hidden="true" />
-            <span>Alternate Career Guidance</span>
+            <span>Alternate Career Paths &amp; Backup Plans</span>
           </h2>
-          <p className="text-[13.5px] sm:text-[14px] text-[#475569] leading-relaxed max-w-2xl">
-            Explore realistic, high-growth degree and career options alongside or beyond the IISER BS-MS track.
+          <p className="text-[14px] text-[#475569] leading-relaxed max-w-2xl">
+            Optionally choose your stage and interest to tailor the live preview, then download your A4 Backup Guidance PDF.
           </p>
         </div>
 
-        {!heroImgError && (
-          <div className="shrink-0 flex items-center justify-center sm:justify-end">
+        <div className="shrink-0 flex flex-col sm:flex-row items-center gap-3">
+          {!heroImgError && (
             <img
               src={publicAsset('assets/aistudio/Career_Paths_Crossroads_Sticker__1__3c50fce0.png')}
               alt="Student weighing alternate career paths across coding, data, chemistry, and research"
               onError={() => setHeroImgError(true)}
-              className="w-[168px] sm:w-[176px] md:w-[210px] max-w-full h-auto object-contain select-none pointer-events-none"
+              className="w-[144px] sm:w-[152px] md:w-[176px] max-w-full h-auto object-contain select-none pointer-events-none"
             />
-          </div>
-        )}
-      </div>
-
-      {/* Placeholder Disclaimer Note */}
-      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] px-4 py-3 text-[12.5px] text-[#065F46] leading-relaxed flex items-start gap-2.5">
-        <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#059669]" aria-hidden="true" />
-        <span>
-          This is an initial starter overview of alternate career directions. Detailed mentor notes, exam comparisons, and custom links will be refined shortly.
-        </span>
-      </div>
-
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Filter className="w-3.5 h-3.5 text-[#64748B] mr-0.5 shrink-0" aria-hidden="true" />
-          {CAREER_TRACK_TABS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTrack(tab.id)}
-              className={`px-3 py-1.5 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
-                activeTrack === tab.id
-                  ? 'bg-[#0F171E] text-white'
-                  : 'bg-[#F8FAFC] hover:bg-[#E2E8F0] border border-[#CBD5E1] text-[#334155]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          )}
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-[14px] font-semibold cursor-pointer transition-colors self-stretch sm:self-center shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+          >
+            <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Reset</span>
+          </button>
         </div>
-
-        <label className="relative flex items-center w-full md:w-60 shrink-0">
-          <Search
-            className="w-4 h-4 text-[#64748B] absolute left-3 pointer-events-none"
-            aria-hidden="true"
-          />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Filter careers or roles..."
-            className="w-full pl-9 pr-3 py-2 rounded-full bg-white border border-[#CBD5E1] text-[13px] text-[#0F171E] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#1D4ED8]/25 focus:border-[#1D4ED8]"
-          />
-        </label>
       </div>
 
-      {/* Pathway Cards */}
-      {filteredPaths.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-[#E2E8F0] p-8 text-center text-[14px] text-[#475569]">
-          No career paths match your current filter. Try clearing the search box.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredPaths.map((path) => {
-            const isOpen = expandedId === path.id;
-            return (
-              <div
-                key={path.id}
-                className="rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)] transition-colors hover:border-[#CBD5E1]"
-              >
+      {/* Two optional choices only — no personal details, no server storage */}
+      <div className="decider-no-print space-y-4">
+        <fieldset className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+          <legend className="px-1 text-[15px] font-bold text-[#0F171E]">
+            1. Where are you now? <span className="text-[13px] font-normal text-[#475569]">(Optional)</span>
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label="Where are you now"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+          >
+            {ALT_STAGE_OPTIONS.map((opt) => {
+              const selected = selections.stage === opt.value;
+              return (
                 <button
+                  key={opt.value}
                   type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setExpandedId(isOpen ? null : path.id)}
-                  className="w-full px-4 sm:px-5 py-4 flex items-start justify-between gap-3 text-left cursor-pointer"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <span className="inline-block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#059669]">
-                      {path.trackLabel}
-                    </span>
-                    <h3 className="font-display text-[16px] sm:text-[17px] font-bold text-[#0F171E] leading-snug">
-                      {path.title}
-                    </h3>
-                    <p className="text-[13px] text-[#475569] leading-relaxed">
-                      {path.summary}
-                    </p>
-                  </div>
-                  <ChevronDown
-                    className={`w-4 h-4 text-[#64748B] shrink-0 mt-1 transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-[#0F171E]' : ''
-                    }`}
-                    aria-hidden="true"
-                  />
-                </button>
-
-                <div
-                  className={`grid transition-[grid-template-rows,opacity] duration-250 ease-out ${
-                    isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() =>
+                    updateSelections((prev) => ({
+                      ...prev,
+                      stage: prev.stage === opt.value ? null : (opt.value as AltPathStage),
+                    }))
+                  }
+                  className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-[14px] font-semibold flex flex-col items-start sm:items-center justify-center gap-0.5 text-left sm:text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                    selected
+                      ? 'bg-[#0F171E] text-white border-[#0F171E]'
+                      : 'bg-white text-[#0F171E] border-[#CBD5E1] hover:bg-[#F1F5F9]'
                   }`}
                 >
-                  <div className="overflow-hidden">
-                    <div className="px-4 sm:px-5 pb-4 pt-3 border-t border-[#F1F5F9] grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12.5px]">
-                      <div className="rounded-xl bg-[#F8FAFC] p-3 space-y-0.5">
-                        <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#64748B]">
-                          Common Degrees
-                        </p>
-                        <p className="text-[#0F171E] leading-relaxed">{path.degrees}</p>
-                      </div>
-                      <div className="rounded-xl bg-[#F8FAFC] p-3 space-y-0.5">
-                        <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#64748B]">
-                          Entry Routes
-                        </p>
-                        <p className="text-[#0F171E] leading-relaxed">{path.entryRoutes}</p>
-                      </div>
-                      <div className="rounded-xl bg-[#F8FAFC] p-3 space-y-0.5">
-                        <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#64748B]">
-                          Sample Roles
-                        </p>
-                        <p className="text-[#0F171E] leading-relaxed">{path.sampleRoles}</p>
-                      </div>
-                      <div className="rounded-xl bg-[#ECFDF5] border border-[#A7F3D0]/70 p-3 space-y-0.5 flex items-start gap-2">
-                        <CheckCircle2
-                          className="w-4 h-4 text-[#059669] shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                        <div className="space-y-0.5">
-                          <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#065F46]">
-                            What to Consider
-                          </p>
-                          <p className="text-[#064E3B] leading-relaxed">
-                            {path.considerations}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <span>{opt.label}</span>
+                  {selected && (
+                    <span className="text-[11px] font-normal text-white/90 inline-flex items-center gap-1">
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                      Selected
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <fieldset className="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-4 sm:p-5 space-y-3">
+          <legend className="px-1 text-[15px] font-bold text-[#0F171E]">
+            2. What interests you most? <span className="text-[13px] font-normal text-[#475569]">(Optional)</span>
+          </legend>
+          <div
+            role="radiogroup"
+            aria-label="What interests you most"
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+          >
+            {ALT_INTEREST_OPTIONS.map((opt) => {
+              const selected = selections.interest === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() =>
+                    updateSelections((prev) => ({
+                      ...prev,
+                      interest:
+                        prev.interest === opt.value ? null : (opt.value as AltPathInterest),
+                    }))
+                  }
+                  className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-[14px] font-semibold flex flex-col items-start sm:items-center justify-center gap-0.5 text-left sm:text-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                    selected
+                      ? 'bg-[#0F171E] text-white border-[#0F171E]'
+                      : 'bg-white text-[#0F171E] border-[#CBD5E1] hover:bg-[#F1F5F9]'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {selected && (
+                    <span className="text-[11px] font-normal text-white/90 inline-flex items-center gap-1">
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                      Selected
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+
+        <p className="text-[14px] text-[#475569]">
+          Nothing you select here is saved to our servers.
+        </p>
+      </div>
+
+      {/* Live A4 Preview + Action Toolbar (reusing existing preview/print styling & jsPDF engine) */}
+      <div className="decider-a4-print-root flex flex-col gap-4 pt-2 border-t border-[#E2E8F0]">
+        <div className="decider-no-print flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E5E7EB]">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-[14px] text-[#334155] font-medium break-words">
+              A4 Guide Preview ·{' '}
+              <strong className="text-[#0F171E] break-all">{model.filename}</strong>
+            </p>
+            <p className="text-[13px] text-[#64748B]">
+              Generated locally on your device · No personal data required
+            </p>
+          </div>
+
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[44px] rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[#0F171E] text-[14px] font-semibold cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            >
+              <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Print / Save as PDF</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={pdfGenerating}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-zinc-800 disabled:opacity-60 text-white text-[14px] font-bold cursor-pointer whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+            >
+              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{pdfGenerating ? 'Generating PDF...' : 'Download PDF'}</span>
+            </button>
+          </div>
+        </div>
+
+        {pdfError && (
+          <div
+            role="alert"
+            className="decider-no-print rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-start gap-2.5 text-[14px] text-red-900"
+          >
+            <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-1" aria-hidden="true" />
+            <span>{pdfError}</span>
+          </div>
+        )}
+
+        {/* A4 Sheet Preview (NO round badge or seal; readable at 360px+) */}
+        <div className="bg-[#F4F5F7] rounded-2xl p-1.5 sm:p-5 print:bg-white print:p-0 print:rounded-none overflow-x-hidden">
+          <article
+            aria-label="Alternate Career Paths: Backup Guidance A4 Preview"
+            className="decider-a4-sheet relative bg-white text-black max-w-[794px] mx-auto border border-[#D4D4D8] shadow-[0_14px_38px_-22px_rgba(15,23,42,0.18)] px-3.5 py-5 sm:px-12 sm:py-10 print:border-0 print:shadow-none print:px-0 print:py-0 space-y-5 overflow-x-hidden"
+          >
+            {/* Header (matching checklist PDF style — NO round seal/badge) */}
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#D4D4D8]">
+              <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-md overflow-hidden border border-[#D4D4D8] bg-[#F8F9FA] flex items-center justify-center shrink-0">
+                {!brandImgFailed ? (
+                  <img
+                    src={CHANNEL.mentorAvatarUrl}
+                    alt={model.brandTopRight}
+                    referrerPolicy="no-referrer"
+                    onError={() => setBrandImgFailed(true)}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <img
+                    src={publicAsset('pwa-192x192.png')}
+                    alt={model.brandTopRight}
+                    onError={() => setBrandImgFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                )}
+              </div>
+              <div className="text-right leading-tight">
+                <div className="text-[14px] font-semibold text-black">{model.brandTopRight}</div>
+                <div className="text-[11px] font-bold tracking-wide text-[#3B3838] mt-0.5 uppercase">
+                  {model.brandSubLabel}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
 
-      {/* Subtle footer tip */}
-      <div className="flex items-center gap-2 text-[12px] text-[#64748B] pt-1">
-        <ArrowRight className="w-3.5 h-3.5 text-[#059669] shrink-0" aria-hidden="true" />
-        <span>
-          Combine this overview with your IAT Rank Predictor targets and College Decider preference order when planning backups.
-        </span>
+            {/* Centered Wordmark & Title Block */}
+            <div className="text-center space-y-1.5 pt-1">
+              <p className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-black">
+                {model.brandWordmarkMain}{' '}
+                <span className="italic font-normal text-[#8C8C8C]">
+                  {model.brandWordmarkSuffix}
+                </span>
+              </p>
+              <p className="text-[11px] tracking-[0.04em] uppercase text-black">
+                {model.brandFullName}
+              </p>
+              <h3 className="font-display text-[20px] sm:text-[26px] font-bold text-black pt-2 leading-tight">
+                {model.title}
+              </h3>
+              <p className="text-[14px] sm:text-[15px] text-[#262626]">{model.subtitle}</p>
+            </div>
+
+            {/* "Your selections" Box + Generated on <date> */}
+            <div className="rounded-lg border border-[#8A8A8A] bg-[#FAFAFA] px-4 py-3.5 space-y-1.5 text-[14px]">
+              <p className="font-bold text-black">Your selections</p>
+              <div className="space-y-1 text-black">
+                {model.selectionSummaryLines.map((row) => (
+                  <p key={row.label} className="break-words">
+                    <strong>{row.label}:</strong> {row.value}
+                  </p>
+                ))}
+              </div>
+              <p className="pt-1.5 border-t border-[#E4E4E7] text-[12.5px] text-[#3F3F46]">
+                Generated on {model.generatedDateLabel}
+              </p>
+            </div>
+
+            {/* Top Notice Box */}
+            <div
+              role="note"
+              className="rounded-md border border-black border-l-4 bg-[#F3F4F6] px-3.5 py-2.5 text-[14px] text-black leading-relaxed break-inside-avoid"
+            >
+              <strong>{model.topNotice.label}: </strong>
+              {model.topNotice.text}
+            </div>
+
+            {/* Section 1: How to use this guide */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                1. {model.section1.heading}
+              </h4>
+              <div className="space-y-2 text-[14px] text-black leading-relaxed">
+                {model.section1.paragraphs.map((p, idx) => (
+                  <p key={idx}>{p}</p>
+                ))}
+              </div>
+              <div
+                role="note"
+                className="rounded-md border border-[#71717A] bg-[#FAFAFA] px-3.5 py-2.5 text-[14px] text-black leading-relaxed break-inside-avoid"
+              >
+                <strong>Note: </strong>
+                {model.section1.nameChangeNote}
+              </div>
+            </section>
+
+            {/* Section 2: Where you are now */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                2. {model.section2.heading}
+              </h4>
+              {model.section2.intro && (
+                <p className="text-[14px] text-[#262626] leading-relaxed">{model.section2.intro}</p>
+              )}
+              <div className="space-y-2.5">
+                {model.section2.blocks.map((block) => (
+                  <div
+                    key={block.id}
+                    className="rounded-md border border-[#94A3B8] border-l-4 border-l-[#16A34A] bg-[#F9FAFB] px-3.5 py-3 space-y-1 break-inside-avoid"
+                  >
+                    <h5 className="text-[14.5px] font-bold text-black">{block.heading}</h5>
+                    <p className="text-[14px] text-[#262626] leading-relaxed">{block.body}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Section 3: Main paths to consider */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                3. {model.section3.heading}
+              </h4>
+              <p className="text-[14px] text-[#262626] leading-relaxed">{model.section3.intro}</p>
+              <div className="space-y-3">
+                {model.section3.paths.map((path) => {
+                  const matchesInterest =
+                    isFocusInterest &&
+                    selections.interest !== 'not_sure' &&
+                    selections.interest !== null &&
+                    path.interests.includes(selections.interest);
+                  return (
+                    <div
+                      key={path.id}
+                      className={`rounded-md px-3.5 py-3 space-y-1.5 text-[14px] leading-relaxed break-inside-avoid ${
+                        matchesInterest
+                          ? 'border border-[#15803D] border-l-4 border-l-[#16A34A] bg-[#F3F9F5]'
+                          : 'border border-[#94A3B8] bg-[#FAFAFB]'
+                      }`}
+                    >
+                      <h5 className="text-[15px] font-bold text-black leading-snug">
+                        {path.number}. {path.title}
+                      </h5>
+                      {matchesInterest && (
+                        <p className="text-[12.5px] italic font-medium text-[#15803D]">
+                          Matches your selected interest
+                        </p>
+                      )}
+                      <p className="text-[#262626]">
+                        <strong className="text-black">What it is:</strong> {path.whatItIs}
+                      </p>
+                      <p className="text-[#262626]">
+                        <strong className="text-black">Who it may suit:</strong> {path.whoItSuits}
+                      </p>
+                      <p className="text-[#262626]">
+                        <strong className="text-black">Things to check:</strong> {path.thingsToCheck}
+                      </p>
+                      <p className="text-[#262626]">
+                        <strong className="text-black">Pros:</strong> {path.pros}
+                      </p>
+                      <p className="text-[#262626]">
+                        <strong className="text-black">Cons:</strong> {path.cons}
+                      </p>
+                      <p className="text-[13.5px] italic text-black pt-0.5">{path.closingNote}</p>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-[14px] font-bold text-black">{model.section3.verifyLine}</p>
+            </section>
+
+            {/* Section 4: Long-term routes */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                4. {model.section4.heading}
+              </h4>
+              <ul className="list-disc pl-5 space-y-1.5 text-[14px] text-black leading-relaxed">
+                {model.section4.bullets.map((b, idx) => (
+                  <li key={idx} className="break-words">
+                    {b}
+                  </li>
+                ))}
+              </ul>
+              <div
+                role="note"
+                className="rounded-md border border-[#71717A] bg-[#FAFAFA] px-3.5 py-2.5 text-[14px] text-black leading-relaxed break-inside-avoid"
+              >
+                <strong>Note: </strong>
+                {model.section4.changeNote}
+              </div>
+              <p className="text-[14px] font-bold text-black">{model.section4.verifyLine}</p>
+            </section>
+
+            {/* Section 5: Low-cost and funding options */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                5. {model.section5.heading}
+              </h4>
+              <ul className="list-disc pl-5 space-y-1.5 text-[14px] text-black leading-relaxed">
+                {model.section5.bullets.map((b, idx) => (
+                  <li key={idx} className="break-words">
+                    {b}
+                  </li>
+                ))}
+              </ul>
+              <div
+                role="note"
+                className="rounded-md border border-[#71717A] bg-[#FAFAFA] px-3.5 py-2.5 text-[14px] text-black leading-relaxed break-inside-avoid"
+              >
+                <strong>Note: </strong>
+                {model.section5.portalAdvice}
+              </div>
+              <p className="text-[14px] font-bold text-black">{model.section5.verifyLine}</p>
+            </section>
+
+            {/* Section 6: Blank Plan A / B / C table (responsive stacked cards on mobile to avoid sideways scroll) */}
+            <section className="space-y-3 pt-1 break-inside-avoid-page">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                6. {model.section6.heading}
+              </h4>
+              <p className="text-[14px] text-[#262626] leading-relaxed">
+                {model.section6.compareSentence}
+              </p>
+
+              {/* Desktop & Print A4 fill-in table */}
+              <div className="hidden sm:block print:block">
+                <table className="w-full border-collapse table-fixed text-[13.5px] text-black">
+                  <thead>
+                    <tr className="bg-[#EBEEF2]">
+                      <th className="w-[24%] border border-[#282828] px-2.5 py-2 text-left font-bold">
+                        Criteria
+                      </th>
+                      {model.section6.columns.map((col) => (
+                        <th
+                          key={col}
+                          className="w-[25.33%] border border-[#282828] px-2.5 py-2 text-center font-bold"
+                        >
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {model.section6.criteriaRows.map((criteria) => (
+                      <tr key={criteria}>
+                        <td className="border border-[#414141] bg-[#FAFAFB] px-2.5 py-2 font-bold align-top">
+                          {criteria}
+                        </td>
+                        {model.section6.columns.map((col) => (
+                          <td
+                            key={col}
+                            aria-label={`${criteria} for ${col}`}
+                            className="border border-[#414141] bg-white h-12"
+                          />
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile stacked blank boxes (zero horizontal scrolling at 360px/390px) */}
+              <div className="sm:hidden print:hidden space-y-2.5">
+                {model.section6.criteriaRows.map((criteria) => (
+                  <div
+                    key={criteria}
+                    className="rounded-md border border-[#414141] overflow-hidden"
+                  >
+                    <div className="bg-[#EBEEF2] px-3 py-1.5 text-[14px] font-bold text-black border-b border-[#414141]">
+                      {criteria}
+                    </div>
+                    <div className="divide-y divide-[#D4D4D8] bg-white">
+                      {model.section6.columns.map((col) => (
+                        <div key={col} className="px-3 py-2 min-h-[44px]">
+                          <span className="text-[12px] font-semibold text-[#52525B]">{col}:</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-[14px] font-bold text-black">{model.section6.verifyLine}</p>
+            </section>
+
+            {/* Section 7: Important notices */}
+            <section className="space-y-2.5 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                7. {model.section7.heading}
+              </h4>
+              {model.section7.notices.map((notice, nIdx) => {
+                const isImportant = notice.label === 'Important';
+                return (
+                  <div
+                    key={nIdx}
+                    role="note"
+                    className={`rounded-md px-3.5 py-2.5 text-[14px] leading-relaxed break-inside-avoid ${
+                      isImportant
+                        ? 'border border-black border-l-4 bg-[#F3F4F6] text-black'
+                        : 'border border-[#71717A] bg-[#FAFAFA] text-black'
+                    }`}
+                  >
+                    <strong>{notice.label}: </strong>
+                    {notice.text}
+                  </div>
+                );
+              })}
+            </section>
+
+            {/* Section 8: Official Links and How to Verify */}
+            <section className="space-y-3 pt-1">
+              <h4 className="font-display text-[17px] sm:text-[19px] font-bold text-black pb-1 border-b border-[#2D2D2D] break-after-avoid">
+                8. {model.section8.heading}
+              </h4>
+              <p className="text-[14px] text-[#262626] leading-relaxed">
+                {model.section8.linksIntro}
+              </p>
+              <ul className="space-y-1.5 text-[14px] text-black">
+                {model.section8.officialLinks.map((link) => (
+                  <li key={link.url} className="break-words">
+                    <strong>{link.label}: </strong>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-[#1D4ED8] inline-flex items-center gap-1 break-all"
+                    >
+                      <span>{link.url}</span>
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-[14px] text-[#262626] leading-relaxed">
+                {model.section8.otherPortalsGuidance}
+              </p>
+              <div className="space-y-1.5 text-[14px] text-black">
+                <p className="font-bold">How to double-check:</p>
+                <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+                  {model.section8.doubleCheckSteps.map((step, sIdx) => (
+                    <li key={sIdx} className="break-words">
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </section>
+
+            {/* Section 9: Boxed Disclaimer (never removed) */}
+            <section
+              aria-label="Disclaimer"
+              className="rounded-lg border-2 border-black bg-[#F4F4F5] px-4 py-4 space-y-2.5 text-[13.5px] sm:text-[14px] text-black leading-relaxed break-inside-avoid"
+            >
+              <h4 className="font-display text-[15px] sm:text-[16px] font-bold uppercase tracking-wide text-black">
+                9. {model.disclaimer.heading}
+              </h4>
+              {model.disclaimer.paragraphs.map((p, idx) => (
+                <p key={idx}>{p}</p>
+              ))}
+              <p className="font-bold pt-1">{model.disclaimer.privacyLine}</p>
+            </section>
+
+            {/* Footer */}
+            <div className="pt-3 border-t border-[#D4D4D8] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#52525B]">
+              <span>
+                NSICGP / {model.brandTopRight} · {model.title}
+              </span>
+              <span>Evergreen Guidance</span>
+            </div>
+          </article>
+        </div>
       </div>
     </div>
   );

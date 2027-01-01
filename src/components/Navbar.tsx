@@ -108,6 +108,7 @@ export function Navbar({
 
   const hideMobileChrome = isScrolled && !mobileOpen;
   const isLight = activePage === 'rank-predictor' || activePage === 'college-decider';
+  const isAdminGlass = activePage === 'admin';
 
   return (
     <header
@@ -118,11 +119,17 @@ export function Navbar({
                 ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:pointer-events-none'
                 : 'max-md:bg-white/70 max-md:backdrop-blur-2xl max-md:border-b max-md:border-white/70 max-md:shadow-[0_6px_20px_-12px_rgba(15,23,42,0.08),inset_0_-1px_0_rgba(255,255,255,0.8)]'
             }`
-          : `md:bg-[#09090B]/88 md:backdrop-blur-xl md:border-b md:border-white/[0.08] md:pointer-events-auto ${
-              hideMobileChrome
-                ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
-                : 'max-md:bg-[#0e0e12]/72 max-md:backdrop-blur-xl max-md:border-b max-md:border-white/[0.1] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]'
-            }`
+          : isAdminGlass
+            ? `md:bg-[#071115]/74 md:backdrop-blur-2xl md:backdrop-saturate-150 md:border-b md:border-cyan-100/[0.11] md:shadow-[0_12px_36px_-16px_rgba(0,0,0,0.82),inset_0_-1px_0_rgba(255,255,255,0.06)] md:pointer-events-auto ${
+                hideMobileChrome
+                  ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
+                  : 'max-md:bg-[#081317]/78 max-md:backdrop-blur-2xl max-md:border-b max-md:border-cyan-100/[0.11] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+              }`
+            : `md:bg-[#09090B]/88 md:backdrop-blur-xl md:border-b md:border-white/[0.08] md:pointer-events-auto ${
+                hideMobileChrome
+                  ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
+                  : 'max-md:bg-[#0e0e12]/72 max-md:backdrop-blur-xl max-md:border-b max-md:border-white/[0.1] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]'
+              }`
       }`}
     >
       {/* Luminous frosted glass specular wash on Rank Predictor & College Decider pages */}
@@ -135,6 +142,17 @@ export function Navbar({
         >
           {/* Subtle top specular sheen and light reflection over frosted glass */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_90%_at_50%_0%,rgba(255,255,255,0.7),transparent_75%),linear-gradient(180deg,rgba(255,255,255,0.45)_0%,transparent_100%)]" />
+        </div>
+      )}
+      {/* Frosted teal-obsidian ambient sheen strictly on Admin page */}
+      {isAdminGlass && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+            hideMobileChrome ? 'max-md:opacity-0' : 'opacity-100'
+          }`}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_95%_at_16%_0%,rgba(94,200,214,0.11),transparent_72%),radial-gradient(ellipse_60%_95%_at_88%_0%,rgba(153,230,224,0.08),transparent_74%)]" />
         </div>
       )}
       <div className="relative z-10 w-full px-4 sm:px-6 lg:px-6 xl:px-10 h-[68px] lg:h-[76px] flex items-center justify-between">
@@ -176,14 +194,16 @@ export function Navbar({
                 className={`w-4 h-4 xl:w-[17px] xl:h-[17px] shrink-0 ${
                   isLight
                     ? 'text-white fill-[#0F171E]'
-                    : 'text-white fill-zinc-700/80'
+                    : isAdminGlass
+                      ? 'text-teal-50 fill-[#12333d]'
+                      : 'text-white fill-zinc-700/80'
                 }`}
                 aria-hidden="true"
               />
             </span>
             <span
               className={`mt-0.5 xl:mt-1 font-mono text-[9.5px] sm:text-[10px] xl:text-[11px] font-medium tracking-wide ${
-                isLight ? 'text-zinc-500' : 'text-zinc-400'
+                isLight ? 'text-zinc-500' : isAdminGlass ? 'text-[#8ea6af]' : 'text-zinc-400'
               }`}
             >
               {BRAND_INFO.byline}
@@ -197,7 +217,9 @@ export function Navbar({
           className={`hidden lg:flex items-center gap-0.5 xl:gap-1 text-[13px] xl:text-[15px] 2xl:text-[16px] font-medium rounded-full px-1.5 xl:px-2 py-1 border lg:absolute lg:left-1/2 lg:-translate-x-1/2 ${
             isLight
               ? 'text-zinc-700 bg-white/70 backdrop-blur-xl border-white/80 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
-              : 'text-zinc-400 bg-white/[0.03] border-white/[0.08]'
+              : isAdminGlass
+                ? 'text-[#b7c9cf] bg-[#0b181d]/62 backdrop-blur-2xl border-cyan-100/[0.12] shadow-[0_8px_28px_-10px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'text-zinc-400 bg-white/[0.03] border-white/[0.08]'
           }`}
         >
           {navItems.map((item) => (
@@ -213,11 +235,17 @@ export function Navbar({
                         ? 'bg-[#0F171E] text-white font-semibold shadow-sm'
                         : 'text-zinc-600 hover:text-zinc-950 hover:bg-white/80'
                     }`
-                  : `focus-visible:outline-white ${
-                      item.isActive
-                        ? 'bg-white/[0.12] text-white font-semibold'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
-                    }`
+                  : isAdminGlass
+                    ? `focus-visible:outline-cyan-200 ${
+                        item.isActive
+                          ? 'bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                          : 'text-[#9cb2ba] hover:text-white hover:bg-white/[0.06]'
+                      }`
+                    : `focus-visible:outline-white ${
+                        item.isActive
+                          ? 'bg-white/[0.12] text-white font-semibold'
+                          : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
+                      }`
               }`}
             >
               <span className="hidden xl:inline">{item.label}</span>
@@ -229,7 +257,9 @@ export function Navbar({
                     className={`absolute -top-1.5 -right-1 z-10 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] xl:text-[9.5px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
                       isLight
                         ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
-                        : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.55)]'
+                        : isAdminGlass
+                          ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.55)]'
+                          : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.55)]'
                     }`}
                   >
                     {item.badgeCount}
@@ -252,7 +282,9 @@ export function Navbar({
                 className={`relative inline-flex items-center gap-1.5 pl-1.5 pr-2.5 xl:pr-3 py-1 min-h-[38px] xl:min-h-[40px] rounded-full border text-[12px] xl:text-[12.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   isLight
                     ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
-                    : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
+                    : isAdminGlass
+                      ? 'bg-white/[0.06] backdrop-blur-md border-cyan-100/[0.14] text-[#e4eff2] hover:bg-white/[0.12] hover:text-white'
+                      : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
                 }`}
               >
                 {user.photoURL && !userImgError ? (
@@ -266,7 +298,11 @@ export function Navbar({
                     }`}
                   />
                 ) : (
-                  <span className="w-6 h-6 xl:w-7 xl:h-7 rounded-full bg-zinc-700 text-white text-[10px] xl:text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span
+                    className={`w-6 h-6 xl:w-7 xl:h-7 rounded-full text-white text-[10px] xl:text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                      isAdminGlass ? 'bg-[#173944]' : 'bg-zinc-700'
+                    }`}
+                  >
                     {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                   </span>
                 )}
@@ -278,7 +314,9 @@ export function Navbar({
                       className={`absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
                         isLight
                           ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
-                          : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.6)]'
+                          : isAdminGlass
+                            ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.6)]'
+                            : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.6)]'
                       }`}
                     >
                       {sharedResourceCount}
@@ -296,7 +334,9 @@ export function Navbar({
                   className={`inline-flex items-center px-2.5 xl:px-3 py-1 min-h-[38px] xl:min-h-[40px] rounded-full border text-[11.5px] xl:text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     isLight
                       ? 'bg-blue-50/80 backdrop-blur-md border-blue-200/80 text-blue-700 hover:bg-blue-100 shadow-sm'
-                      : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
+                      : isAdminGlass
+                        ? 'bg-teal-400/15 border-teal-300/35 text-teal-200 hover:bg-teal-400/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
                   }`}
                 >
                   Admin
@@ -311,7 +351,9 @@ export function Navbar({
                 className={`inline-flex items-center justify-center w-8 h-8 xl:w-9 xl:h-9 rounded-full border transition-colors cursor-pointer disabled:opacity-50 shrink-0 ${
                   isLight
                     ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-600 hover:text-zinc-950 hover:bg-white shadow-sm'
-                    : 'bg-white/[0.04] border-white/[0.12] text-zinc-400 hover:text-white hover:bg-white/[0.1]'
+                    : isAdminGlass
+                      ? 'bg-white/[0.05] border-cyan-100/[0.12] text-[#9fb5bd] hover:text-white hover:bg-white/[0.12]'
+                      : 'bg-white/[0.04] border-white/[0.12] text-zinc-400 hover:text-white hover:bg-white/[0.1]'
                 }`}
               >
                 <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -325,7 +367,9 @@ export function Navbar({
               className={`hidden sm:inline-flex items-center gap-1.5 px-3 xl:px-3.5 py-1.5 xl:py-2 min-h-[38px] xl:min-h-[40px] rounded-full border text-[12.5px] xl:text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50 ${
                 isLight
                   ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
-                  : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
+                  : isAdminGlass
+                    ? 'bg-white/[0.06] backdrop-blur-md border-cyan-100/[0.14] text-[#e4eff2] hover:bg-white/[0.12] hover:text-white'
+                    : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
               }`}
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -342,7 +386,9 @@ export function Navbar({
             className={`relative lg:hidden inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 min-h-[38px] sm:min-h-[40px] rounded-full border backdrop-blur-xl transition-all cursor-pointer active:scale-95 ${
               isLight
                 ? 'border-white/80 bg-white/75 text-zinc-900 hover:bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
-                : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
+                : isAdminGlass
+                  ? 'border-cyan-100/[0.16] bg-[#0b171c]/80 text-[#e6f1f4] hover:text-white hover:border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
+                  : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
             }`}
           >
             {mobileOpen ? (
@@ -383,7 +429,9 @@ export function Navbar({
           className={`lg:hidden mx-4 sm:mx-6 md:mx-auto md:max-w-3xl mb-3 rounded-2xl border backdrop-blur-2xl p-3 sm:p-4 pointer-events-auto transition-all ${
             isLight
               ? 'relative z-10 border-white/75 bg-white/85 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.9)]'
-              : 'border-white/[0.14] bg-[#111115]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
+              : isAdminGlass
+                ? 'border-cyan-100/[0.14] bg-[#081317]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
+                : 'border-white/[0.14] bg-[#111115]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
           }`}
         >
           <nav aria-label="Mobile and tablet navigation" className="flex flex-col gap-2">
@@ -401,9 +449,13 @@ export function Navbar({
                       ? item.isActive
                         ? 'bg-[#0F171E] border-[#0F171E] text-white shadow-sm'
                         : 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 active:bg-zinc-200 hover:bg-zinc-100'
-                      : item.isActive
-                        ? 'bg-white/[0.12] border-white/25 text-white'
-                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12 hover:bg-white/[0.07]'
+                      : isAdminGlass
+                        ? item.isActive
+                          ? 'bg-white/[0.12] border-cyan-100/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                          : 'bg-white/[0.04] border-cyan-100/[0.09] text-[#d5e3e7] active:bg-white/[0.12] hover:bg-white/[0.08]'
+                        : item.isActive
+                          ? 'bg-white/[0.12] border-white/25 text-white'
+                          : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12 hover:bg-white/[0.07]'
                   }`}
                 >
                   <span className="truncate pr-2">
@@ -419,7 +471,9 @@ export function Navbar({
                       className={`absolute -top-1.5 -right-1.5 z-10 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center pointer-events-none ${
                         isLight
                           ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
-                          : 'shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)]'
+                          : isAdminGlass
+                            ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.55)]'
+                            : 'shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)]'
                       }`}
                     >
                       {item.badgeCount}
@@ -449,12 +503,18 @@ export function Navbar({
                 className={`inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold min-h-[44px] rounded-full border transition-colors cursor-pointer ${
                   isLight
                     ? 'bg-[#0F171E] text-white border-[#0F171E] hover:bg-black'
-                    : 'bg-white text-[#09090B] border-white hover:bg-zinc-200'
+                    : isAdminGlass
+                      ? 'bg-[#e6f3f6] text-[#071317] border-cyan-100 hover:bg-white'
+                      : 'bg-white text-[#09090B] border-white hover:bg-zinc-200'
                 }`}
               >
                 <span
                   className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
-                    isLight ? 'bg-white text-[#0F171E]' : 'bg-[#1f2937] text-white'
+                    isLight
+                      ? 'bg-white text-[#0F171E]'
+                      : isAdminGlass
+                        ? 'bg-[#12333d] text-white'
+                        : 'bg-[#1f2937] text-white'
                   }`}
                 >
                   <Check className="w-2.5 h-2.5" strokeWidth={3} aria-hidden="true" />
@@ -476,7 +536,9 @@ export function Navbar({
                       className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold min-h-[44px] rounded-xl border cursor-pointer ${
                         isLight
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                          : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25'
+                          : isAdminGlass
+                            ? 'bg-teal-400/15 border-teal-300/35 text-teal-200 hover:bg-teal-400/25'
+                            : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25'
                       }`}
                     >
                       <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -493,7 +555,9 @@ export function Navbar({
                       className={`relative inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold min-h-[44px] rounded-xl border cursor-pointer ${
                         isLight
                           ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-900 hover:bg-zinc-200'
-                          : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
+                          : isAdminGlass
+                            ? 'bg-white/[0.07] border-cyan-100/[0.14] text-white hover:bg-white/[0.14]'
+                            : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
                       }`}
                     >
                       <span>My Account</span>
@@ -503,7 +567,9 @@ export function Navbar({
                           className={`min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums inline-flex items-center justify-center ${
                             isLight
                               ? 'shadow-[0_0_0_1px_#ffffff]'
-                              : 'shadow-[0_0_0_1px_#111115]'
+                              : isAdminGlass
+                                ? 'shadow-[0_0_0_1px_#081317]'
+                                : 'shadow-[0_0_0_1px_#111115]'
                           }`}
                         >
                           {sharedResourceCount}
@@ -520,7 +586,9 @@ export function Navbar({
                       className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-medium min-h-[44px] rounded-xl border cursor-pointer disabled:opacity-50 ${
                         isLight
                           ? 'bg-white border-[#E5E7EB] text-zinc-700 hover:bg-zinc-100'
-                          : 'bg-white/[0.04] border-white/[0.12] text-zinc-300 hover:bg-white/[0.1]'
+                          : isAdminGlass
+                            ? 'bg-white/[0.04] border-cyan-100/[0.12] text-[#b7c9cf] hover:bg-white/[0.1]'
+                            : 'bg-white/[0.04] border-white/[0.12] text-zinc-300 hover:bg-white/[0.1]'
                       }`}
                     >
                       <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -539,7 +607,9 @@ export function Navbar({
                   className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold min-h-[44px] rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
                     isLight
                       ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-900 hover:bg-zinc-200'
-                      : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
+                      : isAdminGlass
+                        ? 'bg-white/[0.07] border-cyan-100/[0.14] text-white hover:bg-white/[0.14]'
+                        : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
                   }`}
                 >
                   <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -576,14 +646,16 @@ export function Navbar({
         </div>
       )}
 
-      {/* Subtle Hairline Scroll Progress */}
-      <div
-        aria-hidden="true"
-        className={`h-[1.5px] w-full origin-left transition-all duration-150 ease-out ${
-          isLight ? 'bg-[#0F171E]/80' : 'bg-white/70'
-        } ${hideMobileChrome ? 'max-md:opacity-0' : 'max-md:opacity-100'}`}
-        style={{ transform: `scaleX(${scrollProgress})` }}
-      />
+      {/* Subtle Hairline Scroll Progress (hidden on Admin page) */}
+      {!isAdminGlass && (
+        <div
+          aria-hidden="true"
+          className={`h-[1.5px] w-full origin-left transition-all duration-150 ease-out ${
+            isLight ? 'bg-[#0F171E]/80' : 'bg-white/70'
+          } ${hideMobileChrome ? 'max-md:opacity-0' : 'max-md:opacity-100'}`}
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
+      )}
     </header>
   );
 }

@@ -2722,5 +2722,95 @@
   }
 }
 
+/* ===================================================================== */
+/* Admin Panel Exclusive Frosted Dark Teal-Obsidian Glassmorphism Theme  */
+/* Scoped strictly to AdminDashboardPage (.admin-glass-backdrop / shell) */
+/* ===================================================================== */
+.admin-glass-backdrop {
+  position: relative;
+  background-color: #050b0e;
+  background-image:
+    radial-gradient(54% 58% at 7% 20%, rgba(69, 146, 158, 0.34) 0%, rgba(28, 76, 86, 0.16) 44%, transparent 74%),
+    radial-gradient(46% 52% at 3% 72%, rgba(168, 218, 222, 0.34) 0%, rgba(68, 134, 142, 0.17) 42%, transparent 74%),
+    radial-gradient(56% 48% at 94% 4%, rgba(182, 222, 218, 0.28) 0%, rgba(54, 114, 122, 0.14) 46%, transparent 76%),
+    radial-gradient(44% 44% at 88% 88%, rgba(34, 96, 108, 0.22) 0%, transparent 72%),
+    radial-gradient(85% 78% at 52% 48%, rgba(11, 30, 36, 0.45) 0%, rgba(5, 11, 14, 0.94) 100%);
+  background-attachment: fixed;
+}
+
+.admin-glass-window {
+  background: linear-gradient(
+    145deg,
+    rgba(10, 20, 24, 0.58) 0%,
+    rgba(7, 15, 19, 0.65) 55%,
+    rgba(5, 12, 15, 0.72) 100%
+  );
+  backdrop-filter: blur(28px) saturate(145%);
+  -webkit-backdrop-filter: blur(28px) saturate(145%);
+  border: 1px solid rgba(226, 245, 248, 0.11);
+  box-shadow:
+    0 32px 92px -24px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.admin-glass-sidebar {
+  background: linear-gradient(
+    180deg,
+    rgba(7, 13, 16, 0.62) 0%,
+    rgba(6, 12, 15, 0.72) 100%
+  );
+}
+
+.admin-glass-card {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(14, 24, 29, 0.56) 100%
+  );
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid rgba(226, 245, 248, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 40px -24px rgba(0, 0, 0, 0.78);
+}
+
+.admin-glass-subcard {
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(226, 245, 248, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.admin-glass-input {
+  background-color: rgba(6, 13, 17, 0.68);
+  border: 1px solid rgba(226, 245, 248, 0.11);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.admin-glass-input:focus {
+  border-color: rgba(125, 211, 222, 0.45);
+  background-color: rgba(8, 17, 22, 0.82);
+}
+
+/* Harmonize nested admin section panels with the frosted dark teal-obsidian glass theme */
+.admin-glass-workspace [class~="bg-[#111114]"],
+.admin-glass-workspace [class~="bg-[#111115]"] {
+  background-color: rgba(14, 25, 30, 0.56);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.admin-glass-workspace [class~="bg-[#0b0b0e]"],
+.admin-glass-workspace [class~="bg-[#09090B]"] {
+  background-color: rgba(6, 14, 18, 0.72);
+}
+
+.admin-glass-workspace select option {
+  background-color: #0a1418;
+  color: #f1f5f9;
+}
+
+
 
 

@@ -1,6 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  AlertTriangle,
   Bell,
   BookOpen,
   Briefcase,
@@ -81,7 +80,6 @@ import {
   loadSnapshotQuickAccessConfig,
   type SnapshotQuickAccessConfig,
 } from '../services/snapshotQuickAccess';
-import { THEME_CLASSES } from '../theme/cardTheme';
 import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
@@ -90,6 +88,7 @@ import { AdminNavbarSection } from './AdminNavbarSection';
 import { AdminSnapshotThemeSection } from './AdminSnapshotThemeSection';
 import { AdminSnapshotQuickAccessSection } from './AdminSnapshotQuickAccessSection';
 import { NoticeControlSupremityPanel } from './NoticeControlSupremityPanel';
+import { AdminUnifiedOverviewSection } from './AdminUnifiedOverviewSection';
 import { useFirebase } from './FirebaseProvider';
 import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
 import {
@@ -613,7 +612,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     count?: number;
     icon: typeof Users;
   }[] = [
-    { id: 'overview', group: 'core', label: 'Overview', shortLabel: 'Overview', icon: LayoutGrid },
+    { id: 'overview', group: 'core', label: 'Unified Overview', shortLabel: 'Unified', icon: LayoutGrid },
     { id: 'users', group: 'core', label: 'Users', shortLabel: 'Users', count: users.length, icon: Users },
     {
       id: 'inbox',
@@ -828,7 +827,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
   if (!authReady || accessState === 'checking') {
     return (
-      <div className="min-h-[60vh] bg-obsidian-grid flex items-center justify-center p-6 text-sm text-zinc-400">
+      <div className="min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] admin-glass-backdrop flex items-center justify-center p-6 text-sm text-[#9db4bc]">
         Verifying administrator permissions via Firestore Security Rules…
       </div>
     );
@@ -836,24 +835,24 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
   if (!user || accessState === 'denied') {
     return (
-      <div className="min-h-[70vh] bg-obsidian-grid flex items-center justify-center px-5 py-16">
-        <div className="max-w-lg w-full rounded-2xl bg-[#111114] border border-white/[0.12] p-6 sm:p-8 space-y-4">
+      <div className="min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] admin-glass-backdrop flex items-center justify-center px-5 py-16">
+        <div className="max-w-lg w-full rounded-2xl admin-glass-card p-6 sm:p-8 space-y-4">
           <span className="w-11 h-11 rounded-xl bg-red-500/15 border border-red-400/30 flex items-center justify-center text-red-300">
             <Lock className="w-5 h-5" aria-hidden="true" />
           </span>
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-white">Admin Access Denied</h1>
-            <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-              Access to <code className="text-zinc-200">/admin</code> is enforced strictly by Firestore Security Rules and is allowed only for the verified administrator account.
+            <p className="text-xs sm:text-sm text-[#9fb5bd] leading-relaxed">
+              Access to <code className="text-slate-100">/admin</code> is enforced strictly by Firestore Security Rules and is allowed only for the verified administrator account.
             </p>
           </div>
           {user ? (
-            <div className="rounded-xl bg-white/[0.04] border border-white/[0.1] p-3.5 space-y-2 text-xs">
-              <p className="text-zinc-400">
+            <div className="rounded-xl admin-glass-subcard p-3.5 space-y-2 text-xs">
+              <p className="text-[#9fb5bd]">
                 Signed in as <strong className="text-white">{user.email}</strong> (
                 {user.emailVerified ? 'verified' : 'unverified'}).
               </p>
-              <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-zinc-300 bg-black/40 rounded-lg px-3 py-2 border border-white/[0.08]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-200 bg-[#050d10]/75 rounded-lg px-3 py-2 border border-cyan-100/[0.1]">
                 <span className="truncate">{user.uid}</span>
                 <button
                   type="button"
@@ -864,8 +863,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   <span>{copiedUid ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-zinc-500 leading-relaxed">
-                To authorize this account as administrator on Spark, add this UID to <code className="text-zinc-300">isAdmin()</code> in <code className="text-zinc-300">firestore.rules</code> and redeploy rules.
+              <p className="text-[11px] text-[#7f98a1] leading-relaxed">
+                To authorize this account as administrator on Spark, add this UID to <code className="text-slate-200">isAdmin()</code> in <code className="text-slate-200">firestore.rules</code> and redeploy rules.
               </p>
             </div>
           ) : null}
@@ -882,7 +881,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <button
               type="button"
               onClick={() => onNavigatePage('home')}
-              className="py-2.5 px-4 rounded-xl bg-white/[0.06] border border-white/[0.12] text-zinc-200 text-sm font-medium hover:bg-white/[0.12] cursor-pointer"
+              className="py-2.5 px-4 rounded-xl bg-white/[0.06] border border-cyan-100/[0.14] text-slate-200 text-sm font-medium hover:bg-white/[0.12] cursor-pointer"
             >
               Return Home
             </button>
@@ -892,442 +891,534 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     );
   }
 
+  const getDesktopBadgeTag = (id: AdminTab): string | undefined => {
+    switch (id) {
+      case 'users':
+        return String(users.length);
+      case 'inbox':
+        return String(enquiries.length);
+      case 'counselling-requests':
+        return pendingRequestsCount > 0 ? `${pendingRequestsCount} pending` : undefined;
+      case 'peak-counselling':
+        return peakCounsellingConfig.activeView === 'peak' ? 'Live' : 'Default';
+      case 'claims':
+        return `${metrics.pendingClaims} pending`;
+      case 'subscriptions':
+        return String(subs.length);
+      case 'resources':
+        return String(resources.length);
+      case 'notices':
+        return String(notices.length);
+      case 'internships':
+        return String(internships.length);
+      case 'logos':
+        return String(orgLogos.length);
+      case 'ads':
+        return popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live';
+      case 'card-design':
+        return isSnapshotThemeActive(snapshotThemeConfig)
+          ? snapshotThemeConfig.themeId === 'new-year'
+            ? 'New Year'
+            : 'Christmas'
+          : 'Default';
+      case 'hero-buttons':
+        return heroButtonsThemeConfig.themeId === 'status-badges'
+          ? 'Badges'
+          : heroButtonsThemeConfig.themeId === 'glow-pills'
+            ? 'Glow'
+            : heroButtonsThemeConfig.themeId === 'custom-5-themes'
+              ? '5 Caps'
+              : heroButtonsThemeConfig.themeId === 'full-width-cards'
+                ? 'Cards'
+                : 'Classic';
+      default:
+        return undefined;
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-obsidian-grid py-9 sm:py-12">
-      <div className={`${THEME_CLASSES.container} space-y-5 sm:space-y-6 overflow-x-clip`}>
-        {/* Admin Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
-          <div className="min-w-0">
-            <p className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">Private Administrator Console · Spark-Only Mode</span>
-            </p>
-            <h1 className="font-display text-xl sm:text-3xl font-bold text-white mt-0.5 leading-tight">
-              IATX Edge™ Admin Dashboard
-            </h1>
-          </div>
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={() => setTab('logos')}
-              className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap transition-colors ${
-                tab === 'logos'
-                  ? 'bg-white text-zinc-950 border-white'
-                  : 'bg-purple-500/15 border-purple-400/35 text-purple-200 hover:bg-purple-500/25'
-              }`}
-            >
-              <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Logo Inventory ({orgLogos.length})</span>
-            </button>
-            <a
-              href="https://docs.google.com/spreadsheets/d/1Y8LAmXXXH2qlhtlBIn1VBHEWrBSb7aTi7n6jtDPCWPM/edit?usp=sharing"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="halftone-cta-btn inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs font-semibold whitespace-nowrap min-h-[40px]"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Users Sheet</span>
-              <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
-            </a>
-            <button
-              type="button"
-              onClick={() => void loadAll()}
-              disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-medium text-zinc-200 hover:bg-white/[0.12] cursor-pointer min-h-[40px] whitespace-nowrap"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh Data</span>
-            </button>
-          </div>
-        </div>
-
-        {toast && (
-          <div
-            role={toast.kind === 'err' ? 'alert' : 'status'}
-            className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
-              toast.kind === 'err'
-                ? 'bg-red-500/15 border-red-400/35 text-red-200'
-                : 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200'
-            }`}
-          >
-            <span className="break-words min-w-0">{toast.msg}</span>
-            <button type="button" onClick={() => setToast(null)} className="cursor-pointer shrink-0">
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
-
-        {/* Dedicated Mobile Sub-Navigation System (grouped two-tier switcher, zero horizontal scrolling) */}
-        {mobileNavOpen && (
-          <div
-            aria-hidden="true"
-            onClick={() => setMobileNavOpen(false)}
-            className="md:hidden fixed inset-0 z-20 bg-black/60 backdrop-blur-[2px]"
-          />
-        )}
-        <nav
-          aria-label="Admin sections mobile navigation"
-          className="md:hidden sticky top-0 z-30 -mx-5 px-4 py-2.5 bg-[#09090B]/95 backdrop-blur-xl border-y border-white/[0.1] space-y-2.5"
+    <div className="min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] admin-glass-backdrop py-5 px-4 sm:px-6 md:p-0 overflow-x-clip">
+      <div className="w-full md:min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] md:admin-glass-window md:border-0 md:shadow-none md:flex md:items-stretch admin-glass-workspace">
+        {/* Desktop Fixed/Sticky Left Sidebar (Full viewport height below navbar, scrollable without visible scrollbar) */}
+        <aside
+          aria-label="Admin sections"
+          className="hidden md:flex md:flex-col md:w-[256px] lg:w-[276px] shrink-0 md:sticky md:top-[68px] lg:top-[76px] md:h-[calc(100vh-68px)] lg:h-[calc(100vh-76px)] border-r border-cyan-100/[0.08] admin-glass-sidebar"
         >
-          {/* Tier 1: Active Section Header + All-17 Directory Trigger */}
-          <div className="flex items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              aria-expanded={mobileNavOpen}
-              aria-controls="admin-mobile-subnav-drawer"
-              className="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-xl bg-white/[0.04] border border-white/[0.1] px-3 py-2 min-h-[46px] active:bg-white/[0.09] transition-colors cursor-pointer"
-            >
-              <span className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center shrink-0">
-                <activeMobileItem.icon className="w-4 h-4" aria-hidden="true" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400 leading-none">
-                  {activeMobileGroup.label}
-                </span>
-                <span className="flex items-center gap-1.5 text-[13px] font-bold text-white leading-tight mt-0.5 truncate">
-                  <span className="truncate">{activeMobileItem.label}</span>
-                  {typeof activeMobileItem.count === 'number' && (
-                    <span className="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">
-                      ({activeMobileItem.count})
-                    </span>
-                  )}
-                </span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMobileNavOpen((prev) => !prev)}
-              aria-expanded={mobileNavOpen}
-              aria-controls="admin-mobile-subnav-drawer"
-              className={`relative shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[46px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                mobileNavOpen
-                  ? 'bg-white text-zinc-950 border-white'
-                  : 'bg-white/[0.07] text-white border-white/[0.14] active:bg-white/[0.14]'
-              }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Sections</span>
-              {mobileNavOpen ? (
-                <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          {/* Sidebar Admin Identity Lockup */}
+          <div className="px-4 py-4 border-b border-cyan-100/[0.08] shrink-0">
+            <div className="flex items-center gap-3 min-w-0">
+              {user.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || 'Administrator'}
+                  referrerPolicy="no-referrer"
+                  className="w-10 h-10 rounded-full object-cover ring-1 ring-cyan-200/35 shrink-0"
+                />
               ) : (
-                <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <div className="w-10 h-10 rounded-full bg-[radial-gradient(circle_at_35%_28%,#7dd3fc_0%,#155e75_58%,#071b22_100%)] ring-1 ring-cyan-200/35 flex items-center justify-center text-white font-display font-bold text-sm shrink-0 shadow-[0_8px_20px_-6px_rgba(34,211,238,0.45)]">
+                  {(user.displayName || user.email || 'A').charAt(0).toUpperCase()}
+                </div>
               )}
-              <RedCountBadge count={otherTabsUnreadTotal} ring="dark" />
-            </button>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-white truncate">
+                  {user.displayName || 'Administrator'}
+                </p>
+                <p className="text-[11px] text-[#839ea7] truncate">
+                  {user.email || 'Spark Admin'}
+                </p>
+              </div>
+            </div>
           </div>
 
-          {/* Tier 2: Wrapped Sibling Quick-Switch Sub-Nav for the Current Category (2-5 items, zero horizontal scroll) */}
-          {!mobileNavOpen && (
-            <div className="flex flex-wrap gap-1.5">
-              {activeGroupSiblings.map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
-                const unread = unreadByTab[item.id] ?? 0;
+          {/* Grouped Navigation Rail (Scrollable with hidden scrollbar) */}
+          <nav className="flex-1 overflow-y-auto no-scrollbar px-3 py-3.5 space-y-4">
+              {MOBILE_NAV_GROUPS.map((group) => {
+                const grpItems = mobileNavItems.filter((item) => item.group === group.id);
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleSelectTab(item.id)}
-                    className={`relative flex-1 min-w-[calc(33.333%-0.25rem)] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-[11.5px] font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white text-zinc-950 border-white shadow-sm'
-                        : 'bg-white/[0.04] text-zinc-300 border-white/[0.09] active:bg-white/[0.1]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{item.shortLabel}</span>
-                    {typeof item.count === 'number' && (
-                      <span
-                        className={`text-[10px] font-mono tabular-nums shrink-0 ${
-                          active ? 'text-zinc-600' : 'text-zinc-400'
-                        }`}
-                      >
-                        {item.count}
+                  <div key={group.id} className="space-y-1">
+                    <div className="flex items-center justify-between px-2.5 pb-1">
+                      <span className="text-[11px] font-medium text-[#7b969f] tracking-wide">
+                        {group.label}
                       </span>
-                    )}
-                    <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
-                  </button>
+                      <span className="font-mono text-[10px] tabular-nums text-[#5b757e]">
+                        {grpItems.length}
+                      </span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {grpItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = tab === item.id;
+                        const unread = unreadByTab[item.id] ?? 0;
+                        const tag = getDesktopBadgeTag(item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleSelectTab(item.id)}
+                            aria-current={active ? 'page' : undefined}
+                            className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/45 ${
+                              active
+                                ? 'bg-white/[0.09] border border-cyan-100/[0.14] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_-6px_rgba(0,0,0,0.55)]'
+                                : 'border border-transparent text-[#b8ccd2] hover:text-white hover:bg-white/[0.04]'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-4 h-4 shrink-0 ${
+                                active ? 'text-white' : 'text-[#7e9aa3]'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <span className="truncate flex-1">{item.label}</span>
+                            {tag && (
+                              <span
+                                className={`font-mono text-[10px] tabular-nums shrink-0 ${
+                                  active ? 'text-cyan-100/85' : 'text-[#6c8690]'
+                                }`}
+                              >
+                                {tag}
+                              </span>
+                            )}
+                            <RedCountBadge
+                              count={unread}
+                              position="inline"
+                              ring="none"
+                              maxDisplay={item.id === 'roadmap-generator' ? 25 : 99}
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 );
               })}
-            </div>
-          )}
+            </nav>
+          </aside>
 
-          {/* Expandable Full 17-Section Categorized Directory Drawer */}
-          {mobileNavOpen && (
-            <div
-              id="admin-mobile-subnav-drawer"
-              className="rounded-2xl bg-[#111115] border border-white/[0.12] p-3 space-y-3 max-h-[68dvh] overflow-y-auto shadow-2xl"
-            >
-              {/* Category Group Filter Grid (No horizontal scrolling) */}
-              <div className="grid grid-cols-3 gap-1.5">
+          {/* Right Main Workspace Column */}
+          <div className="flex-1 min-w-0 flex flex-col space-y-5 md:space-y-0">
+            {/* Mobile Admin Header (Exact mobile layout preserved; frosted teal-obsidian palette) */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 md:hidden">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-teal-300 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">Private Administrator Console · Spark-Only Mode</span>
+                </p>
+                <h1 className="font-display text-xl sm:text-3xl font-bold text-white mt-0.5 leading-tight">
+                  IATX Edge™ Admin Dashboard
+                </h1>
+              </div>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={() => setMobileNavGroupFilter('all')}
-                  className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    mobileNavGroupFilter === 'all'
+                  onClick={() => setTab('logos')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap transition-colors ${
+                    tab === 'logos'
                       ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
+                      : 'bg-cyan-400/12 border-cyan-300/30 text-cyan-100 hover:bg-cyan-400/22'
                   }`}
                 >
-                  All ({mobileNavItems.length})
+                  <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Logo Inventory ({orgLogos.length})</span>
                 </button>
-                {MOBILE_NAV_GROUPS.map((grp) => {
-                  const selected = mobileNavGroupFilter === grp.id;
-                  return (
-                    <button
-                      key={grp.id}
-                      type="button"
-                      onClick={() => setMobileNavGroupFilter(grp.id)}
-                      className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        selected
-                          ? 'bg-white text-zinc-950 border-white'
-                          : 'bg-white/[0.04] text-zinc-300 border-white/[0.08]'
-                      }`}
-                    >
-                      <span className="block truncate">{grp.shortLabel}</span>
-                      <RedCountBadge count={unreadByGroup[grp.id] ?? 0} ring="dark" />
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Grouped 2-Column Section Grid */}
-              <div className="space-y-3 pt-1">
-                {MOBILE_NAV_GROUPS.filter(
-                  (grp) => mobileNavGroupFilter === 'all' || mobileNavGroupFilter === grp.id
-                ).map((grp) => {
-                  const grpItems = mobileNavItems.filter((item) => item.group === grp.id);
-                  return (
-                    <div key={grp.id} className="space-y-1.5">
-                      <p className="text-[10.5px] font-semibold text-zinc-400 px-0.5">
-                        {grp.label}
-                      </p>
-                      <div className="grid grid-cols-2 gap-2">
-                        {grpItems.map((item) => {
-                          const Icon = item.icon;
-                          const active = tab === item.id;
-                          const unread = unreadByTab[item.id] ?? 0;
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => handleSelectTab(item.id)}
-                              className={`relative flex items-center gap-2 text-left rounded-xl p-2.5 min-h-[48px] border transition-colors cursor-pointer ${
-                                active
-                                  ? 'bg-white text-zinc-950 border-white shadow-sm'
-                                  : 'bg-white/[0.04] text-zinc-200 border-white/[0.09] active:bg-white/[0.1]'
-                              }`}
-                            >
-                              <Icon
-                                className={`w-4 h-4 shrink-0 ${
-                                  active ? 'text-zinc-900' : 'text-zinc-400'
-                                }`}
-                                aria-hidden="true"
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-[12px] font-semibold leading-tight truncate">
-                                  {item.label}
-                                </span>
-                                {typeof item.count === 'number' && (
-                                  <span
-                                    className={`block text-[10px] font-mono tabular-nums mt-0.5 ${
-                                      active ? 'text-zinc-600' : 'text-zinc-400'
-                                    }`}
-                                  >
-                                    {item.count} records
-                                  </span>
-                                )}
-                              </span>
-                              <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
+                <a
+                  href="https://docs.google.com/spreadsheets/d/1Y8LAmXXXH2qlhtlBIn1VBHEWrBSb7aTi7n6jtDPCWPM/edit?usp=sharing"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="halftone-cta-btn inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 text-xs font-semibold whitespace-nowrap min-h-[40px]"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Users Sheet</span>
+                  <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => void loadAll()}
+                  disabled={loading}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl bg-white/[0.06] border border-cyan-100/[0.14] text-xs font-medium text-slate-100 hover:bg-white/[0.12] cursor-pointer min-h-[40px] whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
+                  <span>Refresh Data</span>
+                </button>
               </div>
             </div>
-          )}
-        </nav>
 
-        {/* Desktop Grouped Sub-Navigation (5 uncollapsed obsidian cards, all 18 subpages always visible) */}
-        <nav
-          aria-label="Admin sections"
-          className="hidden md:grid md:grid-cols-2 lg:grid-cols-12 gap-3"
-        >
-          {(
-            [
-              {
-                id: 'core',
-                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'core')?.label ?? 'Core & Users',
-                spanClass: 'md:col-span-1 md:order-1 lg:col-span-4 lg:order-1',
-                items: [
-                  { id: 'overview', label: 'Overview' },
-                  { id: 'users', label: `Users (${users.length})` },
-                  { id: 'inbox', label: `Enquiries & Logs (${enquiries.length})` },
-                ],
-              },
-              {
-                id: 'counselling',
-                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'counselling')?.label ?? 'Counselling',
-                spanClass: 'md:col-span-1 md:order-2 lg:col-span-5 lg:order-2',
-                items: [
-                  {
-                    id: 'counselling-requests',
-                    label:
-                      pendingRequestsCount > 0
-                        ? `Counselling Requests (${pendingRequestsCount} pending)`
-                        : 'Counselling Requests',
-                  },
-                  { id: 'college-decider', label: 'College Decider' },
-                  { id: 'rank-predictor', label: 'Rank Predictor CSV' },
-                  { id: 'roadmap-generator', label: 'Roadmap Generator' },
-                  { id: 'counselling-archive', label: 'Counselling Archive' },
-                  {
-                    id: 'peak-counselling',
-                    label: `Peak Counselling (${peakCounsellingConfig.activeView === 'peak' ? 'Live' : 'Default'})`,
-                  },
-                ],
-              },
-              {
-                id: 'billing',
-                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'billing')?.label ?? 'Claims & Subs',
-                spanClass: 'md:col-span-1 md:order-3 lg:col-span-3 lg:order-3',
-                items: [
-                  { id: 'claims', label: `Payment Claims (${metrics.pendingClaims} pending)` },
-                  { id: 'subscriptions', label: `Subscriptions (${subs.length})` },
-                ],
-              },
-              {
-                id: 'content',
-                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'content')?.label ?? 'Portal Content',
-                spanClass: 'md:col-span-2 md:order-5 lg:col-span-7 lg:order-4',
-                items: [
-                  { id: 'resource-cards', label: 'Resource Cards' },
-                  { id: 'resources', label: `Resources & Ann. (${resources.length})` },
-                  { id: 'notices', label: `Notice Board (${notices.length})` },
-                  { id: 'internships', label: `Internship Hunt (${internships.length})` },
-                  { id: 'logos', label: `Logo Inventory (${orgLogos.length})` },
-                ],
-              },
-              {
-                id: 'design',
-                label: MOBILE_NAV_GROUPS.find((g) => g.id === 'design')?.label ?? 'Site & Design',
-                spanClass: 'md:col-span-1 md:order-4 lg:col-span-5 lg:order-5',
-                items: [
-                  { id: 'navbar', label: 'Navbar Settings' },
-                  {
-                    id: 'ads',
-                    label: `Advertisement (${popupAdConfig.activeAdType === 'none' ? 'Off' : 'Live'})`,
-                  },
-                  {
-                    id: 'card-design',
-                    label: `Card Design (${
-                      isSnapshotThemeActive(snapshotThemeConfig)
-                        ? snapshotThemeConfig.themeId === 'new-year'
-                          ? 'New Year'
-                          : 'Christmas'
-                        : 'Default'
-                    })`,
-                  },
-                  {
-                    id: 'hero-buttons',
-                    label: `Hero Buttons (${
-                      heroButtonsThemeConfig.themeId === 'status-badges'
-                        ? 'Status Badges'
-                        : heroButtonsThemeConfig.themeId === 'glow-pills'
-                          ? 'Glow Pills'
-                          : heroButtonsThemeConfig.themeId === 'custom-5-themes'
-                            ? '5 Capsules'
-                            : heroButtonsThemeConfig.themeId === 'full-width-cards'
-                              ? 'Full-Width Cards'
-                              : 'Classic'
-                    })`,
-                  },
-                  { id: 'college-space', label: 'College Space' },
-                ],
-              },
-            ] as {
-              id: MobileNavGroupId;
-              label: string;
-              spanClass: string;
-              items: { id: AdminTab; label: string }[];
-            }[]
-          ).map((group) => (
-            <section
-              key={group.id}
-              aria-label={group.label}
-              className={`${group.spanClass} rounded-2xl bg-[#111114] border border-white/[0.1] p-3.5 sm:p-4 flex flex-col gap-2.5 min-w-0`}
-            >
-              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                <h2 className="text-[12px] font-semibold tracking-[0.01em] text-zinc-200 truncate">
-                  {group.label}
-                </h2>
-                <span className="font-mono text-[11px] tabular-nums text-zinc-500 shrink-0">
-                  {group.items.length}
-                </span>
+            {/* Desktop Workspace Header Bar (Matches reference title + pipe metadata + underline sibling tabs) */}
+            <header className="hidden md:block px-6 lg:px-8 pt-6 pb-0 border-b border-cyan-100/[0.08] bg-white/[0.015]">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-teal-300 shrink-0" aria-hidden="true" />
+                    <h1 className="font-display text-2xl font-bold text-white tracking-tight leading-none">
+                      IATX Edge™ Admin Dashboard
+                    </h1>
+                  </div>
+                  <p className="text-[12.5px] text-[#8ba4ad] flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <span>
+                      Section: <strong className="font-medium text-slate-100">{activeMobileItem.label}</strong>
+                    </span>
+                    <span className="text-white/20" aria-hidden="true">|</span>
+                    <span>
+                      Mode: <strong className="font-medium text-slate-100">Spark-Only</strong>
+                    </span>
+                    <span className="text-white/20" aria-hidden="true">|</span>
+                    <span className="tabular-nums">
+                      Users: <strong className="font-medium text-slate-100">{users.length}</strong>
+                    </span>
+                    <span className="text-white/20" aria-hidden="true">|</span>
+                    <span className="tabular-nums">
+                      Pending Claims: <strong className="font-medium text-slate-100">{metrics.pendingClaims}</strong>
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setTab('logos')}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
+                      tab === 'logos'
+                        ? 'bg-white text-zinc-950 border-white'
+                        : 'bg-white/[0.05] border-cyan-100/[0.12] text-slate-100 hover:bg-white/[0.10]'
+                    }`}
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Logo Inventory ({orgLogos.length})</span>
+                  </button>
+                  <a
+                    href="https://docs.google.com/spreadsheets/d/1Y8LAmXXXH2qlhtlBIn1VBHEWrBSb7aTi7n6jtDPCWPM/edit?usp=sharing"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-cyan-100/[0.12] text-xs font-semibold text-slate-100 hover:bg-white/[0.10] transition-colors whitespace-nowrap"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-teal-300" aria-hidden="true" />
+                    <span>Users Sheet</span>
+                    <ExternalLink className="w-3 h-3 shrink-0 text-[#8ba4ad]" aria-hidden="true" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => void loadAll()}
+                    disabled={loading}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-cyan-100/[0.12] text-xs font-medium text-slate-100 hover:bg-white/[0.10] cursor-pointer whitespace-nowrap transition-colors"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
+                    <span>Refresh Data</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex flex-wrap gap-1.5">
-                {group.items.map((item) => {
+
+              {/* Clean underline tabs for quick switching within the active sidebar group */}
+              <div className="mt-5 flex items-center gap-6 overflow-x-auto no-scrollbar">
+                {activeGroupSiblings.map((item) => {
                   const active = tab === item.id;
+                  const unread = unreadByTab[item.id] ?? 0;
                   return (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => handleSelectTab(item.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 ${
+                      className={`relative inline-flex items-center gap-1.5 pb-3 text-[13px] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                         active
-                          ? 'bg-white text-zinc-950'
-                          : 'bg-white/[0.03] text-zinc-300 border border-white/[0.06] hover:bg-white/[0.08] hover:text-white'
+                          ? 'border-white text-white font-medium'
+                          : 'border-transparent text-[#859ea7] hover:text-white'
                       }`}
                     >
-                      {item.label}
-                      <RedCountBadge count={unreadByTab[item.id] ?? 0} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
+                      <span>{item.label}</span>
+                      {unread > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-red-500/85 text-white text-[9.5px] font-bold leading-none tabular-nums">
+                          {unread}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
-            </section>
-          ))}
-        </nav>
+            </header>
 
-        {/* OVERVIEW */}
-        {tab === 'overview' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
-              {[
-                { label: 'Registered Users', val: metrics.totalUsers },
-                { label: 'Verified Users', val: metrics.verifiedUsers },
-                { label: 'Active Subscriptions', val: metrics.activeSubs },
-                { label: 'Pending Payment Claims', val: metrics.pendingClaims },
-                { label: 'Expired Subscriptions', val: metrics.expiredSubs },
-                { label: 'Recorded Enquiries', val: metrics.totalEnquiries },
-              ].map((m) => (
-                <div
-                  key={m.label}
-                  className="rounded-2xl bg-[#111114] border border-white/[0.1] p-3.5 sm:p-4 space-y-1 min-w-0"
+            {/* Dedicated Mobile Sub-Navigation System (EXACT mobile layout preserved; frosted teal-obsidian colors only) */}
+            {mobileNavOpen && (
+              <div
+                aria-hidden="true"
+                onClick={() => setMobileNavOpen(false)}
+                className="md:hidden fixed inset-0 z-20 bg-[#02080a]/70 backdrop-blur-[3px]"
+              />
+            )}
+            <nav
+              aria-label="Admin sections mobile navigation"
+              className="md:hidden sticky top-0 z-30 -mx-4 px-4 py-2.5 bg-[#071115]/90 backdrop-blur-2xl border-y border-cyan-100/[0.11] space-y-2.5"
+            >
+              {/* Tier 1: Active Section Header + All-17 Directory Trigger */}
+              <div className="flex items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen((prev) => !prev)}
+                  aria-expanded={mobileNavOpen}
+                  aria-controls="admin-mobile-subnav-drawer"
+                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-xl bg-white/[0.05] border border-cyan-100/[0.12] px-3 py-2 min-h-[46px] active:bg-white/[0.1] transition-colors cursor-pointer"
                 >
-                  <p className="text-[10.5px] sm:text-[11px] font-mono text-zinc-400 leading-snug">{m.label}</p>
-                  <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">{m.val}</p>
+                  <span className="w-8 h-8 rounded-lg bg-white/[0.14] border border-cyan-100/20 text-white flex items-center justify-center shrink-0">
+                    <activeMobileItem.icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[#8ba4ad] leading-none">
+                      {activeMobileGroup.label}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[13px] font-bold text-white leading-tight mt-0.5 truncate">
+                      <span className="truncate">{activeMobileItem.label}</span>
+                      {typeof activeMobileItem.count === 'number' && (
+                        <span className="text-[11px] font-mono text-[#8ba4ad] tabular-nums shrink-0">
+                          ({activeMobileItem.count})
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMobileNavOpen((prev) => !prev)}
+                  aria-expanded={mobileNavOpen}
+                  aria-controls="admin-mobile-subnav-drawer"
+                  className={`relative shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[46px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                    mobileNavOpen
+                      ? 'bg-white/[0.18] text-white border-cyan-100/35'
+                      : 'bg-white/[0.06] text-white border-cyan-100/[0.14] active:bg-white/[0.14]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Sections</span>
+                  {mobileNavOpen ? (
+                    <ChevronUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <RedCountBadge count={otherTabsUnreadTotal} ring="dark" />
+                </button>
+              </div>
+
+              {/* Tier 2: Wrapped Sibling Quick-Switch Sub-Nav for the Current Category (2-5 items, zero horizontal scroll) */}
+              {!mobileNavOpen && (
+                <div className="flex flex-wrap gap-1.5">
+                  {activeGroupSiblings.map((item) => {
+                    const Icon = item.icon;
+                    const active = tab === item.id;
+                    const unread = unreadByTab[item.id] ?? 0;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectTab(item.id)}
+                        className={`relative flex-1 min-w-[calc(33.333%-0.25rem)] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-white/[0.14] text-white border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                            : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09] active:bg-white/[0.1]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.shortLabel}</span>
+                        {typeof item.count === 'number' && (
+                          <span
+                            className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                              active ? 'text-cyan-100' : 'text-[#839ea7]'
+                            }`}
+                          >
+                            {item.count}
+                          </span>
+                        )}
+                        <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
+                      </button>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-            <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 text-xs text-zinc-400 leading-relaxed flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-zinc-300" />
-              <span>
-                Counts above are <strong className="text-zinc-200">live Firestore operational records</strong> (up to 250 user/claim/subscription docs per query on Spark), not unique visitor traffic. View visitor engagement reports directly in the Firebase / Google Analytics console.
-              </span>
-            </div>
-          </div>
+              )}
+
+              {/* Expandable Full Categorized Directory Drawer */}
+              {mobileNavOpen && (
+                <div
+                  id="admin-mobile-subnav-drawer"
+                  className="rounded-2xl bg-[#09151a]/95 backdrop-blur-2xl border border-cyan-100/[0.14] p-3 space-y-3 max-h-[68dvh] overflow-y-auto shadow-2xl"
+                >
+                  {/* Category Group Filter Grid (No horizontal scrolling) */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setMobileNavGroupFilter('all')}
+                      className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        mobileNavGroupFilter === 'all'
+                          ? 'bg-white/[0.16] text-white border-cyan-100/30'
+                          : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09]'
+                      }`}
+                    >
+                      All ({mobileNavItems.length})
+                    </button>
+                    {MOBILE_NAV_GROUPS.map((grp) => {
+                      const selected = mobileNavGroupFilter === grp.id;
+                      return (
+                        <button
+                          key={grp.id}
+                          type="button"
+                          onClick={() => setMobileNavGroupFilter(grp.id)}
+                          className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            selected
+                              ? 'bg-white/[0.16] text-white border-cyan-100/30'
+                              : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09]'
+                          }`}
+                        >
+                          <span className="block truncate">{grp.shortLabel}</span>
+                          <RedCountBadge count={unreadByGroup[grp.id] ?? 0} ring="dark" />
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Grouped 2-Column Section Grid */}
+                  <div className="space-y-3 pt-1">
+                    {MOBILE_NAV_GROUPS.filter(
+                      (grp) => mobileNavGroupFilter === 'all' || mobileNavGroupFilter === grp.id
+                    ).map((grp) => {
+                      const grpItems = mobileNavItems.filter((item) => item.group === grp.id);
+                      return (
+                        <div key={grp.id} className="space-y-1.5">
+                          <p className="text-[10.5px] font-semibold text-[#8ba4ad] px-0.5">
+                            {grp.label}
+                          </p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {grpItems.map((item) => {
+                              const Icon = item.icon;
+                              const active = tab === item.id;
+                              const unread = unreadByTab[item.id] ?? 0;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => handleSelectTab(item.id)}
+                                  className={`relative flex items-center gap-2 text-left rounded-xl p-2.5 min-h-[48px] border transition-colors cursor-pointer ${
+                                    active
+                                      ? 'bg-white/[0.15] text-white border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                                      : 'bg-white/[0.04] text-[#d3e2e6] border-cyan-100/[0.09] active:bg-white/[0.1]'
+                                  }`}
+                                >
+                                  <Icon
+                                    className={`w-4 h-4 shrink-0 ${
+                                      active ? 'text-white' : 'text-[#8ba4ad]'
+                                    }`}
+                                    aria-hidden="true"
+                                  />
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block text-[12px] font-semibold leading-tight truncate">
+                                      {item.label}
+                                    </span>
+                                    {typeof item.count === 'number' && (
+                                      <span
+                                        className={`block text-[10px] font-mono tabular-nums mt-0.5 ${
+                                          active ? 'text-cyan-100/80' : 'text-[#839ea7]'
+                                        }`}
+                                      >
+                                        {item.count} records
+                                      </span>
+                                    )}
+                                  </span>
+                                  <RedCountBadge count={unread} ring="dark" maxDisplay={item.id === 'roadmap-generator' ? 25 : 99} />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </nav>
+
+            <div className="md:p-6 lg:p-7 space-y-5">
+              {toast && (
+                <div
+                  role={toast.kind === 'err' ? 'alert' : 'status'}
+                  className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 backdrop-blur-md ${
+                    toast.kind === 'err'
+                      ? 'bg-red-500/15 border-red-400/35 text-red-200'
+                      : 'bg-teal-500/15 border-teal-300/30 text-teal-100'
+                  }`}
+                >
+                  <span className="break-words min-w-0">{toast.msg}</span>
+                  <button type="button" onClick={() => setToast(null)} className="cursor-pointer shrink-0">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+        {/* UNIFIED OVERVIEW */}
+        {tab === 'overview' && (
+          <AdminUnifiedOverviewSection
+            users={users}
+            claims={claims}
+            subs={subs}
+            resources={resources}
+            announcements={announcements}
+            notices={notices}
+            enquiries={enquiries}
+            feedback={feedback}
+            logs={logs}
+            internships={internships}
+            orgLogos={orgLogos}
+            popupAdConfig={popupAdConfig}
+            snapshotThemeConfig={snapshotThemeConfig}
+            heroButtonsThemeConfig={heroButtonsThemeConfig}
+            collegeSpaceConfig={collegeSpaceConfig}
+            peakCounsellingConfig={peakCounsellingConfig}
+            nsicgpConfig={nsicgpConfig}
+            counsellingRequests={counsellingRequests}
+            archiveFailures={archiveFailures}
+            deciderUsage={deciderUsage}
+            unseenRoadmapsCount={unseenRoadmapsCount}
+            unreadByTab={unreadByTab}
+            onSelectTab={handleSelectTab}
+          />
         )}
 
         {/* USERS */}
         {tab === 'users' && (
-          <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-3.5 sm:p-5 space-y-4 overflow-hidden">
+          <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-4 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h2 className="font-display text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <Users className="w-4 h-4" />
@@ -1343,13 +1434,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   <span>Send Resource Card</span>
                 </button>
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#7f9aa3] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name, email or UID…"
-                    className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/35"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1376,7 +1467,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                     className={`rounded-xl border p-3.5 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5 lg:gap-4 text-xs min-w-0 ${
                       hasUnsavedSubChange
                         ? 'bg-amber-500/[0.06] border-amber-400/35'
-                        : 'bg-white/[0.03] border-white/[0.08]'
+                        : 'admin-glass-subcard'
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
@@ -1459,7 +1550,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                             }))
                           }
                           aria-label={`Subscription expiry date for ${u.email}`}
-                          className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg bg-[#0b0b0e] border border-white/[0.12] text-[11px] text-white"
+                          className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg admin-glass-input text-[11px] text-white"
                         />
                       )}
 
@@ -1515,13 +1606,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
         {/* PAYMENT CLAIMS */}
         {tab === 'claims' && (
-          <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-3.5 sm:p-5 space-y-4">
+          <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-base sm:text-lg font-bold text-white">
                   Manual Payment Claims (Spark Verification)
                 </h2>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-[#8ba4ad]">
                   Always verify the reference ID inside your Razorpay or bank dashboard before approving.
                 </p>
               </div>
@@ -1530,7 +1621,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   type="date"
                   value={expiryDraft}
                   onChange={(e) => setExpiryDraft(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
+                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg admin-glass-input text-xs text-white"
                 />
                 <input
                   type="text"
@@ -1538,19 +1629,19 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder="Optional admin note"
                   maxLength={300}
-                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg admin-glass-input text-xs text-white placeholder:text-[#738e98]"
                 />
               </div>
             </div>
 
             {claims.length === 0 ? (
-              <p className="text-xs text-zinc-400">No payment claims submitted yet.</p>
+              <p className="text-xs text-[#8ba4ad]">No payment claims submitted yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {claims.map((c) => (
                   <div
                     key={c.id}
-                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0"
+                    className="rounded-xl admin-glass-subcard p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0"
                   >
                     <div className="space-y-1 min-w-0">
                       <p className="font-mono text-white font-semibold break-all">
@@ -1765,16 +1856,16 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-3.5 sm:p-5 space-y-4">
+            <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-4">
             <h2 className="font-display text-base sm:text-lg font-bold text-white">Subscription Records</h2>
             {subs.length === 0 ? (
-              <p className="text-xs text-zinc-400">No subscription records created yet.</p>
+              <p className="text-xs text-[#8ba4ad]">No subscription records created yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {subs.map((s) => (
                   <div
                     key={s.subscriptionId}
-                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0"
+                    className="rounded-xl admin-glass-subcard p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs min-w-0"
                   >
                     <div className="space-y-0.5 min-w-0">
                       <p className="font-mono text-white font-semibold break-all sm:truncate">
@@ -1826,12 +1917,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         {/* RESOURCES & ANNOUNCEMENTS */}
         {tab === 'resources' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-4">
+            <div className="rounded-2xl admin-glass-card p-5 space-y-4">
               <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
                 <BookOpen className="w-4 h-4" />
                 <span>External Resource Metadata</span>
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-[#8ba4ad]">
                 Spark mode: no PDF uploads to Firebase Storage. Store HTTPS links to destinations that independently manage access.
               </p>
               <form onSubmit={(e) => void handleSaveResource(e)} className="space-y-2.5">
@@ -1841,14 +1932,14 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setResTitle(e.target.value)}
                   placeholder="Resource title"
                   maxLength={140}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                 />
                 <input
                   value={resDesc}
                   onChange={(e) => setResDesc(e.target.value)}
                   placeholder="Short description"
                   maxLength={600}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                 />
                 <input
                   required
@@ -1856,13 +1947,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   value={resUrl}
                   onChange={(e) => setResUrl(e.target.value)}
                   placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                 />
                 <div className="grid grid-cols-3 gap-2">
                   <select
                     value={resCat}
                     onChange={(e) => setResCat(e.target.value as ResourceCategory)}
-                    className="px-2 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-[11px] text-white"
+                    className="px-2 py-2 rounded-xl admin-glass-input text-[11px] text-white"
                   >
                     <option value="counselling_guide">Guide</option>
                     <option value="official_link">Official Link</option>
@@ -1877,12 +1968,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       setResAccess(val);
                       setResProduct(val === 'public' ? 'free' : 'nsicgp_season_2');
                     }}
-                    className="px-2 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-[11px] text-white"
+                    className="px-2 py-2 rounded-xl admin-glass-input text-[11px] text-white"
                   >
                     <option value="subscriber">Subscriber</option>
                     <option value="public">Public</option>
                   </select>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 px-2">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 px-2">
                     <input
                       type="checkbox"
                       checked={resPublished}
@@ -1898,15 +1989,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   Save Resource
                 </button>
               </form>
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+              <div className="space-y-2 pt-2 border-t border-cyan-100/[0.08]">
                 {resources.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-lg bg-white/[0.03] border border-white/[0.08] p-2.5 flex items-center justify-between gap-2 text-xs"
+                    className="rounded-lg admin-glass-subcard p-2.5 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white truncate">{r.title}</p>
-                      <p className="text-[10.5px] text-zinc-400">
+                      <p className="text-[10.5px] text-[#8ba4ad]">
                         {r.accessLevel} · {r.published ? 'published' : 'draft'}
                       </p>
                     </div>
@@ -1926,7 +2017,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-5 space-y-4">
+            <div className="rounded-2xl admin-glass-card p-5 space-y-4">
               <h2 className="font-display text-lg font-bold text-white flex items-center gap-2">
                 <Bell className="w-4 h-4" />
                 <span>Announcements</span>
@@ -1938,7 +2029,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setAnnTitle(e.target.value)}
                   placeholder="Announcement title"
                   maxLength={140}
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                 />
                 <textarea
                   required
@@ -1948,12 +2039,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   value={annBody}
                   onChange={(e) => setAnnBody(e.target.value)}
                   placeholder="Message shown inside Student Dashboard…"
-                  className="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.12] text-xs text-white placeholder:text-zinc-500"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
                 />
                 <select
                   value={annAudience}
                   onChange={(e) => setAnnAudience(e.target.value as 'all' | 'subscribers')}
-                  className="w-full px-3 py-2 rounded-xl bg-[#0b0b0e] border border-white/[0.12] text-xs text-white"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white"
                 >
                   <option value="all">All signed-in students</option>
                   <option value="subscribers">Active subscribers only</option>
@@ -1965,15 +2056,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   Publish Announcement
                 </button>
               </form>
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+              <div className="space-y-2 pt-2 border-t border-cyan-100/[0.08]">
                 {announcements.map((a) => (
                   <div
                     key={a.id}
-                    className="rounded-lg bg-white/[0.03] border border-white/[0.08] p-2.5 flex items-center justify-between gap-2 text-xs"
+                    className="rounded-lg admin-glass-subcard p-2.5 flex items-center justify-between gap-2 text-xs"
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white truncate">{a.title}</p>
-                      <p className="text-[10.5px] text-zinc-400">{a.audience}</p>
+                      <p className="text-[10.5px] text-[#8ba4ad]">{a.audience}</p>
                     </div>
                     <button
                       type="button"
@@ -1996,7 +2087,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         {/* ENQUIRIES, FEEDBACK & AUDIT LOGS */}
         {tab === 'inbox' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
-            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-3.5 sm:p-5 space-y-3 min-w-0">
+            <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-3 min-w-0">
               <h2 className="font-display text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <FileText className="w-4 h-4 shrink-0" />
                 <span>Enquiries ({enquiries.length}) &amp; Feedback ({feedback.length})</span>
@@ -2005,7 +2096,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 {enquiries.map((q) => (
                   <div
                     key={q.id}
-                    className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-3 text-xs space-y-1.5 min-w-0"
+                    className="rounded-xl admin-glass-subcard p-3 text-xs space-y-1.5 min-w-0"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <strong className="text-white break-all">{q.email}</strong>
@@ -2018,45 +2109,45 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                           );
                           await loadAll();
                         }}
-                        className="bg-[#0b0b0e] border border-white/[0.12] rounded px-1.5 py-0.5 text-[10.5px] text-zinc-200 shrink-0"
+                        className="admin-glass-input rounded px-1.5 py-0.5 text-[10.5px] text-slate-200 shrink-0"
                       >
                         <option value="new">new</option>
                         <option value="reviewed">reviewed</option>
                         <option value="resolved">resolved</option>
                       </select>
                     </div>
-                    <p className="text-zinc-300 break-words">{q.message}</p>
+                    <p className="text-slate-300 break-words">{q.message}</p>
                   </div>
                 ))}
                 {feedback.map((f) => (
                   <div
                     key={f.id}
-                    className="rounded-xl bg-white/[0.02] border border-white/[0.08] p-3 text-xs space-y-1 min-w-0"
+                    className="rounded-xl admin-glass-subcard p-3 text-xs space-y-1 min-w-0"
                   >
-                    <p className="font-mono text-[10.5px] uppercase text-zinc-400">
+                    <p className="font-mono text-[10.5px] uppercase text-[#8ba4ad]">
                       Feedback · {f.category}
                     </p>
-                    <p className="text-zinc-300 break-words">{f.message}</p>
+                    <p className="text-slate-300 break-words">{f.message}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-2xl bg-[#111114] border border-white/[0.12] p-3.5 sm:p-5 space-y-3 min-w-0">
+            <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-3 min-w-0">
               <h2 className="font-display text-base sm:text-lg font-bold text-white">Immutable Audit Log</h2>
               {logs.length === 0 ? (
-                <p className="text-xs text-zinc-400">No admin actions recorded yet.</p>
+                <p className="text-xs text-[#8ba4ad]">No admin actions recorded yet.</p>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {logs.map((l) => (
                     <div
                       key={l.id}
-                      className="rounded-lg bg-white/[0.03] border border-white/[0.08] p-2.5 text-[11px] space-y-0.5 min-w-0"
+                      className="rounded-lg admin-glass-subcard p-2.5 text-[11px] space-y-0.5 min-w-0"
                     >
                       <p className="font-mono text-white break-all">
                         {l.action} · {l.targetType}:{l.targetId}
                       </p>
-                      <p className="text-zinc-400 break-words">
+                      <p className="text-[#8ba4ad] break-words">
                         {l.note} · {formatFirestoreDate(l.createdAt)}
                       </p>
                     </div>
@@ -2286,6 +2377,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             </Suspense>
           </SectionErrorBoundary>
         )}
+          </div>
+        </div>
       </div>
     </div>
   );

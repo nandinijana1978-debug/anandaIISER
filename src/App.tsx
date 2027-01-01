@@ -626,7 +626,11 @@ export default function App() {
   return (
     <div
       className={`min-h-screen flex flex-col ${
-        isLightWorkspacePage ? 'bg-white text-[#0F171E]' : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
+        isLightWorkspacePage
+          ? 'bg-white text-[#0F171E]'
+          : activePage === 'admin'
+            ? 'bg-[#050b0e] text-[#F1F6F8]'
+            : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
       }`}
     >
       <Navbar
@@ -647,7 +651,9 @@ export default function App() {
                 ? 'bg-transparent relative z-10'
                 : activePage === 'internship-hunt'
                   ? 'bg-[#04050e]'
-                  : 'bg-[#09090B]'
+                  : activePage === 'admin'
+                    ? 'bg-[#071115]/90 border-b border-cyan-100/[0.06]'
+                    : 'bg-[#09090B]'
             }`}
           >
             <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
@@ -796,11 +802,13 @@ export default function App() {
         )}
       </main>
 
-      <ContactFooter
-        onNavigatePage={handleNavigatePage}
-        offsetForSidebar={isLightWorkspacePage}
-        theme={isLightWorkspacePage ? 'light' : 'dark'}
-      />
+      {activePage !== 'admin' && (
+        <ContactFooter
+          onNavigatePage={handleNavigatePage}
+          offsetForSidebar={isLightWorkspacePage}
+          theme={isLightWorkspacePage ? 'light' : 'dark'}
+        />
+      )}
 
       <OtherVideosModal
         isOpen={archiveOpen}
