@@ -10,6 +10,40 @@ import { publicAsset } from '../data/channelData';
 
 export type PeakActiveViewMode = 'default' | 'peak';
 
+export type NsicgpStatsCardThemeId =
+  | 'default'
+  | 'matte-obsidian-green-shimmer'
+  | 'frosted-glass';
+
+export const NSICGP_STATS_CARD_THEME_OPTIONS: {
+  id: NsicgpStatsCardThemeId;
+  label: string;
+  description: string;
+}[] = [
+  {
+    id: 'matte-obsidian-green-shimmer',
+    label: 'Matte Obsidian Green Shimmer',
+    description: 'Deep matte charcoal with rotating emerald rim shimmer, gliding sheen & soft green aura.',
+  },
+  {
+    id: 'frosted-glass',
+    label: 'Frosted Glass',
+    description: 'Translucent obsidian glass with heavy backdrop blur and crisp luminous white edges.',
+  },
+  {
+    id: 'default',
+    label: 'Default Obsidian',
+    description: 'Original flat dark #101115 surface with subtle hairline border.',
+  },
+];
+
+export function sanitizeNsicgpStatsCardTheme(raw: unknown): NsicgpStatsCardThemeId {
+  if (raw === 'default' || raw === 'frosted-glass' || raw === 'matte-obsidian-green-shimmer') {
+    return raw;
+  }
+  return 'matte-obsidian-green-shimmer';
+}
+
 export interface PeakPerkItem {
   id: string;
   title: string;
@@ -90,6 +124,7 @@ export interface PeakCounsellingConfig {
     subtitle: string;
   };
   heroRight: {
+    statsCardTheme?: NsicgpStatsCardThemeId;
     statusCardLeft: {
       heading: string;
       subtext: string;
@@ -264,6 +299,7 @@ export const DEFAULT_PEAK_COUNSELLING_CONFIG: PeakCounsellingConfig = {
     subtitle: 'Check your projected exam rank and build a personalized IISER choice-filling preference order.',
   },
   heroRight: {
+    statsCardTheme: 'matte-obsidian-green-shimmer',
     statusCardLeft: {
       heading: 'Season 1 · 2026',
       subtext: 'Completed · 35+ mentored',
@@ -621,6 +657,7 @@ export async function loadPeakCounsellingConfig(): Promise<PeakCounsellingConfig
         heroRight: {
           ...DEFAULT_PEAK_COUNSELLING_CONFIG.heroRight,
           ...(data.heroRight || {}),
+          statsCardTheme: sanitizeNsicgpStatsCardTheme(data.heroRight?.statsCardTheme),
         },
         programDropdown: {
           ...DEFAULT_PEAK_COUNSELLING_CONFIG.programDropdown,
@@ -653,7 +690,15 @@ export async function loadPeakCounsellingConfig(): Promise<PeakCounsellingConfig
   try {
     const cached = localStorage.getItem(STORAGE_KEY);
     if (cached) {
-      return JSON.parse(cached);
+      const parsed = JSON.parse(cached) as PeakCounsellingConfig;
+      return {
+        ...parsed,
+        heroRight: {
+          ...DEFAULT_PEAK_COUNSELLING_CONFIG.heroRight,
+          ...(parsed.heroRight || {}),
+          statsCardTheme: sanitizeNsicgpStatsCardTheme(parsed.heroRight?.statsCardTheme),
+        },
+      };
     }
   } catch {
     // ignore
@@ -670,7 +715,15 @@ export async function loadPeakCounsellingDraft(): Promise<PeakCounsellingConfig>
   try {
     const snap = await getDoc(doc(db, 'siteConfig', 'peakCounsellingDraft'));
     if (snap.exists()) {
-      return snap.data() as PeakCounsellingConfig;
+      const data = snap.data() as PeakCounsellingConfig;
+      return {
+        ...data,
+        heroRight: {
+          ...DEFAULT_PEAK_COUNSELLING_CONFIG.heroRight,
+          ...(data.heroRight || {}),
+          statsCardTheme: sanitizeNsicgpStatsCardTheme(data.heroRight?.statsCardTheme),
+        },
+      };
     }
   } catch {
     // ignore draft fetch errors

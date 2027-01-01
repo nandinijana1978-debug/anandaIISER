@@ -57,6 +57,7 @@ import {
   resolvePlaceholders,
 } from '../services/peakCounselling';
 import { PeakEnrollModal } from './PeakEnrollModal';
+import { requestCollegeDeciderSection } from '../features/collegeDecider/ExtraFeaturePanels';
 
 interface CounsellingHelpPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -288,6 +289,8 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
   const [deciderStickerError, setDeciderStickerError] = useState(false);
   const [roadmapStickerError, setRoadmapStickerError] = useState(false);
   const [rankStickerError, setRankStickerError] = useState(false);
+  const [doxStickerError, setDoxStickerError] = useState(false);
+  const [careerStickerError, setCareerStickerError] = useState(false);
   const [showAllMobileGuides, setShowAllMobileGuides] = useState(false);
   const [programDetailsOpen, setProgramDetailsOpen] = useState(false);
   const [peakConfig, setPeakConfig] = useState<PeakCounsellingConfig>(DEFAULT_PEAK_COUNSELLING_CONFIG);
@@ -404,12 +407,14 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
         </aside>
       )}
 
-      {/* Major Counselling Tools Row — Theme 5 Frosted-Glass Obsidian Bento Cards (3 Exclusive Features at Top) */}
-      <section
-        aria-labelledby="exclusive-counselling-features-heading"
-        className="border-b border-white/[0.06] bg-obsidian-grid"
-      >
-        <div className={`${THEME_CLASSES.container} pt-6 pb-6 sm:pt-8 sm:pb-7 space-y-3.5`}>
+      {/* Seamless top zone: 3 Exclusive Feature cards + NSICGP Hero sharing a single continuous background with zero dividing borders */}
+      <div className="bg-obsidian-grid relative">
+        {/* Major Counselling Tools Row — Theme 5 Frosted-Glass Obsidian Bento Cards (3 Exclusive Features at Top) */}
+        <section
+          aria-labelledby="exclusive-counselling-features-heading"
+          className="relative z-10"
+        >
+          <div className={`${THEME_CLASSES.container} pt-6 pb-6 sm:pt-8 sm:pb-7 space-y-3.5`}>
           <h2
             id="exclusive-counselling-features-heading"
             className="font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
@@ -548,19 +553,119 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
                 />
               )}
             </button>
+
+            {/* 4. DOX - Document List for IISER (Row 2, Col 1 — Normal theme + Blue Subscriber Only badge) */}
+            <button
+              type="button"
+              onClick={() => {
+                requestCollegeDeciderSection('dox_documents');
+                onNavigatePage('college-decider');
+              }}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-[#1a38ff] text-[10.5px] font-mono font-bold uppercase tracking-wider text-white shadow-[0_2px_12px_rgba(26,56,255,0.45)]">
+                    Subscriber Only
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  DOX - Document List for IISER
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Complete counselling document verification checklist inside College Decider.
+                </span>
+              </div>
+
+              {!doxStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/image_23aaa89a.png')}
+                  alt="IISER Counselling Document Checklist illustration"
+                  referrerPolicy="no-referrer"
+                  onError={() => setDoxStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[136px] sm:w-[152px] h-auto -bottom-2 -right-2"
+                />
+              )}
+            </button>
+
+            {/* 5. Alternate Career Guidance (Row 2, Col 2 — Normal theme + Green FREE badge) */}
+            <button
+              type="button"
+              onClick={() => {
+                requestCollegeDeciderSection('alternate_careers');
+                onNavigatePage('college-decider');
+              }}
+              style={bentoCardStyle}
+              className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+              >
+                <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+              </span>
+
+              <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                    FREE
+                  </span>
+                </div>
+                <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  Alternate Career Guidance
+                </span>
+                <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                  Explore strong science, tech, biotech, and policy degree backups beyond IISER.
+                </span>
+              </div>
+
+              {!careerStickerError && (
+                <img
+                  src={publicAsset('assets/aistudio/Career_Paths_Crossroads_Sticker__1__3c50fce0.png')}
+                  alt="Student at career paths crossroads illustration"
+                  referrerPolicy="no-referrer"
+                  onError={() => setCareerStickerError(true)}
+                  className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[132px] sm:w-[148px] h-auto -bottom-2 -right-2"
+                />
+              )}
+            </button>
           </div>
         </div>
       </section>
 
       {/* Hero: Clean Editorial Product Pitch + Pure CSS/SVG ₹139 Price Artwork Card */}
-      <section className={`bg-obsidian-grid border-b border-white/[0.06] ${isPeak ? 'relative' : ''}`}>
-        {isPeak && (
+      <section className="relative overflow-hidden">
+        {/* Atmospheric emerald gradient exclusively for NSICGP section — radiates from left to right and fades to 0 at top and bottom */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 25%, black 75%, transparent 100%)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, black 25%, black 75%, transparent 100%)',
+          }}
+        >
+          {/* Left-origin smooth decelerating gradient: starts at left edge, fades gradually rightward */}
           <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-emerald-500/[0.08] via-transparent to-transparent"
+            className="absolute inset-0"
+            style={{
+              backgroundImage: `
+                radial-gradient(ellipse 65% 85% at 0% 50%, rgba(16, 185, 129, 0.10) 0%, rgba(16, 185, 129, 0.04) 30%, rgba(16, 185, 129, 0.01) 55%, transparent 75%),
+                radial-gradient(ellipse 45% 75% at 100% 50%, rgba(16, 185, 129, 0.04) 0%, rgba(16, 185, 129, 0.01) 35%, transparent 60%),
+                linear-gradient(to right, rgba(16, 185, 129, 0.06) 0%, rgba(16, 185, 129, 0.015) 25%, transparent 55%)
+              `,
+            }}
           />
-        )}
-        <div className={`${THEME_CLASSES.container} pt-5 pb-8 sm:pt-8 sm:pb-12 lg:pt-[38px] lg:pb-14`}>
+        </div>
+
+        <div className={`relative z-10 ${THEME_CLASSES.container} pt-3 pb-8 sm:pt-4 sm:pb-12 lg:pt-6 lg:pb-14`}>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-9 items-center lg:items-start">
             {/* Left: Clear Product Explanation & Action Buttons */}
             <div className="lg:col-span-5">
@@ -784,7 +889,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
 
             {/* Right: Wider Monumental Season 1 Outcomes Card + Quiet Split Season Status */}
             <div className="lg:col-span-7 space-y-3">
-              <NsicgpStatsArtCard />
+              <NsicgpStatsArtCard theme={peakConfig.heroRight.statsCardTheme} />
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[#111114] border border-white/[0.08] px-4 py-3 flex items-center justify-between gap-2">
@@ -829,6 +934,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
           </div>
         </div>
       </section>
+      </div>
 
       {/* Matte Black Dropdown for Full NSICGP Program Details, T&Cs, Season 2 Card & Season 1 Proof */}
       <section className="border-b border-white/[0.06] bg-[#09090B]">

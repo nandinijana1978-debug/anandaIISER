@@ -46,10 +46,12 @@ import {
   resolveNestEoiStatus,
   resolvePerkAssetUrl,
   resolvePlaceholders,
+  NSICGP_STATS_CARD_THEME_OPTIONS,
+  sanitizeNsicgpStatsCardTheme,
 } from '../services/peakCounselling';
 import { useNsicgpConfig } from './NsicgpConfigProvider';
 import { PeakEnrollModal } from './PeakEnrollModal';
-import { AnimatedPriceCounter } from './CounsellingArtwork';
+import { AnimatedPriceCounter, NsicgpStatsArtCard } from './CounsellingArtwork';
 
 interface AdminPeakCounsellingSectionProps {
   adminUid: string;
@@ -1985,6 +1987,74 @@ export function AdminPeakCounsellingSection({
 
           {openSection === 'hero-right' && (
             <div className="p-4 sm:p-5 border-t border-white/10 space-y-6 bg-[#0d0d10]">
+              {/* LIVE PREVIEW: Big Stats Card + Background Theme Switcher */}
+              <div className="rounded-xl border border-emerald-500/20 bg-black/80 p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] text-emerald-400 font-bold uppercase tracking-wider flex items-center gap-1.5">
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Stats Card Background Theme (35+ / 20+ / 37 Card)</span>
+                  </span>
+                  <span className="text-[11px] text-zinc-400">
+                    Background design only · layout &amp; numbers stay unchanged
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {NSICGP_STATS_CARD_THEME_OPTIONS.map((opt) => {
+                    const activeTheme = sanitizeNsicgpStatsCardTheme(draft.heroRight.statsCardTheme);
+                    const selected = activeTheme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          setDraft({
+                            ...draft,
+                            heroRight: {
+                              ...draft.heroRight,
+                              statsCardTheme: opt.id,
+                            },
+                          })
+                        }
+                        className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          selected
+                            ? opt.id === 'matte-obsidian-green-shimmer'
+                              ? 'bg-emerald-500/15 border-emerald-400/60 shadow-[0_0_0_1px_rgba(52,211,153,0.3)]'
+                              : opt.id === 'frosted-glass'
+                                ? 'bg-white/15 border-white/50 shadow-[0_0_0_1px_rgba(255,255,255,0.25)]'
+                                : 'bg-zinc-800 border-zinc-400/60'
+                            : 'bg-zinc-950/70 border-white/10 hover:border-white/25'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white leading-tight">
+                            {opt.label}
+                          </span>
+                          {selected && (
+                            <span className="text-[10px] font-mono uppercase text-emerald-300 font-bold shrink-0">
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
+                          {opt.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Live card preview matching Counselling page */}
+                <div className="pt-2 max-w-xl mx-auto">
+                  <NsicgpStatsArtCard
+                    theme={sanitizeNsicgpStatsCardTheme(draft.heroRight.statsCardTheme)}
+                  />
+                </div>
+                <p className="text-[11px] text-zinc-400 text-center">
+                  Save Draft or Publish Live at the top to apply this background theme on the Counselling page.
+                </p>
+              </div>
+
               {/* LIVE PREVIEW: Dual Status Cards */}
               <div className="rounded-xl border border-white/15 bg-black/80 p-5 space-y-4">
                 <div className="flex items-center justify-between">

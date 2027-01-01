@@ -619,7 +619,9 @@ export default function App() {
   );
 
   const isLightWorkspacePage =
-    activePage === 'rank-predictor' || activePage === 'college-decider';
+    activePage === 'rank-predictor' ||
+    activePage === 'college-decider' ||
+    activePage === 'roadmap-generator';
 
   return (
     <div
@@ -643,11 +645,9 @@ export default function App() {
             className={`lg:hidden w-full ${
               isLightWorkspacePage
                 ? 'bg-transparent relative z-10'
-                : activePage === 'roadmap-generator'
-                  ? 'bg-[#F4F5F7]'
-                  : activePage === 'internship-hunt'
-                    ? 'bg-[#04050e]'
-                    : 'bg-[#09090B]'
+                : activePage === 'internship-hunt'
+                  ? 'bg-[#04050e]'
+                  : 'bg-[#09090B]'
             }`}
           >
             <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
@@ -656,7 +656,7 @@ export default function App() {
                 onClick={() => handleNavigatePage('home')}
                 aria-label="Back to home page"
                 className={`inline-flex items-center gap-1 py-1.5 -my-1.5 pr-3 text-[11.5px] font-medium tracking-tight transition-opacity cursor-pointer ${
-                  isLightWorkspacePage || activePage === 'roadmap-generator'
+                  isLightWorkspacePage
                     ? 'text-[#0F171E] opacity-50 hover:opacity-90 active:opacity-100'
                     : 'text-white opacity-45 hover:opacity-90 active:opacity-100'
                 }`}
@@ -766,12 +766,12 @@ export default function App() {
             sectionTitle="Roadmap Generator"
             resetKey={`${activePage}:${user?.uid ?? 'signed-out'}`}
             onNavigateHome={() => handleNavigatePage('home')}
-            onNavigateBack={() => handleNavigatePage('rank-predictor')}
-            backLabel="Back to Rank Predictor"
+            onNavigateBack={() => handleNavigatePage('counselling')}
+            backLabel="Back to Counselling"
           >
             <Suspense
               fallback={
-                <div className="min-h-screen bg-[#F4F5F7] flex items-center justify-center p-6 text-sm font-medium text-zinc-600">
+                <div className="min-h-screen rank-predictor-aurora-silk-bg flex items-center justify-center p-6 text-sm font-medium text-[#334155]">
                   Loading Roadmap Generator...
                 </div>
               }
@@ -798,8 +798,8 @@ export default function App() {
 
       <ContactFooter
         onNavigatePage={handleNavigatePage}
-        offsetForSidebar={activePage === 'rank-predictor' || activePage === 'college-decider'}
-        theme={activePage === 'rank-predictor' || activePage === 'college-decider' ? 'light' : 'dark'}
+        offsetForSidebar={isLightWorkspacePage}
+        theme={isLightWorkspacePage ? 'light' : 'dark'}
       />
 
       <OtherVideosModal

@@ -294,17 +294,52 @@ const NSICGP_HERO_STATS = [
   },
 ];
 
+export type NsicgpStatsCardTheme =
+  | 'default'
+  | 'matte-obsidian-green-shimmer'
+  | 'frosted-glass';
+
 /**
  * Wide dark-obsidian & rising aurora wave showcase card holding the 3 Season 1 track-record numbers.
  */
-export function NsicgpStatsArtCard() {
-  return (
+export function NsicgpStatsArtCard({
+  theme = 'matte-obsidian-green-shimmer',
+}: {
+  theme?: NsicgpStatsCardTheme;
+}) {
+  const isGreenShimmer = theme === 'matte-obsidian-green-shimmer';
+  const isFrosted = theme === 'frosted-glass';
+
+  const innerMetricsBoxClasses = isFrosted
+    ? 'rounded-xl bg-black/40 backdrop-blur-xl border border-white/[0.22] p-3 sm:p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+    : isGreenShimmer
+      ? 'rounded-xl bg-[#050907]/88 border border-emerald-400/[0.16] p-3 sm:p-4 shadow-[inset_0_1px_0_rgba(209,250,229,0.08)]'
+      : 'rounded-xl bg-black border border-white/[0.12] p-3 sm:p-4 shadow-inner';
+
+  const cardInner = (
     <div
-      className="w-full rounded-[22px] bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)] p-3.5 sm:p-4 lg:p-5 flex flex-col gap-3 select-none overflow-hidden"
+      className={`w-full rounded-[22px] p-3.5 sm:p-4 lg:p-5 flex flex-col gap-3 select-none overflow-hidden relative ${
+        isGreenShimmer
+          ? 'nsicgp-green-shimmer-card'
+          : isFrosted
+            ? 'nsicgp-frosted-glass-card'
+            : 'bg-[#101115] border border-white/[0.12] shadow-[0_20px_50px_-24px_rgba(0,0,0,0.9)]'
+      }`}
       aria-label="NSICGP Season 1 outcomes: 35+ students guided, 20+ studying across the 7 IISERs, 37 verified cohort intake survey responses"
     >
+      {/* Theme-only animated/frosted background overlays */}
+      {isGreenShimmer && (
+        <>
+          <span aria-hidden="true" className="nsicgp-green-shimmer-aura" />
+          <span aria-hidden="true" className="nsicgp-green-shimmer-sheen" />
+        </>
+      )}
+      {isFrosted && (
+        <span aria-hidden="true" className="nsicgp-frosted-glass-sheen" />
+      )}
+
       {/* Main opening illustration sticker centered above stats (desktop only; moved above headline on mobile) */}
-      <div className="hidden lg:flex w-full items-center justify-center py-0.5">
+      <div className="relative z-10 hidden lg:flex w-full items-center justify-center py-0.5">
         <img
           src="/assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png"
           alt="Virtual classroom growth and mentoring"
@@ -315,7 +350,7 @@ export function NsicgpStatsArtCard() {
       </div>
 
       {/* 3 Big Season 1 Track-Record Metrics in a solid black rectangular box */}
-      <div className="rounded-xl bg-black border border-white/[0.12] p-3 sm:p-4 shadow-inner">
+      <div className={`relative z-10 ${innerMetricsBoxClasses}`}>
         <div className="w-full grid grid-cols-3 divide-x divide-white/[0.16] text-center sm:text-left">
           {NSICGP_HERO_STATS.map((stat, idx) => (
             <div
@@ -344,7 +379,7 @@ export function NsicgpStatsArtCard() {
       </div>
 
       {/* Bottom brand & season stamp */}
-      <div className="px-1 flex items-center justify-between text-zinc-400 text-[11.5px] font-mono">
+      <div className="relative z-10 px-1 flex items-center justify-between text-zinc-400 text-[11.5px] font-mono">
         <span className="font-display font-bold tracking-tight text-white">
           IATX Edge™
         </span>
@@ -354,6 +389,12 @@ export function NsicgpStatsArtCard() {
       </div>
     </div>
   );
+
+  if (isGreenShimmer) {
+    return <div className="nsicgp-green-shimmer-shell w-full">{cardInner}</div>;
+  }
+
+  return cardInner;
 }
 
 export type DeliverableShapeId = 'groups' | 'choice-pdf' | 'iiser-guides' | 'career-ml';

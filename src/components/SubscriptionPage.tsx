@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -9,7 +9,6 @@ import {
   FileText,
   Layers,
   Lock,
-  Mail,
   Plus,
   ShieldCheck,
   Sparkles,
@@ -17,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import { PAYMENT_CONFIG, isPaymentConfigPlaceholder } from '../config/paymentConfig';
-import { CHANNEL } from '../data/channelData';
 import {
   BRAND_INFO,
   PageId,
@@ -30,8 +28,9 @@ import { loadUserPayments, type UserPaymentRecord } from '../services/support';
 import { THEME_CLASSES } from '../theme/cardTheme';
 import { CheckoutModal } from './CheckoutModal';
 import { useFirebase } from './FirebaseProvider';
-import { useNsicgpConfig } from './NsicgpConfigProvider';
+import { useNsicgpConfig, type NsicgpButtonMode } from './NsicgpConfigProvider';
 import { NsicgpTermsAccordion } from './NsicgpTermsAccordion';
+import { consumeNsicgpSupportPopupRequest } from './PeakEnrollModal';
 
 interface SubscriptionPageProps {
   onNavigatePage: (page: PageId) => void;
@@ -109,13 +108,452 @@ function DarkFlowerBadgeGlyph() {
   );
 }
 
+interface NsicgpSupportSplitCardProps {
+  variant: 'inline' | 'modal';
+  buttonMode: NsicgpButtonMode;
+  priceLabel: string;
+  buttonLabel: string;
+  discountPercent: number;
+  showDiscountBadge: boolean;
+  isSubscribed: boolean;
+  isDemoMode: boolean;
+  isSignedIn: boolean;
+  userEmail: string | null;
+  userEmailVerified: boolean;
+  copiedLink: boolean;
+  payments: UserPaymentRecord[];
+  onStartPurchase: () => void;
+  onOpenCollegeSpace: () => void;
+  onCopyLink: () => void;
+  onCloseModal?: () => void;
+}
+
+/**
+ * Shared NSICGP Counselling Support 2027 split card (silver halftone left |
+ * deep dark Heavy Price Drop right). Rendered both inline on SubscriptionPage
+ * and inside the auto-opening popup modal so design, buttons, and admin-synced
+ * values always remain 100% identical.
+ */
+function NsicgpSupportSplitCard({
+  variant,
+  buttonMode,
+  priceLabel,
+  buttonLabel,
+  discountPercent,
+  showDiscountBadge,
+  isSubscribed,
+  isDemoMode,
+  isSignedIn,
+  userEmail,
+  userEmailVerified,
+  copiedLink,
+  payments,
+  onStartPurchase,
+  onOpenCollegeSpace,
+  onCopyLink,
+  onCloseModal,
+}: NsicgpSupportSplitCardProps) {
+  const [nsicgpDetailsOpen, setNsicgpDetailsOpen] = useState(false);
+  const isModal = variant === 'modal';
+
+  const statusNote = isSubscribed ? (
+    <div className="flex items-start gap-2 text-[11.5px] sm:text-xs text-emerald-300 leading-relaxed">
+      <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 mt-0.5" aria-hidden="true" />
+      <span>
+        <strong>Active Verified Subscription:</strong> Your {PAYMENT_CONFIG.product.shortName} access is unlocked for this account.
+      </span>
+    </div>
+  ) : (
+    <div className="flex items-start gap-2 text-[11.5px] sm:text-xs text-zinc-300/80 leading-relaxed">
+      <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-400/80 mt-0.5" aria-hidden="true" />
+      <span>
+        {isSignedIn
+          ? userEmailVerified
+            ? `Signed in as ${userEmail}. Paid counselling unlocks after manual verification of your Google Form submission.`
+            : `Signed in as ${userEmail} (email unverified). Verify your email to proceed.`
+          : 'Login required to subscribe via Google Form. Free tools require zero login.'}
+      </span>
+    </div>
+  );
+
+  return (
+    <div className="relative rounded-[28px] overflow-hidden border border-emerald-500/45 bg-[#070709] shadow-[0_28px_72px_-30px_rgba(0,0,0,0.92),0_0_0_1px_rgba(16,185,129,0.08),0_18px_48px_-28px_rgba(16,185,129,0.32)]">
+      {isModal && onCloseModal && (
+        <button
+          type="button"
+          onClick={onCloseModal}
+          aria-label="Close NSICGP Counselling Support popup"
+          className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 active:scale-95 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md shadow-lg"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        {/* LEFT HALF — Refined Silver Halftone Surface */}
+        <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-[#23262e] via-[#15171d] to-[#0e1014] lg:border-r lg:border-white/[0.08] p-5 sm:p-7 flex flex-col justify-between">
+          {/* Subtle brushed silver halftone pattern */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-60 bg-[radial-gradient(rgba(228,228,231,0.16)_1px,transparent_1.15px)] [background-size:10px_10px] [mask-image:radial-gradient(ellipse_85%_80%_at_18%_12%,#000_0%,rgba(0,0,0,0.45)_52%,transparent_100%)]"
+          />
+          {/* Delicate metallic top highlight + emerald rim kiss */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_10%_0%,rgba(255,255,255,0.09),transparent_65%),radial-gradient(ellipse_55%_45%_at_95%_100%,rgba(16,185,129,0.12),transparent_70%)]"
+          />
+
+          <div className="relative z-10 space-y-4">
+            {/* Heading Block */}
+            <div className={isModal ? 'pr-10 lg:pr-0' : ''}>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-2">
+                <span className="font-mono text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
+                  {buttonMode === 'book_now'
+                    ? '2027 Booking Open Now'
+                    : '2027 Advance Booking Open'}
+                </span>
+                <span className="text-zinc-500" aria-hidden="true">·</span>
+                <span className="font-mono text-[10.5px] sm:text-[11px] text-zinc-300/80">
+                  Counselling begins 7 June 2027
+                </span>
+              </div>
+              <h2
+                id={isModal ? 'nsicgp-support-modal-title' : undefined}
+                className="font-display text-xl sm:text-[26px] font-bold text-white leading-[1.15] tracking-[-0.025em]"
+              >
+                NSICGP Counselling Support 2027
+              </h2>
+              <p className={`${isModal ? 'block' : 'hidden md:block'} mt-2 text-[13px] sm:text-[13.5px] text-zinc-300/85 leading-relaxed max-w-lg`}>
+                {buttonMode === 'book_now'
+                  ? `Season 2 booking is open at ${priceLabel}.`
+                  : `Season 2 advance booking is open at ${priceLabel}.`}{' '}
+                One-time support via Google Form with everything included below:
+              </p>
+            </div>
+
+            {/* Mobile Compact Price-Drop Strip (keeps the sticker & big price right on mobile) */}
+            <div className="lg:hidden rounded-2xl bg-[#070709] border border-emerald-500/35 p-3.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400 font-semibold">
+                  Price Dropped · One-Time
+                </p>
+                <div className="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span className="font-display text-[34px] font-black text-white leading-none tracking-[-0.04em] tabular-nums">
+                    {priceLabel}
+                  </span>
+                  {showDiscountBadge && discountPercent > 0 && (
+                    <span className="font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
+                      {discountPercent}% OFF
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-[11px] text-zinc-400 font-mono">
+                  Season 2 · No recurring fees
+                </p>
+              </div>
+              <img
+                src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
+                alt="Heavy price drop on NSICGP Season 2"
+                className="w-28 sm:w-36 h-auto object-contain shrink-0 drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
+              />
+            </div>
+
+            {/* Active subscriber status on mobile (inline mode only; modal shows full status footer) */}
+            {!isModal && isSubscribed && (
+              <div className="md:hidden flex items-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Active Verified Subscription unlocked.</span>
+              </div>
+            )}
+
+            {/* Deliverables List (Always shown on desktop; also always shown inside the popup modal on mobile) */}
+            <div className={`${isModal ? 'block' : 'hidden md:block'} space-y-3 pt-1`}>
+              <ul className="space-y-2 text-[12.5px] sm:text-[13px] text-zinc-100/90">
+                {STARTER_DELIVERABLES.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-4 h-4 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                      <Check className="w-2.5 h-2.5 text-emerald-300" strokeWidth={3} aria-hidden="true" />
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+
+              <p className="text-[11.5px] sm:text-xs text-zinc-400 leading-relaxed pt-0.5">
+                College Space degrees, CGPA calculator, and the 12-campus directory stay 100% free and open now.
+              </p>
+            </div>
+
+            {/* Primary Action Row */}
+            <div className="pt-1 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                id={isModal ? 'nsicgp-modal-primary-btn' : undefined}
+                onClick={onStartPurchase}
+                className="btn-nsicgp-white-price inline-flex w-full sm:w-auto items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 text-sm sm:text-[15.5px] font-bold group cursor-pointer whitespace-nowrap"
+              >
+                <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#09090b]" aria-hidden="true" />
+                {isSubscribed ? (
+                  <span className="text-[#09090b]">Subscription Active</span>
+                ) : (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="text-[#09090b]">{buttonLabel}</span>
+                    <span className="text-emerald-600 font-extrabold tabular-nums">
+                      {priceLabel}
+                    </span>
+                  </span>
+                )}
+              </button>
+
+              {showDiscountBadge && discountPercent > 0 && (
+                <button
+                  type="button"
+                  onClick={onStartPurchase}
+                  className="nsicgp-discount-pill px-3 py-2 text-xs font-bold whitespace-nowrap cursor-pointer shrink-0 tabular-nums"
+                >
+                  <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{discountPercent}% OFF</span>
+                </button>
+              )}
+
+              {!isModal && (
+                <button
+                  type="button"
+                  aria-expanded={nsicgpDetailsOpen}
+                  aria-controls="nsicgp-mobile-details"
+                  onClick={() => setNsicgpDetailsOpen((prev) => !prev)}
+                  className="md:hidden nsicgp-details-toggle inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>{nsicgpDetailsOpen ? 'Hide details' : 'Read details'}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      nsicgpDetailsOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+            </div>
+
+            {/* Secondary Links Row (Desktop always; both mobile & desktop in modal mode) */}
+            <div className={`${isModal ? 'flex' : 'hidden md:flex'} flex-wrap items-center gap-2`}>
+              <button
+                type="button"
+                onClick={onOpenCollegeSpace}
+                className="btn-quick-green-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                <span>Open Free College Space</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onCopyLink}
+                className="btn-outline-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Copy Link</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Inline mobile-only collapsible Read details drawer */}
+            {!isModal && (
+              <div
+                id="nsicgp-mobile-details"
+                className={`md:hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+                  nsicgpDetailsOpen
+                    ? 'grid-rows-[1fr] opacity-100'
+                    : 'grid-rows-[0fr] opacity-0'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="pt-3 mt-1 border-t border-white/[0.1] space-y-3">
+                    <p className="text-[13px] text-zinc-300/85 leading-relaxed">
+                      {buttonMode === 'book_now'
+                        ? `Season 2 booking is open at ${priceLabel}.`
+                        : `Season 2 advance booking is open at ${priceLabel}.`}{' '}
+                      Counselling begins 7 June 2027. One-time support via Google Form includes:
+                    </p>
+
+                    <ul className="space-y-1.5 text-[12.5px] text-zinc-100/90">
+                      {STARTER_DELIVERABLES.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <span className="mt-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
+                            <Check className="w-2 h-2 text-emerald-300" strokeWidth={3} aria-hidden="true" />
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                      Looking for College Space degrees, CGPA calculator, or the 12-campus directory? All of those are 100% free and open now.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={onOpenCollegeSpace}
+                        className="btn-quick-green-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium cursor-pointer"
+                      >
+                        <span>Free College Space</span>
+                        <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onCopyLink}
+                        className="btn-outline-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium cursor-pointer"
+                      >
+                        {copiedLink ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Copy Link</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <NsicgpTermsAccordion compact />
+
+                    <div className="pt-3 border-t border-white/[0.1] space-y-2">
+                      {statusNote}
+                      {isDemoMode && (
+                        <span className="inline-block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
+                          MANUAL FORM · Placeholder Link
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Terms & Conditions expandable drawer (Desktop always; mobile+desktop in modal mode) */}
+            <div className={isModal ? 'block' : 'hidden md:block'}>
+              <NsicgpTermsAccordion compact />
+            </div>
+          </div>
+
+          {/* Footer Gate Inside Left Half (Desktop always; mobile+desktop in modal mode) */}
+          <div className={`${isModal ? 'flex' : 'hidden md:flex'} relative z-10 mt-5 pt-4 border-t border-white/[0.1] flex-col gap-2`}>
+            {statusNote}
+            {isDemoMode && (
+              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300">
+                MANUAL FORM · Placeholder Link
+              </span>
+            )}
+          </div>
+
+          {!isModal && payments.length > 0 && (
+            <div className="relative z-10 mt-3 rounded-xl bg-black/35 border border-white/[0.1] p-3 space-y-1.5 backdrop-blur-sm">
+              <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-300">
+                Your Payment History ({payments.length})
+              </p>
+              <div className="space-y-1">
+                {payments.slice(0, 5).map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-zinc-200"
+                  >
+                    <span className="font-mono break-all">{p.providerOrderId || p.id}</span>
+                    <span>
+                      ₹{p.amount} {p.currency} ·{' '}
+                      <strong
+                        className={
+                          p.status === 'verified' ? 'text-emerald-400' : 'text-amber-300'
+                        }
+                      >
+                        {p.status}
+                      </strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* RIGHT HALF — Deep Dark Price-Drop Showcase (Desktop) */}
+        <div className={`hidden lg:flex lg:col-span-5 relative flex-col justify-between bg-[#070709] p-6 xl:p-7 overflow-hidden`}>
+          {/* Very subtle emerald ambient rim strictly behind sticker */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_28%,rgba(16,185,129,0.14),transparent_72%)]"
+          />
+
+          {/* Top Editorial Tagline */}
+          <div className={`relative z-10 flex items-center justify-between text-[11px] font-mono text-zinc-400 ${isModal ? 'pr-10' : ''}`}>
+            <span className="uppercase tracking-[0.12em] text-emerald-400 font-semibold">
+              Heavy Price Drop
+            </span>
+            <span>Season 2 · 2027</span>
+          </div>
+
+          {/* Heavy Price Drop Sticker Artwork */}
+          <div className="relative z-10 my-4 flex items-center justify-center">
+            <img
+              src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
+              alt="Heavy price drop illustration for NSICGP Season 2"
+              className="w-full max-w-[300px] h-auto object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.75)]"
+            />
+          </div>
+
+          {/* Editorial Luxury Price Block */}
+          <div className="relative z-10 pt-5 border-t border-white/[0.08] space-y-2.5">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-400">
+                  One-time counselling fee
+                </p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-display text-[54px] xl:text-[60px] font-black leading-[0.9] tracking-[-0.045em] text-white tabular-nums">
+                    {priceLabel}
+                  </span>
+                </div>
+              </div>
+
+              {showDiscountBadge && discountPercent > 0 && (
+                <div className="text-right pb-1 shrink-0">
+                  <span className="inline-block font-mono text-xs font-bold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10 rounded-lg px-2.5 py-1 tabular-nums">
+                    {discountPercent}% OFF
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
+              <span>No recurring billing</span>
+              <span aria-hidden="true" className="text-zinc-600">·</span>
+              <span>7 June 2027</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
   const [selectedPlanId, setSelectedPlanId] = useState<SubscriptionPlan['id']>('free');
   const [openFaqId, setOpenFaqId] = useState<string | null>(SUBSCRIPTION_FAQS[0].id);
   const [copiedLink, setCopiedLink] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [supportModalOpen, setSupportModalOpen] = useState(false);
   const [payments, setPayments] = useState<UserPaymentRecord[]>([]);
-  const [nsicgpDetailsOpen, setNsicgpDetailsOpen] = useState(false);
+  const supportModalRef = useRef<HTMLDivElement>(null);
 
   const { user, hasActiveSubscription, openAuthModal } = useFirebase();
   const { config, priceLabel, buttonLabel } = useNsicgpConfig();
@@ -128,7 +566,56 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
   const selectedPlan =
     dynamicPlans.find((plan) => plan.id === selectedPlanId) ?? dynamicPlans[0];
 
-  const nsicgpAlertMailto = `mailto:${CHANNEL.email}?subject=NSICGP%20Season%202%20(2027)%20Opening%20Update`;
+  // Consume one-shot handoff flag strictly when arriving from PeakEnrollModal's white Enroll Now button
+  useEffect(() => {
+    if (consumeNsicgpSupportPopupRequest()) {
+      setSupportModalOpen(true);
+    }
+  }, []);
+
+  // Body scroll lock, Escape dismissal, and focus trap while the auto-opened support popup is visible
+  useEffect(() => {
+    if (!supportModalOpen) return;
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSupportModalOpen(false);
+        return;
+      }
+      if (e.key === 'Tab' && supportModalRef.current) {
+        const focusable = supportModalRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    const focusTimer = window.setTimeout(() => {
+      supportModalRef.current?.querySelector<HTMLElement>('#nsicgp-modal-primary-btn')?.focus();
+    }, 60);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+      window.clearTimeout(focusTimer);
+    };
+  }, [supportModalOpen]);
 
   useEffect(() => {
     if (!user) {
@@ -154,6 +641,8 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
       signed_in: Boolean(user),
       demo_mode: isDemoMode,
     });
+    // Dismiss the support popup first so auth/checkout modals never visually stack
+    setSupportModalOpen(false);
     if (!user) {
       openAuthModal(
         'login',
@@ -171,6 +660,11 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
       return;
     }
     setCheckoutOpen(true);
+  };
+
+  const handleOpenCollegeSpace = () => {
+    setSupportModalOpen(false);
+    onNavigatePage('college-space');
   };
 
   const handleCopyLink = async () => {
@@ -204,396 +698,25 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
       <section className={`${THEME_CLASSES.container} py-8 sm:py-11`}>
         <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* First Box (Top): NSICGP Paid Guide — Unified Split Card (Silver Halftone Left | Dark Price-Drop Right) */}
-          <div className="md:col-span-12 relative rounded-[28px] overflow-hidden border border-emerald-500/45 bg-[#070709] shadow-[0_28px_72px_-30px_rgba(0,0,0,0.92),0_0_0_1px_rgba(16,185,129,0.08),0_18px_48px_-28px_rgba(16,185,129,0.32)]">
-            <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-              {/* LEFT HALF — Refined Silver Halftone Surface */}
-              <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-[#23262e] via-[#15171d] to-[#0e1014] lg:border-r lg:border-white/[0.08] p-5 sm:p-7 flex flex-col justify-between">
-                {/* Subtle brushed silver halftone pattern */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-60 bg-[radial-gradient(rgba(228,228,231,0.16)_1px,transparent_1.15px)] [background-size:10px_10px] [mask-image:radial-gradient(ellipse_85%_80%_at_18%_12%,#000_0%,rgba(0,0,0,0.45)_52%,transparent_100%)]"
-                />
-                {/* Delicate metallic top highlight + emerald rim kiss */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_10%_0%,rgba(255,255,255,0.09),transparent_65%),radial-gradient(ellipse_55%_45%_at_95%_100%,rgba(16,185,129,0.12),transparent_70%)]"
-                />
-
-                <div className="relative z-10 space-y-4">
-                  {/* Heading Block */}
-                  <div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-2">
-                      <span className="font-mono text-[10.5px] sm:text-[11px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
-                        {config.buttonMode === 'book_now'
-                          ? '2027 Booking Open Now'
-                          : '2027 Advance Booking Open'}
-                      </span>
-                      <span className="text-zinc-500" aria-hidden="true">·</span>
-                      <span className="font-mono text-[10.5px] sm:text-[11px] text-zinc-300/80">
-                        Counselling begins 7 June 2027
-                      </span>
-                    </div>
-                    <h2 className="font-display text-xl sm:text-[26px] font-bold text-white leading-[1.15] tracking-[-0.025em]">
-                      NSICGP Counselling Support 2027
-                    </h2>
-                    <p className="hidden md:block mt-2 text-[13.5px] text-zinc-300/85 leading-relaxed max-w-lg">
-                      Season 2 advance booking is open at {priceLabel}. One-time support via Google Form with everything included below:
-                    </p>
-                  </div>
-
-                  {/* Mobile Compact Price-Drop Strip (keeps the sticker & big price right on mobile) */}
-                  <div className="lg:hidden rounded-2xl bg-[#070709] border border-emerald-500/35 p-3.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-emerald-400 font-semibold">
-                        Price Dropped · One-Time
-                      </p>
-                      <div className="mt-1 flex items-baseline gap-2 flex-wrap">
-                        <span className="font-display text-[34px] font-black text-white leading-none tracking-[-0.04em] tabular-nums">
-                          {priceLabel}
-                        </span>
-                        {config.showDiscountBadge && config.discountPercent > 0 && (
-                          <span className="font-mono text-[11px] font-bold text-emerald-300">
-                            {config.discountPercent}% OFF
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-[11px] text-zinc-400 font-mono">
-                        Season 2 · No recurring fees
-                      </p>
-                    </div>
-                    <img
-                      src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
-                      alt="Heavy price drop on NSICGP Season 2"
-                      className="w-28 sm:w-36 h-auto object-contain shrink-0 drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]"
-                    />
-                  </div>
-
-                  {/* Active subscriber status on mobile */}
-                  {isSubscribed && (
-                    <div className="md:hidden flex items-center gap-2 text-xs text-emerald-300">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Active Verified Subscription unlocked.</span>
-                    </div>
-                  )}
-
-                  {/* Desktop Deliverables List */}
-                  <div className="hidden md:block space-y-3 pt-1">
-                    <ul className="space-y-2 text-[13px] text-zinc-100/90">
-                      {STARTER_DELIVERABLES.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5">
-                          <span className="mt-0.5 w-4 h-4 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
-                            <Check className="w-2.5 h-2.5 text-emerald-300" strokeWidth={3} aria-hidden="true" />
-                          </span>
-                          <span>{item}</span>
-                        </li>
-                      ))}
-                    </ul>
-
-                    <p className="text-xs text-zinc-400 leading-relaxed pt-0.5">
-                      College Space degrees, CGPA calculator, and the 12-campus directory stay 100% free and open now.
-                    </p>
-                  </div>
-
-                  {/* Primary Action Row */}
-                  <div className="pt-1 flex flex-wrap items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={handleStartPurchase}
-                      className="btn-nsicgp-white-price inline-flex w-full sm:w-auto items-center justify-center gap-2.5 px-6 sm:px-7 py-3.5 text-sm sm:text-[15.5px] font-bold group cursor-pointer whitespace-nowrap"
-                    >
-                      <CreditCard className="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#09090b]" aria-hidden="true" />
-                      {isSubscribed ? (
-                        <span className="text-[#09090b]">Subscription Active</span>
-                      ) : (
-                        <span className="inline-flex items-center gap-2">
-                          <span className="text-[#09090b]">{buttonLabel}</span>
-                          <span className="text-emerald-600 font-extrabold tabular-nums">
-                            {priceLabel}
-                          </span>
-                        </span>
-                      )}
-                    </button>
-
-                    {config.showDiscountBadge && config.discountPercent > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleStartPurchase}
-                        className="nsicgp-discount-pill px-3 py-2 text-xs font-bold whitespace-nowrap cursor-pointer shrink-0"
-                      >
-                        <Tag className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                        <span>{config.discountPercent}% OFF</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      aria-expanded={nsicgpDetailsOpen}
-                      aria-controls="nsicgp-mobile-details"
-                      onClick={() => setNsicgpDetailsOpen((prev) => !prev)}
-                      className="md:hidden nsicgp-details-toggle inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <span>{nsicgpDetailsOpen ? 'Hide details' : 'Read details'}</span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          nsicgpDetailsOpen ? 'rotate-180' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
-
-                  {/* Secondary Desktop Links Row */}
-                  <div className="hidden md:flex flex-wrap items-center gap-2">
-                    <a
-                      href={nsicgpAlertMailto}
-                      className="btn-outline-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium"
-                    >
-                      <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                      <span>Opening Alert</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => onNavigatePage('college-space')}
-                      className="btn-quick-green-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      <span>Open Free College Space</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyLink}
-                      className="btn-outline-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      {copiedLink ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Copy Link</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  {/* Mobile-only collapsible Read details drawer */}
-                  <div
-                    id="nsicgp-mobile-details"
-                    className={`md:hidden grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                      nsicgpDetailsOpen
-                        ? 'grid-rows-[1fr] opacity-100'
-                        : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="overflow-hidden">
-                      <div className="pt-3 mt-1 border-t border-white/[0.1] space-y-3">
-                        <p className="text-[13px] text-zinc-300/85 leading-relaxed">
-                          Season 2 advance booking is open at {priceLabel}. Counselling begins 7 June 2027. One-time support via Google Form includes:
-                        </p>
-
-                        <ul className="space-y-1.5 text-[12.5px] text-zinc-100/90">
-                          {STARTER_DELIVERABLES.map((item, idx) => (
-                            <li key={idx} className="flex items-start gap-2">
-                              <span className="mt-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center shrink-0">
-                                <Check className="w-2 h-2 text-emerald-300" strokeWidth={3} aria-hidden="true" />
-                              </span>
-                              <span>{item}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        <p className="text-[11.5px] text-zinc-400 leading-relaxed">
-                          Looking for College Space degrees, CGPA calculator, or the 12-campus directory? All of those are 100% free and open now.
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                          <a
-                            href={nsicgpAlertMailto}
-                            className="btn-outline-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium"
-                          >
-                            <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                            <span>Opening Alert</span>
-                          </a>
-                          <button
-                            type="button"
-                            onClick={() => onNavigatePage('college-space')}
-                            className="btn-quick-green-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium cursor-pointer"
-                          >
-                            <span>Free College Space</span>
-                            <ArrowRight className="w-3 h-3" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyLink}
-                            className="btn-outline-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium cursor-pointer"
-                          >
-                            {copiedLink ? (
-                              <>
-                                <Check className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Copy Link</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-
-                        <NsicgpTermsAccordion compact />
-
-                        <div className="pt-3 border-t border-white/[0.1] space-y-2">
-                          {isSubscribed ? (
-                            <div className="flex items-start gap-2 text-[11.5px] text-emerald-300">
-                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
-                              <span>
-                                <strong>Active Verified Subscription:</strong> Your {PAYMENT_CONFIG.product.shortName} access is unlocked for this account.
-                              </span>
-                            </div>
-                          ) : (
-                            <div className="flex items-start gap-2 text-[11.5px] text-zinc-300/80">
-                              <Lock className="w-3.5 h-3.5 shrink-0 text-zinc-400 mt-0.5" aria-hidden="true" />
-                              <span>
-                                {user
-                                  ? user.emailVerified
-                                    ? `Signed in as ${user.email}. Paid counselling unlocks after manual verification of your Google Form submission.`
-                                    : `Signed in as ${user.email} (email unverified). Verify your email to proceed.`
-                                  : 'Login required to subscribe via Google Form. Free tools require zero login.'}
-                              </span>
-                            </div>
-                          )}
-                          {isDemoMode && (
-                            <span className="inline-block font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                              MANUAL FORM · Placeholder Link
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Desktop Terms & Conditions */}
-                  <div className="hidden md:block">
-                    <NsicgpTermsAccordion compact />
-                  </div>
-                </div>
-
-                {/* Desktop Footer Gate Inside Left Half */}
-                <div className="hidden md:flex relative z-10 mt-5 pt-4 border-t border-white/[0.1] flex-col gap-2">
-                  {isSubscribed ? (
-                    <div className="flex items-center gap-2 text-xs text-emerald-300">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>
-                        <strong>Active Verified Subscription:</strong> Your {PAYMENT_CONFIG.product.shortName} access is unlocked for this account.
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex items-start gap-2 text-xs text-zinc-300/75 leading-relaxed">
-                      <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-400/80 mt-0.5" aria-hidden="true" />
-                      <span>
-                        {user
-                          ? user.emailVerified
-                            ? `Signed in as ${user.email}. Paid counselling unlocks after manual verification of your Google Form submission.`
-                            : `Signed in as ${user.email} (email unverified). Verify your email to proceed.`
-                          : 'Login required to subscribe via Google Form. Free tools require zero login.'}
-                      </span>
-                    </div>
-                  )}
-                  {isDemoMode && (
-                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-amber-300">
-                      MANUAL FORM · Placeholder Link
-                    </span>
-                  )}
-                </div>
-
-                {payments.length > 0 && (
-                  <div className="relative z-10 mt-3 rounded-xl bg-black/35 border border-white/[0.1] p-3 space-y-1.5 backdrop-blur-sm">
-                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-zinc-300">
-                      Your Payment History ({payments.length})
-                    </p>
-                    <div className="space-y-1">
-                      {payments.slice(0, 5).map((p) => (
-                        <div
-                          key={p.id}
-                          className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-zinc-200"
-                        >
-                          <span className="font-mono break-all">{p.providerOrderId || p.id}</span>
-                          <span>
-                            ₹{p.amount} {p.currency} ·{' '}
-                            <strong
-                              className={
-                                p.status === 'verified' ? 'text-emerald-400' : 'text-amber-300'
-                              }
-                            >
-                              {p.status}
-                            </strong>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* RIGHT HALF — Deep Dark Price-Drop Showcase (Desktop) */}
-              <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between bg-[#070709] p-6 xl:p-7 overflow-hidden">
-                {/* Very subtle emerald ambient rim strictly behind sticker */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_50%_28%,rgba(16,185,129,0.14),transparent_72%)]"
-                />
-
-                {/* Top Editorial Tagline */}
-                <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                  <span className="uppercase tracking-[0.12em] text-emerald-400 font-semibold">
-                    Heavy Price Drop
-                  </span>
-                  <span>Season 2 · 2027</span>
-                </div>
-
-                {/* Heavy Price Drop Sticker Artwork */}
-                <div className="relative z-10 my-4 flex items-center justify-center">
-                  <img
-                    src="/assets/aistudio/Heavy_Price_Drop_Sale_Illustration__1__c45ae5bb.png"
-                    alt="Heavy price drop illustration for NSICGP Season 2"
-                    className="w-full max-w-[300px] h-auto object-contain drop-shadow-[0_20px_30px_rgba(0,0,0,0.75)]"
-                  />
-                </div>
-
-                {/* Editorial Luxury Price Block */}
-                <div className="relative z-10 pt-5 border-t border-white/[0.08] space-y-2.5">
-                  <div className="flex items-end justify-between gap-3">
-                    <div>
-                      <p className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-zinc-400">
-                        One-time counselling fee
-                      </p>
-                      <div className="mt-1 flex items-baseline gap-2">
-                        <span className="font-display text-[54px] xl:text-[60px] font-black leading-[0.9] tracking-[-0.045em] text-white tabular-nums">
-                          {priceLabel}
-                        </span>
-                      </div>
-                    </div>
-
-                    {config.showDiscountBadge && config.discountPercent > 0 && (
-                      <div className="text-right pb-1 shrink-0">
-                        <span className="inline-block font-mono text-xs font-bold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10 rounded-lg px-2.5 py-1 tabular-nums">
-                          {config.discountPercent}% OFF
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-400">
-                    <span>No recurring billing</span>
-                    <span aria-hidden="true" className="text-zinc-600">·</span>
-                    <span>7 June 2027</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="md:col-span-12">
+            <NsicgpSupportSplitCard
+              variant="inline"
+              buttonMode={config.buttonMode}
+              priceLabel={priceLabel}
+              buttonLabel={buttonLabel}
+              discountPercent={config.discountPercent}
+              showDiscountBadge={config.showDiscountBadge}
+              isSubscribed={isSubscribed}
+              isDemoMode={isDemoMode}
+              isSignedIn={Boolean(user)}
+              userEmail={user?.email ?? null}
+              userEmailVerified={Boolean(user?.emailVerified)}
+              copiedLink={copiedLink}
+              payments={payments}
+              onStartPurchase={handleStartPurchase}
+              onOpenCollegeSpace={handleOpenCollegeSpace}
+              onCopyLink={handleCopyLink}
+            />
           </div>
 
           {/* MOBILE UNIFIED OFFERING COMPARISON (< md) */}
@@ -1143,6 +1266,44 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
           </div>
         </div>
       </section>
+
+      {/* Auto-opening NSICGP Counselling Support 2027 Popup (triggered strictly from PeakEnrollModal) */}
+      {supportModalOpen && (
+        <div
+          ref={supportModalRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="nsicgp-support-modal-title"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/80 backdrop-blur-md p-3 sm:p-6 flex items-start sm:items-center justify-center animate-in fade-in duration-200"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setSupportModalOpen(false);
+            }
+          }}
+        >
+          <div className="w-full max-w-4xl my-auto animate-in zoom-in-95 fade-in duration-200">
+            <NsicgpSupportSplitCard
+              variant="modal"
+              buttonMode={config.buttonMode}
+              priceLabel={priceLabel}
+              buttonLabel={buttonLabel}
+              discountPercent={config.discountPercent}
+              showDiscountBadge={config.showDiscountBadge}
+              isSubscribed={isSubscribed}
+              isDemoMode={isDemoMode}
+              isSignedIn={Boolean(user)}
+              userEmail={user?.email ?? null}
+              userEmailVerified={Boolean(user?.emailVerified)}
+              copiedLink={copiedLink}
+              payments={payments}
+              onStartPurchase={handleStartPurchase}
+              onOpenCollegeSpace={handleOpenCollegeSpace}
+              onCopyLink={handleCopyLink}
+              onCloseModal={() => setSupportModalOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       <CheckoutModal isOpen={checkoutOpen} onClose={() => setCheckoutOpen(false)} />
     </div>

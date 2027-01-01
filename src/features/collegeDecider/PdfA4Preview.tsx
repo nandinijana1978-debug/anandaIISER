@@ -306,7 +306,7 @@ export function PdfA4Preview({
               {model.includeVerifiedStamp && (
                 <img
                   src={CHANNEL.verifiedSealUrl}
-                  alt="IATX Edge NSICGP Verified Seal"
+                  alt="IATX Edge NSICGP IISER Counseling Stamp"
                   className="w-12 h-12 sm:w-[74px] sm:h-[74px] object-contain mix-blend-multiply -rotate-3 select-none pointer-events-none shrink-0"
                 />
               )}

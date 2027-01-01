@@ -85,7 +85,7 @@ async function fetchAssetBase64(relativePath: string): Promise<string | null> {
   }
 }
 
-async function loadArimoFontFamily(pdf: JsPdfType): Promise<string> {
+export async function loadArimoFontFamily(pdf: JsPdfType): Promise<string> {
   if (!cachedArimoFonts) {
     const [regular, bold, italic, bolditalic] = await Promise.all([
       fetchAssetBase64('fonts/arimo/Arimo-Regular.ttf'),
@@ -152,7 +152,7 @@ function loadImageElement(src: string, timeoutMs = 2800): Promise<HTMLImageEleme
   });
 }
 
-async function loadSquareBrandDataUrl(): Promise<string | null> {
+export async function loadSquareBrandDataUrl(): Promise<string | null> {
   if (cachedBrandSquarePng) return cachedBrandSquarePng;
 
   // Try mentor avatar first (matches reference visual), then square PWA icon
@@ -190,7 +190,7 @@ async function loadSquareBrandDataUrl(): Promise<string | null> {
   return null;
 }
 
-async function loadVerifiedStampDataUrl(): Promise<string | null> {
+export async function loadVerifiedStampDataUrl(): Promise<string | null> {
   if (cachedVerifiedStampPng) return cachedVerifiedStampPng;
 
   const stampSrc = CHANNEL.verifiedSealUrl;

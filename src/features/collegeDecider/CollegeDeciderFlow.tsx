@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Ban,
   BookOpen,
+  Briefcase,
   Calculator,
   Check,
   CheckCircle2,
@@ -16,6 +17,7 @@ import {
   Compass,
   Copy,
   Eye,
+  FileCheck2,
   FileDown,
   FileText,
   Globe,
@@ -167,6 +169,12 @@ import type {
   TagKey,
 } from './types';
 
+import {
+  AlternateCareerGuidancePanel,
+  consumeCollegeDeciderSectionRequest,
+  DoxDocumentListPanel,
+} from './ExtraFeaturePanels';
+
 interface CollegeDeciderFlowProps {
   onNavigatePage: (page: PageId) => void;
 }
@@ -179,6 +187,8 @@ type FlowStage =
   | 'mode_b_quiz'
   | 'approval_submit'
   | 'my_guidance_pdf'
+  | 'dox_documents'
+  | 'alternate_careers'
   | 'results';
 
 type RoundTab = 'float' | 'freeze' | 'reject' | 'withdraw';
@@ -368,6 +378,14 @@ export function CollegeDeciderFlow({
 
   const [stage, setStage] = useState<FlowStage>('mode_picker');
   const [pendingMode, setPendingMode] = useState<DeciderMode | null>(null);
+
+  // Consume one-shot entry request from Counselling page feature cards
+  useEffect(() => {
+    const targetSection = consumeCollegeDeciderSectionRequest();
+    if (targetSection) {
+      setStage(targetSection);
+    }
+  }, []);
   const [modeAStep, setModeAStep] = useState(0); // 0..17
   const [modeBStep, setModeBStep] = useState(0); // 0..17
   const [stateFilter, setStateFilter] = useState('');
@@ -1734,6 +1752,38 @@ export function CollegeDeciderFlow({
           : []),
       ],
     },
+    {
+      id: 'decider-resources',
+      label: 'Resources & Guides',
+      items: [
+        {
+          id: 'dox-documents',
+          label: 'DOX - Document List',
+          shortLabel: 'DOX',
+          icon: FileCheck2,
+          active: !pdfPreviewOpen && stage === 'dox_documents',
+          statusText: accessLoaded ? (isEligible ? 'Unlocked' : 'Locked') : undefined,
+          statusTone: isEligible ? 'success' : 'neutral',
+          onClick: () => {
+            setPdfPreviewOpen(false);
+            setStage('dox_documents');
+          },
+        },
+        {
+          id: 'alternate-careers',
+          label: 'Alternate Careers',
+          shortLabel: 'Careers',
+          icon: Briefcase,
+          active: !pdfPreviewOpen && stage === 'alternate_careers',
+          statusText: 'Free',
+          statusTone: 'success',
+          onClick: () => {
+            setPdfPreviewOpen(false);
+            setStage('alternate_careers');
+          },
+        },
+      ],
+    },
   ];
 
   const secondaryGroups: WorkspaceNavGroup[] = [
@@ -1963,11 +2013,15 @@ export function CollegeDeciderFlow({
             ? 'Request Status'
             : stage === 'my_guidance_pdf'
               ? 'My Guidance PDF'
-              : stage === 'privacy_gate'
-                ? 'Privacy & Consent'
-                : stage === 'confirm_session'
-                  ? 'Start Session'
-                  : 'Choose Mode';
+              : stage === 'dox_documents'
+                ? 'DOX Document List'
+                : stage === 'alternate_careers'
+                  ? 'Alternate Careers'
+                  : stage === 'privacy_gate'
+                    ? 'Privacy & Consent'
+                    : stage === 'confirm_session'
+                      ? 'Start Session'
+                      : 'Choose Mode';
 
   // --- Verifying Access UI ---
   if (checkingAccess) {
@@ -1993,8 +2047,33 @@ export function CollegeDeciderFlow({
     );
   }
 
+  // --- Free Inherent Feature Available Without Subscription ---
+  if (!isEligible && stage === 'alternate_careers') {
+    return (
+      <LightWorkspaceShell
+        pageTitle="College Decider"
+        breadcrumbs={['IATX Edge', 'College Decider', 'Alternate Careers']}
+        primaryGroups={primaryGroups}
+        secondaryGroups={secondaryGroups}
+        sidebarSubtitle="IISER Preference Tool"
+        sidebarFooter={sidebarFooterNote}
+        drawerFooter={sidebarFooterNote}
+        contentMaxWidthClass="max-w-[960px]"
+        workspaceTheme="rank-predictor-aurora-silk"
+      >
+        <div className="space-y-4">
+          <section className="bg-white md:bg-white/85 md:backdrop-blur-md rounded-2xl border border-[#E2E8F0] md:border-[#0F171E]/[0.08] p-4 sm:p-6 lg:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <AlternateCareerGuidancePanel />
+          </section>
+          {nonAffiliationInline}
+        </div>
+      </LightWorkspaceShell>
+    );
+  }
+
   // --- Strict Access Check Gate UI on Standalone Page ---
   if (!isEligible) {
+    const isDoxLocked = stage === 'dox_documents';
     const lockedBannerUrl = publicAsset(
       'assets/aistudio/Cheerful_Cartoon_Lock_Sticker__1__0e035947.png'
     );
@@ -2002,7 +2081,11 @@ export function CollegeDeciderFlow({
     return (
       <LightWorkspaceShell
         pageTitle="College Decider"
-        breadcrumbs={['IATX Edge', 'College Decider', 'Subscriber Access']}
+        breadcrumbs={[
+          'IATX Edge',
+          'College Decider',
+          isDoxLocked ? 'DOX Document List' : 'Subscriber Access',
+        ]}
         primaryGroups={primaryGroups}
         secondaryGroups={secondaryGroups}
         sidebarSubtitle="IISER Preference Tool"
@@ -2022,17 +2105,23 @@ export function CollegeDeciderFlow({
                 </div>
 
                 <h1 className="font-display text-[24px] sm:text-3xl font-bold text-[#0F171E] leading-tight [text-wrap:balance]">
-                  This feature is subscriber only
+                  {isDoxLocked
+                    ? 'DOX - Document List is subscriber only'
+                    : 'This feature is subscriber only'}
                 </h1>
 
                 <p className="text-[14px] sm:text-[15px] text-[#334155] leading-relaxed max-w-xl">
                   {!user
-                    ? 'Sign in with your subscriber account to open College Decider & After-Exam Counselling, or subscribe to unlock instant personalized preference orders.'
+                    ? isDoxLocked
+                      ? 'Sign in with your subscriber account to open the full DOX - Document List for IISER, or subscribe to unlock it alongside College Decider.'
+                      : 'Sign in with your subscriber account to open College Decider & After-Exam Counselling, or subscribe to unlock instant personalized preference orders.'
                     : !user.emailVerified
                       ? 'Please verify your email address first, or check your verification status on your Account page.'
                       : accountStatus === 'suspended'
                         ? 'Your account status is currently suspended.'
-                        : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
+                        : isDoxLocked
+                          ? 'DOX - Document List for IISER is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'
+                          : 'College Decider & After-Exam Counselling is unlocked only for active NSICGP Season 2 subscribers promoted by the admin.'}
                 </p>
 
                 <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
@@ -4029,8 +4118,11 @@ export function CollegeDeciderFlow({
           isQuizStage ? 'sm:space-y-3' : 'sm:space-y-5'
         } print:space-y-0`}
       >
-        {/* Standalone Compact Header (hidden once the quiz starts so desktop & mobile keep main input visible) */}
-        {!isQuizStage && !pdfPreviewOpen && (
+        {/* Standalone Compact Header (hidden on quiz, PDF preview, and self-headed guide panels) */}
+        {!isQuizStage &&
+          !pdfPreviewOpen &&
+          stage !== 'dox_documents' &&
+          stage !== 'alternate_careers' && (
           <header className="decider-no-print space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[12px] font-bold">
@@ -4984,6 +5076,16 @@ export function CollegeDeciderFlow({
                     }));
                   }}
                 />
+              )}
+
+              {/* INHERENT FEATURE: DOX - DOCUMENT LIST FOR IISER (SUBSCRIBER ONLY) */}
+              {stage === 'dox_documents' && isEligible && (
+                <DoxDocumentListPanel />
+              )}
+
+              {/* INHERENT FEATURE: ALTERNATE CAREER GUIDANCE (FREE) */}
+              {stage === 'alternate_careers' && (
+                <AlternateCareerGuidancePanel />
               )}
 
               {/* STAGE 6: RESULTS & COUNSELLING HELPER */}

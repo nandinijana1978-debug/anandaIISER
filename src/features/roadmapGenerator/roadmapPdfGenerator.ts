@@ -5,6 +5,7 @@
 
 import type { jsPDF as JsPdfType } from 'jspdf';
 import { publicAsset } from '../../data/channelData';
+import { loadVerifiedStampDataUrl } from '../collegeDecider/reportGenerator';
 import { fmtH, formatReadableDate } from './engine';
 import type { RoadmapOutputModel, SubjectKey } from './types';
 
@@ -149,7 +150,10 @@ export async function buildRoadmapPdf(params: {
   studentEmail?: string;
 }): Promise<{ pdf: JsPdfType; filename: string }> {
   const { model, studentName, studentEmail } = params;
-  const { jsPDF } = await import('jspdf');
+  const [{ jsPDF }, stampDataUrl] = await Promise.all([
+    import('jspdf'),
+    loadVerifiedStampDataUrl(),
+  ]);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const fontFamily = await loadArimoFontFamily(pdf);
 
@@ -415,26 +419,41 @@ export async function buildRoadmapPdf(params: {
     y + 3.5
   );
 
+  // Top-right IATX Edge • NSICGP • IISER Counseling stamp
+  const hasStamp = Boolean(stampDataUrl);
+  const stampSize = 44;
+  const stampX = PAGE_W - MARGIN_X - stampSize;
+  const stampY = y - 12;
+  const headerRightX = hasStamp ? stampX - 8 : PAGE_W - MARGIN_X;
+
+  if (hasStamp && stampDataUrl) {
+    try {
+      pdf.addImage(stampDataUrl, 'PNG', stampX, stampY, stampSize, stampSize);
+    } catch {
+      // Ignore stamp draw error gracefully
+    }
+  }
+
   pdf.setFont(fontFamily, 'bold');
   pdf.setFontSize(8.5);
   pdf.setTextColor(...COLOR_BLACK);
   pdf.text(
     pdfSafe(`${formatReadableDate(model.startDate)} - ${formatReadableDate(model.endDate)}`),
-    PAGE_W - MARGIN_X,
+    headerRightX,
     y + 3.5,
     { align: 'right' }
   );
   y += 17;
 
   pdf.setFont(fontFamily, 'bold');
-  pdf.setFontSize(17);
+  pdf.setFontSize(16.5);
   pdf.setTextColor(...COLOR_BLACK);
   pdf.text(pdfSafe(`IAT ${model.seasonLabel} Personalized Study Roadmap`), MARGIN_X, y);
 
   pdf.setFont(fontFamily, 'normal');
   pdf.setFontSize(8.2);
   pdf.setTextColor(...COLOR_MUTED);
-  pdf.text(pdfSafe(`${model.totalWeeks} Weeks | Ref ${model.referenceId}`), PAGE_W - MARGIN_X, y, {
+  pdf.text(pdfSafe(`${model.totalWeeks} Weeks | Ref ${model.referenceId}`), headerRightX, y, {
     align: 'right',
   });
   y += 13;
@@ -449,9 +468,9 @@ export async function buildRoadmapPdf(params: {
     pdf.setFontSize(8);
     pdf.setTextColor(...COLOR_MUTED);
     const idText = [studentName, studentEmail].filter(Boolean).join(' | ');
-    pdf.text(pdfSafe(idText), PAGE_W - MARGIN_X, y, { align: 'right' });
+    pdf.text(pdfSafe(idText), headerRightX, y, { align: 'right' });
   }
-  y += 7;
+  y += hasStamp ? 9 : 7;
 
   pdf.setDrawColor(...COLOR_BLACK);
   pdf.setLineWidth(1.2);

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Briefcase,
   Calculator,
   ChevronDown,
   ChevronUp,
   Compass,
   ExternalLink,
+  FileCheck2,
   Globe,
   Lightbulb,
   Lock,
@@ -42,11 +44,16 @@ import {
   type WorkspaceNavGroup,
 } from './LightWorkspaceShell';
 
+import {
+  AlternateCareerGuidancePanel,
+  DoxDocumentListPanel,
+} from '../features/collegeDecider/ExtraFeaturePanels';
+
 interface RankPredictorPageProps {
   onNavigatePage: (page: PageId) => void;
 }
 
-type TabId = 'score' | 'explore' | 'guidance';
+type TabId = 'score' | 'explore' | 'guidance' | 'dox-documents' | 'alternate-careers';
 type ScoreMode = 'target' | 'marks';
 type SupportedCategory = 'General' | 'OBC-NCL' | 'SC' | 'ST' | 'EWS';
 
@@ -688,7 +695,11 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         : 'Marks to Rank'
       : activeTab === 'explore'
         ? 'Explore Targets'
-        : 'My Guidance';
+        : activeTab === 'dox-documents'
+          ? 'DOX Document List'
+          : activeTab === 'alternate-careers'
+            ? 'Alternate Careers'
+            : 'My Guidance';
 
   const primaryGroups: WorkspaceNavGroup[] = [
     {
@@ -741,12 +752,9 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
         },
       ],
     },
-  ];
-
-  const secondaryGroups: WorkspaceNavGroup[] = [
     {
-      id: 'connected',
-      label: 'Tools & Links',
+      id: 'resources',
+      label: 'Resources & Guides',
       items: [
         {
           id: 'college-decider',
@@ -757,6 +765,35 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
           statusTone: isEligibleForDecider ? 'success' : 'neutral',
           onClick: () => onNavigatePage('college-decider'),
         },
+        {
+          id: 'dox-documents',
+          label: 'DOX - Document List',
+          shortLabel: 'DOX',
+          icon: FileCheck2,
+          active: activeTab === 'dox-documents',
+          statusText: accessLoaded ? (isEligibleForDecider ? 'Unlocked' : 'Locked') : undefined,
+          statusTone: isEligibleForDecider ? 'success' : 'neutral',
+          onClick: () => setActiveTab('dox-documents'),
+        },
+        {
+          id: 'alternate-careers',
+          label: 'Alternate Careers',
+          shortLabel: 'Careers',
+          icon: Briefcase,
+          active: activeTab === 'alternate-careers',
+          statusText: 'Free',
+          statusTone: 'success',
+          onClick: () => setActiveTab('alternate-careers'),
+        },
+      ],
+    },
+  ];
+
+  const secondaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'connected',
+      label: 'Tools & Links',
+      items: [
         ...(showRoadmapBtn
           ? [
               {
@@ -834,12 +871,14 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
   );
 
   const mobileTabs = (
-    <nav aria-label="Rank predictor sections" className="grid grid-cols-3 gap-2">
+    <nav aria-label="Rank predictor sections" className="grid grid-cols-5 gap-1.5">
       {(
         [
           { id: 'score', label: 'Score' },
           { id: 'explore', label: 'Explore' },
-          { id: 'guidance', label: 'Guidance' },
+          { id: 'guidance', label: 'Guide' },
+          { id: 'dox-documents', label: 'DOX' },
+          { id: 'alternate-careers', label: 'Careers' },
         ] as { id: TabId; label: string }[]
       ).map((tab) => {
         const active = activeTab === tab.id;
@@ -849,7 +888,7 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
             type="button"
             aria-pressed={active}
             onClick={() => setActiveTab(tab.id)}
-            className={`min-h-[44px] px-2 py-2 rounded-full text-[14px] font-semibold leading-tight transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+            className={`min-h-[44px] px-1.5 py-2 rounded-full text-[12px] sm:text-[13px] font-semibold leading-tight transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
               active
                 ? 'bg-[#0F171E] text-white'
                 : 'bg-white text-[#0F171E] border border-[#CBD5E1] hover:bg-[#F8FAFC]'
@@ -2003,6 +2042,55 @@ export function RankPredictorPage({ onNavigatePage }: RankPredictorPageProps) {
               </div>
             )}
           </div>
+        )}
+
+        {/* INHERENT FEATURE: DOX - DOCUMENT LIST FOR IISER (SUBSCRIBER ONLY) */}
+        {activeTab === 'dox-documents' && (
+          <section className="bg-white md:bg-white/85 md:backdrop-blur-md rounded-2xl border border-[#E2E8F0] md:border-[#0F171E]/[0.08] p-4 sm:p-6 lg:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            {isEligibleForDecider ? (
+              <DoxDocumentListPanel />
+            ) : (
+              <div className="space-y-4 max-w-xl">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#FEF3C7] border border-[#FDE68A] text-[#92400E] text-[12px] font-bold uppercase tracking-wider">
+                  <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Subscriber Only</span>
+                </div>
+                <h2 className="font-display text-2xl font-bold text-[#0F171E]">
+                  DOX - Document List is subscriber only
+                </h2>
+                <p className="text-[14px] sm:text-[15px] text-[#334155] leading-relaxed">
+                  Sign in with an active NSICGP Season 2 subscriber account to unlock the complete IISER document verification checklist alongside College Decider.
+                </p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('subscription')}
+                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full bg-[#0F171E] hover:bg-[#1E293B] text-white text-[13.5px] font-bold cursor-pointer transition-colors"
+                  >
+                    <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>View Subscription</span>
+                    <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openAuthModal('login', 'Sign in to check your subscriber access.')
+                    }
+                    className="inline-flex items-center px-5 min-h-[44px] rounded-full bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#0F171E] text-[13.5px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Sign In
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* INHERENT FEATURE: ALTERNATE CAREER GUIDANCE (FREE) */}
+        {activeTab === 'alternate-careers' && (
+          <section className="bg-white md:bg-white/85 md:backdrop-blur-md rounded-2xl border border-[#E2E8F0] md:border-[#0F171E]/[0.08] p-4 sm:p-6 lg:p-8 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+            <AlternateCareerGuidancePanel />
+          </section>
         )}
 
         {/* COLLEGE DECIDER ENTRY CARD (desktop: White Obsidian Blue Shimmer; mobile: untouched) */}

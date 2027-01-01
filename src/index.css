@@ -2305,3 +2305,422 @@
     box-shadow: 0 0 5px 1px rgba(147, 197, 253, 0.45);
   }
 }
+
+/* White-Blue Moving Shimmer Entrance Button for Roadmap Generator */
+@keyframes roadmap-shimmer-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  60%,
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes roadmap-border-shift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.roadmap-shimmer-shell {
+  position: relative;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 18px;
+  background: linear-gradient(
+    115deg,
+    #ffffff 0%,
+    #93c5fd 24%,
+    #2563eb 50%,
+    #dbeafe 74%,
+    #ffffff 100%
+  );
+  background-size: 240% 240%;
+  animation: roadmap-border-shift 4.2s ease-in-out infinite;
+  box-shadow:
+    0 14px 34px -10px rgba(37, 99, 235, 0.34),
+    0 4px 12px -4px rgba(15, 23, 42, 0.08);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.roadmap-shimmer-shell:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 18px 40px -10px rgba(37, 99, 235, 0.44),
+    0 6px 16px -4px rgba(15, 23, 42, 0.12);
+}
+
+.roadmap-shimmer-shell:active {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-roadmap-shimmer {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #f0f7ff 45%,
+    #dbeafe 82%,
+    #eff6ff 100%
+  );
+  color: #0f295c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(59, 130, 246, 0.16);
+}
+
+.btn-roadmap-shimmer::after {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.85) 38%,
+    rgba(96, 165, 250, 0.38) 54%,
+    transparent 100%
+  );
+  animation: roadmap-shimmer-sweep 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roadmap-shimmer-shell {
+    animation: none;
+    background-position: 50% 50%;
+  }
+  .btn-roadmap-shimmer::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* ===================================================================== */
+/* NSICGP Season 1 Stats Card — Matte Obsidian Green Shimmer (New Theme) */
+/* ===================================================================== */
+@keyframes nsicgp-green-rim-orbit {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes nsicgp-green-sheen-glide {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+  }
+  44% {
+    transform: translateX(170%) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(170%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes nsicgp-green-aura-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 0.96;
+  }
+}
+
+.nsicgp-green-shimmer-shell {
+  position: relative;
+  isolation: isolate;
+  padding: 1.5px;
+  border-radius: 23.5px;
+  overflow: hidden;
+  background: rgba(52, 211, 153, 0.14);
+  box-shadow:
+    0 24px 56px -24px rgba(16, 185, 129, 0.34),
+    0 18px 42px -18px rgba(0, 0, 0, 0.92);
+}
+
+.nsicgp-green-shimmer-shell::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1 / 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 215deg,
+    rgba(255, 255, 255, 0.18) 252deg,
+    rgba(16, 185, 129, 0.92) 288deg,
+    rgba(209, 250, 229, 0.94) 308deg,
+    rgba(5, 150, 105, 0.85) 330deg,
+    transparent 356deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: nsicgp-green-rim-orbit 8s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nsicgp-green-shimmer-card {
+  position: relative;
+  z-index: 1;
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse 80% 58% at 18% 8%, rgba(16, 185, 129, 0.16), transparent 62%),
+    radial-gradient(ellipse 68% 55% at 88% 92%, rgba(5, 150, 105, 0.18), transparent 65%),
+    linear-gradient(155deg, #0e1411 0%, #090d0b 48%, #0d1210 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(209, 250, 229, 0.12),
+    inset 0 -1px 0 rgba(16, 185, 129, 0.08);
+}
+
+.nsicgp-green-shimmer-aura {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 52% 46% at 32% 28%, rgba(52, 211, 153, 0.14), transparent 68%),
+    radial-gradient(ellipse 48% 42% at 72% 72%, rgba(16, 185, 129, 0.13), transparent 70%);
+  animation: nsicgp-green-aura-drift 9.5s ease-in-out infinite;
+  z-index: 0;
+}
+
+.nsicgp-green-shimmer-sheen {
+  position: absolute;
+  inset: -14% 0;
+  width: 52%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 185, 129, 0.14) 38%,
+    rgba(236, 253, 245, 0.11) 54%,
+    transparent 100%
+  );
+  transform: translateX(-150%) skewX(-20deg);
+  animation: nsicgp-green-sheen-glide 7.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  z-index: 0;
+}
+
+/* ===================================================================== */
+/* NSICGP Season 1 Stats Card — Frosted Glass (Card-Only Exclusive Theme)*/
+/* ===================================================================== */
+.nsicgp-frosted-glass-card {
+  position: relative;
+  border-radius: 22px;
+  background:
+    radial-gradient(125% 75% at 12% 0%, rgba(255, 255, 255, 0.2), transparent 60%),
+    radial-gradient(110% 65% at 92% 100%, rgba(186, 230, 253, 0.12), transparent 64%),
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.06) 46%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 54px -22px rgba(0, 0, 0, 0.72);
+}
+
+.nsicgp-frosted-glass-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 30%,
+    transparent 52%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nsicgp-green-shimmer-shell::before,
+  .nsicgp-green-shimmer-aura,
+  .nsicgp-green-shimmer-sheen {
+    animation: none;
+  }
+  .nsicgp-green-shimmer-shell::before {
+    background: linear-gradient(
+      145deg,
+      rgba(16, 185, 129, 0.62) 0%,
+      rgba(209, 250, 229, 0.34) 50%,
+      rgba(5, 150, 105, 0.45) 100%
+    );
+  }
+  .nsicgp-green-shimmer-sheen {
+    opacity: 0;
+  }
+}
+
+/* ===================================================================== */
+/* PeakEnrollModal Perks — Split Desktop Deck Deal & Mobile Notifications */
+/* Pure GPU-composited CSS (transform/opacity) · Zero JS/network overhead */
+/* ===================================================================== */
+.peak-perks-stage {
+  perspective: 1200px;
+}
+
+.peak-perk-slot {
+  position: relative;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.peak-perk-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.peak-perk-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -20% 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 185, 129, 0.16) 42%,
+    rgba(255, 255, 255, 0.22) 52%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-20deg);
+  opacity: 0;
+  z-index: 20;
+}
+
+/* Mobile & Tablet (< 1024px): Gradual sequential notification drop-in (~2.2s span) */
+@keyframes peak-perk-notify-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, 3px, 0) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes peak-perk-notify-rim {
+  0%, 15% {
+    border-color: rgba(52, 211, 153, 0.62);
+    box-shadow: 0 10px 26px -10px rgba(16, 185, 129, 0.35);
+  }
+  100% {
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.9);
+  }
+}
+
+@keyframes peak-perk-foil-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-160%) skewX(-20deg);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(260%) skewX(-20deg);
+  }
+}
+
+@media (max-width: 1023px) {
+  .peak-perk-slot {
+    animation: peak-perk-notify-in 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: var(--notify-delay, 0ms);
+  }
+
+  .peak-perk-sheen {
+    animation: peak-perk-notify-rim 900ms ease-out both;
+    animation-delay: var(--notify-delay, 0ms);
+  }
+
+  .peak-perk-sheen::after {
+    animation: peak-perk-foil-sweep 680ms ease-out both;
+    animation-delay: calc(var(--notify-delay, 0ms) + 220ms);
+  }
+}
+
+/* Desktop (>= 1024px): Playing-card deck spread & 3D flip deal from center */
+@keyframes peak-perk-deck-deal {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--deal-x, 0%), 30px, -120px) rotateY(-84deg) rotateZ(var(--deal-tilt, 0deg)) scale(0.84);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(calc(var(--deal-x, 0%) * 0.58), -14px, 42px) rotateY(-34deg) rotateZ(calc(var(--deal-tilt, 0deg) * 1.12)) scale(0.96);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(calc(var(--deal-x, 0%) * -0.04), -4px, 14px) rotateY(8deg) rotateZ(calc(var(--deal-tilt, 0deg) * -0.15)) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotateY(0deg) rotateZ(0deg) scale(1);
+  }
+}
+
+@media (min-width: 1024px) {
+  .peak-perk-slot {
+    animation: peak-perk-deck-deal 760ms cubic-bezier(0.18, 0.89, 0.28, 1.06) both;
+    animation-delay: var(--deal-delay, 0ms);
+  }
+
+  .peak-perk-sheen::after {
+    animation: peak-perk-foil-sweep 760ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--deal-delay, 0ms) + 340ms);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peak-perk-slot,
+  .peak-perk-sheen,
+  .peak-perk-sheen::after {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+
+  .peak-perk-sheen::after {
+    display: none;
+  }
+}
+
+
+

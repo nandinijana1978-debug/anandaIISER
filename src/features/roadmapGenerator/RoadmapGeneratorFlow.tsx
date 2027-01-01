@@ -3,10 +3,41 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFirebase } from '../../components/FirebaseProvider';
+import {
+  LightWorkspaceShell,
+  type WorkspaceNavGroup,
+} from '../../components/LightWorkspaceShell';
 import { PageId } from '../../data/iatxPortalData';
-import { AlertCircle, Check, Download, Printer } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  Check,
+  CheckSquare,
+  Compass,
+  Download,
+  FileText,
+  GraduationCap,
+  HeartHandshake,
+  Home,
+  Loader2,
+  PlayCircle,
+  Printer,
+  Timer,
+  TrendingUp,
+} from 'lucide-react';
+import { DailyChecklistPanel } from './DailyChecklistPanel';
+import { ExamCountdownPanel, ExamCountdownStrip } from './ExamCountdownPanel';
+import { getRoadmapExpiryStatus } from './expiry';
+import {
+  POMODORO_PRESETS,
+  PomodoroTimerPanel,
+  formatClock,
+  playGentleChime,
+  type PomodoroModeId,
+} from './PomodoroTimerPanel';
 import {
   encodeAnswersPayload,
   formatAnswersToCode,
@@ -47,7 +78,32 @@ interface RoadmapGeneratorFlowProps {
   onNavigatePage: (page: PageId) => void;
 }
 
-type StepState = 'intro' | 'quiz' | 'review' | 'result';
+type StepState =
+  | 'intro'
+  | 'quiz'
+  | 'review'
+  | 'result'
+  | 'countdown'
+  | 'checklist'
+  | 'timer';
+
+function getPomodoroSessionKey(scope: string): string {
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+    now.getDate()
+  ).padStart(2, '0')}`;
+  return `iatx_roadmap_pomodoro_v1_${scope}_${dateStr}`;
+}
+
+function readPomodoroSessions(scope: string): number {
+  try {
+    const raw = window.localStorage.getItem(getPomodoroSessionKey(scope));
+    const num = raw ? parseInt(raw, 10) : 0;
+    return Number.isFinite(num) && num >= 0 ? num : 0;
+  } catch {
+    return 0;
+  }
+}
 
 type QuizStepId =
   | 'track'
@@ -116,6 +172,107 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
   const [verifyEmailNotice, setVerifyEmailNotice] = useState(false);
   const [pdfGenerating, setPdfGenerating] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  // Shared Pomodoro timer state (persists across sidebar panel switches)
+  const storageScope = user?.uid || 'guest';
+  const [pomoMode, setPomoMode] = useState<PomodoroModeId>('focus25');
+  const [pomoRemainingSec, setPomoRemainingSec] = useState<number>(25 * 60);
+  const [pomoRunning, setPomoRunning] = useState<boolean>(false);
+  const [pomoSoundEnabled, setPomoSoundEnabled] = useState<boolean>(true);
+  const [pomoCompletedToday, setPomoCompletedToday] = useState<number>(() =>
+    readPomodoroSessions(user?.uid || 'guest')
+  );
+  const pomoTargetEndMsRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setPomoCompletedToday(readPomodoroSessions(storageScope));
+  }, [storageScope]);
+
+  // Periodically refresh current clock for accurate 30-day PDF expiry auto-hide
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // Wall-clock accurate Pomodoro tick loop
+  useEffect(() => {
+    if (!pomoRunning) return;
+    if (pomoTargetEndMsRef.current === null) {
+      pomoTargetEndMsRef.current = Date.now() + pomoRemainingSec * 1000;
+    }
+    const id = window.setInterval(() => {
+      const target = pomoTargetEndMsRef.current;
+      if (target === null) return;
+      const nextSec = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      setPomoRemainingSec(nextSec);
+      if (nextSec <= 0) {
+        pomoTargetEndMsRef.current = null;
+        setPomoRunning(false);
+        const currentPreset =
+          POMODORO_PRESETS.find((p) => p.id === pomoMode) ?? POMODORO_PRESETS[0];
+        if (pomoSoundEnabled) {
+          playGentleChime();
+        }
+        if (currentPreset.kind === 'focus') {
+          setPomoCompletedToday((prev) => {
+            const next = prev + 1;
+            try {
+              window.localStorage.setItem(getPomodoroSessionKey(storageScope), String(next));
+            } catch {
+              // ignore storage errors
+            }
+            return next;
+          });
+          setPomoMode('short5');
+          setPomoRemainingSec(5 * 60);
+        } else {
+          setPomoMode('focus25');
+          setPomoRemainingSec(25 * 60);
+        }
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [pomoRunning, pomoMode, pomoSoundEnabled, pomoRemainingSec, storageScope]);
+
+  const handlePomoSelectMode = useCallback((nextMode: PomodoroModeId) => {
+    const preset =
+      POMODORO_PRESETS.find((p) => p.id === nextMode) ?? POMODORO_PRESETS[0];
+    pomoTargetEndMsRef.current = null;
+    setPomoRunning(false);
+    setPomoMode(nextMode);
+    setPomoRemainingSec(preset.durationSec);
+  }, []);
+
+  const handlePomoToggleRun = useCallback(() => {
+    setPomoRunning((prev) => {
+      if (prev) {
+        pomoTargetEndMsRef.current = null;
+        return false;
+      }
+      const preset =
+        POMODORO_PRESETS.find((p) => p.id === pomoMode) ?? POMODORO_PRESETS[0];
+      const baseSec = pomoRemainingSec > 0 ? pomoRemainingSec : preset.durationSec;
+      setPomoRemainingSec(baseSec);
+      pomoTargetEndMsRef.current = Date.now() + baseSec * 1000;
+      return true;
+    });
+  }, [pomoMode, pomoRemainingSec]);
+
+  const handlePomoReset = useCallback(() => {
+    const preset =
+      POMODORO_PRESETS.find((p) => p.id === pomoMode) ?? POMODORO_PRESETS[0];
+    pomoTargetEndMsRef.current = null;
+    setPomoRunning(false);
+    setPomoRemainingSec(preset.durationSec);
+  }, [pomoMode]);
+
+  const handlePomoSkipNext = useCallback(() => {
+    const preset =
+      POMODORO_PRESETS.find((p) => p.id === pomoMode) ?? POMODORO_PRESETS[0];
+    const nextMode: PomodoroModeId = preset.kind === 'focus' ? 'short5' : 'focus25';
+    handlePomoSelectMode(nextMode);
+  }, [pomoMode, handlePomoSelectMode]);
 
   // Dynamic step order: Class 12 gets Board Exam Window step; Droppers skip it cleanly
   const activeStepIds: QuizStepId[] = useMemo(() => {
@@ -168,7 +325,7 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
           if (docData.d) {
             setStartDateIso(docData.d);
           }
-          setStep((prev) => (prev === 'intro' ? 'result' : prev));
+          // Always remain on the entrance screen first so returning students see the shimmer button above and their 30-day PDF card below.
         } else {
           const draft = loadLocalQuizDraft();
           if (draft) {
@@ -236,6 +393,27 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
   );
 
   const seasonLabel = (config.seasonLabel || '2027').trim() || '2027';
+
+  const expiryStatus = useMemo(
+    () => getRoadmapExpiryStatus(savedDoc, nowMs),
+    [savedDoc, nowMs]
+  );
+
+  const hasActiveSavedPdf = Boolean(savedDoc && savedDoc.a && expiryStatus?.isActive);
+
+  // Full roadmap model computed when viewing the A4 result sheet OR when a 30-day saved PDF is active (used for direct download & checklist seeding)
+  const activeSavedModel: RoadmapOutputModel | null = useMemo(() => {
+    if (!hasActiveSavedPdf || !savedDoc) return null;
+    try {
+      const hydrated = hydrateQuizAnswers(savedDoc.a, savedDoc.p);
+      const code = formatAnswersToCode(hydrated);
+      const payload = encodeAnswersPayload(hydrated);
+      const startIso = savedDoc.d || startDateIso;
+      return generateRoadmap(2, code, startIso, config, payload, savedDoc.refId);
+    } catch {
+      return null;
+    }
+  }, [hasActiveSavedPdf, savedDoc, startDateIso, config]);
 
   const generatedModel: RoadmapOutputModel | null = useMemo(() => {
     if (step !== 'result') return null;
@@ -329,13 +507,14 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
     setStep('quiz');
   };
 
-  const handleDownloadPdf = async () => {
-    if (!generatedModel || pdfGenerating) return;
+  const handleDownloadPdf = async (overrideModel?: RoadmapOutputModel | null) => {
+    const targetModel = overrideModel ?? generatedModel ?? activeSavedModel;
+    if (!targetModel || pdfGenerating) return;
     setPdfGenerating(true);
     setPdfError(null);
     try {
       await downloadRoadmapPdf({
-        model: generatedModel,
+        model: targetModel,
         studentName: user?.displayName || 'Student',
         studentEmail: user?.email || undefined,
       });
@@ -350,28 +529,28 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
 
   if (configLoaded && !config.enabled && !isAdmin) {
     return (
-      <div className="min-h-screen bg-[#F4F5F7] text-zinc-900 py-12 px-4 sm:px-6">
-        <div className="max-w-xl mx-auto text-center bg-white p-8 sm:p-10 rounded-2xl border border-zinc-200 shadow-sm">
-          <h1 className="text-2xl font-black tracking-tight text-zinc-900 mb-2">
+      <div className="min-h-screen rank-predictor-aurora-silk-bg text-[#0F171E] py-14 px-4 sm:px-6 flex items-start justify-center">
+        <div className="max-w-xl w-full text-center bg-white/95 backdrop-blur-md p-8 sm:p-10 rounded-2xl border border-slate-200/80 shadow-[0_16px_40px_-24px_rgba(15,23,42,0.2)]">
+          <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F171E] mb-2">
             Not Available Yet
           </h1>
-          <p className="text-sm text-zinc-600 leading-relaxed mb-6">
+          <p className="text-sm text-[#475569] leading-relaxed mb-6">
             The IAT {seasonLabel} Personalized Roadmap Generator is currently being updated for the upcoming cycle. Please check back soon or explore our active tools below.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => onNavigatePage('rank-predictor')}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs transition-colors"
+              onClick={() => onNavigatePage('counselling')}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#0F171E] hover:bg-[#1E293B] text-white font-semibold text-xs transition-colors cursor-pointer"
             >
-              Open Rank Predictor
+              Back to Counselling
             </button>
             <button
               type="button"
-              onClick={() => onNavigatePage('college-decider')}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold text-xs transition-colors border border-zinc-200"
+              onClick={() => onNavigatePage('rank-predictor')}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0F171E] font-semibold text-xs transition-colors border border-slate-200 cursor-pointer"
             >
-              Open College Decider
+              Open Rank Predictor
             </button>
           </div>
         </div>
@@ -396,129 +575,468 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
           ? 'IAT + JEE Main + JEE Advanced'
           : 'IAT + NEET (Legacy)';
 
+  const activeStepBreadcrumb =
+    step === 'intro'
+      ? 'Home'
+      : step === 'quiz'
+        ? 'Quiz'
+        : step === 'review'
+          ? 'Review'
+          : step === 'result'
+            ? 'Saved Roadmap PDF'
+            : step === 'countdown'
+              ? 'Exam Countdown'
+              : step === 'checklist'
+                ? 'Daily Checklist'
+                : 'Focus Timer';
+
+  const savedTrackLabel = useMemo(() => {
+    if (!savedDoc?.a) return trackLabel;
+    const code = savedDoc.a[0];
+    if (code === '1') return 'IAT Only';
+    if (code === '2') return 'IAT + JEE Main';
+    if (code === '3') return 'IAT + JEE Main + JEE Advanced';
+    return 'IAT + NEET (Legacy)';
+  }, [savedDoc, trackLabel]);
+
+  const primaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'roadmap-tools',
+      label: 'Roadmap Studio',
+      items: [
+        {
+          id: 'roadmap-home',
+          label: 'Roadmap Home',
+          shortLabel: 'Home',
+          icon: Home,
+          active: step === 'intro',
+          onClick: () => setStep('intro'),
+        },
+        {
+          id: 'roadmap-quiz',
+          label: hasActiveSavedPdf ? 'Retake Quiz' : 'Start Quiz',
+          shortLabel: 'Quiz',
+          icon: PlayCircle,
+          active: step === 'quiz' || step === 'review',
+          onClick: handleStartQuiz,
+        },
+        {
+          id: 'roadmap-saved-pdf',
+          label: 'Saved Roadmap PDF',
+          shortLabel: 'PDF',
+          icon: FileText,
+          variant: hasActiveSavedPdf ? 'obsidian-spark' : 'default',
+          active: step === 'result',
+          disabled: !hasActiveSavedPdf,
+          statusText:
+            hasActiveSavedPdf && expiryStatus
+              ? `${Math.max(1, expiryStatus.remainingDays)}d left`
+              : undefined,
+          statusTone: 'success',
+          hint: hasActiveSavedPdf
+            ? `Available · ${expiryStatus?.countdownLabel ?? ''}`
+            : 'Complete quiz to unlock for 30 days',
+          onClick: () => {
+            if (hasActiveSavedPdf && savedDoc) {
+              setAnswers(hydrateQuizAnswers(savedDoc.a, savedDoc.p));
+              if (savedDoc.d) setStartDateIso(savedDoc.d);
+              setStep('result');
+            }
+          },
+        },
+      ],
+    },
+    {
+      id: 'study-companions',
+      label: 'Study Companions',
+      items: [
+        {
+          id: 'roadmap-countdown',
+          label: 'Exam Countdown',
+          shortLabel: 'Dates',
+          icon: CalendarClock,
+          active: step === 'countdown',
+          onClick: () => setStep('countdown'),
+        },
+        {
+          id: 'roadmap-checklist',
+          label: 'Daily Checklist',
+          shortLabel: 'Tasks',
+          icon: CheckSquare,
+          active: step === 'checklist',
+          onClick: () => setStep('checklist'),
+        },
+        {
+          id: 'roadmap-timer',
+          label: 'Focus Timer',
+          shortLabel: 'Timer',
+          icon: Timer,
+          active: step === 'timer',
+          statusText: pomoRunning ? formatClock(pomoRemainingSec) : undefined,
+          statusTone: 'neutral',
+          hint: pomoRunning
+            ? `Running · ${formatClock(pomoRemainingSec)} remaining`
+            : 'Built-in Pomodoro focus timer',
+          onClick: () => setStep('timer'),
+        },
+      ],
+    },
+  ];
+
+  const secondaryGroups: WorkspaceNavGroup[] = [
+    {
+      id: 'other-tools',
+      label: 'Portal Tools',
+      items: [
+        {
+          id: 'nav-counselling',
+          label: 'Counselling Help',
+          shortLabel: 'Help',
+          icon: HeartHandshake,
+          onClick: () => onNavigatePage('counselling'),
+        },
+        {
+          id: 'nav-rank-predictor',
+          label: 'Rank Predictor',
+          shortLabel: 'Rank',
+          icon: TrendingUp,
+          onClick: () => onNavigatePage('rank-predictor'),
+        },
+        {
+          id: 'nav-college-decider',
+          label: 'College Decider',
+          shortLabel: 'Colleges',
+          icon: GraduationCap,
+          onClick: () => onNavigatePage('college-decider'),
+        },
+      ],
+    },
+  ];
+
+  const mobileTabs = (
+    <nav aria-label="Roadmap generator sections" className="grid grid-cols-4 gap-1.5">
+      {(
+        [
+          { id: 'intro', label: 'Home' },
+          { id: 'countdown', label: 'Dates' },
+          { id: 'checklist', label: 'Tasks' },
+          { id: 'timer', label: pomoRunning ? formatClock(pomoRemainingSec) : 'Timer' },
+        ] as { id: StepState; label: string }[]
+      ).map((tab) => {
+        const active = step === tab.id;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setStep(tab.id)}
+            className={`min-h-[42px] px-2 py-1.5 rounded-full text-[13px] font-semibold leading-tight transition-colors cursor-pointer truncate ${
+              active
+                ? 'bg-[#0F171E] text-white'
+                : 'bg-white text-[#0F171E] border border-[#CBD5E1] hover:bg-[#F8FAFC]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
-    <div className="min-h-screen bg-[#F4F5F7] text-zinc-900 font-sans pb-16">
-      {!config.enabled && isAdmin && (
-        <div className="bg-amber-500 text-zinc-950 px-4 py-2 text-xs font-bold text-center tracking-tight shadow-sm flex items-center justify-center gap-2">
-          <span>Admin Preview Mode:</span>
-          <span className="font-medium">
-            This feature is currently <strong>OFF</strong> for students. You are viewing it as administrator.
-          </span>
+    <LightWorkspaceShell
+      pageTitle="Roadmap Generator"
+      breadcrumbs={['IATX Edge', 'Roadmap Generator', activeStepBreadcrumb]}
+      primaryGroups={primaryGroups}
+      secondaryGroups={secondaryGroups}
+      mobileTabs={mobileTabs}
+      sidebarSubtitle="Roadmap Generator"
+      contentMaxWidthClass={step === 'result' ? 'max-w-[1040px]' : 'max-w-[960px]'}
+      workspaceTheme="rank-predictor-aurora-silk"
+      desktopTopAction={
+        <button
+          type="button"
+          onClick={() => onNavigatePage('counselling')}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-white border border-[#CBD5E1] hover:border-[#0F171E] text-[13.5px] font-semibold text-[#0F171E] transition-colors cursor-pointer"
+        >
+          <Compass className="w-4 h-4 shrink-0 text-[#1D4ED8]" aria-hidden="true" />
+          <span>Counselling Hub</span>
+        </button>
+      }
+      sidebarFooter={
+        <div className="space-y-1.5">
+          <p className="text-[12.5px] font-semibold text-[#0F171E]">
+            IAT / IAT + JEE Planner
+          </p>
+          <p className="text-[11.5px] text-[#475569] leading-snug">
+            Saved PDFs stay available for 30 days on this page.
+          </p>
+        </div>
+      }
+      drawerFooter={
+        <p className="text-[13px] text-[#475569] leading-snug">
+          IAT / IAT + JEE Roadmap Studio · Saved PDFs expire after 30 days.
+        </p>
+      }
+    >
+      <div className="text-zinc-900 font-sans pb-10">
+        {!config.enabled && isAdmin && (
+          <div className="mb-5 rounded-xl bg-amber-400/90 text-zinc-950 px-4 py-2.5 text-xs font-bold text-center tracking-tight shadow-xs flex items-center justify-center gap-2">
+            <span>Admin Preview Mode:</span>
+            <span className="font-medium">
+              This feature is currently <strong>OFF</strong> for students. You are viewing it as administrator.
+            </span>
+          </div>
+        )}
+
+      {/* =================================================================== */}
+      {/* SCREEN 1: ENTRANCE (WHITE-BLUE SHIMMER BUTTON + 30-DAY PDF BELOW)   */}
+      {/* =================================================================== */}
+      {step === 'intro' && (
+        <div className="space-y-6">
+          {/* Primary Entrance Card with Moving White-Blue Shimmer CTA */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 px-6 py-10 sm:px-10 sm:py-14 shadow-[0_20px_50px_-28px_rgba(15,23,42,0.18)] text-center">
+            <div className="max-w-2xl mx-auto space-y-4">
+              <p className="text-xs font-semibold text-[#1D4ED8] tracking-wide">
+                IAT &amp; IAT + JEE Roadmap Studio · {seasonLabel}
+              </p>
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-[-0.025em] text-[#0F171E] leading-[1.1] [text-wrap:balance]">
+                Build Your Personalized Study Roadmap
+              </h1>
+              <p className="text-sm sm:text-[15.5px] text-[#475569] leading-relaxed max-w-[56ch] mx-auto">
+                Answer a quick adaptive questionnaire covering your exam track, weak subjects, daily rhythm, and optional board dates to generate your custom A4 planner and downloadable vector PDF.
+              </p>
+            </div>
+
+            {verifyEmailNotice && (
+              <div
+                role="alert"
+                className="mt-6 max-w-xl mx-auto rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-2.5 text-left text-xs text-amber-950"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Please verify your email address (check your inbox for the verification link) before generating and saving your roadmap.
+                </span>
+              </div>
+            )}
+
+            <div className="mt-8 flex flex-col items-center justify-center gap-3">
+              <div className="roadmap-shimmer-shell w-full sm:w-auto">
+                <button
+                  type="button"
+                  disabled={loadingSaved}
+                  onClick={handleStartQuiz}
+                  className="btn-roadmap-shimmer w-full sm:w-auto min-w-[290px] sm:min-w-[330px] px-9 py-4 text-[15px] sm:text-base font-bold tracking-[-0.01em] inline-flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                >
+                  {loadingSaved ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin text-[#1D4ED8]" aria-hidden="true" />
+                      <span>Checking Your Roadmap...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>
+                        {hasActiveSavedPdf
+                          ? 'Retake Roadmap Quiz'
+                          : 'Start Roadmap Generator Quiz'}
+                      </span>
+                      <ArrowRight className="w-4 h-4 shrink-0 text-[#1D4ED8]" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-xs text-[#64748B]">
+                Takes ~2 minutes · Free IAT, IAT + JEE Main &amp; JEE Advanced planner
+              </p>
+            </div>
+          </div>
+
+          {/* 30-Day Available Roadmap PDF Card — Shown Directly BELOW the Entrance Button Section Only While Valid (<= 30 Days) */}
+          {hasActiveSavedPdf && savedDoc && expiryStatus && (
+            <div className="bg-white rounded-2xl border border-blue-200/90 p-5 sm:p-6 shadow-[0_14px_34px_-22px_rgba(37,99,235,0.28)]">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                    <span className="font-semibold text-[#1D4ED8] flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Your Roadmap PDF Is Ready</span>
+                    </span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                      {expiryStatus.countdownLabel}
+                    </span>
+                  </div>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F171E] tracking-tight">
+                    {savedTrackLabel} Study Roadmap
+                  </h2>
+                  <p className="text-xs text-[#64748B] font-mono tabular-nums">
+                    Ref: {savedDoc.refId ? savedDoc.refId : `Legacy #${savedDoc.a}`} · Start: {savedDoc.d || 'Current cycle'}
+                    {typeof savedDoc.ed === 'number' && savedDoc.ed > 0 ? ` · Edit #${savedDoc.ed}` : ''}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={pdfGenerating || !activeSavedModel}
+                    onClick={() => handleDownloadPdf(activeSavedModel)}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0F171E] hover:bg-[#1E293B] disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer"
+                  >
+                    {pdfGenerating ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                        <span>Preparing PDF...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Download PDF</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnswers(hydrateQuizAnswers(savedDoc.a, savedDoc.p));
+                      if (savedDoc.d) setStartDateIso(savedDoc.d);
+                      setStep('result');
+                    }}
+                    className="inline-flex items-center justify-center min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    View Full Sheet
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRetakeModalOpen(true)}
+                    className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-[#475569] text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Retake
+                  </button>
+                </div>
+              </div>
+
+              {/* 30-day availability window progress */}
+              <div className="mt-4 pt-3.5 border-t border-slate-100 space-y-1.5">
+                <div className="flex items-center justify-between text-[11.5px] text-[#64748B]">
+                  <span>30-day download availability window</span>
+                  <span className="font-mono tabular-nums font-medium text-[#334155]">
+                    {expiryStatus.progressPercent}% elapsed · Auto-hides after 30 days
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA] rounded-full transition-[width] duration-300"
+                    style={{ width: `${Math.max(2, 100 - expiryStatus.progressPercent)}%` }}
+                  />
+                </div>
+              </div>
+
+              {pdfError && (
+                <div
+                  role="alert"
+                  className="mt-3 rounded-xl bg-red-50 border border-red-200 px-3 py-2.5 flex items-start gap-2 text-xs text-red-800"
+                >
+                  <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>{pdfError}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Compact Live Exam Countdown Strip */}
+          <ExamCountdownStrip
+            examDates={config.examDates}
+            customDates={answers.customExamDates}
+            seasonLabel={seasonLabel}
+          />
+
+          {/* Quick Companion Shortcuts + Existing 3 Pillar Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <button
+              type="button"
+              onClick={() => setStep('checklist')}
+              className="text-left bg-white hover:bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.18)] transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-sm text-[#0F171E]">
+                  Daily Study Checklist
+                </h3>
+                <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#1D4ED8] transition-colors" aria-hidden="true" />
+              </div>
+              <p className="text-xs text-[#475569] leading-relaxed mt-1.5">
+                Track daily PCMB tasks, check off study blocks, and keep your daily streak going.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep('timer')}
+              className="text-left bg-white hover:bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.18)] transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-sm text-[#0F171E]">
+                  Focus Timer (Pomodoro)
+                </h3>
+                <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#1D4ED8] transition-colors" aria-hidden="true" />
+              </div>
+              <p className="text-xs text-[#475569] leading-relaxed mt-1.5">
+                Run 25m or 50m study sprints with breaks and a gentle audio chime—keeps ticking across tabs.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStep('countdown')}
+              className="text-left bg-white hover:bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 shadow-[0_8px_24px_-18px_rgba(15,23,42,0.18)] transition-colors cursor-pointer group"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display font-bold text-sm text-[#0F171E]">
+                  Live Exam Countdown
+                </h3>
+                <ArrowRight className="w-4 h-4 text-[#64748B] group-hover:text-[#1D4ED8] transition-colors" aria-hidden="true" />
+              </div>
+              <p className="text-xs text-[#475569] leading-relaxed mt-1.5">
+                Second-by-second countdowns for IAT {seasonLabel}, JEE Main Sessions 1 &amp; 2, and JEE Advanced.
+              </p>
+            </button>
+          </div>
         </div>
       )}
 
       {/* =================================================================== */}
-      {/* SCREEN 1: INTRO */}
+      {/* COMPANION TOOL PANELS                                               */}
       {/* =================================================================== */}
-      {step === 'intro' && (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 sm:pt-10">
-          <div className="text-center max-w-2xl mx-auto mb-8">
-            <span className="inline-block px-3 py-1 bg-zinc-200 text-zinc-800 text-[11px] font-bold uppercase tracking-wider rounded-md mb-3">
-              IATX Study Roadmap Engine v2 · {seasonLabel}
-            </span>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-zinc-950 mb-3">
-              Personalized Study Roadmap Generator
-            </h1>
-            <p className="text-sm sm:text-base text-zinc-600 leading-relaxed">
-              Configure your exact exam track, weak subjects, weekly study rhythm, daily format, and optional board dates to generate a full-duration A4 planner and vector PDF.
-            </p>
-          </div>
+      {step === 'countdown' && (
+        <ExamCountdownPanel
+          examDates={config.examDates}
+          customDates={answers.customExamDates}
+          seasonLabel={seasonLabel}
+          contentVersionLabel={config.contentVersionLabel}
+        />
+      )}
 
-          {savedDoc && savedDoc.a && (
-            <div className="mb-8 p-5 sm:p-6 bg-white rounded-2xl border-2 border-zinc-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-mono uppercase bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">
-                    Saved Roadmap Found
-                  </span>
-                  {typeof savedDoc.ed === 'number' && savedDoc.ed > 0 && (
-                    <span className="text-[10px] font-mono uppercase bg-zinc-100 text-zinc-700 font-bold px-2 py-0.5 rounded border border-zinc-200">
-                      Edit #{savedDoc.ed}
-                    </span>
-                  )}
-                </div>
-                <h3 className="text-base font-bold text-zinc-900 mt-1 font-mono">
-                  Ref: {savedDoc.refId ? savedDoc.refId : `Legacy #${savedDoc.a}`}
-                </h3>
-                <p className="text-xs text-zinc-600 mt-0.5">
-                  Start Date: {savedDoc.d || 'Current cycle'} · Summary Code: #{savedDoc.a}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep('result')}
-                  className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-xs transition-colors shadow-sm cursor-pointer"
-                >
-                  View My Roadmap
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmRetakeModalOpen(true)}
-                  className="px-3 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-semibold text-xs transition-colors border border-zinc-200 cursor-pointer"
-                >
-                  Retake
-                </button>
-              </div>
-            </div>
-          )}
+      {step === 'checklist' && (
+        <DailyChecklistPanel
+          storageScope={storageScope}
+          activeRoadmapModel={activeSavedModel}
+        />
+      )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-            <div className="bg-white p-5 rounded-2xl border border-zinc-200 shadow-xs">
-              <h4 className="font-bold text-sm text-zinc-900 mb-1">Track-Accurate Math</h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                Distinct allocation models for IAT Only, IAT + JEE Main, and IAT + JEE Advanced—so table hours and advice always match exactly.
-              </p>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-zinc-200 shadow-xs">
-              <h4 className="font-bold text-sm text-zinc-900 mb-1">Board-Aware Ramp</h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                Optionally enter Class 12 board dates so your weekly study-hour climb pauses cleanly during exams instead of colliding.
-              </p>
-            </div>
-            <div className="bg-white p-5 rounded-2xl border border-zinc-200 shadow-xs">
-              <h4 className="font-bold text-sm text-zinc-900 mb-1">Full-Duration Chapters</h4>
-              <p className="text-xs text-zinc-600 leading-relaxed">
-                Detailed day-by-day execution for Weeks 1–2 paired with a complete week-by-week chapter map all the way to IAT.
-              </p>
-            </div>
-          </div>
-
-          {verifyEmailNotice && (
-            <div
-              role="alert"
-              className="mb-6 rounded-xl bg-amber-50 border border-amber-300 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950"
-            >
-              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                Please verify your email address (check your inbox for the verification link) before generating and saving your roadmap.
-              </span>
-            </div>
-          )}
-
-          <div className="flex flex-col items-center justify-center gap-3">
-            <button
-              type="button"
-              disabled={loadingSaved}
-              onClick={handleStartQuiz}
-              className="w-full sm:w-auto min-w-[280px] px-8 py-3.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:opacity-60 text-white font-extrabold text-sm transition-all shadow-md active:scale-[0.98] text-center cursor-pointer"
-            >
-              {loadingSaved
-                ? 'Checking Saved Roadmap...'
-                : savedDoc
-                  ? 'Start Fresh Roadmap (2 mins)'
-                  : 'Begin Roadmap Questionnaire (2 mins)'}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigatePage('rank-predictor')}
-              className="text-xs font-semibold text-zinc-500 hover:text-zinc-800 transition-colors cursor-pointer"
-            >
-              ← Back to Rank Predictor
-            </button>
-          </div>
-        </div>
+      {step === 'timer' && (
+        <PomodoroTimerPanel
+          mode={pomoMode}
+          remainingSec={pomoRemainingSec}
+          running={pomoRunning}
+          completedToday={pomoCompletedToday}
+          soundEnabled={pomoSoundEnabled}
+          onSelectMode={handlePomoSelectMode}
+          onToggleRun={handlePomoToggleRun}
+          onReset={handlePomoReset}
+          onSkipNext={handlePomoSkipNext}
+          onToggleSound={() => setPomoSoundEnabled((prev) => !prev)}
+        />
       )}
 
       {/* =================================================================== */}
@@ -1429,7 +1947,7 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
                 <button
                   type="button"
                   disabled={pdfGenerating}
-                  onClick={handleDownloadPdf}
+                  onClick={() => handleDownloadPdf()}
                   className="px-4 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
                 >
                   <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1523,6 +2041,7 @@ export const RoadmapGeneratorFlow: React.FC<RoadmapGeneratorFlowProps> = ({
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </LightWorkspaceShell>
   );
 };
