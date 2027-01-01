@@ -19,7 +19,7 @@ export function PlatformTracksSection({ onNavigatePage }: PlatformTracksSectionP
   return (
     <section
       id="platform"
-      className="py-14 sm:py-20 bg-[#09090B] border-b border-white/[0.06]"
+      className="py-14 sm:py-20 bg-[#09090B] fixed-bg-transparent-target border-b border-white/[0.06]"
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">

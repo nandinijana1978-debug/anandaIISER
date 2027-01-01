@@ -723,6 +723,29 @@
         "ae": { "type": "object" }
       },
       "required": ["userId", "schemaVersion", "seen"]
+    },
+    "PageBackgroundThemeConfig": {
+      "title": "Page Background Theme Configuration",
+      "description": "Public-read, admin-only-write configuration controlling the shared dark mathematical-grid / backdrop theme across Home, Counselling, Notices, and Subscription.",
+      "type": "object",
+      "properties": {
+        "themeId": {
+          "type": "string",
+          "enum": [
+            "obsidian-default",
+            "arctic-zenith-abyss",
+            "void-black",
+            "sopabox"
+          ]
+        },
+        "attachmentMode": {
+          "type": "string",
+          "enum": ["scroll", "fixed"]
+        },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["themeId", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -739,7 +762,7 @@
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards (audience all or legacy)." },
     "/restrictedNotices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Audience-restricted auto-expiring notice board offers (signed_in or subscribers)." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft, rankPredictorConfig)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, pageBackgroundTheme, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft, rankPredictorConfig)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },

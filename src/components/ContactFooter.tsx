@@ -63,7 +63,7 @@ export function ContactFooter({
       className={`relative overflow-x-clip ${
         isLight
           ? 'bg-transparent text-[#0F171E]'
-          : 'bg-[#09090B] text-[#FAFAFA]'
+          : 'bg-[#09090B] fixed-bg-transparent-target text-[#FAFAFA]'
       } ${
         offsetForSidebar
           ? 'z-0 [@media(min-width:1024px)_and_(min-height:500px)]:ml-[248px] print:ml-0'

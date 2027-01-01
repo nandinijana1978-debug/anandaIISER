@@ -376,7 +376,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B]">
+    <div className="min-h-screen bg-obsidian-grid">
       {/* Optional Urgent Announcement Bar in Peak Mode */}
       {showAnnouncement && (
         <aside
@@ -417,7 +417,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
           <div className={`${THEME_CLASSES.container} pt-6 pb-6 sm:pt-8 sm:pb-7 space-y-3.5`}>
           <h2
             id="exclusive-counselling-features-heading"
-            className="font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
+            className="arctic-top-heading font-display text-lg sm:text-xl font-bold tracking-[-0.02em] text-white"
           >
             EXCLUSIVE Counselling Features
           </h2>
@@ -937,7 +937,7 @@ export function CounsellingHelpPage({ onNavigatePage }: CounsellingHelpPageProps
       </div>
 
       {/* Matte Black Dropdown for Full NSICGP Program Details, T&Cs, Season 2 Card & Season 1 Proof */}
-      <section className="border-b border-white/[0.06] bg-[#09090B]">
+      <section className="border-b border-white/[0.06] bg-transparent">
         <div className={`${THEME_CLASSES.container} py-6 sm:py-8`}>
           <button
             type="button"

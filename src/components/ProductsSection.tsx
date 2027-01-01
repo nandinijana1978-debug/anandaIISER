@@ -109,7 +109,7 @@ export function ProductsSection({
   return (
     <section
       id="products"
-      className="py-12 sm:py-16 bg-[#09090B] border-b border-white/[0.06]"
+      className="py-12 sm:py-16 bg-[#09090B] fixed-bg-transparent-target border-b border-white/[0.06]"
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">

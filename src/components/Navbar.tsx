@@ -9,6 +9,7 @@ import {
 } from '../services/navbarConfig';
 import { useFirebase } from './FirebaseProvider';
 import { IatxLogo } from './Logo';
+import type { PageBackgroundThemeId } from '../services/pageBackgroundTheme';
 
 interface NavbarProps {
   activePage: PageId;
@@ -16,6 +17,7 @@ interface NavbarProps {
   internshipCount: number;
   sharedResourceCount?: number;
   collegeDeciderAlertCount?: number;
+  pageBgTheme?: PageBackgroundThemeId;
   onNavigatePage: (page: PageId) => void;
   onNavigateSection: (sectionId: string) => void;
 }
@@ -26,6 +28,7 @@ export function Navbar({
   internshipCount,
   sharedResourceCount = 0,
   collegeDeciderAlertCount = 0,
+  pageBgTheme = 'obsidian-default',
   onNavigatePage,
   onNavigateSection,
 }: NavbarProps) {
@@ -107,8 +110,22 @@ export function Navbar({
   }));
 
   const hideMobileChrome = isScrolled && !mobileOpen;
-  const isLight = activePage === 'rank-predictor' || activePage === 'college-decider';
   const isAdminGlass = activePage === 'admin';
+  const isFourThemedPage =
+    activePage === 'home' ||
+    activePage === 'counselling' ||
+    activePage === 'notice-board' ||
+    activePage === 'subscription';
+  const isSopabox = isFourThemedPage && pageBgTheme === 'sopabox';
+  const isLight =
+    activePage === 'rank-predictor' ||
+    activePage === 'college-decider' ||
+    (isFourThemedPage && pageBgTheme === 'arctic-zenith-abyss');
+  const isCustomPageBg =
+    isFourThemedPage &&
+    pageBgTheme !== 'obsidian-default' &&
+    pageBgTheme !== 'arctic-zenith-abyss' &&
+    pageBgTheme !== 'sopabox';
 
   return (
     <header
@@ -120,19 +137,31 @@ export function Navbar({
                 : 'max-md:bg-white/70 max-md:backdrop-blur-2xl max-md:border-b max-md:border-white/70 max-md:shadow-[0_6px_20px_-12px_rgba(15,23,42,0.08),inset_0_-1px_0_rgba(255,255,255,0.8)]'
             }`
           : isAdminGlass
-            ? `md:bg-[#071115]/74 md:backdrop-blur-2xl md:backdrop-saturate-150 md:border-b md:border-cyan-100/[0.11] md:shadow-[0_12px_36px_-16px_rgba(0,0,0,0.82),inset_0_-1px_0_rgba(255,255,255,0.06)] md:pointer-events-auto ${
+            ? `md:bg-[#09090d]/76 md:backdrop-blur-2xl md:backdrop-saturate-140 md:border-b md:border-white/[0.09] md:shadow-[0_12px_36px_-16px_rgba(0,0,0,0.85),inset_0_-1px_0_rgba(255,255,255,0.06)] md:pointer-events-auto ${
                 hideMobileChrome
                   ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
-                  : 'max-md:bg-[#081317]/78 max-md:backdrop-blur-2xl max-md:border-b max-md:border-cyan-100/[0.11] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+                  : 'max-md:bg-[#09090d]/82 max-md:backdrop-blur-2xl max-md:border-b max-md:border-white/[0.09] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
               }`
-            : `md:bg-[#09090B]/88 md:backdrop-blur-xl md:border-b md:border-white/[0.08] md:pointer-events-auto ${
-                hideMobileChrome
-                  ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
-                  : 'max-md:bg-[#0e0e12]/72 max-md:backdrop-blur-xl max-md:border-b max-md:border-white/[0.1] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]'
-              }`
+            : isSopabox
+              ? `md:bg-[#0b0c10]/78 md:backdrop-blur-2xl md:backdrop-saturate-180 md:border-b md:border-white/[0.12] md:shadow-[0_12px_36px_-14px_rgba(0,0,0,0.85),inset_0_-1px_0_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.08)] md:pointer-events-auto ${
+                  hideMobileChrome
+                    ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
+                    : 'max-md:bg-[#0b0c10]/78 max-md:backdrop-blur-2xl max-md:backdrop-saturate-180 max-md:border-b max-md:border-white/[0.11] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+                }`
+            : isCustomPageBg
+              ? `md:backdrop-blur-2xl md:backdrop-saturate-150 md:border-b md:border-white/[0.08] md:pointer-events-auto md:bg-black/82 ${
+                  hideMobileChrome
+                    ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
+                    : 'max-md:bg-black/78 max-md:backdrop-blur-2xl max-md:backdrop-saturate-150 max-md:border-b max-md:border-white/[0.09] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]'
+                }`
+              : `md:bg-[#09090B]/88 md:backdrop-blur-xl md:border-b md:border-white/[0.08] md:pointer-events-auto ${
+                  hideMobileChrome
+                    ? 'max-md:bg-transparent max-md:border-b max-md:border-transparent max-md:backdrop-blur-none max-md:pointer-events-none'
+                    : 'max-md:bg-[#0e0e12]/72 max-md:backdrop-blur-xl max-md:border-b max-md:border-white/[0.1] max-md:shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]'
+                }`
       }`}
     >
-      {/* Luminous frosted glass specular wash on Rank Predictor & College Decider pages */}
+      {/* Luminous frosted glass specular wash on light-top pages */}
       {isLight && (
         <div
           aria-hidden="true"
@@ -144,7 +173,7 @@ export function Navbar({
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_90%_at_50%_0%,rgba(255,255,255,0.7),transparent_75%),linear-gradient(180deg,rgba(255,255,255,0.45)_0%,transparent_100%)]" />
         </div>
       )}
-      {/* Frosted teal-obsidian ambient sheen strictly on Admin page */}
+      {/* Smoked slate-obsidian ambient sheen strictly on Admin page */}
       {isAdminGlass && (
         <div
           aria-hidden="true"
@@ -152,7 +181,18 @@ export function Navbar({
             hideMobileChrome ? 'max-md:opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_95%_at_16%_0%,rgba(94,200,214,0.11),transparent_72%),radial-gradient(ellipse_60%_95%_at_88%_0%,rgba(153,230,224,0.08),transparent_74%)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_95%_at_14%_0%,rgba(126,132,174,0.16),transparent_72%),radial-gradient(ellipse_55%_95%_at_86%_0%,rgba(99,102,241,0.07),transparent_74%)]" />
+        </div>
+      )}
+      {/* Refined dark glassmorphic specular wash strictly for SOPABOX theme */}
+      {isSopabox && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+            hideMobileChrome ? 'max-md:opacity-0' : 'opacity-100'
+          }`}
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_100%_at_32%_0%,rgba(255,255,255,0.08),transparent_65%),radial-gradient(ellipse_60%_100%_at_82%_0%,rgba(99,102,241,0.06),transparent_70%),linear-gradient(180deg,rgba(255,255,255,0.035)_0%,transparent_100%)]" />
         </div>
       )}
       <div className="relative z-10 w-full px-4 sm:px-6 lg:px-6 xl:px-10 h-[68px] lg:h-[76px] flex items-center justify-between">
@@ -195,7 +235,7 @@ export function Navbar({
                   isLight
                     ? 'text-white fill-[#0F171E]'
                     : isAdminGlass
-                      ? 'text-teal-50 fill-[#12333d]'
+                      ? 'text-zinc-100 fill-[#252736]'
                       : 'text-white fill-zinc-700/80'
                 }`}
                 aria-hidden="true"
@@ -203,7 +243,7 @@ export function Navbar({
             </span>
             <span
               className={`mt-0.5 xl:mt-1 font-mono text-[9.5px] sm:text-[10px] xl:text-[11px] font-medium tracking-wide ${
-                isLight ? 'text-zinc-500' : isAdminGlass ? 'text-[#8ea6af]' : 'text-zinc-400'
+                isLight ? 'text-zinc-500' : isAdminGlass ? 'text-[#8e93a4]' : 'text-zinc-400'
               }`}
             >
               {BRAND_INFO.byline}
@@ -218,8 +258,10 @@ export function Navbar({
             isLight
               ? 'text-zinc-700 bg-white/70 backdrop-blur-xl border-white/80 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
               : isAdminGlass
-                ? 'text-[#b7c9cf] bg-[#0b181d]/62 backdrop-blur-2xl border-cyan-100/[0.12] shadow-[0_8px_28px_-10px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'text-zinc-400 bg-white/[0.03] border-white/[0.08]'
+                ? 'text-[#a8adbd] bg-[#101118]/72 backdrop-blur-2xl border-white/[0.11] shadow-[0_8px_28px_-10px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : isSopabox
+                  ? 'text-zinc-200 bg-white/[0.06] backdrop-blur-2xl border-white/[0.12] shadow-[0_8px_24px_-10px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.1)]'
+                  : 'text-zinc-400 bg-white/[0.03] border-white/[0.08]'
           }`}
         >
           {navItems.map((item) => (
@@ -236,16 +278,22 @@ export function Navbar({
                         : 'text-zinc-600 hover:text-zinc-950 hover:bg-white/80'
                     }`
                   : isAdminGlass
-                    ? `focus-visible:outline-cyan-200 ${
+                    ? `focus-visible:outline-indigo-200 ${
                         item.isActive
-                          ? 'bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-                          : 'text-[#9cb2ba] hover:text-white hover:bg-white/[0.06]'
+                          ? 'bg-[linear-gradient(96deg,rgba(255,255,255,0.09)_0%,rgba(198,202,226,0.18)_100%)] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                          : 'text-[#9ea3b4] hover:text-white hover:bg-white/[0.06]'
                       }`
-                    : `focus-visible:outline-white ${
-                        item.isActive
-                          ? 'bg-white/[0.12] text-white font-semibold'
-                          : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
-                      }`
+                    : isSopabox
+                      ? `focus-visible:outline-white ${
+                          item.isActive
+                            ? 'bg-white/[0.16] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                            : 'text-zinc-300 hover:text-white hover:bg-white/[0.08]'
+                        }`
+                      : `focus-visible:outline-white ${
+                          item.isActive
+                            ? 'bg-white/[0.12] text-white font-semibold'
+                            : 'text-zinc-400 hover:text-white hover:bg-white/[0.05]'
+                        }`
               }`}
             >
               <span className="hidden xl:inline">{item.label}</span>
@@ -258,7 +306,7 @@ export function Navbar({
                       isLight
                         ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
                         : isAdminGlass
-                          ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.55)]'
+                          ? 'shadow-[0_0_0_1.5px_#09090d,0_2px_6px_rgba(239,68,68,0.55)]'
                           : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.55)]'
                     }`}
                   >
@@ -283,8 +331,10 @@ export function Navbar({
                   isLight
                     ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
                     : isAdminGlass
-                      ? 'bg-white/[0.06] backdrop-blur-md border-cyan-100/[0.14] text-[#e4eff2] hover:bg-white/[0.12] hover:text-white'
-                      : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
+                      ? 'bg-white/[0.06] backdrop-blur-md border-white/[0.12] text-[#eceef4] hover:bg-white/[0.12] hover:text-white'
+                      : isSopabox
+                        ? 'bg-white/[0.08] backdrop-blur-xl border-white/[0.14] text-zinc-100 hover:bg-white/[0.14] hover:text-white shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
                 }`}
               >
                 {user.photoURL && !userImgError ? (
@@ -300,7 +350,7 @@ export function Navbar({
                 ) : (
                   <span
                     className={`w-6 h-6 xl:w-7 xl:h-7 rounded-full text-white text-[10px] xl:text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                      isAdminGlass ? 'bg-[#173944]' : 'bg-zinc-700'
+                      isAdminGlass ? 'bg-[#282a3b]' : 'bg-zinc-700'
                     }`}
                   >
                     {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
@@ -315,7 +365,7 @@ export function Navbar({
                         isLight
                           ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
                           : isAdminGlass
-                            ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.6)]'
+                            ? 'shadow-[0_0_0_1.5px_#09090d,0_2px_6px_rgba(239,68,68,0.6)]'
                             : 'shadow-[0_0_0_1.5px_#09090B,0_2px_6px_rgba(239,68,68,0.6)]'
                       }`}
                     >
@@ -335,7 +385,7 @@ export function Navbar({
                     isLight
                       ? 'bg-blue-50/80 backdrop-blur-md border-blue-200/80 text-blue-700 hover:bg-blue-100 shadow-sm'
                       : isAdminGlass
-                        ? 'bg-teal-400/15 border-teal-300/35 text-teal-200 hover:bg-teal-400/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                        ? 'bg-indigo-400/15 border-indigo-300/30 text-indigo-200 hover:bg-indigo-400/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
                         : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300 hover:bg-emerald-500/25'
                   }`}
                 >
@@ -352,7 +402,7 @@ export function Navbar({
                   isLight
                     ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-600 hover:text-zinc-950 hover:bg-white shadow-sm'
                     : isAdminGlass
-                      ? 'bg-white/[0.05] border-cyan-100/[0.12] text-[#9fb5bd] hover:text-white hover:bg-white/[0.12]'
+                      ? 'bg-white/[0.05] border-white/[0.11] text-[#a4a9b8] hover:text-white hover:bg-white/[0.12]'
                       : 'bg-white/[0.04] border-white/[0.12] text-zinc-400 hover:text-white hover:bg-white/[0.1]'
                 }`}
               >
@@ -368,8 +418,10 @@ export function Navbar({
                 isLight
                   ? 'bg-white/70 backdrop-blur-md border-white/80 text-zinc-800 hover:bg-white shadow-[0_2px_8px_-2px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.9)]'
                   : isAdminGlass
-                    ? 'bg-white/[0.06] backdrop-blur-md border-cyan-100/[0.14] text-[#e4eff2] hover:bg-white/[0.12] hover:text-white'
-                    : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
+                    ? 'bg-white/[0.06] backdrop-blur-md border-white/[0.12] text-[#eceef4] hover:bg-white/[0.12] hover:text-white'
+                    : isSopabox
+                      ? 'bg-white/[0.08] backdrop-blur-xl border-white/[0.14] text-zinc-100 hover:bg-white/[0.14] hover:text-white shadow-[0_4px_16px_-6px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'bg-white/[0.06] border-white/[0.14] text-zinc-200 hover:bg-white/[0.12] hover:text-white'
               }`}
             >
               <LogIn className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -387,8 +439,10 @@ export function Navbar({
               isLight
                 ? 'border-white/80 bg-white/75 text-zinc-900 hover:bg-white shadow-[0_4px_16px_-4px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)]'
                 : isAdminGlass
-                  ? 'border-cyan-100/[0.16] bg-[#0b171c]/80 text-[#e6f1f4] hover:text-white hover:border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
-                  : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
+                  ? 'border-white/[0.14] bg-[#101118]/82 text-[#eceef4] hover:text-white hover:border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
+                  : isSopabox
+                    ? 'border-white/[0.16] bg-[#0c0d12]/78 backdrop-blur-xl text-zinc-100 hover:text-white hover:border-white/28 shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
+                    : 'border-white/[0.18] bg-[#141418]/75 text-zinc-100 hover:text-white hover:border-white/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_10px_24px_-8px_rgba(0,0,0,0.85)]'
             }`}
           >
             {mobileOpen ? (
@@ -430,8 +484,10 @@ export function Navbar({
             isLight
               ? 'relative z-10 border-white/75 bg-white/85 shadow-[0_20px_48px_-16px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.9)]'
               : isAdminGlass
-                ? 'border-cyan-100/[0.14] bg-[#081317]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
-                : 'border-white/[0.14] bg-[#111115]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
+                ? 'border-white/[0.12] bg-[#0b0b10]/94 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
+                : isSopabox
+                  ? 'border-white/[0.14] bg-[#0c0d12]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
+                  : 'border-white/[0.14] bg-[#111115]/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_24px_56px_-16px_rgba(0,0,0,0.92)]'
           }`}
         >
           <nav aria-label="Mobile and tablet navigation" className="flex flex-col gap-2">
@@ -451,11 +507,15 @@ export function Navbar({
                         : 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-800 active:bg-zinc-200 hover:bg-zinc-100'
                       : isAdminGlass
                         ? item.isActive
-                          ? 'bg-white/[0.12] border-cyan-100/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
-                          : 'bg-white/[0.04] border-cyan-100/[0.09] text-[#d5e3e7] active:bg-white/[0.12] hover:bg-white/[0.08]'
-                        : item.isActive
-                          ? 'bg-white/[0.12] border-white/25 text-white'
-                          : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12 hover:bg-white/[0.07]'
+                          ? 'bg-[linear-gradient(96deg,rgba(255,255,255,0.08)_0%,rgba(198,202,226,0.16)_100%)] border-white/25 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
+                          : 'bg-white/[0.04] border-white/[0.09] text-[#d5d8e2] active:bg-white/[0.12] hover:bg-white/[0.08]'
+                        : isSopabox
+                          ? item.isActive
+                            ? 'bg-white/[0.16] border-white/30 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                            : 'bg-white/[0.04] border-white/[0.09] text-zinc-200 active:bg-white/[0.12] hover:bg-white/[0.08]'
+                          : item.isActive
+                            ? 'bg-white/[0.12] border-white/25 text-white'
+                            : 'bg-white/[0.04] border-white/[0.08] text-zinc-200 active:bg-white/12 hover:bg-white/[0.07]'
                   }`}
                 >
                   <span className="truncate pr-2">
@@ -472,7 +532,7 @@ export function Navbar({
                         isLight
                           ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.45)]'
                           : isAdminGlass
-                            ? 'shadow-[0_0_0_1.5px_#081317,0_2px_6px_rgba(239,68,68,0.55)]'
+                            ? 'shadow-[0_0_0_1.5px_#09090d,0_2px_6px_rgba(239,68,68,0.55)]'
                             : 'shadow-[0_0_0_1.5px_#111115,0_2px_6px_rgba(239,68,68,0.55)]'
                       }`}
                     >
@@ -504,7 +564,7 @@ export function Navbar({
                   isLight
                     ? 'bg-[#0F171E] text-white border-[#0F171E] hover:bg-black'
                     : isAdminGlass
-                      ? 'bg-[#e6f3f6] text-[#071317] border-cyan-100 hover:bg-white'
+                      ? 'bg-[#eef0f6] text-[#09090d] border-white/80 hover:bg-white'
                       : 'bg-white text-[#09090B] border-white hover:bg-zinc-200'
                 }`}
               >
@@ -513,7 +573,7 @@ export function Navbar({
                     isLight
                       ? 'bg-white text-[#0F171E]'
                       : isAdminGlass
-                        ? 'bg-[#12333d] text-white'
+                        ? 'bg-[#252736] text-white'
                         : 'bg-[#1f2937] text-white'
                   }`}
                 >
@@ -537,7 +597,7 @@ export function Navbar({
                         isLight
                           ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
                           : isAdminGlass
-                            ? 'bg-teal-400/15 border-teal-300/35 text-teal-200 hover:bg-teal-400/25'
+                            ? 'bg-indigo-400/15 border-indigo-300/30 text-indigo-200 hover:bg-indigo-400/25'
                             : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25'
                       }`}
                     >
@@ -556,8 +616,10 @@ export function Navbar({
                         isLight
                           ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-900 hover:bg-zinc-200'
                           : isAdminGlass
-                            ? 'bg-white/[0.07] border-cyan-100/[0.14] text-white hover:bg-white/[0.14]'
-                            : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
+                            ? 'bg-white/[0.07] border-white/[0.12] text-white hover:bg-white/[0.14]'
+                            : isSopabox
+                              ? 'bg-white/[0.08] border-white/[0.14] text-white hover:bg-white/[0.14]'
+                              : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
                       }`}
                     >
                       <span>My Account</span>
@@ -568,7 +630,7 @@ export function Navbar({
                             isLight
                               ? 'shadow-[0_0_0_1px_#ffffff]'
                               : isAdminGlass
-                                ? 'shadow-[0_0_0_1px_#081317]'
+                                ? 'shadow-[0_0_0_1px_#09090d]'
                                 : 'shadow-[0_0_0_1px_#111115]'
                           }`}
                         >
@@ -587,8 +649,10 @@ export function Navbar({
                         isLight
                           ? 'bg-white border-[#E5E7EB] text-zinc-700 hover:bg-zinc-100'
                           : isAdminGlass
-                            ? 'bg-white/[0.04] border-cyan-100/[0.12] text-[#b7c9cf] hover:bg-white/[0.1]'
-                            : 'bg-white/[0.04] border-white/[0.12] text-zinc-300 hover:bg-white/[0.1]'
+                            ? 'bg-white/[0.04] border-white/[0.11] text-[#a4a9b8] hover:bg-white/[0.1]'
+                            : isSopabox
+                              ? 'bg-white/[0.04] border-white/[0.1] text-zinc-300 hover:bg-white/[0.1]'
+                              : 'bg-white/[0.04] border-white/[0.12] text-zinc-300 hover:bg-white/[0.1]'
                       }`}
                     >
                       <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
@@ -608,8 +672,10 @@ export function Navbar({
                     isLight
                       ? 'bg-[#F4F5F7] border-[#E5E7EB] text-zinc-900 hover:bg-zinc-200'
                       : isAdminGlass
-                        ? 'bg-white/[0.07] border-cyan-100/[0.14] text-white hover:bg-white/[0.14]'
-                        : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
+                        ? 'bg-white/[0.07] border-white/[0.12] text-white hover:bg-white/[0.14]'
+                        : isSopabox
+                          ? 'bg-white/[0.08] border-white/[0.14] text-white hover:bg-white/[0.14]'
+                          : 'bg-white/[0.08] border-white/[0.16] text-white hover:bg-white/[0.14]'
                   }`}
                 >
                   <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />

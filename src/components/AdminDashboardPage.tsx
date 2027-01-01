@@ -113,6 +113,12 @@ import {
 } from '../services/peakCounselling';
 import { AdminCollegeSpaceSection } from './AdminCollegeSpaceSection';
 import { AdminPeakCounsellingSection } from './AdminPeakCounsellingSection';
+import { AdminPageBackgroundsSection } from './AdminPageBackgroundsSection';
+import {
+  DEFAULT_PAGE_BACKGROUND_THEME,
+  loadPageBackgroundThemeConfig,
+  type PageBackgroundThemeConfig,
+} from '../services/pageBackgroundTheme';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { SectionErrorBoundary } from './SectionErrorBoundary';
 import { RedCountBadge } from './RedCountBadge';
@@ -185,6 +191,7 @@ type AdminTab =
   | 'ads'
   | 'card-design'
   | 'hero-buttons'
+  | 'page-backgrounds'
   | 'college-space'
   | 'peak-counselling'
   | 'claims'
@@ -239,6 +246,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [toolsShowcaseConfig, setToolsShowcaseConfig] =
     useState<ToolsShowcaseSiteConfig>(DEFAULT_TOOLS_SHOWCASE_CONFIG);
+  const [pageBackgroundConfig, setPageBackgroundConfig] =
+    useState<PageBackgroundThemeConfig>(DEFAULT_PAGE_BACKGROUND_THEME);
   const [collegeSpaceConfig, setCollegeSpaceConfig] =
     useState<CollegeSpaceSiteConfig>(DEFAULT_COLLEGE_SPACE_CONFIG);
   const [peakCounsellingConfig, setPeakCounsellingConfig] =
@@ -366,6 +375,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         quickAccessConfig,
         heroThemeConfig,
         toolsThemesCfg,
+        pageBgCfg,
         csConfig,
         peakConfig,
         reqRows,
@@ -380,6 +390,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         loadSnapshotQuickAccessConfig().catch(() => DEFAULT_SNAPSHOT_QUICK_ACCESS),
         loadHeroButtonsThemeConfig().catch(() => DEFAULT_HERO_BUTTONS_THEME),
         loadToolsShowcaseThemesConfig().catch(() => DEFAULT_TOOLS_SHOWCASE_CONFIG),
+        loadPageBackgroundThemeConfig().catch(() => DEFAULT_PAGE_BACKGROUND_THEME),
         loadCollegeSpaceConfig().catch(() => DEFAULT_COLLEGE_SPACE_CONFIG),
         loadPeakCounsellingDraft().catch(() => DEFAULT_PEAK_COUNSELLING_CONFIG),
         adminListCounsellingRequests(500).catch((err) => {
@@ -409,6 +420,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setSnapshotQuickAccessConfig(quickAccessConfig);
       setHeroButtonsThemeConfig(heroThemeConfig);
       setToolsShowcaseConfig(toolsThemesCfg);
+      setPageBackgroundConfig(pageBgCfg);
       setCollegeSpaceConfig(csConfig);
       setPeakCounsellingConfig(peakConfig);
       setCounsellingRequests(reqRows);
@@ -717,6 +729,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     { id: 'ads', group: 'design', label: 'Advertisement', shortLabel: 'Ads', icon: Megaphone },
     { id: 'card-design', group: 'design', label: 'Card Design', shortLabel: 'Card Design', icon: Gift },
     { id: 'hero-buttons', group: 'design', label: 'Hero Buttons', shortLabel: 'Hero', icon: LayoutGrid },
+    { id: 'page-backgrounds', group: 'design', label: 'Page Backgrounds', shortLabel: 'Bg Theme', icon: Sparkles },
     { id: 'college-space', group: 'design', label: 'College Space', shortLabel: 'College Space', icon: BookOpen },
     { id: 'peak-counselling', group: 'counselling', label: 'Peak Counselling Control', shortLabel: 'Peak Mode', icon: Zap },
   ];
@@ -827,7 +840,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
   if (!authReady || accessState === 'checking') {
     return (
-      <div className="min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] admin-glass-backdrop flex items-center justify-center p-6 text-sm text-[#9db4bc]">
+      <div className="min-h-[calc(100vh-68px)] lg:min-h-[calc(100vh-76px)] admin-glass-backdrop flex items-center justify-center p-6 text-sm text-[#a4a9b8]">
         Verifying administrator permissions via Firestore Security Rules…
       </div>
     );
@@ -842,17 +855,17 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
           </span>
           <div className="space-y-1.5">
             <h1 className="font-display text-2xl font-bold text-white">Admin Access Denied</h1>
-            <p className="text-xs sm:text-sm text-[#9fb5bd] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#a4a9b8] leading-relaxed">
               Access to <code className="text-slate-100">/admin</code> is enforced strictly by Firestore Security Rules and is allowed only for the verified administrator account.
             </p>
           </div>
           {user ? (
             <div className="rounded-xl admin-glass-subcard p-3.5 space-y-2 text-xs">
-              <p className="text-[#9fb5bd]">
+              <p className="text-[#a4a9b8]">
                 Signed in as <strong className="text-white">{user.email}</strong> (
                 {user.emailVerified ? 'verified' : 'unverified'}).
               </p>
-              <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-200 bg-[#050d10]/75 rounded-lg px-3 py-2 border border-cyan-100/[0.1]">
+              <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-slate-200 bg-[#0b0b10]/80 rounded-lg px-3 py-2 border border-white/[0.1]">
                 <span className="truncate">{user.uid}</span>
                 <button
                   type="button"
@@ -863,7 +876,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   <span>{copiedUid ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
-              <p className="text-[11px] text-[#7f98a1] leading-relaxed">
+              <p className="text-[11px] text-[#7b8091] leading-relaxed">
                 To authorize this account as administrator on Spark, add this UID to <code className="text-slate-200">isAdmin()</code> in <code className="text-slate-200">firestore.rules</code> and redeploy rules.
               </p>
             </div>
@@ -881,7 +894,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <button
               type="button"
               onClick={() => onNavigatePage('home')}
-              className="py-2.5 px-4 rounded-xl bg-white/[0.06] border border-cyan-100/[0.14] text-slate-200 text-sm font-medium hover:bg-white/[0.12] cursor-pointer"
+              className="py-2.5 px-4 rounded-xl bg-white/[0.06] border border-white/[0.12] text-slate-200 text-sm font-medium hover:bg-white/[0.12] cursor-pointer"
             >
               Return Home
             </button>
@@ -931,6 +944,19 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               : heroButtonsThemeConfig.themeId === 'full-width-cards'
                 ? 'Cards'
                 : 'Classic';
+      case 'page-backgrounds': {
+        const themeTag =
+          pageBackgroundConfig.themeId === 'arctic-zenith-abyss'
+            ? 'Arctic'
+            : pageBackgroundConfig.themeId === 'void-black'
+              ? 'Void Black'
+              : pageBackgroundConfig.themeId === 'sopabox'
+                ? 'SOPABOX'
+                : 'Default';
+        return pageBackgroundConfig.attachmentMode === 'fixed'
+          ? `${themeTag} · Fixed`
+          : themeTag;
+      }
       default:
         return undefined;
     }
@@ -942,20 +968,20 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         {/* Desktop Fixed/Sticky Left Sidebar (Full viewport height below navbar, scrollable without visible scrollbar) */}
         <aside
           aria-label="Admin sections"
-          className="hidden md:flex md:flex-col md:w-[256px] lg:w-[276px] shrink-0 md:sticky md:top-[68px] lg:top-[76px] md:h-[calc(100vh-68px)] lg:h-[calc(100vh-76px)] border-r border-cyan-100/[0.08] admin-glass-sidebar"
+          className="hidden md:flex md:flex-col md:w-[256px] lg:w-[276px] shrink-0 md:sticky md:top-[68px] lg:top-[76px] md:h-[calc(100vh-68px)] lg:h-[calc(100vh-76px)] border-r border-white/[0.08] admin-glass-sidebar"
         >
           {/* Sidebar Admin Identity Lockup */}
-          <div className="px-4 py-4 border-b border-cyan-100/[0.08] shrink-0">
+          <div className="px-4 py-4 border-b border-white/[0.08] shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               {user.photoURL ? (
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'Administrator'}
                   referrerPolicy="no-referrer"
-                  className="w-10 h-10 rounded-full object-cover ring-1 ring-cyan-200/35 shrink-0"
+                  className="w-10 h-10 rounded-full object-cover ring-1 ring-white/25 shrink-0"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-[radial-gradient(circle_at_35%_28%,#7dd3fc_0%,#155e75_58%,#071b22_100%)] ring-1 ring-cyan-200/35 flex items-center justify-center text-white font-display font-bold text-sm shrink-0 shadow-[0_8px_20px_-6px_rgba(34,211,238,0.45)]">
+                <div className="w-10 h-10 rounded-full bg-[radial-gradient(circle_at_35%_28%,#c7cbe0_0%,#3f435a_58%,#11121a_100%)] ring-1 ring-white/25 flex items-center justify-center text-white font-display font-bold text-sm shrink-0 shadow-[0_8px_20px_-6px_rgba(129,140,248,0.35)]">
                   {(user.displayName || user.email || 'A').charAt(0).toUpperCase()}
                 </div>
               )}
@@ -963,7 +989,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 <p className="text-[13px] font-semibold text-white truncate">
                   {user.displayName || 'Administrator'}
                 </p>
-                <p className="text-[11px] text-[#839ea7] truncate">
+                <p className="text-[11px] text-[#7b8091] truncate">
                   {user.email || 'Spark Admin'}
                 </p>
               </div>
@@ -977,10 +1003,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 return (
                   <div key={group.id} className="space-y-1">
                     <div className="flex items-center justify-between px-2.5 pb-1">
-                      <span className="text-[11px] font-medium text-[#7b969f] tracking-wide">
+                      <span className="text-[11px] font-medium text-[#707587] tracking-wide">
                         {group.label}
                       </span>
-                      <span className="font-mono text-[10px] tabular-nums text-[#5b757e]">
+                      <span className="font-mono text-[10px] tabular-nums text-[#545869]">
                         {grpItems.length}
                       </span>
                     </div>
@@ -996,15 +1022,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                             type="button"
                             onClick={() => handleSelectTab(item.id)}
                             aria-current={active ? 'page' : undefined}
-                            className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[9px] text-[12.5px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-200/45 ${
+                            className={`relative w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-[12.5px] transition-all duration-150 cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-200/45 ${
                               active
-                                ? 'bg-white/[0.09] border border-cyan-100/[0.14] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_-6px_rgba(0,0,0,0.55)]'
-                                : 'border border-transparent text-[#b8ccd2] hover:text-white hover:bg-white/[0.04]'
+                                ? 'bg-[linear-gradient(96deg,rgba(255,255,255,0.05)_0%,rgba(198,202,226,0.12)_64%,rgba(255,255,255,0.22)_100%)] border border-white/[0.18] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_8px_22px_-12px_rgba(0,0,0,0.85)]'
+                                : 'border border-transparent text-[#9ca1b2] hover:text-white hover:bg-white/[0.04]'
                             }`}
                           >
                             <Icon
                               className={`w-4 h-4 shrink-0 ${
-                                active ? 'text-white' : 'text-[#7e9aa3]'
+                                active ? 'text-white' : 'text-[#767b8d]'
                               }`}
                               aria-hidden="true"
                             />
@@ -1012,7 +1038,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                             {tag && (
                               <span
                                 className={`font-mono text-[10px] tabular-nums shrink-0 ${
-                                  active ? 'text-cyan-100/85' : 'text-[#6c8690]'
+                                  active ? 'text-zinc-200' : 'text-[#6c7182]'
                                 }`}
                               >
                                 {tag}
@@ -1024,6 +1050,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                               ring="none"
                               maxDisplay={item.id === 'roadmap-generator' ? 25 : 99}
                             />
+                            {active && (
+                              <span
+                                aria-hidden="true"
+                                className="w-[2.5px] h-3.5 rounded-full bg-white/85 shrink-0 ml-0.5"
+                              />
+                            )}
                           </button>
                         );
                       })}
@@ -1036,10 +1068,10 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
 
           {/* Right Main Workspace Column */}
           <div className="flex-1 min-w-0 flex flex-col space-y-5 md:space-y-0">
-            {/* Mobile Admin Header (Exact mobile layout preserved; frosted teal-obsidian palette) */}
+            {/* Mobile Admin Header (Exact mobile layout preserved; smoked obsidian slate palette) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 md:hidden">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-teal-300 flex items-center gap-1.5">
+                <p className="font-mono text-[10px] sm:text-[10.5px] uppercase tracking-wider text-indigo-300 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">Private Administrator Console · Spark-Only Mode</span>
                 </p>
@@ -1054,7 +1086,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   className={`inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl border text-xs font-semibold cursor-pointer min-h-[40px] whitespace-nowrap transition-colors ${
                     tab === 'logos'
                       ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-cyan-400/12 border-cyan-300/30 text-cyan-100 hover:bg-cyan-400/22'
+                      : 'bg-indigo-400/12 border-indigo-300/25 text-indigo-100 hover:bg-indigo-400/20'
                   }`}
                 >
                   <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1074,7 +1106,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   type="button"
                   onClick={() => void loadAll()}
                   disabled={loading}
-                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl bg-white/[0.06] border border-cyan-100/[0.14] text-xs font-medium text-slate-100 hover:bg-white/[0.12] cursor-pointer min-h-[40px] whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2.5 sm:py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-medium text-slate-100 hover:bg-white/[0.12] cursor-pointer min-h-[40px] whitespace-nowrap"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
                   <span>Refresh Data</span>
@@ -1083,16 +1115,16 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             </div>
 
             {/* Desktop Workspace Header Bar (Matches reference title + pipe metadata + underline sibling tabs) */}
-            <header className="hidden md:block px-6 lg:px-8 pt-6 pb-0 border-b border-cyan-100/[0.08] bg-white/[0.015]">
+            <header className="hidden md:block px-6 lg:px-8 pt-6 pb-0 border-b border-white/[0.08] bg-white/[0.015]">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-teal-300 shrink-0" aria-hidden="true" />
+                    <ShieldCheck className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
                     <h1 className="font-display text-2xl font-bold text-white tracking-tight leading-none">
                       IATX Edge™ Admin Dashboard
                     </h1>
                   </div>
-                  <p className="text-[12.5px] text-[#8ba4ad] flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="text-[12.5px] text-[#8e93a4] flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span>
                       Section: <strong className="font-medium text-slate-100">{activeMobileItem.label}</strong>
                     </span>
@@ -1118,7 +1150,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                     className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] border text-xs font-semibold cursor-pointer whitespace-nowrap transition-colors ${
                       tab === 'logos'
                         ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-white/[0.05] border-cyan-100/[0.12] text-slate-100 hover:bg-white/[0.10]'
+                        : 'bg-white/[0.05] border-white/[0.11] text-slate-100 hover:bg-white/[0.10]'
                     }`}
                   >
                     <ImageIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1128,17 +1160,17 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                     href="https://docs.google.com/spreadsheets/d/1Y8LAmXXXH2qlhtlBIn1VBHEWrBSb7aTi7n6jtDPCWPM/edit?usp=sharing"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-cyan-100/[0.12] text-xs font-semibold text-slate-100 hover:bg-white/[0.10] transition-colors whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-white/[0.11] text-xs font-semibold text-slate-100 hover:bg-white/[0.10] transition-colors whitespace-nowrap"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-teal-300" aria-hidden="true" />
+                    <FileSpreadsheet className="w-3.5 h-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
                     <span>Users Sheet</span>
-                    <ExternalLink className="w-3 h-3 shrink-0 text-[#8ba4ad]" aria-hidden="true" />
+                    <ExternalLink className="w-3 h-3 shrink-0 text-[#8e93a4]" aria-hidden="true" />
                   </a>
                   <button
                     type="button"
                     onClick={() => void loadAll()}
                     disabled={loading}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-cyan-100/[0.12] text-xs font-medium text-slate-100 hover:bg-white/[0.10] cursor-pointer whitespace-nowrap transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-[9px] bg-white/[0.05] border border-white/[0.11] text-xs font-medium text-slate-100 hover:bg-white/[0.10] cursor-pointer whitespace-nowrap transition-colors"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin' : ''}`} />
                     <span>Refresh Data</span>
@@ -1159,7 +1191,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       className={`relative inline-flex items-center gap-1.5 pb-3 text-[13px] whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
                         active
                           ? 'border-white text-white font-medium'
-                          : 'border-transparent text-[#859ea7] hover:text-white'
+                          : 'border-transparent text-[#858a9b] hover:text-white'
                       }`}
                     >
                       <span>{item.label}</span>
@@ -1174,17 +1206,17 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               </div>
             </header>
 
-            {/* Dedicated Mobile Sub-Navigation System (EXACT mobile layout preserved; frosted teal-obsidian colors only) */}
+            {/* Dedicated Mobile Sub-Navigation System (EXACT mobile layout preserved; smoked obsidian slate colors only) */}
             {mobileNavOpen && (
               <div
                 aria-hidden="true"
                 onClick={() => setMobileNavOpen(false)}
-                className="md:hidden fixed inset-0 z-20 bg-[#02080a]/70 backdrop-blur-[3px]"
+                className="md:hidden fixed inset-0 z-20 bg-[#050508]/75 backdrop-blur-[3px]"
               />
             )}
             <nav
               aria-label="Admin sections mobile navigation"
-              className="md:hidden sticky top-0 z-30 -mx-4 px-4 py-2.5 bg-[#071115]/90 backdrop-blur-2xl border-y border-cyan-100/[0.11] space-y-2.5"
+              className="md:hidden sticky top-0 z-30 -mx-4 px-4 py-2.5 bg-[#09090d]/92 backdrop-blur-2xl border-y border-white/[0.09] space-y-2.5"
             >
               {/* Tier 1: Active Section Header + All-17 Directory Trigger */}
               <div className="flex items-center justify-between gap-2.5">
@@ -1193,19 +1225,19 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onClick={() => setMobileNavOpen((prev) => !prev)}
                   aria-expanded={mobileNavOpen}
                   aria-controls="admin-mobile-subnav-drawer"
-                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-xl bg-white/[0.05] border border-cyan-100/[0.12] px-3 py-2 min-h-[46px] active:bg-white/[0.1] transition-colors cursor-pointer"
+                  className="flex-1 min-w-0 flex items-center gap-2.5 text-left rounded-xl bg-white/[0.05] border border-white/[0.11] px-3 py-2 min-h-[46px] active:bg-white/[0.1] transition-colors cursor-pointer"
                 >
-                  <span className="w-8 h-8 rounded-lg bg-white/[0.14] border border-cyan-100/20 text-white flex items-center justify-center shrink-0">
+                  <span className="w-8 h-8 rounded-lg bg-white/[0.14] border border-white/20 text-white flex items-center justify-center shrink-0">
                     <activeMobileItem.icon className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[#8ba4ad] leading-none">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-[#8e93a4] leading-none">
                       {activeMobileGroup.label}
                     </span>
                     <span className="flex items-center gap-1.5 text-[13px] font-bold text-white leading-tight mt-0.5 truncate">
                       <span className="truncate">{activeMobileItem.label}</span>
                       {typeof activeMobileItem.count === 'number' && (
-                        <span className="text-[11px] font-mono text-[#8ba4ad] tabular-nums shrink-0">
+                        <span className="text-[11px] font-mono text-[#8e93a4] tabular-nums shrink-0">
                           ({activeMobileItem.count})
                         </span>
                       )}
@@ -1220,8 +1252,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   aria-controls="admin-mobile-subnav-drawer"
                   className={`relative shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 min-h-[46px] rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                     mobileNavOpen
-                      ? 'bg-white/[0.18] text-white border-cyan-100/35'
-                      : 'bg-white/[0.06] text-white border-cyan-100/[0.14] active:bg-white/[0.14]'
+                      ? 'bg-white/[0.18] text-white border-white/30'
+                      : 'bg-white/[0.06] text-white border-white/[0.12] active:bg-white/[0.14]'
                   }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1249,8 +1281,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         onClick={() => handleSelectTab(item.id)}
                         className={`relative flex-1 min-w-[calc(33.333%-0.25rem)] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] rounded-xl border text-[11.5px] font-semibold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-white/[0.14] text-white border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
-                            : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09] active:bg-white/[0.1]'
+                            ? 'bg-[linear-gradient(96deg,rgba(255,255,255,0.08)_0%,rgba(198,202,226,0.16)_100%)] text-white border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                            : 'bg-white/[0.04] text-[#b4b9c8] border-white/[0.09] active:bg-white/[0.1]'
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1258,7 +1290,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                         {typeof item.count === 'number' && (
                           <span
                             className={`text-[10px] font-mono tabular-nums shrink-0 ${
-                              active ? 'text-cyan-100' : 'text-[#839ea7]'
+                              active ? 'text-zinc-200' : 'text-[#7b8091]'
                             }`}
                           >
                             {item.count}
@@ -1275,7 +1307,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               {mobileNavOpen && (
                 <div
                   id="admin-mobile-subnav-drawer"
-                  className="rounded-2xl bg-[#09151a]/95 backdrop-blur-2xl border border-cyan-100/[0.14] p-3 space-y-3 max-h-[68dvh] overflow-y-auto shadow-2xl"
+                  className="rounded-2xl bg-[#0b0b10]/96 backdrop-blur-2xl border border-white/[0.12] p-3 space-y-3 max-h-[68dvh] overflow-y-auto shadow-2xl"
                 >
                   {/* Category Group Filter Grid (No horizontal scrolling) */}
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1284,8 +1316,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       onClick={() => setMobileNavGroupFilter('all')}
                       className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
                         mobileNavGroupFilter === 'all'
-                          ? 'bg-white/[0.16] text-white border-cyan-100/30'
-                          : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09]'
+                          ? 'bg-white/[0.16] text-white border-white/25'
+                          : 'bg-white/[0.04] text-[#b4b9c8] border-white/[0.09]'
                       }`}
                     >
                       All ({mobileNavItems.length})
@@ -1299,8 +1331,8 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                           onClick={() => setMobileNavGroupFilter(grp.id)}
                           className={`relative px-2 py-2 min-h-[40px] rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
                             selected
-                              ? 'bg-white/[0.16] text-white border-cyan-100/30'
-                              : 'bg-white/[0.04] text-[#b8cbd1] border-cyan-100/[0.09]'
+                              ? 'bg-white/[0.16] text-white border-white/25'
+                              : 'bg-white/[0.04] text-[#b4b9c8] border-white/[0.09]'
                           }`}
                         >
                           <span className="block truncate">{grp.shortLabel}</span>
@@ -1318,7 +1350,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       const grpItems = mobileNavItems.filter((item) => item.group === grp.id);
                       return (
                         <div key={grp.id} className="space-y-1.5">
-                          <p className="text-[10.5px] font-semibold text-[#8ba4ad] px-0.5">
+                          <p className="text-[10.5px] font-semibold text-[#8e93a4] px-0.5">
                             {grp.label}
                           </p>
                           <div className="grid grid-cols-2 gap-2">
@@ -1333,13 +1365,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                                   onClick={() => handleSelectTab(item.id)}
                                   className={`relative flex items-center gap-2 text-left rounded-xl p-2.5 min-h-[48px] border transition-colors cursor-pointer ${
                                     active
-                                      ? 'bg-white/[0.15] text-white border-cyan-100/30 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-                                      : 'bg-white/[0.04] text-[#d3e2e6] border-cyan-100/[0.09] active:bg-white/[0.1]'
+                                      ? 'bg-[linear-gradient(96deg,rgba(255,255,255,0.08)_0%,rgba(198,202,226,0.16)_100%)] text-white border-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
+                                      : 'bg-white/[0.04] text-[#d0d4e0] border-white/[0.09] active:bg-white/[0.1]'
                                   }`}
                                 >
                                   <Icon
                                     className={`w-4 h-4 shrink-0 ${
-                                      active ? 'text-white' : 'text-[#8ba4ad]'
+                                      active ? 'text-white' : 'text-[#8e93a4]'
                                     }`}
                                     aria-hidden="true"
                                   />
@@ -1350,7 +1382,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                                     {typeof item.count === 'number' && (
                                       <span
                                         className={`block text-[10px] font-mono tabular-nums mt-0.5 ${
-                                          active ? 'text-cyan-100/80' : 'text-[#839ea7]'
+                                          active ? 'text-zinc-200' : 'text-[#7b8091]'
                                         }`}
                                       >
                                         {item.count} records
@@ -1377,7 +1409,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 backdrop-blur-md ${
                     toast.kind === 'err'
                       ? 'bg-red-500/15 border-red-400/35 text-red-200'
-                      : 'bg-teal-500/15 border-teal-300/30 text-teal-100'
+                      : 'bg-emerald-500/15 border-emerald-400/25 text-emerald-200'
                   }`}
                 >
                   <span className="break-words min-w-0">{toast.msg}</span>
@@ -1404,6 +1436,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             popupAdConfig={popupAdConfig}
             snapshotThemeConfig={snapshotThemeConfig}
             heroButtonsThemeConfig={heroButtonsThemeConfig}
+            pageBackgroundConfig={pageBackgroundConfig}
             collegeSpaceConfig={collegeSpaceConfig}
             peakCounsellingConfig={peakCounsellingConfig}
             nsicgpConfig={nsicgpConfig}
@@ -1434,13 +1467,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   <span>Send Resource Card</span>
                 </button>
                 <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 text-[#7f9aa3] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-[#7b8091] absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search name, email or UID…"
-                    className="w-full pl-8 pr-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                   />
                 </div>
               </div>
@@ -1612,7 +1645,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 <h2 className="font-display text-base sm:text-lg font-bold text-white">
                   Manual Payment Claims (Spark Verification)
                 </h2>
-                <p className="text-xs text-[#8ba4ad]">
+                <p className="text-xs text-[#8e93a4]">
                   Always verify the reference ID inside your Razorpay or bank dashboard before approving.
                 </p>
               </div>
@@ -1629,13 +1662,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setNoteDraft(e.target.value)}
                   placeholder="Optional admin note"
                   maxLength={300}
-                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg admin-glass-input text-xs text-white placeholder:text-[#738e98]"
+                  className="w-full sm:w-auto px-3 py-2 sm:py-1.5 rounded-lg admin-glass-input text-xs text-white placeholder:text-[#707587]"
                 />
               </div>
             </div>
 
             {claims.length === 0 ? (
-              <p className="text-xs text-[#8ba4ad]">No payment claims submitted yet.</p>
+              <p className="text-xs text-[#8e93a4]">No payment claims submitted yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {claims.map((c) => (
@@ -1859,7 +1892,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-4">
             <h2 className="font-display text-base sm:text-lg font-bold text-white">Subscription Records</h2>
             {subs.length === 0 ? (
-              <p className="text-xs text-[#8ba4ad]">No subscription records created yet.</p>
+              <p className="text-xs text-[#8e93a4]">No subscription records created yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {subs.map((s) => (
@@ -1922,7 +1955,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 <BookOpen className="w-4 h-4" />
                 <span>External Resource Metadata</span>
               </h2>
-              <p className="text-[11px] text-[#8ba4ad]">
+              <p className="text-[11px] text-[#8e93a4]">
                 Spark mode: no PDF uploads to Firebase Storage. Store HTTPS links to destinations that independently manage access.
               </p>
               <form onSubmit={(e) => void handleSaveResource(e)} className="space-y-2.5">
@@ -1932,14 +1965,14 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setResTitle(e.target.value)}
                   placeholder="Resource title"
                   maxLength={140}
-                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                 />
                 <input
                   value={resDesc}
                   onChange={(e) => setResDesc(e.target.value)}
                   placeholder="Short description"
                   maxLength={600}
-                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                 />
                 <input
                   required
@@ -1947,7 +1980,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   value={resUrl}
                   onChange={(e) => setResUrl(e.target.value)}
                   placeholder="https://..."
-                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                 />
                 <div className="grid grid-cols-3 gap-2">
                   <select
@@ -1989,7 +2022,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   Save Resource
                 </button>
               </form>
-              <div className="space-y-2 pt-2 border-t border-cyan-100/[0.08]">
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
                 {resources.map((r) => (
                   <div
                     key={r.id}
@@ -1997,7 +2030,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white truncate">{r.title}</p>
-                      <p className="text-[10.5px] text-[#8ba4ad]">
+                      <p className="text-[10.5px] text-[#8e93a4]">
                         {r.accessLevel} · {r.published ? 'published' : 'draft'}
                       </p>
                     </div>
@@ -2029,7 +2062,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   onChange={(e) => setAnnTitle(e.target.value)}
                   placeholder="Announcement title"
                   maxLength={140}
-                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                 />
                 <textarea
                   required
@@ -2039,7 +2072,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   value={annBody}
                   onChange={(e) => setAnnBody(e.target.value)}
                   placeholder="Message shown inside Student Dashboard…"
-                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
                 />
                 <select
                   value={annAudience}
@@ -2056,7 +2089,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   Publish Announcement
                 </button>
               </form>
-              <div className="space-y-2 pt-2 border-t border-cyan-100/[0.08]">
+              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
                 {announcements.map((a) => (
                   <div
                     key={a.id}
@@ -2064,7 +2097,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                   >
                     <div className="min-w-0">
                       <p className="font-semibold text-white truncate">{a.title}</p>
-                      <p className="text-[10.5px] text-[#8ba4ad]">{a.audience}</p>
+                      <p className="text-[10.5px] text-[#8e93a4]">{a.audience}</p>
                     </div>
                     <button
                       type="button"
@@ -2124,7 +2157,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                     key={f.id}
                     className="rounded-xl admin-glass-subcard p-3 text-xs space-y-1 min-w-0"
                   >
-                    <p className="font-mono text-[10.5px] uppercase text-[#8ba4ad]">
+                    <p className="font-mono text-[10.5px] uppercase text-[#8e93a4]">
                       Feedback · {f.category}
                     </p>
                     <p className="text-slate-300 break-words">{f.message}</p>
@@ -2136,7 +2169,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
             <div className="rounded-2xl admin-glass-card p-3.5 sm:p-5 space-y-3 min-w-0">
               <h2 className="font-display text-base sm:text-lg font-bold text-white">Immutable Audit Log</h2>
               {logs.length === 0 ? (
-                <p className="text-xs text-[#8ba4ad]">No admin actions recorded yet.</p>
+                <p className="text-xs text-[#8e93a4]">No admin actions recorded yet.</p>
               ) : (
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {logs.map((l) => (
@@ -2147,7 +2180,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                       <p className="font-mono text-white break-all">
                         {l.action} · {l.targetType}:{l.targetId}
                       </p>
-                      <p className="text-[#8ba4ad] break-words">
+                      <p className="text-[#8e93a4] break-words">
                         {l.note} · {formatFirestoreDate(l.createdAt)}
                       </p>
                     </div>
@@ -2376,6 +2409,15 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               <AdminRankPredictorSection adminUid={user.uid} onNotify={notify} />
             </Suspense>
           </SectionErrorBoundary>
+        )}
+        {/* PAGE BACKGROUNDS (HOME / COUNSELLING / NOTICES / SUBSCRIPTION) */}
+        {tab === 'page-backgrounds' && (
+          <AdminPageBackgroundsSection
+            adminUid={user.uid}
+            initialConfig={pageBackgroundConfig}
+            onConfigSaved={(saved) => setPageBackgroundConfig(saved)}
+            onNotify={notify}
+          />
         )}
           </div>
         </div>

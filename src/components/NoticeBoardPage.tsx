@@ -155,20 +155,20 @@ export function NoticeBoardPage({
   return (
     <div className="min-h-screen bg-obsidian-grid">
       {/* Compact Header */}
-      <section className="border-b border-white/[0.06]">
+      <section className="arctic-top-section arctic-top-zone border-b border-white/[0.06]">
         <div className={`${THEME_CLASSES.container} pt-9 pb-7 sm:pt-12 sm:pb-9`}>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div className="space-y-2 max-w-2xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400">
+              <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-zinc-400 arctic-ink-muted">
                 IISER &amp; Counselling Updates
               </p>
-              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-white [text-wrap:balance]">
+              <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-white [text-wrap:balance] arctic-ink-strong">
                 Notice Board
               </h1>
-              <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed">
+              <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed arctic-ink-muted">
                 Very recent IISER dates, counselling announcements, and official updates. Notices automatically disappear after their validity expires.
               </p>
-              <div className="pt-2">
+              <div className="pt-2 arctic-compact-pills">
                 <DeciderRankPredictorButtons onNavigatePage={onNavigatePage} variant="compact" />
               </div>
             </div>
@@ -176,7 +176,7 @@ export function NoticeBoardPage({
               type="button"
               onClick={() => void fetchNotices()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-medium text-zinc-200 hover:bg-white/[0.12] transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+              className="arctic-secondary-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/[0.06] border border-white/[0.12] text-xs font-medium text-zinc-200 hover:bg-white/[0.12] transition-colors cursor-pointer self-start sm:self-auto shrink-0"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
               <span>Refresh</span>

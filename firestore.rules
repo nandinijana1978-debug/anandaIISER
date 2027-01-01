@@ -743,6 +743,21 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPageBackgroundThemeConfig(data) {
+      return data.keys().hasAll(['themeId', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['themeId', 'attachmentMode', 'updatedBy', 'updatedAt'])
+        && data.themeId is string
+        && data.themeId in [
+          'obsidian-default',
+          'arctic-zenith-abyss',
+          'void-black',
+          'sopabox'
+        ]
+        && (!('attachmentMode' in data) || (data.attachmentMode is string && data.attachmentMode in ['scroll', 'fixed']))
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
     function isValidCollegeSpaceCutoutPng(val) {
       return val is string && val in [
         'university-hall', 'cheering-graduate', 'bright-classroom',
@@ -805,7 +820,8 @@ service cloud.firestore {
         && tile.size is string && tile.size in ['sm', 'md', 'lg']
         && tile.colorMode is string && tile.colorMode in ['default', 'auto-theme', 'custom']
         && tile.autoTheme is string && tile.autoTheme in [
-          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist',
+          'obsidian-blue-shimmer-auto', 'obsidian-supra-green-shimmer-auto', 'simple-frosted-glass-auto'
         ]
         && (tile.colorHue is int || tile.colorHue is float) && tile.colorHue >= 0 && tile.colorHue <= 360
         && (tile.colorIntensity is int || tile.colorIntensity is float) && tile.colorIntensity >= 20 && tile.colorIntensity <= 95;
@@ -825,7 +841,8 @@ service cloud.firestore {
         && isValidOptionalUrl(btn.telegramUrl)
         && btn.colorMode is string && btn.colorMode in ['default', 'telegram-blue', 'auto-theme', 'custom']
         && btn.autoTheme is string && btn.autoTheme in [
-          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist'
+          'frost-sky', 'neon-prism-rim', 'pastel-aurora', 'cosmic-nebula', 'smoked-amber-mist',
+          'obsidian-blue-shimmer-auto', 'obsidian-supra-green-shimmer-auto', 'simple-frosted-glass-auto'
         ]
         && (btn.colorHue is int || btn.colorHue is float) && btn.colorHue >= 0 && btn.colorHue <= 360
         && (btn.colorIntensity is int || btn.colorIntensity is float) && btn.colorIntensity >= 20 && btn.colorIntensity <= 95;
@@ -2088,7 +2105,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling', 'rankPredictorConfig']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'pageBackgroundTheme', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling', 'rankPredictorConfig']
         || (configId == 'peakCounsellingDraft' && isAdmin())
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
@@ -2106,6 +2123,7 @@ service cloud.firestore {
               || (configId == 'heroButtonsTheme' && isValidHeroButtonsThemeConfig(incoming()))
               || (configId == 'toolsShowcaseThemes' && isValidToolsShowcaseThemesConfig(incoming()))
               || (configId == 'snapshotQuickAccess' && isValidSnapshotQuickAccessConfig(incoming()))
+              || (configId == 'pageBackgroundTheme' && isValidPageBackgroundThemeConfig(incoming()))
               || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
               || (configId == 'collegeSpaceConfig' && isValidCollegeSpaceConfig(incoming()))
               || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))

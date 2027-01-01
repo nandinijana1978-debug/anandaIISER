@@ -21,7 +21,10 @@ export type SnapshotAutoGradientThemeId =
   | 'neon-prism-rim'
   | 'pastel-aurora'
   | 'cosmic-nebula'
-  | 'smoked-amber-mist';
+  | 'smoked-amber-mist'
+  | 'obsidian-blue-shimmer-auto'
+  | 'obsidian-supra-green-shimmer-auto'
+  | 'simple-frosted-glass-auto';
 
 export type SnapshotTileColorMode = 'default' | 'auto-theme' | 'custom';
 export type SnapshotBottomButtonMode = 'archive' | 'telegram';
@@ -109,6 +112,57 @@ export const SNAPSHOT_AUTO_GRADIENT_THEMES: SnapshotAutoGradientThemeMeta[] = [
       borderColor: 'transparent',
       boxShadow:
         'inset 0 1px 0 rgba(255,255,255,0.16), 0 12px 26px -14px rgba(0, 0, 0, 0.8)',
+    },
+  },
+  {
+    id: 'obsidian-blue-shimmer-auto',
+    label: 'Obsidian Blue Shimmer',
+    tagline: 'Frosted dark obsidian surface with slow #1a38ff metallic rim shimmer',
+    isLightSurface: false,
+    style: {
+      background:
+        'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+      backdropFilter: 'blur(14px)',
+      WebkitBackdropFilter: 'blur(14px)',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      borderColor: 'rgba(26, 56, 255, 0.55)',
+      boxShadow:
+        'inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 16px 36px -16px rgba(26, 56, 255, 0.55)',
+    },
+  },
+  {
+    id: 'obsidian-supra-green-shimmer-auto',
+    label: 'Obsidian Supra Green Shimmer',
+    tagline: 'Electric supra-green moving border with fatter 2px luminous beam',
+    isLightSurface: false,
+    style: {
+      background:
+        'linear-gradient(155deg, #0e1411 0%, #090d0b 58%, #0d1210 100%)',
+      backdropFilter: 'blur(14px)',
+      WebkitBackdropFilter: 'blur(14px)',
+      borderWidth: '1.5px',
+      borderStyle: 'solid',
+      borderColor: 'rgba(16, 185, 129, 0.65)',
+      boxShadow:
+        'inset 0 1px 0 rgba(209, 250, 229, 0.14), 0 18px 42px -18px rgba(16, 185, 129, 0.6)',
+    },
+  },
+  {
+    id: 'simple-frosted-glass-auto',
+    label: 'Simple Frosted Glass',
+    tagline: 'Translucent smoked glass blur with clean hairline rim',
+    isLightSurface: false,
+    style: {
+      background:
+        'linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%)',
+      backdropFilter: 'blur(16px)',
+      WebkitBackdropFilter: 'blur(16px)',
+      borderWidth: '1px',
+      borderStyle: 'solid',
+      borderColor: 'rgba(255, 255, 255, 0.22)',
+      boxShadow:
+        'inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 14px 30px -16px rgba(0, 0, 0, 0.75)',
     },
   },
 ];

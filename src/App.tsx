@@ -58,6 +58,12 @@ import {
   loadToolsShowcaseThemesConfig,
   type ToolsShowcaseSiteConfig,
 } from './services/toolsShowcaseTheme';
+import {
+  loadPageBackgroundThemeConfig,
+  PAGE_BACKGROUND_THEME_UPDATED_EVENT,
+  readCachedPageBackgroundThemeConfig,
+  type PageBackgroundThemeConfig,
+} from './services/pageBackgroundTheme';
 import { useFirebase } from './components/FirebaseProvider';
 import { PAYMENT_CONFIG } from './config/paymentConfig';
 import {
@@ -186,6 +192,9 @@ export default function App() {
     useState<HeroButtonsThemeConfig>(DEFAULT_HERO_BUTTONS_THEME);
   const [toolsShowcaseConfig, setToolsShowcaseConfig] =
     useState<ToolsShowcaseSiteConfig>(DEFAULT_TOOLS_SHOWCASE_CONFIG);
+  const [pageBackgroundTheme, setPageBackgroundTheme] = useState<PageBackgroundThemeConfig>(
+    () => readCachedPageBackgroundThemeConfig()
+  );
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
   const [popupAdOpen, setPopupAdOpen] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
@@ -257,6 +266,14 @@ export default function App() {
         // Keep default tools showcase themes silently if unavailable
       });
 
+    void loadPageBackgroundThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setPageBackgroundTheme(cfg);
+      })
+      .catch(() => {
+        // Keep cached/default page background theme silently if unavailable
+      });
+
     const handleHeroButtonsUpdated = (event: Event) => {
       const detail = (event as CustomEvent<HeroButtonsThemeConfig>).detail;
       if (!cancelled && detail) {
@@ -269,13 +286,21 @@ export default function App() {
         setToolsShowcaseConfig(detail);
       }
     };
+    const handlePageBackgroundUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<PageBackgroundThemeConfig>).detail;
+      if (!cancelled && detail) {
+        setPageBackgroundTheme(detail);
+      }
+    };
     window.addEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
     window.addEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
+    window.addEventListener(PAGE_BACKGROUND_THEME_UPDATED_EVENT, handlePageBackgroundUpdated);
 
     return () => {
       cancelled = true;
       window.removeEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
       window.removeEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
+      window.removeEventListener(PAGE_BACKGROUND_THEME_UPDATED_EVENT, handlePageBackgroundUpdated);
     };
   }, []);
 
@@ -325,6 +350,12 @@ export default function App() {
     void loadToolsShowcaseThemesConfig()
       .then((cfg) => {
         if (!cancelled) setToolsShowcaseConfig(cfg);
+      })
+      .catch(() => {});
+
+    void loadPageBackgroundThemeConfig()
+      .then((cfg) => {
+        if (!cancelled) setPageBackgroundTheme(cfg);
       })
       .catch(() => {});
 
@@ -622,23 +653,52 @@ export default function App() {
     activePage === 'rank-predictor' ||
     activePage === 'college-decider' ||
     activePage === 'roadmap-generator';
+  const isFourGridThemedPage =
+    activePage === 'home' ||
+    activePage === 'counselling' ||
+    activePage === 'notice-board' ||
+    activePage === 'subscription';
+  const activeGridBgTheme = isFourGridThemedPage
+    ? pageBackgroundTheme.themeId
+    : 'obsidian-default';
+  const isFixedBgEnabled =
+    pageBackgroundTheme.attachmentMode === 'fixed' &&
+    !isLightWorkspacePage &&
+    activePage !== 'admin' &&
+    activePage !== 'internship-hunt';
 
   return (
     <div
-      className={`min-h-screen flex flex-col ${
+      data-page-bg-theme={isFourGridThemedPage ? activeGridBgTheme : undefined}
+      data-page-bg-attachment={isFixedBgEnabled ? 'fixed' : 'scroll'}
+      className={`min-h-screen flex flex-col isolate relative ${
         isLightWorkspacePage
           ? 'bg-white text-[#0F171E]'
           : activePage === 'admin'
-            ? 'bg-[#050b0e] text-[#F1F6F8]'
-            : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
+            ? 'bg-[#07070b] text-[#F4F5F8]'
+            : activeGridBgTheme === 'sopabox'
+              ? 'bg-[#050506] text-[#FAFAFA]'
+              : activeGridBgTheme === 'arctic-zenith-abyss'
+                ? 'bg-[#020308] text-[#FAFAFA]'
+                : activeGridBgTheme === 'void-black'
+                  ? 'bg-black text-[#FAFAFA]'
+                  : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
       }`}
     >
+      {isFixedBgEnabled && (
+        <div
+          aria-hidden="true"
+          className="fixed-viewport-bg fixed inset-0 pointer-events-none z-[-1] bg-obsidian-grid"
+        />
+      )}
+
       <Navbar
         activePage={activePage}
         noticeCount={noticeCount}
         internshipCount={internshipCount}
         sharedResourceCount={sharedResourceCount + studentUnreadNotifCount}
         collegeDeciderAlertCount={studentCounsellingUnreadCount}
+        pageBgTheme={activeGridBgTheme}
         onNavigatePage={handleNavigatePage}
         onNavigateSection={handleJumpToSection}
       />
@@ -652,8 +712,10 @@ export default function App() {
                 : activePage === 'internship-hunt'
                   ? 'bg-[#04050e]'
                   : activePage === 'admin'
-                    ? 'bg-[#071115]/90 border-b border-cyan-100/[0.06]'
-                    : 'bg-[#09090B]'
+                    ? 'bg-[#09090d]/90 border-b border-white/[0.08]'
+                    : isFourGridThemedPage
+                      ? 'bg-page-theme-top-cap'
+                      : 'bg-[#09090B]'
             }`}
           >
             <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
@@ -662,8 +724,9 @@ export default function App() {
                 onClick={() => handleNavigatePage('home')}
                 aria-label="Back to home page"
                 className={`inline-flex items-center gap-1 py-1.5 -my-1.5 pr-3 text-[11.5px] font-medium tracking-tight transition-opacity cursor-pointer ${
-                  isLightWorkspacePage
-                    ? 'text-[#0F171E] opacity-50 hover:opacity-90 active:opacity-100'
+                  isLightWorkspacePage ||
+                  (isFourGridThemedPage && activeGridBgTheme === 'arctic-zenith-abyss')
+                    ? 'text-[#0F171E] opacity-60 hover:opacity-95 active:opacity-100'
                     : 'text-white opacity-45 hover:opacity-90 active:opacity-100'
                 }`}
               >

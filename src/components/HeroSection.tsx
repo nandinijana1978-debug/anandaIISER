@@ -935,10 +935,10 @@ export function HeroSection({
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 lg:gap-10 xl:gap-12 items-stretch lg:items-start">
             {/* Left Column: Hero Headline, Proof Stats & Floating Institute Cutout PNG */}
             <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5 lg:justify-between lg:h-full">
-              <div className="space-y-3 sm:space-y-4 lg:space-y-4">
+              <div className="arctic-top-zone space-y-3 sm:space-y-4 lg:space-y-4">
                 {/* Quiet unboxed eyebrow line */}
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-medium text-zinc-400">
-                  <span className="w-6 h-6 rounded-full overflow-hidden border border-white/20 bg-zinc-900 flex items-center justify-center shrink-0">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] sm:text-[13px] font-medium text-zinc-400 arctic-ink-muted">
+                  <span className="arctic-avatar-ring w-6 h-6 rounded-full overflow-hidden border border-white/20 bg-zinc-900 flex items-center justify-center shrink-0">
                     {!imgError ? (
                       <img
                         src={CHANNEL.portraitUrl}
@@ -953,32 +953,32 @@ export function HeroSection({
                       </span>
                     )}
                   </span>
-                  <span className="text-zinc-100 font-semibold">
+                  <span className="text-zinc-100 font-semibold arctic-ink-strong">
                     {BRAND_INFO.platformName}
                     {BRAND_INFO.trademark}
                   </span>
-                  <span aria-hidden="true" className="text-zinc-600">·</span>
+                  <span aria-hidden="true" className="text-zinc-600 arctic-ink-subtle">·</span>
                   <span>{BRAND_INFO.byline}</span>
-                  <span aria-hidden="true" className="text-zinc-600 hidden sm:inline">·</span>
+                  <span aria-hidden="true" className="text-zinc-600 arctic-ink-subtle hidden sm:inline">·</span>
                   <span className="hidden sm:inline">{CHANNEL.institution}</span>
                 </div>
 
                 {heroHeadlineMode === 'counselling-live' ? (
                   <div className="space-y-3">
                     <h1 className="font-display font-bold tracking-[-0.03em] text-[clamp(1.85rem,7vw,2.65rem)] lg:text-[clamp(2.2rem,3.35vw,3.35rem)] leading-[1.08] [text-wrap:balance]">
-                      <span className="text-white block">IAT 2027 Admission</span>
-                      <span className="text-zinc-400 inline-flex flex-wrap items-center gap-x-2.5 gap-y-2 align-middle">
+                      <span className="text-white block arctic-ink-strong">IAT 2027 Admission</span>
+                      <span className="text-zinc-400 inline-flex flex-wrap items-center gap-x-2.5 gap-y-2 align-middle arctic-ink-accent">
                         <span>
                           Counselling Help is{' '}
-                          <span className="text-emerald-400">LIVE</span>
+                          <span className="text-emerald-400 arctic-ink-emerald">LIVE</span>
                         </span>
-                        <span className="inline-flex items-center px-2.5 py-1 rounded-[6px] bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[11px] sm:text-xs font-bold tracking-normal leading-none align-middle whitespace-nowrap shadow-[0_0_16px_rgba(16,185,129,0.22)]">
+                        <span className="arctic-emerald-badge inline-flex items-center px-2.5 py-1 rounded-[6px] bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-mono text-[11px] sm:text-xs font-bold tracking-normal leading-none align-middle whitespace-nowrap shadow-[0_0_16px_rgba(16,185,129,0.22)]">
                           {priceDropLabel}
                         </span>
                         <button
                           type="button"
                           onClick={onOpenSubscription ?? onOpenCounselling}
-                          className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-white hover:bg-zinc-100 text-[#09090B] font-display text-xs sm:text-sm font-bold tracking-tight leading-none align-middle shadow-[0_8px_24px_-4px_rgba(255,255,255,0.35)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer whitespace-nowrap"
+                          className="arctic-primary-pill inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full bg-white hover:bg-zinc-100 text-[#09090B] font-display text-xs sm:text-sm font-bold tracking-tight leading-none align-middle shadow-[0_8px_24px_-4px_rgba(255,255,255,0.35)] hover:-translate-y-0.5 active:translate-y-0 transition-all cursor-pointer whitespace-nowrap"
                         >
                           <span>Go to Subscription</span>
                           <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
@@ -995,7 +995,7 @@ export function HeroSection({
                             sizeClass="w-[30px] h-[30px]"
                             overlapClass="-space-x-2"
                           />
-                          <span className="font-mono text-[10.5px] font-medium text-zinc-400 whitespace-nowrap">
+                          <span className="font-mono text-[10.5px] font-medium text-zinc-400 whitespace-nowrap arctic-ink-muted">
                             All 7 IISERs
                           </span>
                         </div>
@@ -1005,7 +1005,7 @@ export function HeroSection({
                             sizeClass="w-[34px] h-[34px] lg:w-9 lg:h-9"
                             overlapClass="-space-x-2"
                           />
-                          <span className="font-mono text-[11px] font-medium text-zinc-400 whitespace-nowrap">
+                          <span className="font-mono text-[11px] font-medium text-zinc-400 whitespace-nowrap arctic-ink-muted">
                             All 7 IISERs covered
                           </span>
                         </div>
@@ -1016,14 +1016,14 @@ export function HeroSection({
                   <div className="space-y-3">
                     {/* Mobile Compact Headline + Open Rank Predictor button on line 2 */}
                     <h1 className="lg:hidden font-display font-bold tracking-[-0.035em] text-[clamp(1.9rem,7.4vw,2.7rem)] leading-[1.08] [text-wrap:balance]">
-                      <span className="text-white block">From IAT/NEST to college life,</span>
+                      <span className="text-white block arctic-ink-strong">From IAT/NEST to college life,</span>
                       <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-2 align-middle">
-                        <span className="text-zinc-500">one student hub.</span>
+                        <span className="text-zinc-500 arctic-ink-accent">one student hub.</span>
                         {onOpenRankPredictor && (
                           <button
                             type="button"
                             onClick={onOpenRankPredictor}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-[#09090B] border border-white/90 font-display text-xs font-bold tracking-tight leading-none align-middle shadow-[0_6px_18px_-4px_rgba(255,255,255,0.28)] transition-[background-color,box-shadow,backdrop-filter,border-color] duration-300 ease-out hover:bg-white/75 hover:backdrop-blur-md hover:border-white hover:shadow-[0_0_24px_rgba(255,255,255,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] cursor-pointer whitespace-nowrap"
+                            className="arctic-primary-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white text-[#09090B] border border-white/90 font-display text-xs font-bold tracking-tight leading-none align-middle shadow-[0_6px_18px_-4px_rgba(255,255,255,0.28)] transition-[background-color,box-shadow,backdrop-filter,border-color] duration-300 ease-out hover:bg-white/75 hover:backdrop-blur-md hover:border-white hover:shadow-[0_0_24px_rgba(255,255,255,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] cursor-pointer whitespace-nowrap"
                           >
                             <span>Open Rank Predictor</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
@@ -1034,14 +1034,14 @@ export function HeroSection({
 
                     {/* Desktop Full Two-Tone Display Headline + Open Rank Predictor button on line 2 */}
                     <h1 className="hidden lg:block font-display font-bold tracking-[-0.03em] lg:text-[clamp(2.3rem,3.5vw,3.55rem)] lg:leading-[1.06] [text-wrap:balance]">
-                      <span className="text-white block">From IAT/NEST to college life,</span>
+                      <span className="text-white block arctic-ink-strong">From IAT/NEST to college life,</span>
                       <span className="inline-flex flex-wrap items-center gap-x-3.5 gap-y-2 align-middle">
-                        <span className="text-zinc-500">one student hub.</span>
+                        <span className="text-zinc-500 arctic-ink-accent">one student hub.</span>
                         {onOpenRankPredictor && (
                           <button
                             type="button"
                             onClick={onOpenRankPredictor}
-                            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-[#09090B] border border-white/90 font-display text-sm font-bold tracking-tight leading-none align-middle shadow-[0_8px_22px_-6px_rgba(255,255,255,0.3)] transition-[background-color,box-shadow,backdrop-filter,border-color] duration-300 ease-out hover:bg-white/75 hover:backdrop-blur-md hover:border-white hover:shadow-[0_0_26px_rgba(255,255,255,0.48),inset_0_1px_0_rgba(255,255,255,0.95)] cursor-pointer whitespace-nowrap"
+                            className="arctic-primary-pill inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white text-[#09090B] border border-white/90 font-display text-sm font-bold tracking-tight leading-none align-middle shadow-[0_8px_22px_-6px_rgba(255,255,255,0.3)] transition-[background-color,box-shadow,backdrop-filter,border-color] duration-300 ease-out hover:bg-white/75 hover:backdrop-blur-md hover:border-white hover:shadow-[0_0_26px_rgba(255,255,255,0.48),inset_0_1px_0_rgba(255,255,255,0.95)] cursor-pointer whitespace-nowrap"
                           >
                             <span>Open Rank Predictor</span>
                             <ArrowRight className="w-3.5 h-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />
@@ -1059,7 +1059,7 @@ export function HeroSection({
                             sizeClass="w-[32px] h-[32px]"
                             overlapClass="-space-x-2"
                           />
-                          <span className="font-mono text-[10.5px] font-medium text-zinc-400 whitespace-nowrap">
+                          <span className="font-mono text-[10.5px] font-medium text-zinc-400 whitespace-nowrap arctic-ink-muted">
                             All 7 IISERs
                           </span>
                         </div>
@@ -1069,7 +1069,7 @@ export function HeroSection({
                             sizeClass="w-9 h-9"
                             overlapClass="-space-x-2"
                           />
-                          <span className="font-mono text-[11px] font-medium text-zinc-400 whitespace-nowrap">
+                          <span className="font-mono text-[11px] font-medium text-zinc-400 whitespace-nowrap arctic-ink-muted">
                             All 7 IISERs
                           </span>
                         </div>
@@ -1079,25 +1079,25 @@ export function HeroSection({
                 )}
 
                 {/* Supporting Line — focused on student guides */}
-                <p className="text-[14.5px] sm:text-[15.5px] leading-[1.5] text-zinc-300 max-w-[56ch]">
+                <p className="text-[14.5px] sm:text-[15.5px] leading-[1.5] text-zinc-300 max-w-[56ch] arctic-ink-muted">
                   Practical student guides for IISER admissions, counselling, rank prediction, college life &amp; internships.
                 </p>
 
                 {/* Compact Proof & Offering Line — mentorship and guides first */}
-                <p className="text-[13px] sm:text-[14px] leading-[1.5] text-zinc-400 max-w-[60ch]">
-                  <span className="font-display text-lg sm:text-[20px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                <p className="text-[13px] sm:text-[14px] leading-[1.5] text-zinc-400 max-w-[60ch] arctic-ink-muted">
+                  <span className="font-display text-lg sm:text-[20px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline arctic-ink-emerald">
                     <AnimatedCounter valueStr="35+" />
                   </span>{' '}
                   mentored in NSICGP,{' '}
-                  <span className="font-display text-lg sm:text-[20px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline">
+                  <span className="font-display text-lg sm:text-[20px] font-bold text-emerald-400 tabular-nums tracking-tight align-baseline arctic-ink-emerald">
                     <AnimatedCounter valueStr="20+" />
                   </span>{' '}
                   admitted into 7 IISERs
-                  <span aria-hidden="true" className="mx-1.5 text-zinc-600">·</span>
-                  <strong className="text-emerald-400 font-semibold">Free</strong> 10-degree hub &amp; tools
-                  <span aria-hidden="true" className="mx-1.5 text-zinc-600 hidden sm:inline">·</span>
+                  <span aria-hidden="true" className="mx-1.5 text-zinc-600 arctic-ink-subtle">·</span>
+                  <strong className="text-emerald-400 font-semibold arctic-ink-emerald">Free</strong> 10-degree hub &amp; tools
+                  <span aria-hidden="true" className="mx-1.5 text-zinc-600 arctic-ink-subtle hidden sm:inline">·</span>
                   <span className="hidden sm:inline">
-                    <span className="text-zinc-300 font-semibold tabular-nums">
+                    <span className="text-zinc-300 font-semibold tabular-nums arctic-ink-strong">
                       <AnimatedCounter valueStr={lifetime.totalViewsShort} />
                     </span>{' '}
                     YouTube views

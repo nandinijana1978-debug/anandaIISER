@@ -90,7 +90,7 @@ export function InstitutesPage({ onNavigatePage }: InstitutesPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#09090B]">
+    <div className="min-h-screen bg-[#09090B] fixed-bg-transparent-target">
       {/* Page Hero */}
       <section className={`${THEME_CLASSES.heroSectionBg} border-b border-white/[0.06]`}>
         <div className={`${THEME_CLASSES.container} py-8 sm:py-16`}>

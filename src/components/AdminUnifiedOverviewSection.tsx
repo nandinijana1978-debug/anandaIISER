@@ -46,6 +46,10 @@ import type { NsicgpSiteConfig } from './NsicgpConfigProvider';
 import type { CounsellingRequestRecord } from '../features/collegeDecider/workflowService';
 import type { ArchiveFailureRecord } from '../features/collegeDecider/archiveService';
 import type { DeciderUsageRecord } from '../features/collegeDecider/types';
+import {
+  getPageBackgroundThemeMeta,
+  type PageBackgroundThemeConfig,
+} from '../services/pageBackgroundTheme';
 
 export type AdminTabId =
   | 'overview'
@@ -63,6 +67,7 @@ export type AdminTabId =
   | 'ads'
   | 'card-design'
   | 'hero-buttons'
+  | 'page-backgrounds'
   | 'college-space'
   | 'peak-counselling'
   | 'claims'
@@ -85,6 +90,7 @@ interface AdminUnifiedOverviewSectionProps {
   popupAdConfig: PopupAdConfig;
   snapshotThemeConfig: SnapshotThemeConfig;
   heroButtonsThemeConfig: HeroButtonsThemeConfig;
+  pageBackgroundConfig?: PageBackgroundThemeConfig;
   collegeSpaceConfig: CollegeSpaceSiteConfig;
   peakCounsellingConfig: PeakCounsellingConfig;
   nsicgpConfig: NsicgpSiteConfig;
@@ -142,7 +148,7 @@ function SvgDonutChart({
         <h3 className="font-display text-sm sm:text-[15px] font-bold text-white leading-tight">
           {title}
         </h3>
-        <p className="text-[11px] text-[#839ea7] mt-0.5">{subtitle}</p>
+        <p className="text-[11px] text-[#7b8091] mt-0.5">{subtitle}</p>
       </div>
 
       <div className="flex flex-col sm:flex-row items-center gap-4">
@@ -153,7 +159,7 @@ function SvgDonutChart({
               cy="56"
               r={radius}
               fill="none"
-              stroke="rgba(226, 245, 248, 0.08)"
+              stroke="rgba(255, 255, 255, 0.08)"
               strokeWidth="12"
             />
             {total > 0 &&
@@ -184,7 +190,7 @@ function SvgDonutChart({
             <span className="font-display text-lg font-bold text-white tabular-nums leading-none">
               {centerValue}
             </span>
-            <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#839ea7] mt-1">
+            <span className="text-[9.5px] font-mono uppercase tracking-wider text-[#7b8091] mt-1">
               {centerLabel}
             </span>
           </div>
@@ -204,11 +210,11 @@ function SvgDonutChart({
                     style={{ backgroundColor: slice.color }}
                     aria-hidden="true"
                   />
-                  <span className="text-[#c5d6dc] truncate">{slice.label}</span>
+                  <span className="text-[#d0d4e0] truncate">{slice.label}</span>
                 </div>
                 <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums shrink-0">
                   <span className="text-white font-semibold">{slice.value}</span>
-                  <span className="text-[#78929b]">({pct}%)</span>
+                  <span className="text-[#7b8091]">({pct}%)</span>
                 </div>
               </div>
             );
@@ -234,6 +240,7 @@ export function AdminUnifiedOverviewSection({
   popupAdConfig,
   snapshotThemeConfig,
   heroButtonsThemeConfig,
+  pageBackgroundConfig,
   collegeSpaceConfig,
   peakCounsellingConfig,
   nsicgpConfig,
@@ -305,6 +312,11 @@ export function AdminUnifiedOverviewSection({
       heroButtonsThemeConfig.themeId !== 'status-badges' ||
       heroButtonsThemeConfig.headlineMode !== 'default';
     const isCollegeCutoutOn = collegeSpaceConfig.heroCutoutPng !== 'none';
+    const activePageBgId = pageBackgroundConfig?.themeId ?? 'obsidian-default';
+    const activePageBgAttachment = pageBackgroundConfig?.attachmentMode ?? 'scroll';
+    const isCustomPageBackground =
+      activePageBgId !== 'obsidian-default' || activePageBgAttachment === 'fixed';
+    const activePageBgMeta = getPageBackgroundThemeMeta(activePageBgId);
 
     const heroThemeName =
       heroButtonsThemeConfig.themeId === 'status-badges'
@@ -393,6 +405,23 @@ export function AdminUnifiedOverviewSection({
           ? 'Illustrated cutout sticker & degree themes active in Free Hub.'
           : 'Sticker cutout overlay disabled in College Space.',
         icon: BookOpen,
+      },
+      {
+        id: 'mod-page-backgrounds',
+        targetTab: 'page-backgrounds',
+        category: 'Site & Design',
+        title: 'Shared Page Backgrounds',
+        bucket: isCustomPageBackground ? 'active' : 'inactive',
+        badgeText:
+          activePageBgAttachment === 'fixed'
+            ? `${activePageBgId === 'obsidian-default' ? 'Obsidian Default' : activePageBgMeta.name} · Fixed`
+            : isCustomPageBackground
+              ? activePageBgMeta.name
+              : 'Obsidian Default',
+        summary: isCustomPageBackground
+          ? `${activePageBgAttachment === 'fixed' ? 'Fixed viewport background enabled · ' : ''}Active across Home, Counselling, Notices & Subscription: ${activePageBgMeta.tagline}.`
+          : 'Default obsidian black-left & silver top-right math grid active across 4 pages (scrollable).',
+        icon: Sparkles,
       },
       {
         id: 'mod-requests',
@@ -562,6 +591,7 @@ export function AdminUnifiedOverviewSection({
     popupAdConfig,
     snapshotThemeConfig,
     heroButtonsThemeConfig,
+    pageBackgroundConfig,
     collegeSpaceConfig,
     peakCounsellingConfig,
     nsicgpConfig,
@@ -591,7 +621,7 @@ export function AdminUnifiedOverviewSection({
       id: 'active',
       title: 'Active & Live',
       subtitle: 'Running features & healthy queues',
-      dotClass: 'bg-teal-400',
+      dotClass: 'bg-emerald-400',
     },
     {
       id: 'attention',
@@ -622,16 +652,16 @@ export function AdminUnifiedOverviewSection({
         <button
           type="button"
           onClick={() => onSelectTab('users')}
-          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-cyan-200/25 transition-colors cursor-pointer group"
+          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-white/[0.22] transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono text-[#8ba4ad]">Registered Users</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#759099] group-hover:text-white transition-colors" />
+            <span className="text-[11px] font-mono text-[#8e93a4]">Registered Users</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#757a8c] group-hover:text-white transition-colors" />
           </div>
           <p className="font-display text-2xl sm:text-[28px] font-bold text-white tabular-nums leading-none">
             {users.length}
           </p>
-          <p className="text-[11px] text-teal-300/90 tabular-nums">
+          <p className="text-[11px] text-emerald-300/90 tabular-nums">
             {computed.verifiedUsers} verified ({computed.verifiedPct}%)
           </p>
         </button>
@@ -639,16 +669,16 @@ export function AdminUnifiedOverviewSection({
         <button
           type="button"
           onClick={() => onSelectTab('subscriptions')}
-          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-cyan-200/25 transition-colors cursor-pointer group"
+          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-white/[0.22] transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono text-[#8ba4ad]">Active Subscriptions</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#759099] group-hover:text-white transition-colors" />
+            <span className="text-[11px] font-mono text-[#8e93a4]">Active Subscriptions</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#757a8c] group-hover:text-white transition-colors" />
           </div>
           <p className="font-display text-2xl sm:text-[28px] font-bold text-white tabular-nums leading-none">
             {computed.activeSubs}
           </p>
-          <p className="text-[11px] text-[#9cb4bc] tabular-nums">
+          <p className="text-[11px] text-[#a4a9b8] tabular-nums">
             NSICGP ₹{nsicgpConfig.priceInr} · {computed.expiredSubs} expired
           </p>
         </button>
@@ -656,16 +686,16 @@ export function AdminUnifiedOverviewSection({
         <button
           type="button"
           onClick={() => onSelectTab('counselling-requests')}
-          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-cyan-200/25 transition-colors cursor-pointer group"
+          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-white/[0.22] transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono text-[#8ba4ad]">Counselling Queue</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#759099] group-hover:text-white transition-colors" />
+            <span className="text-[11px] font-mono text-[#8e93a4]">Counselling Queue</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#757a8c] group-hover:text-white transition-colors" />
           </div>
           <p className="font-display text-2xl sm:text-[28px] font-bold text-white tabular-nums leading-none">
             {counsellingRequests.length}
           </p>
-          <p className="text-[11px] text-[#9cb4bc] tabular-nums">
+          <p className="text-[11px] text-[#a4a9b8] tabular-nums">
             {computed.sentRequests} sent · {computed.pendingRequests} pending
           </p>
         </button>
@@ -683,20 +713,20 @@ export function AdminUnifiedOverviewSection({
                     : 'inbox'
             )
           }
-          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-cyan-200/25 transition-colors cursor-pointer group"
+          className="text-left rounded-2xl admin-glass-card p-3.5 sm:p-4 space-y-1.5 hover:border-white/[0.22] transition-colors cursor-pointer group"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-mono text-[#8ba4ad]">Action Needed</span>
-            <ArrowUpRight className="w-3.5 h-3.5 text-[#759099] group-hover:text-white transition-colors" />
+            <span className="text-[11px] font-mono text-[#8e93a4]">Action Needed</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[#757a8c] group-hover:text-white transition-colors" />
           </div>
           <p
             className={`font-display text-2xl sm:text-[28px] font-bold tabular-nums leading-none ${
-              computed.actionNeededTotal > 0 ? 'text-amber-300' : 'text-teal-300'
+              computed.actionNeededTotal > 0 ? 'text-amber-300' : 'text-emerald-300'
             }`}
           >
             {computed.actionNeededTotal}
           </p>
-          <p className="text-[11px] text-[#9cb4bc] tabular-nums">
+          <p className="text-[11px] text-[#a4a9b8] tabular-nums">
             {computed.pendingClaims} claims · {computed.newEnquiries} enquiries · {unseenRoadmapsCount} roadmaps
           </p>
         </button>
@@ -709,13 +739,13 @@ export function AdminUnifiedOverviewSection({
           {/* Search + Status Filter + View Switcher Bar */}
           <div className="rounded-2xl admin-glass-card p-3 sm:p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-3.5 h-3.5 text-[#7f9aa3] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#7b8091] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search system status, active themes, queues…"
-                className="w-full pl-8 pr-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#738e98] focus:outline-none"
+                className="w-full pl-8 pr-3 py-2 rounded-xl admin-glass-input text-xs text-white placeholder:text-[#707587] focus:outline-none"
               />
             </div>
 
@@ -743,15 +773,15 @@ export function AdminUnifiedOverviewSection({
                   onClick={() => setBucketFilter(f.id)}
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                     bucketFilter === f.id
-                      ? 'bg-white/[0.14] text-white border-cyan-100/25'
-                      : 'bg-white/[0.03] text-[#9cb4bc] border-cyan-100/[0.08] hover:text-white hover:bg-white/[0.07]'
+                      ? 'bg-indigo-400/20 text-indigo-100 border-indigo-300/35'
+                      : 'bg-white/[0.03] text-[#a4a9b8] border-white/[0.08] hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   {f.label}
                 </button>
               ))}
 
-              <div className="inline-flex rounded-lg bg-[#060f13]/75 border border-cyan-100/[0.1] p-0.5 ml-0.5">
+              <div className="inline-flex rounded-lg bg-[#0b0b10]/80 border border-white/[0.1] p-0.5 ml-0.5">
                 <button
                   type="button"
                   onClick={() => setBoardView('board')}
@@ -760,7 +790,7 @@ export function AdminUnifiedOverviewSection({
                   className={`p-1.5 rounded-md cursor-pointer transition-colors ${
                     boardView === 'board'
                       ? 'bg-white/[0.14] text-white'
-                      : 'text-[#7f9aa3] hover:text-white'
+                      : 'text-[#7b8091] hover:text-white'
                   }`}
                 >
                   <LayoutGrid className="w-3.5 h-3.5" />
@@ -773,7 +803,7 @@ export function AdminUnifiedOverviewSection({
                   className={`p-1.5 rounded-md cursor-pointer transition-colors ${
                     boardView === 'list'
                       ? 'bg-white/[0.14] text-white'
-                      : 'text-[#7f9aa3] hover:text-white'
+                      : 'text-[#7b8091] hover:text-white'
                   }`}
                 >
                   <List className="w-3.5 h-3.5" />
@@ -784,151 +814,188 @@ export function AdminUnifiedOverviewSection({
 
           {/* Unified Active / Attention / Default-Off Status Board */}
           {boardView === 'board' ? (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-              {boardColumns
-                .filter((col) => bucketFilter === 'all' || bucketFilter === col.id)
-                .map((col) => {
-                  const colItems = filteredModules.filter((m) => m.bucket === col.id);
-                  return (
-                    <section
-                      key={col.id}
-                      aria-label={col.title}
-                      className="rounded-2xl admin-glass-card p-3 flex flex-col gap-2.5 min-w-0"
-                    >
-                      <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-cyan-100/[0.08]">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-2 h-2 rounded-full shrink-0 ${col.dotClass}`}
-                            aria-hidden="true"
-                          />
-                          <h2 className="text-xs font-bold text-white truncate">{col.title}</h2>
+            (() => {
+              const hasSearch = searchQuery.trim().length > 0;
+              const visibleColumns = boardColumns.filter((col) => {
+                const matchesBucket = bucketFilter === 'all' || bucketFilter === col.id;
+                if (!matchesBucket) return false;
+                if (hasSearch) {
+                  return filteredModules.some((m) => m.bucket === col.id);
+                }
+                return true;
+              });
+
+              if (visibleColumns.length === 0) {
+                return (
+                  <div className="rounded-2xl admin-glass-card p-6 text-center text-xs text-[#7b8091]">
+                    No system modules match "{searchQuery.trim()}".
+                  </div>
+                );
+              }
+
+              const isSingleColumn = visibleColumns.length === 1;
+              const isTwoColumns = visibleColumns.length === 2;
+              const outerBoardGridClass = isSingleColumn
+                ? 'grid grid-cols-1 gap-3.5'
+                : isTwoColumns
+                  ? 'grid grid-cols-1 md:grid-cols-2 gap-3.5'
+                  : 'grid grid-cols-1 md:grid-cols-3 gap-3.5';
+              const innerCardsGridClass = isSingleColumn
+                ? 'grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 items-stretch'
+                : isTwoColumns
+                  ? 'grid grid-cols-1 xl:grid-cols-2 gap-2.5 items-stretch'
+                  : 'grid grid-cols-1 gap-2';
+
+              return (
+                <div className={outerBoardGridClass}>
+                  {visibleColumns.map((col) => {
+                    const colItems = filteredModules.filter((m) => m.bucket === col.id);
+                    return (
+                      <section
+                        key={col.id}
+                        aria-label={col.title}
+                        className="rounded-2xl admin-glass-card p-3 sm:p-3.5 flex flex-col gap-2.5 min-w-0"
+                      >
+                        <div className="flex items-center justify-between gap-2 px-1 pb-2 border-b border-white/[0.08]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`w-2 h-2 rounded-full shrink-0 ${col.dotClass}`}
+                              aria-hidden="true"
+                            />
+                            <h2 className="text-xs font-bold text-white truncate">{col.title}</h2>
+                          </div>
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/[0.07] font-mono text-[10.5px] font-semibold text-slate-200 tabular-nums shrink-0">
+                            {colItems.length}
+                          </span>
                         </div>
-                        <span className="px-1.5 py-0.5 rounded-md bg-white/[0.07] font-mono text-[10.5px] font-semibold text-slate-200 tabular-nums shrink-0">
-                          {colItems.length}
-                        </span>
-                      </div>
 
-                      {colItems.length === 0 ? (
-                        <p className="text-[11px] text-[#78929b] px-1 py-4 text-center">
-                          No matching items in {col.title}.
-                        </p>
-                      ) : (
-                        <div className="space-y-2">
-                          {colItems.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                              <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => onSelectTab(item.targetTab)}
-                                className="w-full text-left rounded-xl admin-glass-subcard p-3 space-y-2 hover:border-cyan-200/25 hover:bg-white/[0.05] transition-all cursor-pointer group"
-                              >
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] border border-cyan-100/[0.08] text-[10px] font-mono text-[#9db4bc]">
-                                    <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
-                                    <span>{item.category}</span>
-                                  </span>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold tabular-nums shrink-0 ${
-                                      item.bucket === 'active'
-                                        ? 'bg-teal-400/15 text-teal-200 border border-teal-300/25'
-                                        : item.bucket === 'attention'
-                                          ? 'bg-amber-400/15 text-amber-200 border border-amber-300/25'
-                                          : 'bg-white/[0.06] text-[#9cb4bc] border border-white/[0.1]'
-                                    }`}
-                                  >
-                                    {item.badgeText}
-                                  </span>
-                                </div>
-
-                                <div>
-                                  <div className="flex items-center justify-between gap-2">
-                                    <h3 className="text-[13px] font-bold text-white group-hover:text-cyan-100 transition-colors truncate">
-                                      {item.title}
-                                    </h3>
-                                    <ArrowUpRight className="w-3.5 h-3.5 text-[#759099] group-hover:text-white shrink-0 transition-colors" />
-                                  </div>
-                                  <p className="text-[11px] text-[#8ba4ad] leading-relaxed mt-0.5">
-                                    {item.summary}
-                                  </p>
-                                </div>
-
-                                {typeof item.progressPct === 'number' && (
-                                  <div className="space-y-1 pt-0.5">
-                                    <div className="flex items-center justify-between text-[10px] font-mono text-[#839ea7] tabular-nums">
-                                      <span>Progress</span>
-                                      <span className="text-slate-200">{item.metricLabel}</span>
-                                    </div>
-                                    <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
-                                      <div
-                                        className={`h-full rounded-full transition-all duration-300 ${
-                                          item.bucket === 'attention'
-                                            ? 'bg-amber-400'
-                                            : 'bg-teal-400'
+                        {colItems.length === 0 ? (
+                          <p className="text-[11px] text-[#7b8091] px-1 py-4 text-center">
+                            No matching items in {col.title}.
+                          </p>
+                        ) : (
+                          <div className={innerCardsGridClass}>
+                            {colItems.map((item) => {
+                              const Icon = item.icon;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => onSelectTab(item.targetTab)}
+                                  className="w-full h-full text-left rounded-xl admin-glass-subcard p-3 flex flex-col justify-between gap-2.5 hover:border-white/[0.22] hover:bg-white/[0.05] transition-all cursor-pointer group"
+                                >
+                                  <div className="space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] text-[10px] font-mono text-[#a4a9b8]">
+                                        <Icon className="w-3 h-3 shrink-0" aria-hidden="true" />
+                                        <span>{item.category}</span>
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold tabular-nums shrink-0 ${
+                                          item.bucket === 'active'
+                                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
+                                            : item.bucket === 'attention'
+                                              ? 'bg-amber-400/15 text-amber-200 border border-amber-300/25'
+                                              : 'bg-white/[0.06] text-[#a4a9b8] border border-white/[0.1]'
                                         }`}
-                                        style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
-                                      />
+                                      >
+                                        {item.badgeText}
+                                      </span>
+                                    </div>
+
+                                    <div>
+                                      <div className="flex items-center justify-between gap-2">
+                                        <h3 className="text-[13px] font-bold text-white group-hover:text-indigo-200 transition-colors truncate">
+                                          {item.title}
+                                        </h3>
+                                        <ArrowUpRight className="w-3.5 h-3.5 text-[#757a8c] group-hover:text-white shrink-0 transition-colors" />
+                                      </div>
+                                      <p className="text-[11px] text-[#8e93a4] leading-relaxed mt-0.5">
+                                        {item.summary}
+                                      </p>
                                     </div>
                                   </div>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })}
-            </div>
+
+                                  {typeof item.progressPct === 'number' && (
+                                    <div className="space-y-1 pt-0.5">
+                                      <div className="flex items-center justify-between text-[10px] font-mono text-[#7b8091] tabular-nums">
+                                        <span>Progress</span>
+                                        <span className="text-slate-200">{item.metricLabel}</span>
+                                      </div>
+                                      <div className="h-1.5 rounded-full bg-white/[0.07] overflow-hidden">
+                                        <div
+                                          className={`h-full rounded-full transition-all duration-300 ${
+                                            item.bucket === 'attention'
+                                              ? 'bg-amber-400'
+                                              : 'bg-emerald-400'
+                                          }`}
+                                          style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              );
+            })()
           ) : (
-            <div className="rounded-2xl admin-glass-card p-3 sm:p-4 space-y-2">
+            <div className="rounded-2xl admin-glass-card p-3 sm:p-4">
               {filteredModules.length === 0 ? (
-                <p className="text-xs text-[#839ea7] py-6 text-center">
+                <p className="text-xs text-[#7b8091] py-6 text-center">
                   No modules match your search filter.
                 </p>
               ) : (
-                filteredModules.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectTab(item.targetTab)}
-                      className="w-full text-left rounded-xl admin-glass-subcard px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-cyan-200/25 hover:bg-white/[0.05] transition-colors cursor-pointer group"
-                    >
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 items-stretch">
+                  {filteredModules.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onSelectTab(item.targetTab)}
+                        className="w-full h-full text-left rounded-xl admin-glass-subcard px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:border-white/[0.22] hover:bg-white/[0.05] transition-colors cursor-pointer group"
+                      >
                       <div className="flex items-start gap-3 min-w-0">
-                        <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-cyan-100/[0.1] flex items-center justify-center text-teal-200 shrink-0 mt-0.5">
+                        <span className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.1] flex items-center justify-center text-indigo-200 shrink-0 mt-0.5">
                           <Icon className="w-4 h-4" aria-hidden="true" />
                         </span>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[13px] font-bold text-white group-hover:text-cyan-100">
+                            <span className="text-[13px] font-bold text-white group-hover:text-indigo-200">
                               {item.title}
                             </span>
-                            <span className="text-[10px] font-mono text-[#7c97a0]">
+                            <span className="text-[10px] font-mono text-[#7b8091]">
                               {item.category}
                             </span>
                           </div>
-                          <p className="text-[11.5px] text-[#8ba4ad] mt-0.5">{item.summary}</p>
+                          <p className="text-[11.5px] text-[#8e93a4] mt-0.5">{item.summary}</p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
                         <span
                           className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold tabular-nums ${
                             item.bucket === 'active'
-                              ? 'bg-teal-400/15 text-teal-200 border border-teal-300/25'
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
                               : item.bucket === 'attention'
                                 ? 'bg-amber-400/15 text-amber-200 border border-amber-300/25'
-                                : 'bg-white/[0.06] text-[#9cb4bc] border border-white/[0.1]'
+                                : 'bg-white/[0.06] text-[#a4a9b8] border border-white/[0.1]'
                           }`}
                         >
                           {item.badgeText}
                         </span>
-                        <ArrowUpRight className="w-4 h-4 text-[#759099] group-hover:text-white" />
+                        <ArrowUpRight className="w-4 h-4 text-[#757a8c] group-hover:text-white" />
                       </div>
                     </button>
                   );
-                })
+                })}
+                </div>
               )}
             </div>
           )}
@@ -941,8 +1008,8 @@ export function AdminUnifiedOverviewSection({
               centerValue={users.length}
               centerLabel="Users"
               slices={[
-                { label: 'Active Subscribers', value: computed.activeSubs, color: '#2dd4bf' },
-                { label: 'Verified Free', value: computed.freeVerified, color: '#38bdf8' },
+                { label: 'Active Subscribers', value: computed.activeSubs, color: '#10b981' },
+                { label: 'Verified Free', value: computed.freeVerified, color: '#818cf8' },
                 { label: 'Pending Verification', value: computed.unverifiedUsers, color: '#64748b' },
                 { label: 'Suspended', value: computed.suspendedUsers, color: '#fb7185' },
               ]}
@@ -954,8 +1021,8 @@ export function AdminUnifiedOverviewSection({
               centerValue={counsellingRequests.length + claims.length}
               centerLabel="Records"
               slices={[
-                { label: 'Counselling Sent', value: computed.sentRequests, color: '#34d399' },
-                { label: 'In Review', value: computed.inReviewRequests, color: '#38bdf8' },
+                { label: 'Counselling Sent', value: computed.sentRequests, color: '#10b981' },
+                { label: 'In Review', value: computed.inReviewRequests, color: '#818cf8' },
                 { label: 'Requests Pending', value: computed.pendingRequests, color: '#fbbf24' },
                 { label: 'Claims Pending', value: computed.pendingClaims, color: '#fb7185' },
               ]}
@@ -969,11 +1036,11 @@ export function AdminUnifiedOverviewSection({
                 <h3 className="font-display text-sm sm:text-[15px] font-bold text-white">
                   Operational Completion Rates
                 </h3>
-                <p className="text-[11px] text-[#839ea7]">
+                <p className="text-[11px] text-[#7b8091]">
                   Calculated live from Firestore documents loaded in this session
                 </p>
               </div>
-              <span className="text-[11px] font-mono text-[#8ba4ad] tabular-nums">
+              <span className="text-[11px] font-mono text-[#8e93a4] tabular-nums">
                 {notices.length} notices · {resources.length} resources · {orgLogos.length} org logos
               </span>
             </div>
@@ -984,44 +1051,44 @@ export function AdminUnifiedOverviewSection({
                   label: 'Email Verification',
                   pct: computed.verifiedPct,
                   detail: `${computed.verifiedUsers}/${users.length}`,
-                  color: 'bg-sky-400',
+                  color: 'bg-indigo-400',
                 },
                 {
                   label: 'Counselling Fulfilled',
                   pct: computed.counsellingCompletionPct,
                   detail: `${computed.sentRequests}/${counsellingRequests.length}`,
-                  color: 'bg-teal-400',
+                  color: 'bg-emerald-400',
                 },
                 {
                   label: 'Payment Claims Reviewed',
                   pct: computed.claimsProcessedPct,
                   detail: `${claims.length - computed.pendingClaims}/${claims.length}`,
-                  color: 'bg-emerald-400',
+                  color: 'bg-emerald-300',
                 },
                 {
                   label: 'Internships Published',
                   pct: computed.internshipPublishPct,
                   detail: `${computed.publishedInternships}/${internships.length}`,
-                  color: 'bg-cyan-400',
+                  color: 'bg-sky-400',
                 },
                 {
                   label: 'Enquiries Resolved',
                   pct: computed.enquiryResolutionPct,
                   detail: `${computed.resolvedEnquiries}/${enquiries.length}`,
-                  color: 'bg-indigo-400',
+                  color: 'bg-violet-400',
                 },
                 {
                   label: 'Active Org Logos',
                   pct: orgLogos.length > 0 ? Math.round((computed.activeLogos / orgLogos.length) * 100) : 0,
                   detail: `${computed.activeLogos}/${orgLogos.length}`,
-                  color: 'bg-teal-300',
+                  color: 'bg-zinc-300',
                 },
               ].map((bar) => (
                 <div key={bar.label} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#c8d8de] font-medium">{bar.label}</span>
+                    <span className="text-[#d0d4e0] font-medium">{bar.label}</span>
                     <span className="font-mono text-[11px] text-white tabular-nums">
-                      {bar.pct}% <span className="text-[#78929b]">({bar.detail})</span>
+                      {bar.pct}% <span className="text-[#7b8091]">({bar.detail})</span>
                     </span>
                   </div>
                   <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
@@ -1046,7 +1113,7 @@ export function AdminUnifiedOverviewSection({
                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold ${
                   computed.actionNeededTotal > 0
                     ? 'bg-amber-400/15 text-amber-200 border border-amber-300/25'
-                    : 'bg-teal-400/15 text-teal-200 border border-teal-300/25'
+                    : 'bg-emerald-500/15 text-emerald-300 border border-emerald-400/25'
                 }`}
               >
                 {computed.actionNeededTotal > 0 ? (
@@ -1065,7 +1132,7 @@ export function AdminUnifiedOverviewSection({
                 <path
                   d={`M ${110 - gaugeRadius} 106 A ${gaugeRadius} ${gaugeRadius} 0 0 1 ${110 + gaugeRadius} 106`}
                   fill="none"
-                  stroke="rgba(226, 245, 248, 0.08)"
+                  stroke="rgba(255, 255, 255, 0.08)"
                   strokeWidth="18"
                   strokeLinecap="round"
                 />
@@ -1074,7 +1141,7 @@ export function AdminUnifiedOverviewSection({
                   <path
                     d={`M ${110 - gaugeRadius} 106 A ${gaugeRadius} ${gaugeRadius} 0 0 1 ${110 + gaugeRadius} 106`}
                     fill="none"
-                    stroke="#2dd4bf"
+                    stroke="#10b981"
                     strokeWidth="18"
                     strokeDasharray={`${clearArcLen} ${gaugeHalfCirc}`}
                     strokeLinecap="butt"
@@ -1094,21 +1161,21 @@ export function AdminUnifiedOverviewSection({
                 )}
                 {/* Precision Gauge Needle */}
                 <g transform={`translate(110, 106) rotate(${needleAngleDeg})`}>
-                  <polygon points="-4,0 0,-46 4,0" fill="#e2f5f8" opacity="0.92" />
-                  <circle cx="0" cy="0" r="8" fill="#0b171c" stroke="#99f6e4" strokeWidth="2.5" />
+                  <polygon points="-4,0 0,-46 4,0" fill="#e5e7eb" opacity="0.92" />
+                  <circle cx="0" cy="0" r="8" fill="#11121a" stroke="#a5b4fc" strokeWidth="2.5" />
                 </g>
               </svg>
 
               <div className="w-full max-w-[230px] flex items-center justify-between text-[11px] font-mono tabular-nums px-2 -mt-1">
-                <span className="text-teal-300 font-semibold">{computed.queueHealthPct}%</span>
+                <span className="text-emerald-300 font-semibold">{computed.queueHealthPct}%</span>
                 <span className="text-rose-300 font-semibold">{100 - computed.queueHealthPct}%</span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-cyan-100/[0.08]">
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/[0.08]">
               <div className="rounded-xl admin-glass-subcard p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-[#9cb4bc]">
-                  <span className="w-2 h-2 rounded-full bg-teal-400 shrink-0" aria-hidden="true" />
+                <div className="flex items-center gap-1.5 text-[11px] text-[#a4a9b8]">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
                   <span>Completed</span>
                 </div>
                 <p className="font-display text-xl font-bold text-white tabular-nums">
@@ -1116,7 +1183,7 @@ export function AdminUnifiedOverviewSection({
                 </p>
               </div>
               <div className="rounded-xl admin-glass-subcard p-3 space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] text-[#9cb4bc]">
+                <div className="flex items-center gap-1.5 text-[11px] text-[#a4a9b8]">
                   <span className="w-2 h-2 rounded-full bg-rose-400 shrink-0" aria-hidden="true" />
                   <span>Pending</span>
                 </div>
@@ -1126,8 +1193,8 @@ export function AdminUnifiedOverviewSection({
               </div>
             </div>
 
-            <p className="text-[11px] text-[#8ba4ad] leading-relaxed flex items-start gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-teal-200/80" />
+            <p className="text-[11px] text-[#8e93a4] leading-relaxed flex items-start gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-indigo-300/80" />
               <span>
                 Counts reflect live Firestore operational docs (up to 250/500 per query on Spark), not visitor traffic.
               </span>
@@ -1138,20 +1205,20 @@ export function AdminUnifiedOverviewSection({
           <div className="rounded-2xl admin-glass-card p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-teal-300 shrink-0" aria-hidden="true" />
+                <Activity className="w-4 h-4 text-indigo-300 shrink-0" aria-hidden="true" />
                 <h2 className="font-display text-base font-bold text-white">Recent Activities</h2>
               </div>
               <button
                 type="button"
                 onClick={() => onSelectTab('inbox')}
-                className="text-[11px] font-semibold text-teal-200 hover:text-white cursor-pointer transition-colors"
+                className="text-[11px] font-semibold text-indigo-200 hover:text-white cursor-pointer transition-colors"
               >
                 View All ({logs.length})
               </button>
             </div>
 
             {logs.length === 0 ? (
-              <div className="rounded-xl admin-glass-subcard p-4 text-center text-xs text-[#839ea7]">
+              <div className="rounded-xl admin-glass-subcard p-4 text-center text-xs text-[#7b8091]">
                 No admin audit log events recorded yet.
               </div>
             ) : (
@@ -1165,15 +1232,15 @@ export function AdminUnifiedOverviewSection({
                       <span className="font-mono text-[11px] font-semibold text-white truncate">
                         {l.action}
                       </span>
-                      <span className="text-[10px] font-mono text-[#7c97a0] shrink-0 tabular-nums">
+                      <span className="text-[10px] font-mono text-[#7b8091] shrink-0 tabular-nums">
                         {formatFirestoreDate(l.createdAt)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-teal-200/85 font-mono truncate">
+                    <p className="text-[11px] text-indigo-200/85 font-mono truncate">
                       {l.targetType}:{l.targetId}
                     </p>
                     {l.note && (
-                      <p className="text-[11.5px] text-[#9cb4bc] break-words leading-snug">
+                      <p className="text-[11.5px] text-[#a4a9b8] break-words leading-snug">
                         {l.note}
                       </p>
                     )}

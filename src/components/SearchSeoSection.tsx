@@ -21,7 +21,7 @@ export function SearchSeoSection() {
   return (
     <section
       id="seo"
-      className="py-16 sm:py-24 bg-[#09090B] border-b border-white/[0.06]"
+      className="py-16 sm:py-24 bg-[#09090B] fixed-bg-transparent-target border-b border-white/[0.06]"
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">

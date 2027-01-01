@@ -177,19 +177,22 @@ function NsicgpSupportSplitCard({
   );
 
   return (
-    <div className="relative rounded-[28px] overflow-hidden border border-emerald-500/45 bg-[#070709] shadow-[0_28px_72px_-30px_rgba(0,0,0,0.92),0_0_0_1px_rgba(16,185,129,0.08),0_18px_48px_-28px_rgba(16,185,129,0.32)]">
-      {isModal && onCloseModal && (
-        <button
-          type="button"
-          onClick={onCloseModal}
-          aria-label="Close NSICGP Counselling Support popup"
-          className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 active:scale-95 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md shadow-lg"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      )}
+    <div className="obsidian-supra-green-shimmer-shell rounded-[28px] w-full">
+      <div className="relative rounded-[26px] overflow-hidden bg-[#070709] w-full z-10">
+        <span aria-hidden="true" className="obsidian-supra-green-shimmer-sheen z-0 pointer-events-none" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        {isModal && onCloseModal && (
+          <button
+            type="button"
+            onClick={onCloseModal}
+            aria-label="Close NSICGP Counselling Support popup"
+            className="absolute top-3 right-3 z-30 w-9 h-9 rounded-full bg-black/65 hover:bg-black/90 active:scale-95 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer backdrop-blur-md shadow-lg"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch relative z-10">
         {/* LEFT HALF — Refined Silver Halftone Surface */}
         <div className="lg:col-span-7 relative overflow-hidden bg-gradient-to-br from-[#23262e] via-[#15171d] to-[#0e1014] lg:border-r lg:border-white/[0.08] p-5 sm:p-7 flex flex-col justify-between">
           {/* Subtle brushed silver halftone pattern */}
@@ -543,7 +546,8 @@ function NsicgpSupportSplitCard({
         </div>
       </div>
     </div>
-  );
+  </div>
+);
 }
 
 export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
@@ -681,13 +685,13 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
   return (
     <div className="min-h-screen bg-obsidian-grid">
       {/* Compact Monochrome Page Hero */}
-      <section className="border-b border-white/[0.06]">
+      <section className="arctic-top-section arctic-top-zone border-b border-white/[0.06]">
         <div className={`${THEME_CLASSES.container} pt-9 pb-7 sm:pt-12 sm:pb-9`}>
           <div className="text-center max-w-2xl mx-auto space-y-2">
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-white [text-wrap:balance]">
+            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-white [text-wrap:balance] arctic-ink-strong">
               Free Resources vs. NSICGP Paid Guide
             </h1>
-            <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed max-w-xl mx-auto">
+            <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed max-w-xl mx-auto arctic-ink-muted">
               All 10 College Space degrees, the 12-campus directory, and IAT/NEST checklists are completely free — only the seasonal NSICGP guide ({priceLabel}) is paid, by {BRAND_INFO.creatorName}.
             </p>
           </div>

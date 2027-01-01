@@ -105,7 +105,7 @@ export function ContentPillarsSection({ onSelectPillar }: ContentPillarsSectionP
   return (
     <section
       id="pillars"
-      className="py-11 sm:py-24 bg-[#09090B] border-b border-white/[0.06]"
+      className="py-11 sm:py-24 bg-[#09090B] fixed-bg-transparent-target border-b border-white/[0.06]"
     >
       <div className={THEME_CLASSES.container}>
         <Reveal variant="editorial">
