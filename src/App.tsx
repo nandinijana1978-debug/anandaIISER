@@ -978,7 +978,7 @@ export default function App() {
       {activePage !== 'admin' && (
         <ContactFooter
           onNavigatePage={handleNavigatePage}
-          offsetForSidebar={isLightWorkspacePage}
+          offsetForSidebar={isLightWorkspacePage || activePage === 'subscription'}
           theme={isLightWorkspacePage || activePage === 'career' ? 'light' : 'dark'}
         />
       )}

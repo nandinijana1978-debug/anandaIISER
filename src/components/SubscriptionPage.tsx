@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookOpen,
+  Briefcase,
   Check,
   CheckCircle2,
   ChevronDown,
+  Compass,
   Copy,
   CreditCard,
   FileText,
+  GraduationCap,
   Layers,
   Lock,
   Plus,
@@ -23,6 +27,7 @@ import {
   SUBSCRIPTION_PLANS,
   SubscriptionPlan,
 } from '../data/iatxPortalData';
+import { requestCollegeDeciderSection } from '../features/collegeDecider/ExtraFeaturePanels';
 import { trackEvent } from '../services/analytics';
 import { loadUserPayments, type UserPaymentRecord } from '../services/support';
 import { THEME_CLASSES } from '../theme/cardTheme';
@@ -35,6 +40,18 @@ import { consumeNsicgpSupportPopupRequest } from './PeakEnrollModal';
 interface SubscriptionPageProps {
   onNavigatePage: (page: PageId) => void;
 }
+
+const bentoCardStyle: React.CSSProperties = {
+  background: 'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
+  borderWidth: '1px',
+  borderStyle: 'solid',
+  borderColor: 'rgba(255, 255, 255, 0.11)',
+  borderRadius: '16px',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 30px -16px rgba(0, 0, 0, 0.88)',
+  backdropFilter: 'blur(14px)',
+  WebkitBackdropFilter: 'blur(14px)',
+  minHeight: '138px',
+};
 
 const DISPLAY_NAME_MAP: Record<SubscriptionPlan['id'], string> = {
   free: 'IATX Edge Free Access',
@@ -57,6 +74,76 @@ const STARTER_DELIVERABLES = [
   'Choice filling PDF',
   'IISER guidance materials',
   'Post-IISER career guidance resources + Free ML Group Access',
+];
+
+type SubscriptionSidebarTab = 'paid' | 'free';
+
+interface FreeResourceCardItem {
+  id: string;
+  page: PageId;
+  title: string;
+  subline: string;
+  description: string;
+  ctaLabel: string;
+  imageSrc: string;
+  imageAlt: string;
+  imageFit: 'contain' | 'cover';
+  imagePosition?: 'center' | 'top';
+}
+
+interface FreeResourceSectionGroup {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: 'compass' | 'graduation' | 'book';
+  cards: FreeResourceCardItem[];
+}
+
+const FREE_RESOURCE_SECTIONS: FreeResourceSectionGroup[] = [
+  {
+    id: 'campuses-notices-videos',
+    title: 'Campuses, Notices & Video Guides',
+    subtitle: '12 IISER & Science Campuses directory, official alerts, and video walkthroughs.',
+    icon: 'graduation',
+    cards: [
+      {
+        id: 'free-institutes',
+        page: 'institutes',
+        title: 'Institutes Directory',
+        subline: '12 Campuses · Cutoffs, Fees & Seats',
+        description:
+          'Compare all 7 IISERs, IISc Bangalore, CMI, IACS Kolkata, IIT Madras, and IIT Guwahati in one place.',
+        ctaLabel: 'Browse 12 Institutes',
+        imageSrc: '/assets/aistudio/image_428480ec.png',
+        imageAlt: 'Institutes Directory map pin across India',
+        imageFit: 'cover',
+      },
+      {
+        id: 'free-notice-board',
+        page: 'notice-board',
+        title: 'Admission Notice Board',
+        subline: 'IAT, NEST & JEE Live Alerts',
+        description:
+          'Stay updated on preference-locking windows, NEST EOI reminders, and central category certificate rules.',
+        ctaLabel: 'View Notice Board',
+        imageSrc: '/assets/aistudio/Festive_IISER_Administrative_Complex_Cutout_c71fe2e6.png',
+        imageAlt: 'Admission Notice Board campus landmark',
+        imageFit: 'contain',
+      },
+      {
+        id: 'free-video-library',
+        page: 'home',
+        title: '143+ Anand IISERwallah Guides',
+        subline: 'Strategy, PCB/PCM & Campus Tours',
+        description:
+          'Free YouTube video guides covering mock analysis, subject balancing, and post-IISER academic pathways.',
+        ctaLabel: 'Browse Video Guides',
+        imageSrc: '/assets/aistudio/Virtual_Classroom_Growth_Sticker__1__0801579f.png',
+        imageAlt: 'Anand IISERwallah video guides library',
+        imageFit: 'contain',
+      },
+    ],
+  },
 ];
 
 function DarkCrownGlyph() {
@@ -551,7 +638,8 @@ function NsicgpSupportSplitCard({
 }
 
 export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
-  const [selectedPlanId, setSelectedPlanId] = useState<SubscriptionPlan['id']>('free');
+  const [activeSection, setActiveSection] = useState<SubscriptionSidebarTab>('paid');
+  const [selectedPlanId, setSelectedPlanId] = useState<SubscriptionPlan['id']>('nsicgp');
   const [openFaqId, setOpenFaqId] = useState<string | null>(SUBSCRIPTION_FAQS[0].id);
   const [copiedLink, setCopiedLink] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -568,7 +656,14 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
     plan.isPaid ? { ...plan, price: priceLabel } : plan
   );
   const selectedPlan =
-    dynamicPlans.find((plan) => plan.id === selectedPlanId) ?? dynamicPlans[0];
+    dynamicPlans.find((plan) => plan.id === selectedPlanId) ?? dynamicPlans[1] ?? dynamicPlans[0];
+  const totalFreeCardsCount =
+    FREE_RESOURCE_SECTIONS.reduce((sum, group) => sum + group.cards.length, 0) + 5;
+
+  const handleSelectSidebarTab = (tab: SubscriptionSidebarTab) => {
+    setActiveSection(tab);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   // Consume one-shot handoff flag strictly when arriving from PeakEnrollModal's white Enroll Now button
   useEffect(() => {
@@ -683,593 +778,1067 @@ export function SubscriptionPage({ onNavigatePage }: SubscriptionPageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-obsidian-grid">
-      {/* Compact Monochrome Page Hero */}
-      <section className="arctic-top-section arctic-top-zone border-b border-white/[0.06]">
-        <div className={`${THEME_CLASSES.container} pt-9 pb-7 sm:pt-12 sm:pb-9`}>
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-white [text-wrap:balance] arctic-ink-strong">
-              Free Resources vs. NSICGP Paid Guide
-            </h1>
-            <p className="text-sm sm:text-[15px] text-zinc-400 leading-relaxed max-w-xl mx-auto arctic-ink-muted">
-              All 10 College Space degrees, the 12-campus directory, and IAT/NEST checklists are completely free — only the seasonal NSICGP guide ({priceLabel}) is paid, by {BRAND_INFO.creatorName}.
+    <div className="min-h-screen bg-obsidian-grid relative overflow-x-clip">
+      {/* FIXED LEFT SIDEBAR (Desktop only, unscrollable, scoped strictly to Subscription page) */}
+      <aside
+        aria-label="Subscription sections"
+        className="hidden [@media(min-width:1024px)_and_(min-height:500px)]:flex fixed top-16 left-0 bottom-0 z-20 w-[248px] flex-col justify-between overflow-hidden border-r border-white/[0.08] bg-[#09090B]/95 backdrop-blur-xl px-4 py-6"
+      >
+        <div className="space-y-6">
+          <div className="px-2 space-y-1">
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-zinc-500">
+              Subscription Portal
             </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Main Content Grid */}
-      <section className={`${THEME_CLASSES.container} py-8 sm:py-11`}>
-        <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
-          {/* First Box (Top): NSICGP Paid Guide — Unified Split Card (Silver Halftone Left | Dark Price-Drop Right) */}
-          <div className="md:col-span-12">
-            <NsicgpSupportSplitCard
-              variant="inline"
-              buttonMode={config.buttonMode}
-              priceLabel={priceLabel}
-              buttonLabel={buttonLabel}
-              discountPercent={config.discountPercent}
-              showDiscountBadge={config.showDiscountBadge}
-              isSubscribed={isSubscribed}
-              isDemoMode={isDemoMode}
-              isSignedIn={Boolean(user)}
-              userEmail={user?.email ?? null}
-              userEmailVerified={Boolean(user?.emailVerified)}
-              copiedLink={copiedLink}
-              payments={payments}
-              onStartPurchase={handleStartPurchase}
-              onOpenCollegeSpace={handleOpenCollegeSpace}
-              onCopyLink={handleCopyLink}
-            />
+            <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-white">
+              Plans &amp; Resources
+            </h2>
           </div>
 
-          {/* MOBILE UNIFIED OFFERING COMPARISON (< md) */}
-          <div className="md:hidden col-span-1 space-y-4">
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/[0.08]">
-              {dynamicPlans.map((plan) => {
-                const isActive = selectedPlanId === plan.id;
-                return (
-                  <button
-                    key={plan.id}
-                    type="button"
-                    onClick={() => setSelectedPlanId(plan.id)}
-                    className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
-                      isActive
-                        ? 'bg-white text-[#09090b] shadow-sm font-bold'
-                        : 'text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    <span>{SHORT_LABEL_MAP[plan.id]}</span>{' '}
-                    <span className="font-mono text-[10.5px] opacity-85">({plan.price})</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="bento-dark-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span
-                    className={`font-mono text-[10.5px] uppercase tracking-wider font-semibold ${
-                      selectedPlan.isPaid ? 'text-zinc-300' : 'text-emerald-400'
-                    }`}
-                  >
-                    {selectedPlan.availability}
-                  </span>
-                  <h3 className="font-display text-xl font-bold text-white leading-tight mt-0.5">
-                    {DISPLAY_NAME_MAP[selectedPlan.id]}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-1">{selectedPlan.audience}</p>
-                </div>
-
-                <div className="text-right shrink-0">
-                  <span className="font-display text-[26px] font-black text-white tabular-nums leading-none block">
-                    {selectedPlan.price}
-                  </span>
-                  <span className="text-[11px] text-zinc-500 font-mono">
-                    {selectedPlan.duration.toLowerCase()}
-                  </span>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-white/[0.08] space-y-2">
-                <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-                  Included in {SHORT_LABEL_MAP[selectedPlan.id]}
-                </p>
-                <ul className="space-y-2">
-                  {selectedPlan.features.map((feat, idx) => (
-                    <li
-                      key={idx}
-                      className={`flex items-start gap-2 text-xs leading-snug ${
-                        feat.included ? 'text-zinc-200' : 'text-zinc-500'
-                      }`}
-                    >
-                      {feat.included ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                      ) : (
-                        <X className="w-3.5 h-3.5 text-zinc-600 shrink-0 mt-0.5" />
-                      )}
-                      <span className={!feat.included ? 'line-through decoration-zinc-600' : ''}>
-                        {feat.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {selectedPlan.isPaid ? (
+          <nav aria-label="Choose Paid Subscriptions or Free Resources" className="space-y-2.5">
+            {activeSection === 'paid' ? (
+              <div className="bento-decider-shell rounded-xl w-full">
                 <button
                   type="button"
-                  onClick={handleStartPurchase}
-                  className="btn-shimmer-action w-full py-3 px-4 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 group cursor-pointer"
+                  onClick={() => handleSelectSidebarTab('paid')}
+                  aria-current="page"
+                  className="relative z-10 w-full rounded-[10px] overflow-hidden bg-[#0c0d14] p-3 text-left transition-all cursor-pointer flex items-start gap-3 border border-blue-500/30"
                 >
-                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Purchase Paid Guide'}</span>
+                  <span aria-hidden="true" className="bento-decider-sheen z-0 pointer-events-none" />
+                  <span className="relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400 border border-blue-400/35 shadow-[0_0_12px_rgba(59,130,246,0.35)]">
+                    <CreditCard className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="relative z-10 min-w-0">
+                    <span className="block font-display text-[13.5px] font-bold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+                      Paid Subscriptions
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-blue-200/90">
+                      NSICGP Guide · {priceLabel}
+                    </span>
+                  </span>
                 </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('college-space')}
-                  className="btn-shimmer-action w-full py-3 px-4 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 group cursor-pointer"
-                >
-                  <span>{selectedPlan.ctaLabel}</span>
-                  <ArrowRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </button>
-              )}
-            </div>
-
-            <div className="rounded-xl bg-[#111114] border border-white/[0.08] p-4 flex items-center justify-between gap-3">
-              <div className="space-y-0.5">
-                <p className="font-display text-xs font-bold text-white">
-                  10 Degrees &amp; Checklists Are Free
-                </p>
-                <p className="text-[11.5px] text-zinc-400 leading-snug">
-                  Start with free counselling guides &amp; Season 1 proof.
-                </p>
               </div>
+            ) : (
               <button
                 type="button"
-                onClick={() => onNavigatePage('counselling')}
-                className="btn-outline-pill px-3 py-1.5 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
+                onClick={() => handleSelectSidebarTab('paid')}
+                className="w-full rounded-xl p-3 text-left transition-all cursor-pointer border border-white/[0.07] bg-[#0c0d12] text-zinc-400 hover:text-zinc-200 hover:bg-[#14151d] hover:border-white/[0.14] flex items-start gap-3 shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
               >
-                View Free
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400">
+                  <CreditCard className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-[13.5px] font-semibold leading-tight text-zinc-300">
+                    Paid Subscriptions
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-zinc-500">
+                    NSICGP Guide · {priceLabel}
+                  </span>
+                </span>
+              </button>
+            )}
+
+            {activeSection === 'free' ? (
+              <div className="bento-decider-shell rounded-xl w-full">
+                <button
+                  type="button"
+                  onClick={() => handleSelectSidebarTab('free')}
+                  aria-current="page"
+                  className="relative z-10 w-full rounded-[10px] overflow-hidden bg-[#0c0d14] p-3 text-left transition-all cursor-pointer flex items-start gap-3 border border-blue-500/30"
+                >
+                  <span aria-hidden="true" className="bento-decider-sheen z-0 pointer-events-none" />
+                  <span className="relative z-10 mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/15 text-blue-400 border border-blue-400/35 shadow-[0_0_12px_rgba(59,130,246,0.35)]">
+                    <Layers className="w-4 h-4" aria-hidden="true" />
+                  </span>
+                  <span className="relative z-10 min-w-0">
+                    <span className="block font-display text-[13.5px] font-bold leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]">
+                      Free Resources
+                    </span>
+                    <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-blue-200/90">
+                      {totalFreeCardsCount} Free Tools · ₹0 Always
+                    </span>
+                  </span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSelectSidebarTab('free')}
+                className="w-full rounded-xl p-3 text-left transition-all cursor-pointer border border-white/[0.07] bg-[#0c0d12] text-zinc-400 hover:text-zinc-200 hover:bg-[#14151d] hover:border-white/[0.14] flex items-start gap-3 shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+              >
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-zinc-400">
+                  <Layers className="w-4 h-4" aria-hidden="true" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block font-display text-[13.5px] font-semibold leading-tight text-zinc-300">
+                    Free Resources
+                  </span>
+                  <span className="mt-0.5 block font-mono text-[11px] tabular-nums text-zinc-500">
+                    {totalFreeCardsCount} Free Tools · ₹0
+                  </span>
+                </span>
+              </button>
+            )}
+          </nav>
+        </div>
+
+        {/* Concise fixed bottom summary inside unscrollable sidebar */}
+        <div className="rounded-xl border border-white/[0.08] bg-[#0c0d12] p-3.5 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-white">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+            <span>
+              {activeSection === 'paid'
+                ? isSubscribed
+                  ? 'NSICGP Active'
+                  : 'Season 2 Booking Open'
+                : 'Zero Login Required'}
+            </span>
+          </div>
+          <p className="text-[11px] text-zinc-400 leading-relaxed">
+            {activeSection === 'paid'
+              ? `One-time ${priceLabel} pass via Google Form. Counselling starts 7 June 2027.`
+              : 'Every calculator, directory, roadmap, and checklist below stays 100% free.'}
+          </p>
+        </div>
+      </aside>
+
+      {/* RIGHT SCROLLABLE PAGE CONTENT */}
+      <div className="min-w-0 [@media(min-width:1024px)_and_(min-height:500px)]:ml-[248px]">
+        {/* Sleek Minimalist Corner Header */}
+        <section className="arctic-top-section arctic-top-zone border-b border-white/[0.06] bg-white/[0.01]">
+          <div className={`${THEME_CLASSES.container} py-2 sm:py-2.5`}>
+            {activeSection === 'paid' ? (
+              <div className="max-w-4xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">
+                      Paid Subscription
+                    </span>
+                    <span className="text-zinc-600" aria-hidden="true">·</span>
+                    <span className="font-mono text-[10.5px] text-zinc-400">
+                      Season 2 ({priceLabel} one-time)
+                    </span>
+                  </div>
+                  <h1 className="font-display text-sm sm:text-base font-bold text-white tracking-tight leading-tight">
+                    NSICGP Paid Guide &amp; Counselling
+                  </h1>
+                </div>
+                <p className="text-[11px] sm:text-xs text-zinc-400 leading-tight sm:text-right">
+                  By {BRAND_INFO.creatorName} ({BRAND_INFO.creatorInstitution}) · Telegram/Discord, choice PDF &amp; career group
+                </p>
+              </div>
+            ) : (
+              <div className="max-w-5xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-4">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">
+                      Free Resources
+                    </span>
+                    <span className="text-zinc-600" aria-hidden="true">·</span>
+                    <span className="font-mono text-[10.5px] text-zinc-400">
+                      {totalFreeCardsCount} Tools · ₹0 Always
+                    </span>
+                  </div>
+                  <h1 className="font-display text-sm sm:text-base font-bold text-white tracking-tight leading-tight">
+                    Free Resources &amp; Platform Tools
+                  </h1>
+                </div>
+                <p className="text-[11px] sm:text-xs text-zinc-400 leading-tight sm:text-right">
+                  Zero login or payment required across all free tools
+                </p>
+              </div>
+            )}
+
+            {/* Mobile & Tablet Switcher (< 1024px) */}
+            <div className="mt-2 [@media(min-width:1024px)_and_(min-height:500px)]:hidden max-w-md mx-auto grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#0c0d12] border border-white/[0.1]">
+              <button
+                type="button"
+                onClick={() => handleSelectSidebarTab('paid')}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  activeSection === 'paid'
+                    ? 'relative overflow-hidden bg-gradient-to-r from-blue-950 via-[#101322] to-blue-950 text-white border border-blue-400/50 shadow-[0_0_16px_rgba(59,130,246,0.35)]'
+                    : 'bg-[#0c0d12] text-zinc-400 hover:text-zinc-200 border border-transparent'
+                }`}
+              >
+                <CreditCard className="w-3.5 h-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+                <span>Paid ({priceLabel})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSidebarTab('free')}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  activeSection === 'free'
+                    ? 'relative overflow-hidden bg-gradient-to-r from-blue-950 via-[#101322] to-blue-950 text-white border border-blue-400/50 shadow-[0_0_16px_rgba(59,130,246,0.35)]'
+                    : 'bg-[#0c0d12] text-zinc-400 hover:text-zinc-200 border border-transparent'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5 shrink-0 text-blue-400" aria-hidden="true" />
+                <span>Free Resources</span>
               </button>
             </div>
           </div>
+        </section>
 
-          {/* DESKTOP BENTO GRID (md and above) */}
-          <div className="hidden md:contents">
-            {/* Left Column (Cards 1 & 3) */}
-            <div className="md:col-span-6 flex flex-col gap-4">
-              {/* Card 1: Free Core Platform Summary */}
-              <div className="bento-dark-card rounded-2xl p-5 text-center flex flex-col items-center">
-                <DarkCrownGlyph />
-                <h2 className="mt-3 font-display text-xl font-bold leading-snug tracking-[-0.02em] text-white">
-                  Free Forever Core Tools
-                </h2>
-                <p className="mt-1.5 text-[13px] text-zinc-400 leading-relaxed max-w-xs">
-                  All <strong className="text-zinc-200">10 College Space degrees</strong>, the{' '}
-                  <strong className="text-zinc-200">12-campus directory</strong>, and IAT/NEST checklists require zero payment.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigatePage('counselling')}
-                  className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 group"
-                >
-                  <Sparkles
-                    className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-12"
-                    aria-hidden="true"
+        {activeSection === 'paid' ? (
+          <>
+            {/* PAID SUBSCRIPTIONS: NSICGP Main Content with minimal top padding so card sits high */}
+            <section className={`${THEME_CLASSES.container} pt-3 pb-8 sm:pt-4 sm:pb-12`}>
+              <div className="max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+                {/* First Box (Top): NSICGP Paid Guide — Unified Split Card */}
+                <div className="md:col-span-12">
+                  <NsicgpSupportSplitCard
+                    variant="inline"
+                    buttonMode={config.buttonMode}
+                    priceLabel={priceLabel}
+                    buttonLabel={buttonLabel}
+                    discountPercent={config.discountPercent}
+                    showDiscountBadge={config.showDiscountBadge}
+                    isSubscribed={isSubscribed}
+                    isDemoMode={isDemoMode}
+                    isSignedIn={Boolean(user)}
+                    userEmail={user?.email ?? null}
+                    userEmailVerified={Boolean(user?.emailVerified)}
+                    copiedLink={copiedLink}
+                    payments={payments}
+                    onStartPurchase={handleStartPurchase}
+                    onOpenCollegeSpace={handleOpenCollegeSpace}
+                    onCopyLink={handleCopyLink}
                   />
-                  <span>Explore Free Counselling Guides</span>
-                </button>
-              </div>
-
-              {/* Card 3: Free vs Paid Guide Radio Switcher */}
-              <div className="bento-dark-card rounded-2xl p-5">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <h3 className="font-display text-sm font-bold text-white">
-                    Free vs. Paid Guide
-                  </h3>
-                  <span className="font-mono text-[10.5px] text-zinc-500">
-                    Transparent Access
-                  </span>
                 </div>
 
-                <div
-                  role="radiogroup"
-                  aria-label="Compare free offerings and paid NSICGP guide"
-                  className="divide-y divide-white/[0.08] border-t border-b border-white/[0.08]"
-                >
-                  {dynamicPlans.map((plan) => {
-                    const isActive = selectedPlanId === plan.id;
-                    return (
-                      <button
-                        key={plan.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={isActive}
-                        onClick={() => setSelectedPlanId(plan.id)}
-                        className="w-full py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer group"
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
-                              isActive
-                                ? 'border-white'
-                                : 'border-zinc-600 group-hover:border-zinc-400'
-                            }`}
-                          >
-                            {isActive && <span className="w-2 h-2 rounded-full bg-white" />}
-                          </span>
-                          <span
-                            className={`text-[13.5px] truncate ${
-                              isActive
-                                ? 'font-semibold text-white'
-                                : 'font-medium text-zinc-400 group-hover:text-zinc-200'
-                            }`}
-                          >
-                            {DISPLAY_NAME_MAP[plan.id]}
-                          </span>
-                          <span className="text-[11px] font-mono text-zinc-400 shrink-0">
-                            {plan.isPaid ? 'Advance Booking Open' : 'Open Now'}
-                          </span>
-                        </span>
-                        <span
-                          className={`font-display text-sm font-bold tabular-nums shrink-0 ${
-                            isActive ? 'text-white' : 'text-zinc-400'
+                {/* MOBILE UNIFIED OFFERING COMPARISON (< md) */}
+                <div className="md:hidden col-span-1 space-y-4">
+                  <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/[0.05] border border-white/[0.08]">
+                    {dynamicPlans.map((plan) => {
+                      const isActive = selectedPlanId === plan.id;
+                      return (
+                        <button
+                          key={plan.id}
+                          type="button"
+                          onClick={() => setSelectedPlanId(plan.id)}
+                          className={`py-2 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer text-center ${
+                            isActive
+                              ? 'bg-white text-[#09090b] shadow-sm font-bold'
+                              : 'text-zinc-400 hover:text-white'
                           }`}
                         >
-                          {plan.price}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                          <span>{SHORT_LABEL_MAP[plan.id]}</span>{' '}
+                          <span className="font-mono text-[10.5px] opacity-85">({plan.price})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                <div className="mt-3.5 space-y-2 text-[12px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-zinc-400 min-w-0">
-                      <FileText className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
-                      <span className="truncate">
-                        Includes: <strong className="text-zinc-200">{FORMAT_MAP[selectedPlan.id]}</strong>
-                      </span>
-                    </span>
+                  <div className="bento-dark-card rounded-2xl p-5 space-y-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span
+                          className={`font-mono text-[10.5px] uppercase tracking-wider font-semibold ${
+                            selectedPlan.isPaid ? 'text-zinc-300' : 'text-emerald-400'
+                          }`}
+                        >
+                          {selectedPlan.availability}
+                        </span>
+                        <h3 className="font-display text-xl font-bold text-white leading-tight mt-0.5">
+                          {DISPLAY_NAME_MAP[selectedPlan.id]}
+                        </h3>
+                        <p className="text-xs text-zinc-400 mt-1">{selectedPlan.audience}</p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="font-display text-[26px] font-black text-white tabular-nums leading-none block">
+                          {selectedPlan.price}
+                        </span>
+                        <span className="text-[11px] text-zinc-500 font-mono">
+                          {selectedPlan.duration.toLowerCase()}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-white/[0.08] space-y-2">
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+                        Included in {SHORT_LABEL_MAP[selectedPlan.id]}
+                      </p>
+                      <ul className="space-y-2">
+                        {selectedPlan.features.map((feat, idx) => (
+                          <li
+                            key={idx}
+                            className={`flex items-start gap-2 text-xs leading-snug ${
+                              feat.included ? 'text-zinc-200' : 'text-zinc-500'
+                            }`}
+                          >
+                            {feat.included ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            ) : (
+                              <X className="w-3.5 h-3.5 text-zinc-600 shrink-0 mt-0.5" />
+                            )}
+                            <span className={!feat.included ? 'line-through decoration-zinc-600' : ''}>
+                              {feat.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    {selectedPlan.isPaid ? (
+                      <button
+                        type="button"
+                        onClick={handleStartPurchase}
+                        className="btn-shimmer-action w-full py-3 px-4 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 group cursor-pointer"
+                      >
+                        <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Purchase Paid Guide'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectSidebarTab('free')}
+                        className="btn-shimmer-action w-full py-3 px-4 rounded-xl text-sm font-semibold inline-flex items-center justify-center gap-2 group cursor-pointer"
+                      >
+                        <span>Browse All Free Cards</span>
+                        <ArrowRight className="w-4 h-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-[#111114] border border-white/[0.08] p-4 flex items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <p className="font-display text-xs font-bold text-white">
+                        Looking for Free Cards &amp; Tools?
+                      </p>
+                      <p className="text-[11.5px] text-zinc-400 leading-snug">
+                        Switch to Free Resources to browse all {totalFreeCardsCount} free tools.
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => onNavigatePage('counselling')}
-                      className="text-zinc-200 hover:text-white underline underline-offset-2 font-medium shrink-0 cursor-pointer text-[11.5px]"
+                      onClick={() => handleSelectSidebarTab('free')}
+                      className="btn-outline-pill px-3 py-1.5 text-xs font-semibold shrink-0 cursor-pointer whitespace-nowrap"
                     >
-                      Season 1 Proof
+                      Open Free
                     </button>
                   </div>
-                  <div className="flex items-center gap-1.5 text-zinc-400">
-                    <Layers className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
-                    <span>
-                      Status: <strong className="text-zinc-200">{selectedPlan.availability}</strong>
-                    </span>
-                  </div>
                 </div>
 
-                {selectedPlan.isPaid ? (
-                  <button
-                    type="button"
-                    onClick={handleStartPurchase}
-                    className="btn-quick-green-pill mt-4 w-full py-2.5 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('college-space')}
-                    className="btn-quick-green-pill mt-4 w-full py-2.5 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <span>Open College Space · Free</span>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Right Column (Cards 2 & 4) */}
-            <div className="md:col-span-6 flex flex-col gap-4">
-              {/* Card 2: Compact Free vs Paid Toggle Card */}
-              <div className="bento-dark-toggle-card rounded-2xl p-5">
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.06] border border-white/[0.08]">
-                  {(['free', 'nsicgp'] as const).map((tierId) => {
-                    const active = selectedPlanId === tierId;
-                    return (
+                {/* DESKTOP BENTO GRID (md and above) */}
+                <div className="hidden md:contents">
+                  {/* Left Column */}
+                  <div className="md:col-span-6 flex flex-col gap-4">
+                    {/* Card 1: Free Core Platform Summary */}
+                    <div className="bento-dark-card rounded-2xl p-5 text-center flex flex-col items-center">
+                      <DarkCrownGlyph />
+                      <h2 className="mt-3 font-display text-xl font-bold leading-snug tracking-[-0.02em] text-white">
+                        Free Forever Core Tools
+                      </h2>
+                      <p className="mt-1.5 text-[13px] text-zinc-400 leading-relaxed max-w-xs">
+                        All <strong className="text-zinc-200">10 College Space degrees</strong>, the{' '}
+                        <strong className="text-zinc-200">12-campus directory</strong>, and IAT/NEST checklists require zero payment.
+                      </p>
                       <button
-                        key={tierId}
                         type="button"
-                        onClick={() => setSelectedPlanId(tierId)}
-                        className={`px-3 py-1 rounded-md text-[12px] font-semibold transition-all cursor-pointer ${
-                          active
-                            ? 'bg-zinc-800 text-white shadow-sm'
-                            : 'text-zinc-500 hover:text-zinc-300'
-                        }`}
+                        onClick={() => handleSelectSidebarTab('free')}
+                        className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 group"
                       >
-                        {tierId === 'free' ? 'Free Access ₹0' : `NSICGP Guide ${priceLabel}`}
+                        <Sparkles
+                          className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-12"
+                          aria-hidden="true"
+                        />
+                        <span>Browse All Free Cards</span>
                       </button>
-                    );
-                  })}
-                </div>
+                    </div>
 
-                <div className="mt-3.5 flex items-baseline gap-2 flex-wrap">
-                  <span className="font-display text-3xl font-bold text-white tabular-nums tracking-tight leading-none">
-                    {selectedPlan.price}
-                  </span>
-                  <span className="text-xs text-zinc-400">
-                    / {selectedPlan.isPaid ? 'one-time · begins 7 June 2027' : 'no signup or payment'}
-                  </span>
-                </div>
+                    {/* Card 3: Free vs Paid Guide Radio Switcher */}
+                    <div className="bento-dark-card rounded-2xl p-5">
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <h3 className="font-display text-sm font-bold text-white">
+                          NSICGP Paid vs. Free Access
+                        </h3>
+                        <span className="font-mono text-[10.5px] text-zinc-500">
+                          Transparent Access
+                        </span>
+                      </div>
 
-                {selectedPlan.isPaid ? (
-                  <button
-                    type="button"
-                    onClick={handleStartPurchase}
-                    className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('college-space')}
-                    className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <span>Start Free in College Space</span>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
+                      <div
+                        role="radiogroup"
+                        aria-label="Compare free offerings and paid NSICGP guide"
+                        className="divide-y divide-white/[0.08] border-t border-b border-white/[0.08]"
+                      >
+                        {dynamicPlans.map((plan) => {
+                          const isActive = selectedPlanId === plan.id;
+                          return (
+                            <button
+                              key={plan.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={isActive}
+                              onClick={() => setSelectedPlanId(plan.id)}
+                              className="w-full py-2.5 flex items-center justify-between gap-2 text-left cursor-pointer group"
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className={`w-4 h-4 rounded-full border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
+                                    isActive
+                                      ? 'border-white'
+                                      : 'border-zinc-600 group-hover:border-zinc-400'
+                                  }`}
+                                >
+                                  {isActive && <span className="w-2 h-2 rounded-full bg-white" />}
+                                </span>
+                                <span
+                                  className={`text-[13.5px] truncate ${
+                                    isActive
+                                      ? 'font-semibold text-white'
+                                      : 'font-medium text-zinc-400 group-hover:text-zinc-200'
+                                  }`}
+                                >
+                                  {DISPLAY_NAME_MAP[plan.id]}
+                                </span>
+                                <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+                                  {plan.isPaid ? 'Advance Booking Open' : 'Open Now'}
+                                </span>
+                              </span>
+                              <span
+                                className={`font-display text-sm font-bold tabular-nums shrink-0 ${
+                                  isActive ? 'text-white' : 'text-zinc-400'
+                                }`}
+                              >
+                                {plan.price}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                <p className="mt-2.5 text-[11px] leading-relaxed text-zinc-500">
-                  * No recurring subscriptions. Season 2 advance booking is open at {priceLabel} via Google Form; counselling begins 7 June 2027.
-                </p>
-              </div>
+                      <div className="mt-3.5 space-y-2 text-[12px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-zinc-400 min-w-0">
+                            <FileText className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              Includes: <strong className="text-zinc-200">{FORMAT_MAP[selectedPlan.id]}</strong>
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onNavigatePage('counselling')}
+                            className="text-zinc-200 hover:text-white underline underline-offset-2 font-medium shrink-0 cursor-pointer text-[11.5px]"
+                          >
+                            Season 1 Proof
+                          </button>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-zinc-400">
+                          <Layers className="w-3.5 h-3.5 text-zinc-500 shrink-0" aria-hidden="true" />
+                          <span>
+                            Status: <strong className="text-zinc-200">{selectedPlan.availability}</strong>
+                          </span>
+                        </div>
+                      </div>
 
-              {/* Card 4: Featured Selected Offering Card */}
-              <div className="bento-dark-card rounded-2xl p-5 flex flex-col">
-                <div className="flex items-start justify-between gap-2">
-                  <DarkFlowerBadgeGlyph />
-                  <span className="font-mono text-[11px] font-medium text-zinc-400 pt-1">
-                    {selectedPlan.availability}
-                  </span>
-                </div>
-
-                <div className="mt-3">
-                  <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-white leading-tight">
-                    {DISPLAY_NAME_MAP[selectedPlan.id]}
-                  </h3>
-                  <p className="mt-0.5 text-[12.5px] text-zinc-400">
-                    {selectedPlan.audience}
-                  </p>
-                </div>
-
-                <div className="mt-3.5 pb-3.5 border-b border-white/[0.08] flex items-baseline gap-1.5 flex-wrap">
-                  <span className="font-display text-3xl font-bold text-white tabular-nums leading-none tracking-tight">
-                    {selectedPlan.price}
-                  </span>
-                  <span className="text-[12.5px] text-zinc-400">
-                    / {selectedPlan.duration.toLowerCase()}
-                  </span>
-                </div>
-
-                <ul className="mt-3.5 space-y-2 flex-1">
-                  {selectedPlan.features.map((feat, idx) => (
-                    <li
-                      key={idx}
-                      className={`flex items-start gap-2 text-[12.5px] leading-snug ${
-                        feat.included ? 'text-zinc-200' : 'text-zinc-500'
-                      }`}
-                    >
-                      {feat.included ? (
-                        <Plus
-                          className="w-3.5 h-3.5 text-zinc-200 shrink-0 mt-0.5"
-                          strokeWidth={2.5}
-                          aria-hidden="true"
-                        />
+                      {selectedPlan.isPaid ? (
+                        <button
+                          type="button"
+                          onClick={handleStartPurchase}
+                          className="btn-quick-green-pill mt-4 w-full py-2.5 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
+                        </button>
                       ) : (
-                        <X
-                          className="w-3.5 h-3.5 text-zinc-600 shrink-0 mt-0.5"
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSidebarTab('free')}
+                          className="btn-quick-green-pill mt-4 w-full py-2.5 px-4 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <span>Open Free Resources Section</span>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </button>
                       )}
-                      <span className={!feat.included ? 'line-through decoration-zinc-600' : ''}>
-                        {feat.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                  </div>
 
-                {selectedPlan.isPaid ? (
-                  <button
-                    type="button"
-                    onClick={handleStartPurchase}
-                    className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onNavigatePage('college-space')}
-                    className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
-                  >
-                    <span>{selectedPlan.ctaLabel}</span>
-                    <ArrowRight
-                      className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </button>
-                )}
+                  {/* Right Column */}
+                  <div className="md:col-span-6 flex flex-col gap-4">
+                    {/* Card 2: Compact NSICGP vs Free Toggle Card */}
+                    <div className="bento-dark-toggle-card rounded-2xl p-5">
+                      <div className="inline-flex items-center p-0.5 rounded-lg bg-white/[0.06] border border-white/[0.08]">
+                        {(['nsicgp', 'free'] as const).map((tierId) => {
+                          const active = selectedPlanId === tierId;
+                          return (
+                            <button
+                              key={tierId}
+                              type="button"
+                              onClick={() => setSelectedPlanId(tierId)}
+                              className={`px-3 py-1 rounded-md text-[12px] font-semibold transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-zinc-800 text-white shadow-sm'
+                                  : 'text-zinc-500 hover:text-zinc-300'
+                              }`}
+                            >
+                              {tierId === 'free' ? 'Free Access ₹0' : `NSICGP Guide ${priceLabel}`}
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                <p className="mt-2 text-center text-[11px] text-zinc-500">
-                  {selectedPlan.isPaid
-                    ? `Season 2 advance booking is open at ${priceLabel}. Counselling begins 7 June 2027.`
-                    : 'All 10 degrees & institute tools are unlocked immediately.'}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
+                      <div className="mt-3.5 flex items-baseline gap-2 flex-wrap">
+                        <span className="font-display text-3xl font-bold text-white tabular-nums tracking-tight leading-none">
+                          {selectedPlan.price}
+                        </span>
+                        <span className="text-xs text-zinc-400">
+                          / {selectedPlan.isPaid ? 'one-time · begins 7 June 2027' : 'no signup or payment'}
+                        </span>
+                      </div>
 
-        {/* Direct trust bar */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-mono text-zinc-500">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
-            <span>Free tools open now · Paid guide seasonal</span>
-          </span>
-          <span>
-            By {BRAND_INFO.creatorName} ({BRAND_INFO.creatorInstitution})
-          </span>
-          <button
-            type="button"
-            onClick={() => onNavigatePage('counselling')}
-            className="text-zinc-300 hover:text-white underline underline-offset-4 cursor-pointer"
-          >
-            See Season 1 Proof &amp; Checklists
-          </button>
-        </div>
-      </section>
+                      {selectedPlan.isPaid ? (
+                        <button
+                          type="button"
+                          onClick={handleStartPurchase}
+                          className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSidebarTab('free')}
+                          className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <span>View Free Resource Cards</span>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
 
-      {/* Quick 3-Card Direct Access Strip */}
-      <section className={`hidden sm:block ${THEME_CLASSES.container} pb-10 sm:pb-12`}>
-        <div className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bento-dark-card rounded-xl p-4 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-display text-sm font-bold text-white">
-                  College Space (10 Degrees)
-                </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Curriculum, CGPA calc &amp; jobs
-                </p>
-              </div>
-              <span className="font-display text-lg font-bold text-emerald-400 tabular-nums shrink-0">
-                Free
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('college-space')}
-              className="mt-auto w-full py-2 px-3 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors bg-white text-zinc-950 hover:bg-zinc-200 cursor-pointer"
-            >
-              <span>Open College Space</span>
-              <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
+                      <p className="mt-2.5 text-[11px] leading-relaxed text-zinc-500">
+                        * No recurring subscriptions. Season 2 advance booking is open at {priceLabel} via Google Form; counselling begins 7 June 2027.
+                      </p>
+                    </div>
 
-          <div className="bento-dark-card rounded-xl p-4 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-display text-sm font-bold text-white">
-                  Institutes Directory
-                </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  12 IISER, IISc, IACS, IIT &amp; CMI pages
-                </p>
-              </div>
-              <span className="font-display text-lg font-bold text-emerald-400 tabular-nums shrink-0">
-                Free
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('institutes')}
-              className="mt-auto w-full py-2 px-3 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors bg-white/[0.07] text-white border border-white/[0.12] hover:bg-white/[0.14] cursor-pointer"
-            >
-              <span>Browse 12 Institutes</span>
-              <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
+                    {/* Card 4: Featured Selected Offering Card */}
+                    <div className="bento-dark-card rounded-2xl p-5 flex flex-col">
+                      <div className="flex items-start justify-between gap-2">
+                        <DarkFlowerBadgeGlyph />
+                        <span className="font-mono text-[11px] font-medium text-zinc-400 pt-1">
+                          {selectedPlan.availability}
+                        </span>
+                      </div>
 
-          <div className="bento-dark-card rounded-xl p-4 flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-display text-sm font-bold text-white">
-                  NSICGP Paid Guide
-                </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Advance booking open · Begins 7 June 2027
-                </p>
-              </div>
-              <span className="font-display text-lg font-bold text-white tabular-nums shrink-0">
-                {priceLabel}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigatePage('counselling')}
-              className="mt-auto w-full py-2 px-3 rounded-lg text-[11.5px] font-semibold inline-flex items-center justify-center gap-1 transition-colors bg-white/[0.07] text-white border border-white/[0.12] hover:bg-white/[0.14] cursor-pointer"
-            >
-              <span>View Proof &amp; Free Checklists</span>
-              <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </section>
+                      <div className="mt-3">
+                        <h3 className="font-display text-xl font-bold tracking-[-0.02em] text-white leading-tight">
+                          {DISPLAY_NAME_MAP[selectedPlan.id]}
+                        </h3>
+                        <p className="mt-0.5 text-[12.5px] text-zinc-400">
+                          {selectedPlan.audience}
+                        </p>
+                      </div>
 
-      {/* Compact Frequently Asked Questions */}
-      <section className={`${THEME_CLASSES.container} pb-14 sm:pb-20`}>
-        <div className="max-w-3xl mx-auto space-y-4">
-          <div className="text-center space-y-1">
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-xs sm:text-sm text-zinc-400">
-              Clear answers on what is free vs. paid.
-            </p>
-          </div>
+                      <div className="mt-3.5 pb-3.5 border-b border-white/[0.08] flex items-baseline gap-1.5 flex-wrap">
+                        <span className="font-display text-3xl font-bold text-white tabular-nums leading-none tracking-tight">
+                          {selectedPlan.price}
+                        </span>
+                        <span className="text-[12.5px] text-zinc-400">
+                          / {selectedPlan.duration.toLowerCase()}
+                        </span>
+                      </div>
 
-          <div className="space-y-2.5">
-            {SUBSCRIPTION_FAQS.map((faq) => {
-              const isOpen = openFaqId === faq.id;
-              return (
-                <div key={faq.id} className="bento-dark-card rounded-xl overflow-hidden">
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
-                    className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
-                  >
-                    <span className="font-display text-sm sm:text-[15px] font-semibold text-white">
-                      {faq.question.replace(/₹139/g, priceLabel)}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-white' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <div
-                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                    }`}
-                  >
-                    <div className="overflow-hidden">
-                      <p className="px-4 pb-3.5 text-xs sm:text-[13px] text-zinc-400 leading-relaxed border-t border-white/[0.06] pt-2.5">
-                        {faq.answer.replace(/₹139/g, priceLabel)}
+                      <ul className="mt-3.5 space-y-2 flex-1">
+                        {selectedPlan.features.map((feat, idx) => (
+                          <li
+                            key={idx}
+                            className={`flex items-start gap-2 text-[12.5px] leading-snug ${
+                              feat.included ? 'text-zinc-200' : 'text-zinc-500'
+                            }`}
+                          >
+                            {feat.included ? (
+                              <Plus
+                                className="w-3.5 h-3.5 text-zinc-200 shrink-0 mt-0.5"
+                                strokeWidth={2.5}
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <X
+                                className="w-3.5 h-3.5 text-zinc-600 shrink-0 mt-0.5"
+                                strokeWidth={2.2}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span className={!feat.included ? 'line-through decoration-zinc-600' : ''}>
+                              {feat.label}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      {selectedPlan.isPaid ? (
+                        <button
+                          type="button"
+                          onClick={handleStartPurchase}
+                          className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>{isDemoMode ? 'Preview Checkout (DEMO)' : 'Proceed to Checkout'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSidebarTab('free')}
+                          className="btn-shimmer-action mt-4 w-full py-2.5 px-4 rounded-xl text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 group cursor-pointer"
+                        >
+                          <span>Open Free Resources</span>
+                          <ArrowRight
+                            className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      )}
+
+                      <p className="mt-2 text-center text-[11px] text-zinc-500">
+                        {selectedPlan.isPaid
+                          ? `Season 2 advance booking is open at ${priceLabel}. Counselling begins 7 June 2027.`
+                          : 'All 10 degrees & institute tools are unlocked immediately.'}
                       </p>
                     </div>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
+              </div>
+
+              {/* Direct trust bar */}
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-mono text-zinc-500">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+                  <span>Free tools open now · Paid guide seasonal</span>
+                </span>
+                <span>
+                  By {BRAND_INFO.creatorName} ({BRAND_INFO.creatorInstitution})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNavigatePage('counselling')}
+                  className="text-zinc-300 hover:text-white underline underline-offset-4 cursor-pointer"
+                >
+                  See Season 1 Proof &amp; Checklists
+                </button>
+              </div>
+            </section>
+
+            {/* Compact Frequently Asked Questions (Paid & Comparison) */}
+            <section className={`${THEME_CLASSES.container} pb-14 sm:pb-20`}>
+              <div className="max-w-3xl mx-auto space-y-4">
+                <div className="text-center space-y-1">
+                  <h2 className="font-display text-xl sm:text-2xl font-bold text-white">
+                    Frequently Asked Questions
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-400">
+                    Clear answers on NSICGP booking &amp; free tools.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {SUBSCRIPTION_FAQS.map((faq) => {
+                    const isOpen = openFaqId === faq.id;
+                    return (
+                      <div key={faq.id} className="bento-dark-card rounded-xl overflow-hidden">
+                        <button
+                          type="button"
+                          aria-expanded={isOpen}
+                          onClick={() => setOpenFaqId(isOpen ? null : faq.id)}
+                          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left cursor-pointer"
+                        >
+                          <span className="font-display text-sm sm:text-[15px] font-semibold text-white">
+                            {faq.question.replace(/₹139/g, priceLabel)}
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform duration-200 ${
+                              isOpen ? 'rotate-180 text-white' : ''
+                            }`}
+                            aria-hidden="true"
+                          />
+                        </button>
+                        <div
+                          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                            isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                          }`}
+                        >
+                          <div className="overflow-hidden">
+                            <p className="px-4 pb-3.5 text-xs sm:text-[13px] text-zinc-400 leading-relaxed border-t border-white/[0.06] pt-2.5">
+                              {faq.answer.replace(/₹139/g, priceLabel)}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          </>
+        ) : (
+          /* FREE RESOURCES TAB: Sectioned Free Cards Matching Platform Sections */
+          <section className={`${THEME_CLASSES.container} pt-3.5 pb-10 sm:pt-4 sm:pb-12 space-y-10 sm:space-y-12`}>
+            <div className="max-w-5xl mx-auto space-y-10 sm:space-y-12">
+              {/* EXCLUSIVE Counselling Features: Exact 3 FREE cards mirrored from CounsellingHelpPage */}
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-emerald-400 font-mono text-[11px] uppercase tracking-wider font-semibold">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>100% Free · Exclusive Tools</span>
+                    </div>
+                    <h2 className="arctic-top-heading font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white">
+                      EXCLUSIVE Counselling Features
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400">
+                      Flagship interactive tools mirrored directly from our Exclusive Counselling suite.
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                    3 resources
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 items-stretch">
+                  {/* 1. Free IAT/JEE Roadmap Generator (LIVE + Bigger FREE tag) */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('roadmap-generator')}
+                    style={bentoCardStyle}
+                    className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                    >
+                      <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                    </span>
+
+                    <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-20 sm:pr-24">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-[5px] bg-emerald-400 text-zinc-950 font-display text-[13px] sm:text-[14px] font-black uppercase tracking-wider leading-none shadow-[0_2px_10px_rgba(52,211,153,0.4)]">
+                          FREE
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+                          LIVE
+                        </span>
+                      </div>
+                      <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                        IAT/JEE Roadmap Generator
+                      </span>
+                      <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                        Build a personalized study roadmap for IAT &amp; JEE prep at zero cost.
+                      </span>
+                    </div>
+
+                    <img
+                      src="/assets/aistudio/Neoclassical_University_Hall_Sticker__1__32d368f6.png"
+                      alt="University hall illustration"
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[96px] sm:w-[108px] h-auto -bottom-3 -right-2"
+                    />
+                  </button>
+
+                  {/* 2. FREE IAT-27 Rank Predictor */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('rank-predictor')}
+                    style={bentoCardStyle}
+                    className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                    >
+                      <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                    </span>
+
+                    <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                          FREE
+                        </span>
+                      </div>
+                      <span className="font-display font-bold tracking-tight block text-[19px] sm:text-[20px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                        IAT-27 Rank Predictor
+                      </span>
+                      <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                        Estimate your IAT 2027 rank &amp; safe IISER campus targets from marks.
+                      </span>
+                    </div>
+
+                    <img
+                      src="/assets/aistudio/Rank_Predictor_Achievement_Analytics__1__f35e37d8.png"
+                      alt="Rank predictor leaderboard and upward growth sticker"
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[124px] sm:w-[138px] h-auto -bottom-2.5 right-2.5"
+                    />
+                  </button>
+
+                  {/* 3. Alternate Career Guidance */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      requestCollegeDeciderSection('alternate_careers');
+                      onNavigatePage('college-decider');
+                    }}
+                    style={bentoCardStyle}
+                    className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                    >
+                      <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                    </span>
+
+                    <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                          FREE
+                        </span>
+                      </div>
+                      <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                        Alternate Career Guidance
+                      </span>
+                      <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                        Explore strong science, tech, biotech, and policy degree backups beyond IISER.
+                      </span>
+                    </div>
+
+                    <img
+                      src="/assets/aistudio/Career_Paths_Crossroads_Sticker__1__3c50fce0.png"
+                      alt="Student at career paths crossroads illustration"
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[132px] sm:w-[148px] h-auto -bottom-2 -right-2"
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Secondary Section: College Tools (College Space + Internship Hunt in similar bento theme) */}
+              <div className="space-y-4 sm:space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-emerald-400 font-mono text-[11px] uppercase tracking-wider font-semibold">
+                      <GraduationCap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>100% Free · Degree &amp; Research</span>
+                    </div>
+                    <h2 className="arctic-top-heading font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white">
+                      College Tools
+                    </h2>
+                    <p className="text-xs sm:text-sm text-zinc-400">
+                      Curated undergraduate degree workspaces and selected research &amp; industry internship openings.
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                    2 resources
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
+                  {/* 1. College Space (Obsidian Green Shimmer Theme) */}
+                  <div
+                    className="obsidian-supra-green-shimmer-shell h-full w-full overflow-hidden"
+                    style={{ borderRadius: '16px' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('college-space')}
+                      style={{
+                        ...bentoCardStyle,
+                        borderWidth: 0,
+                        borderStyle: 'none',
+                        borderColor: 'transparent',
+                        borderRadius: '14px',
+                      }}
+                      className="group relative z-10 overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:brightness-[1.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                    >
+                      <span aria-hidden="true" className="obsidian-supra-green-shimmer-sheen z-0 pointer-events-none" />
+
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                      >
+                        <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                      </span>
+
+                      <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                            FREE
+                          </span>
+                        </div>
+                        <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                          College Space
+                        </span>
+                        <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-300 line-clamp-2">
+                          Degree workspace directory with roadmaps, lab tools &amp; SGPA/CGPA calculator.
+                        </span>
+                      </div>
+
+                      <img
+                        src="/assets/aistudio/image__3__38b2241e.png"
+                        alt="College Space campus and student illustration"
+                        referrerPolicy="no-referrer"
+                        className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[138px] sm:w-[156px] h-auto -bottom-2.5 right-1"
+                      />
+                    </button>
+                  </div>
+
+                  {/* 2. Internship Hunt */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigatePage('internship-hunt')}
+                    style={bentoCardStyle}
+                    className="group relative overflow-hidden w-full h-full flex items-center justify-between text-left px-5 sm:px-6 py-4 gap-3 cursor-pointer transition-all duration-200 select-none text-white hover:-translate-y-0.5 hover:brightness-[1.09] active:translate-y-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-3 right-3 z-20 text-white opacity-100 group-hover:translate-x-0.5 transition-transform duration-200"
+                    >
+                      <ArrowRight className="w-5 h-5" strokeWidth={2.25} />
+                    </span>
+
+                    <div className="relative z-10 min-w-0 flex-1 space-y-1.5 pr-24 sm:pr-28">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-emerald-400/15 border border-emerald-400/40 text-[10.5px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+                          FREE
+                        </span>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-[5px] bg-purple-500/15 border border-purple-400/35 text-[10.5px] font-mono font-semibold uppercase tracking-wider text-purple-300">
+                          RESEARCH &amp; INDUSTRY
+                        </span>
+                      </div>
+                      <span className="font-display font-bold tracking-tight block text-[18px] sm:text-[19px] leading-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                        Internship Hunt
+                      </span>
+                      <span className="block text-[12px] sm:text-[12.5px] leading-[1.42] text-zinc-400 line-clamp-2">
+                        Selected listed internship openings in research and industry.
+                      </span>
+                    </div>
+
+                    <img
+                      src="/assets/aistudio/fg_8e535b5a.png"
+                      alt="Student searching internships illustration"
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none select-none absolute z-0 object-contain transition-transform duration-300 group-hover:scale-[1.04] w-[138px] sm:w-[156px] h-auto -bottom-2.5 right-1"
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {FREE_RESOURCE_SECTIONS.map((group) => {
+                const SectionIcon =
+                  group.icon === 'compass'
+                    ? Compass
+                    : group.icon === 'graduation'
+                      ? GraduationCap
+                      : BookOpen;
+
+                return (
+                  <div key={group.id} className="space-y-4 sm:space-y-5">
+                    <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.08] pb-3.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-emerald-400 font-mono text-[11px] uppercase tracking-wider font-semibold">
+                          <SectionIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span>100% Free · ₹0 Always</span>
+                        </div>
+                        <h2 className="font-display text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white">
+                          {group.title}
+                        </h2>
+                        <p className="text-xs sm:text-sm text-zinc-400">{group.subtitle}</p>
+                      </div>
+                      <span className="font-mono text-xs text-zinc-500 tabular-nums">
+                        {group.cards.length} {group.cards.length === 1 ? 'resource' : 'resources'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+                      {group.cards.map((card) => (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => onNavigatePage(card.page)}
+                          className="group w-full h-full p-3 flex flex-row sm:flex-col items-stretch gap-3 sm:gap-0 text-left cursor-pointer rounded-[12px] bg-gradient-to-b from-[#23252C] via-[#121318] to-[#050507] hover:from-[#2B2E38] hover:via-[#16181F] hover:to-[#07070A] border border-zinc-600/45 hover:border-zinc-500/70 shadow-[0_20px_42px_-16px_rgba(0,0,0,0.9)] hover:-translate-y-1 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        >
+                          <div className="relative w-[106px] sm:w-full self-stretch sm:self-auto min-h-[104px] sm:min-h-0 sm:aspect-[16/9] rounded-[8px] overflow-hidden bg-[#101116] border border-zinc-700/40 shrink-0">
+                            <img
+                              src={card.imageSrc}
+                              alt={card.imageAlt}
+                              loading="lazy"
+                              decoding="async"
+                              className={`w-full h-full ${
+                                card.imageFit === 'contain' ? 'object-contain' : 'object-cover'
+                              } ${
+                                card.imagePosition === 'top' ? 'object-top' : 'object-center'
+                              } transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]`}
+                            />
+                          </div>
+
+                          <div className="pt-0.5 sm:pt-3.5 px-0.5 flex flex-col flex-1 min-w-0 justify-between">
+                            <div className="min-w-0">
+                              <div className="flex items-start justify-between gap-2">
+                                <h3 className="font-display text-[14.5px] sm:text-[15.5px] font-bold text-white tracking-tight leading-snug">
+                                  {card.title}
+                                </h3>
+                                <span className="shrink-0 font-mono text-[11px] font-bold text-emerald-400 tabular-nums whitespace-nowrap">
+                                  Free
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] sm:text-[11.5px] font-medium text-zinc-400 leading-tight">
+                                {card.subline}
+                              </p>
+                              <p className="mt-2 text-[11.5px] sm:text-[12.5px] text-zinc-300/90 leading-relaxed line-clamp-3 sm:line-clamp-none">
+                                {card.description}
+                              </p>
+                            </div>
+
+                            <div className="mt-3 sm:mt-4">
+                              <span className="w-full py-2 sm:py-2.5 px-3 rounded-[8px] bg-white text-black group-hover:bg-zinc-200 font-display text-[12px] sm:text-[13px] font-bold tracking-tight flex items-center justify-center gap-1.5 transition-colors">
+                                <span>{card.ctaLabel}</span>
+                                <ArrowRight
+                                  className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5"
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* Bottom CTA back to Paid Subscriptions (NSICGP) */}
+              <div className="bento-dark-card rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-emerald-500/25">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 font-semibold">
+                    <Briefcase className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Optional Seasonal Upgrade · Starts 7 June 2027</span>
+                  </div>
+                  <h3 className="font-display text-lg sm:text-xl font-bold text-white">
+                    Want the NSICGP Paid Guide ({priceLabel})?
+                  </h3>
+                  <p className="text-xs sm:text-[13px] text-zinc-400 max-w-2xl">
+                    Switch back to Paid Subscriptions for Season 2 Telegram/Discord cohort access, structured choice-filling PDF, and career guidance.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSelectSidebarTab('paid')}
+                  className="btn-shimmer-action shrink-0 px-5 py-2.5 rounded-xl text-xs sm:text-[13px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                >
+                  <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Go to Paid Subscriptions</span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+      </div>
 
       {/* Auto-opening NSICGP Counselling Support 2027 Popup (triggered strictly from PeakEnrollModal) */}
       {supportModalOpen && (
