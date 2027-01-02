@@ -22,12 +22,15 @@ import { PageId } from '../data/iatxPortalData';
 import { useFirebase } from './FirebaseProvider';
 import {
   adminSaveNavbarConfig,
+  type CareerGate,
+  DEFAULT_CAREER_GATE,
   DEFAULT_NAVBAR_ITEMS,
   getNavTargetLabel,
   loadNavbarConfig,
   NavItemConfig,
   SWAPPABLE_SLOT_TARGET_LABELS,
 } from '../services/navbarConfig';
+import { isCareerGateActive } from '../services/career';
 
 interface AdminNavbarSectionProps {
   onSaved?: () => void;
@@ -50,6 +53,7 @@ export function AdminNavbarSection({ onSaved, onError }: AdminNavbarSectionProps
   const { user } = useFirebase();
   const [items, setItems] = useState<NavItemConfig[]>(DEFAULT_NAVBAR_ITEMS);
   const [initialItems, setInitialItems] = useState<NavItemConfig[]>(DEFAULT_NAVBAR_ITEMS);
+  const [careerGate, setCareerGate] = useState<CareerGate>(DEFAULT_CAREER_GATE);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -64,6 +68,7 @@ export function AdminNavbarSection({ onSaved, onError }: AdminNavbarSectionProps
         if (active) {
           setItems(config.items);
           setInitialItems(config.items);
+          setCareerGate(config.careerGate || DEFAULT_CAREER_GATE);
         }
       } catch (err) {
         if (active) {
@@ -164,7 +169,7 @@ export function AdminNavbarSection({ onSaved, onError }: AdminNavbarSectionProps
     setSaving(true);
     setSaveSuccess(false);
     try {
-      const updated = await adminSaveNavbarConfig(user.uid, items);
+      const updated = await adminSaveNavbarConfig(user.uid, items, careerGate);
       setItems(updated.items);
       setInitialItems(updated.items);
       setSaveSuccess(true);
@@ -351,6 +356,13 @@ export function AdminNavbarSection({ onSaved, onError }: AdminNavbarSectionProps
                         <option value={item.slotId}>
                           Default ({SWAPPABLE_SLOT_TARGET_LABELS[item.slotId] || item.slotId})
                         </option>
+                        {item.slotId === 'college-space' && (
+                          <option value="career" disabled={!isCareerGateActive(careerGate)}>
+                            {isCareerGateActive(careerGate)
+                              ? 'Career (Entry to /career — Live)'
+                              : 'Career (Enable in Career tab first)'}
+                          </option>
+                        )}
                         <option value="rank-predictor">
                           Rank Predictor (Entry to /rank-predictor)
                         </option>
@@ -358,6 +370,11 @@ export function AdminNavbarSection({ onSaved, onError }: AdminNavbarSectionProps
                           College Decider (Entry to /college-decider)
                         </option>
                       </select>
+                      {item.slotId === 'college-space' && !isCareerGateActive(careerGate) && (
+                        <p className="mt-1 text-[10.5px] text-zinc-500">
+                          Career can replace College Space only while enabled and unexpired in the Career tab.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div className="text-xs text-zinc-400 italic">

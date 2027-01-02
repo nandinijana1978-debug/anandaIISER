@@ -19,6 +19,10 @@ import {
   X,
 } from 'lucide-react';
 import {
+  CAREER_ICON_LIBRARY,
+  CareerStickerIcon,
+} from './CareerThumbnails';
+import {
   ACADEMIC_DOMAINS,
   adminBulkSetInternshipExpiryDate,
   adminDeleteInternship,
@@ -1852,6 +1856,47 @@ export function AdminInternshipSection({
                 ))}
               </div>
             )}
+          </div>
+
+          {/* Built-In Career & Certificate Icon Library (Replicated SVG Assets) */}
+          <div className="lg:col-span-12 rounded-2xl bg-[#111114] border border-white/[0.12] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-base sm:text-lg font-bold text-white">
+                  Built-In Career &amp; Certificate Icon Inventory
+                </h3>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Pure SVG icons powering Workshop &amp; Internship thumbnails and subtle certificate margin accents — zero external files or Firestore reads.
+                </p>
+              </div>
+              <span className="rounded-lg border border-white/[0.12] bg-white/[0.04] px-2.5 py-1 font-mono text-[10.5px] text-zinc-300">
+                {CAREER_ICON_LIBRARY.length} Vector Icons
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+              {CAREER_ICON_LIBRARY.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 flex flex-col items-center gap-2 text-center"
+                >
+                  <div
+                    className="h-16 w-16 rounded-xl flex items-center justify-center p-2 shadow-inner"
+                    style={{ backgroundColor: item.bg }}
+                  >
+                    <CareerStickerIcon id={item.id} size={46} />
+                  </div>
+                  <div className="space-y-0.5">
+                    <div className="text-[11px] font-semibold text-white leading-tight">
+                      {item.label}
+                    </div>
+                    <div className="text-[9.5px] font-mono text-zinc-400">
+                      {item.group}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

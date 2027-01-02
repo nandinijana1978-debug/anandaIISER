@@ -7,6 +7,7 @@ import {
   NavbarConfig,
   subscribeNavbarConfig,
 } from '../services/navbarConfig';
+import { isCareerGateActive } from '../services/career';
 import { useFirebase } from './FirebaseProvider';
 import { IatxLogo } from './Logo';
 import type { PageBackgroundThemeId } from '../services/pageBackgroundTheme';
@@ -37,7 +38,7 @@ export function Navbar({
   const [isScrolled, setIsScrolled] = useState(false);
   const [userImgError, setUserImgError] = useState(false);
   const [navbarConfig, setNavbarConfig] = useState<NavbarConfig>(() => getCachedNavbarConfig());
-  const { user, authReady, isAdmin, authBusy, authError, openAuthModal, signOutUser, clearAuthError } =
+  const { user, authReady, isAdmin, careerCertUnread, authBusy, authError, openAuthModal, signOutUser, clearAuthError } =
     useFirebase();
 
   useEffect(() => {
@@ -86,6 +87,7 @@ export function Navbar({
     }
   };
 
+  const careerLive = isCareerGateActive(navbarConfig.careerGate);
   const navItems: {
     id: string;
     label: string;
@@ -93,21 +95,23 @@ export function Navbar({
     isActive: boolean;
     badgeCount?: number;
     onClick: () => void;
-  }[] = navbarConfig.items.map((item) => ({
-    id: item.slotId,
-    label: item.label,
-    shortLabel: getNavShortLabel(item.targetPage, item.label),
-    isActive: activePage === item.targetPage,
-    badgeCount:
-      item.targetPage === 'internship-hunt'
-        ? internshipCount
-        : item.targetPage === 'notice-board'
-          ? noticeCount
-          : item.targetPage === 'college-decider'
-            ? collegeDeciderAlertCount
-            : undefined,
-    onClick: () => onNavigatePage(item.targetPage),
-  }));
+  }[] = navbarConfig.items
+    .filter((item) => item.targetPage !== 'career' || careerLive)
+    .map((item) => ({
+      id: item.slotId,
+      label: item.label,
+      shortLabel: getNavShortLabel(item.targetPage, item.label),
+      isActive: activePage === item.targetPage,
+      badgeCount:
+        item.targetPage === 'internship-hunt'
+          ? internshipCount
+          : item.targetPage === 'notice-board'
+            ? noticeCount
+            : item.targetPage === 'college-decider'
+              ? collegeDeciderAlertCount
+              : undefined,
+      onClick: () => onNavigatePage(item.targetPage),
+    }));
 
   const hideMobileChrome = isScrolled && !mobileOpen;
   const isAdminGlass = activePage === 'admin';
@@ -120,6 +124,7 @@ export function Navbar({
   const isLight =
     activePage === 'rank-predictor' ||
     activePage === 'college-decider' ||
+    activePage === 'career' ||
     (isFourThemedPage && pageBgTheme === 'arctic-zenith-abyss');
   const isCustomPageBg =
     isFourThemedPage &&
@@ -357,7 +362,7 @@ export function Navbar({
                   </span>
                 )}
                 <span className="hidden md:inline lg:hidden xl:inline">Account</span>
-                {sharedResourceCount > 0 && (
+                {sharedResourceCount > 0 ? (
                   <>
                     <span
                       aria-hidden="true"
@@ -375,7 +380,19 @@ export function Navbar({
                       {' '}({sharedResourceCount} shared resource{sharedResourceCount === 1 ? '' : 's'})
                     </span>
                   </>
-                )}
+                ) : careerCertUnread ? (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`absolute -top-1 -right-1 z-10 h-3 w-3 rounded-full bg-red-500 pointer-events-none ${
+                        isLight
+                          ? 'shadow-[0_0_0_1.5px_#ffffff,0_2px_6px_rgba(239,68,68,0.5)]'
+                          : 'shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.85)]'
+                      }`}
+                    />
+                    <span className="sr-only"> (New Career certificate ready)</span>
+                  </>
+                ) : null}
               </button>
               {isAdmin && (
                 <button
@@ -456,7 +473,7 @@ export function Navbar({
                 <span className="hidden sm:inline text-xs font-semibold">Menu</span>
               </>
             )}
-            {!mobileOpen && authReady && user && sharedResourceCount > 0 && (
+            {!mobileOpen && authReady && user && sharedResourceCount > 0 ? (
               <>
                 <span
                   aria-hidden="true"
@@ -472,7 +489,19 @@ export function Navbar({
                   {' '}({sharedResourceCount} shared resource{sharedResourceCount === 1 ? '' : 's'} in My Account)
                 </span>
               </>
-            )}
+            ) : !mobileOpen && authReady && user && careerCertUnread ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`absolute -top-0.5 -right-0.5 z-10 h-2.5 w-2.5 rounded-full bg-red-500 pointer-events-none ${
+                    isLight
+                      ? 'shadow-[0_0_0_1.5px_#ffffff]'
+                      : 'shadow-[0_0_0_1.5px_#09090B,0_0_6px_rgba(239,68,68,0.8)]'
+                  }`}
+                />
+                <span className="sr-only"> (New Career certificate ready in My Account)</span>
+              </>
+            ) : null}
           </button>
         </div>
       </div>

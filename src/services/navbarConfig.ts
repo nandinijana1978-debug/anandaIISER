@@ -10,6 +10,12 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 
 export type SwappableSlotId = 'institutes' | 'internship-hunt' | 'college-space';
 
+export interface CareerGate {
+  enabled: boolean;
+  closesAt: string | null;
+  version: number;
+}
+
 export interface NavItemConfig {
   slotId: string;
   targetPage: PageId;
@@ -20,6 +26,7 @@ export interface NavItemConfig {
 
 export interface NavbarConfig {
   items: NavItemConfig[];
+  careerGate?: CareerGate;
   updatedBy?: string;
   updatedAt?: unknown;
 }
@@ -28,6 +35,7 @@ export const SWAPPABLE_SLOT_TARGET_LABELS: Record<string, string> = {
   institutes: 'Institutes',
   'internship-hunt': 'Internship Hunt',
   'college-space': 'College Space',
+  career: 'Career',
   'rank-predictor': 'Rank Predictor',
   'college-decider': 'College Decider',
 };
@@ -70,7 +78,7 @@ export const DEFAULT_NAVBAR_ITEMS: NavItemConfig[] = [
     targetPage: 'college-space',
     label: 'College Space',
     isSwappable: true,
-    allowedTargets: ['college-space', 'rank-predictor', 'college-decider'],
+    allowedTargets: ['college-space', 'career', 'rank-predictor', 'college-decider'],
   },
   {
     slotId: 'subscription',
@@ -80,11 +88,42 @@ export const DEFAULT_NAVBAR_ITEMS: NavItemConfig[] = [
   },
 ];
 
+export const DEFAULT_CAREER_GATE: CareerGate = {
+  enabled: false,
+  closesAt: null,
+  version: 0,
+};
+
 export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
   items: DEFAULT_NAVBAR_ITEMS,
+  careerGate: DEFAULT_CAREER_GATE,
 };
 
 const STORAGE_KEY = 'iatx_navbar_config_v1';
+
+export function sanitizeCareerGate(raw: unknown): CareerGate {
+  if (!raw || typeof raw !== 'object') return DEFAULT_CAREER_GATE;
+  const g = raw as Partial<CareerGate>;
+  return {
+    enabled: Boolean(g.enabled),
+    closesAt: typeof g.closesAt === 'string' && g.closesAt.trim() ? g.closesAt.trim().slice(0, 40) : null,
+    version:
+      typeof g.version === 'number' && Number.isInteger(g.version) && g.version >= 0
+        ? g.version
+        : 0,
+  };
+}
+
+function isGateLive(gate?: CareerGate | null): boolean {
+  if (!gate || !gate.enabled) return false;
+  if (gate.closesAt) {
+    const closesMs = Date.parse(gate.closesAt);
+    if (!Number.isNaN(closesMs) && closesMs <= Date.now()) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** Helper to derive appropriate button label from target page or slot */
 export function getNavTargetLabel(target: PageId, fallbackLabel?: string): string {
@@ -101,17 +140,27 @@ export function getNavTargetLabel(target: PageId, fallbackLabel?: string): strin
       return 'Notice Board';
     case 'subscription':
       return 'Subscription';
+    case 'career':
+      return 'Career';
     default:
       return target;
   }
 }
 
-/** Sanitize and validate incoming navbar items array */
-export function sanitizeNavbarItems(rawItems: unknown): NavItemConfig[] {
+/**
+ * Sanitize and validate incoming navbar items array.
+ * If `careerGate` is supplied and inactive/expired, any `'career'` slot target
+ * automatically reverts to `'college-space'` so disabled Career leaves zero trace.
+ */
+export function sanitizeNavbarItems(
+  rawItems: unknown,
+  careerGate?: CareerGate | null
+): NavItemConfig[] {
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     return DEFAULT_NAVBAR_ITEMS;
   }
 
+  const careerAllowed = careerGate === undefined ? true : isGateLive(careerGate);
   const result: NavItemConfig[] = [];
   const validSlotIds = new Set(DEFAULT_NAVBAR_ITEMS.map((d) => d.slotId));
   const seenSlotIds = new Set<string>();
@@ -128,9 +177,11 @@ export function sanitizeNavbarItems(rawItems: unknown): NavItemConfig[] {
     seenSlotIds.add(r.slotId);
 
     if (def.isSwappable) {
-      // Must be one of allowed targets
       const allowed = def.allowedTargets || [def.targetPage, 'rank-predictor', 'college-decider'];
-      const target = (allowed.includes(r.targetPage as PageId) ? r.targetPage : def.targetPage) as PageId;
+      let target = (allowed.includes(r.targetPage as PageId) ? r.targetPage : def.targetPage) as PageId;
+      if (target === 'career' && !careerAllowed) {
+        target = def.targetPage; // auto-revert to college-space when Career is off/expired
+      }
       result.push({
         slotId: def.slotId,
         targetPage: target,
@@ -139,7 +190,6 @@ export function sanitizeNavbarItems(rawItems: unknown): NavItemConfig[] {
         allowedTargets: allowed,
       });
     } else {
-      // Locked target
       result.push({
         slotId: def.slotId,
         targetPage: def.targetPage,
@@ -149,7 +199,6 @@ export function sanitizeNavbarItems(rawItems: unknown): NavItemConfig[] {
     }
   }
 
-  // If any missing default items, append them at the end
   for (const def of DEFAULT_NAVBAR_ITEMS) {
     if (!seenSlotIds.has(def.slotId)) {
       result.push({ ...def });
@@ -165,8 +214,10 @@ export function getCachedNavbarConfig(): NavbarConfig {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.items)) {
+        const careerGate = sanitizeCareerGate(parsed.careerGate);
         return {
-          items: sanitizeNavbarItems(parsed.items),
+          items: sanitizeNavbarItems(parsed.items, careerGate),
+          careerGate,
           updatedBy: typeof parsed.updatedBy === 'string' ? parsed.updatedBy : undefined,
           updatedAt: parsed.updatedAt,
         };
@@ -184,6 +235,7 @@ export function cacheNavbarConfig(config: NavbarConfig): void {
       STORAGE_KEY,
       JSON.stringify({
         items: config.items,
+        careerGate: config.careerGate || DEFAULT_CAREER_GATE,
         updatedBy: config.updatedBy,
         updatedAt: config.updatedAt,
       })
@@ -199,9 +251,11 @@ export async function loadNavbarConfig(): Promise<NavbarConfig> {
     const snap = await getDoc(doc(db, 'siteConfig', 'navbarConfig'));
     if (snap.exists()) {
       const data = snap.data();
-      const sanitized = sanitizeNavbarItems(data.items);
+      const careerGate = sanitizeCareerGate(data.careerGate);
+      const sanitized = sanitizeNavbarItems(data.items, careerGate);
       const config: NavbarConfig = {
         items: sanitized,
+        careerGate,
         updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
         updatedAt: data.updatedAt,
       };
@@ -215,7 +269,7 @@ export async function loadNavbarConfig(): Promise<NavbarConfig> {
   return getCachedNavbarConfig();
 }
 
-/** Subscribe to live real-time updates for navbar configuration */
+/** Subscribe to live real-time updates for navbar configuration (carries lightweight careerGate) */
 export function subscribeNavbarConfig(
   onUpdate: (config: NavbarConfig) => void
 ): () => void {
@@ -227,9 +281,11 @@ export function subscribeNavbarConfig(
       (snap) => {
         if (snap.exists()) {
           const data = snap.data();
-          const sanitized = sanitizeNavbarItems(data.items);
+          const careerGate = sanitizeCareerGate(data.careerGate);
+          const sanitized = sanitizeNavbarItems(data.items, careerGate);
           const config: NavbarConfig = {
             items: sanitized,
+            careerGate,
             updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy : undefined,
             updatedAt: data.updatedAt,
           };
@@ -253,12 +309,13 @@ export function subscribeNavbarConfig(
 
 export async function adminSaveNavbarConfig(
   adminUid: string,
-  items: NavItemConfig[]
+  items: NavItemConfig[],
+  careerGate?: CareerGate
 ): Promise<NavbarConfig> {
-  const sanitized = sanitizeNavbarItems(items);
+  const gate = careerGate || getCachedNavbarConfig().careerGate || DEFAULT_CAREER_GATE;
+  const sanitized = sanitizeNavbarItems(items, gate);
   const path = 'siteConfig/navbarConfig';
 
-  // Format clean payload for Firestore storage
   const cleanItems = sanitized.map((item) => ({
     slotId: item.slotId,
     targetPage: item.targetPage,
@@ -268,6 +325,7 @@ export async function adminSaveNavbarConfig(
 
   const localConfig: NavbarConfig = {
     items: sanitized,
+    careerGate: gate,
     updatedBy: adminUid,
     updatedAt: new Date().toISOString(),
   };
@@ -288,6 +346,7 @@ export async function adminSaveNavbarConfig(
 
     return {
       items: sanitized,
+      careerGate: gate,
       updatedBy: adminUid,
       updatedAt: new Date(),
     };

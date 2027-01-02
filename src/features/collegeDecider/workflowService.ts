@@ -13,7 +13,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../../firebase';
+import { db, handleFirestoreError, isFirestoreOfflineError, OperationType } from '../../firebase';
 import { formatSequentialCode, isLegacyHashCode } from './counsellingCode';
 import {
   COMPACT_ANSWERS_SCHEMA_VERSION,
@@ -583,6 +583,7 @@ export async function loadMyCounsellingRequest(
   userId: string,
   mode: DeciderMode
 ): Promise<CounsellingRequestRecord | null> {
+  if (!userId) return null;
   const requestId = getCounsellingRequestDocId(userId, mode);
   const path = `counsellingRequests/${requestId}`;
   try {
@@ -590,6 +591,10 @@ export async function loadMyCounsellingRequest(
     if (!snap.exists()) return null;
     return parseCounsellingRequestDoc(snap.id, snap.data() as Record<string, unknown>);
   } catch (err) {
+    if (isFirestoreOfflineError(err)) {
+      console.warn(`Firestore offline while reading ${path}; returning null.`);
+      return null;
+    }
     handleFirestoreError(err, OperationType.GET, path);
     return null;
   }

@@ -148,6 +148,19 @@ service cloud.firestore {
         && hasActiveNsicgpSubscriptionCore();
     }
 
+    function hasActiveCareerWorkshopPassCore() {
+      let subPath = /databases/$(database)/documents/subscriptions/$(request.auth.uid + '_career_workshops');
+      return exists(subPath) && isActiveUnexpiredSub(get(subPath).data);
+    }
+
+    function isEnrolledInCareerTrack(trackId) {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(userPath)
+        && ('enrolledCareerTrackIds' in get(userPath).data)
+        && get(userPath).data.enrolledCareerTrackIds is list
+        && trackId in get(userPath).data.enrolledCareerTrackIds;
+    }
+
     function hasCollegeDeciderAccessForConfig(cfg) {
       let mode = cfg.accessMode;
       return mode == 'all_verified'
@@ -178,7 +191,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidUserProfile(data, userId) {
       return data.keys().hasAll(['ownerId', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'careerCertUnread', 'careerCertUpdatedAt', 'careerEnrollPending', 'careerEnrollTrackId', 'careerEnrollTrackTitle', 'careerEnrollTrackType', 'careerEnrollClickedAt', 'enrolledCareerTrackIds', 'createdAt', 'updatedAt'])
         && data.ownerId is string && data.ownerId.size() <= 128 && data.ownerId == userId
         && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
         && (!('uid' in data) || (data.uid is string && data.uid == userId))
@@ -187,6 +200,18 @@ service cloud.firestore {
         && isValidOptionalUrl(data.photoURL)
         && (!('emailVerified' in data) || data.emailVerified is bool)
         && (!('accountStatus' in data) || (data.accountStatus is string && data.accountStatus in ['pending_verification', 'active', 'suspended']))
+        && (!('careerCertUnread' in data) || data.careerCertUnread is bool)
+        && (!('careerCertUpdatedAt' in data) || data.careerCertUpdatedAt == null || data.careerCertUpdatedAt is timestamp)
+        && (!('careerEnrollPending' in data) || data.careerEnrollPending is bool)
+        && (!('careerEnrollTrackId' in data) || (data.careerEnrollTrackId is string && data.careerEnrollTrackId.size() <= 80))
+        && (!('careerEnrollTrackTitle' in data) || (data.careerEnrollTrackTitle is string && data.careerEnrollTrackTitle.size() <= 160))
+        && (!('careerEnrollTrackType' in data) || (data.careerEnrollTrackType is string && data.careerEnrollTrackType in ['internship', 'workshop', '']))
+        && (!('careerEnrollClickedAt' in data) || data.careerEnrollClickedAt == null || data.careerEnrollClickedAt is timestamp)
+        && (!('enrolledCareerTrackIds' in data) || (
+          data.enrolledCareerTrackIds is list
+          && data.enrolledCareerTrackIds.size() <= 50
+          && (data.enrolledCareerTrackIds.size() == 0 || (data.enrolledCareerTrackIds[0] is string && data.enrolledCareerTrackIds[0].size() <= 80))
+        ))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -870,10 +895,53 @@ service cloud.firestore {
 
     function isValidNavbarConfig(data) {
       return data.keys().hasAll(['items', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['items', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['items', 'careerGate', 'updatedBy', 'updatedAt'])
         && data.items is list
         && data.items.size() >= 3 && data.items.size() <= 12
+        && (!('careerGate' in data) || (
+          data.careerGate is map
+          && data.careerGate.keys().hasOnly(['enabled', 'closesAt', 'version'])
+          && data.careerGate.enabled is bool
+          && (!('closesAt' in data.careerGate) || data.careerGate.closesAt == null || (data.careerGate.closesAt is string && data.careerGate.closesAt.size() <= 40))
+          && (!('version' in data.careerGate) || (data.careerGate.version is int && data.careerGate.version >= 0))
+        ))
         && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    // Minimal admin-only write + size caps ONLY (no per-track field validation expressions).
+    function isValidCareerConfig(data) {
+      return data.keys().hasAll(['enabled', 'version', 'tracks', 'tagPresetGroups', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['enabled', 'opensAt', 'closesAt', 'headline', 'subheadline', 'version', 'tagPresetGroups', 'tracks', 'updatedBy', 'updatedAt'])
+        && data.enabled is bool
+        && data.version is int && data.version >= 1
+        && data.tracks is list && data.tracks.size() <= 60
+        && data.tagPresetGroups is list && data.tagPresetGroups.size() <= 30
+        && (!('opensAt' in data) || data.opensAt == null || (data.opensAt is string && data.opensAt.size() <= 40))
+        && (!('closesAt' in data) || data.closesAt == null || (data.closesAt is string && data.closesAt.size() <= 40))
+        && (!('headline' in data) || (data.headline is string && data.headline.size() <= 120))
+        && (!('subheadline' in data) || (data.subheadline is string && data.subheadline.size() <= 280))
+        && data.updatedBy is string && data.updatedBy == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCareerCertRequest(data, requestId) {
+      return data.keys().hasAll(['requestId', 'userId', 'studentName', 'studentEmail', 'trackId', 'trackType', 'trackTitle', 'status', 'websiteAccessGranted', 'customCertificateText', 'requestedAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'userId', 'studentName', 'studentEmail', 'trackId', 'trackType', 'trackTitle', 'status', 'websiteAccessGranted', 'customCertificateText', 'certificateId', 'issuedAt', 'grantedBy', 'requestedAt', 'updatedAt'])
+        && data.requestId is string && data.requestId == requestId && data.requestId.size() <= 192
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128
+        && data.studentName is string && data.studentName.size() <= 120
+        && isValidEmail(data.studentEmail)
+        && data.trackId is string && data.trackId.size() >= 1 && data.trackId.size() <= 80
+        && data.trackType is string && data.trackType in ['internship', 'workshop']
+        && data.trackTitle is string && data.trackTitle.size() <= 160
+        && data.status is string && data.status in ['pending', 'granted', 'revoked']
+        && data.websiteAccessGranted is bool
+        && data.customCertificateText is string && data.customCertificateText.size() <= 500
+        && (!('certificateId' in data) || data.certificateId == null || (data.certificateId is string && data.certificateId.size() <= 40))
+        && (!('issuedAt' in data) || data.issuedAt == null || data.issuedAt is timestamp)
+        && (!('grantedBy' in data) || data.grantedBy == null || (data.grantedBy is string && data.grantedBy.size() <= 128))
+        && data.requestedAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -1757,6 +1825,7 @@ service cloud.firestore {
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && isOwnerStatusValid(incoming())
+        && (!('enrolledCareerTrackIds' in incoming()) || incoming().enrolledCareerTrackIds.size() == 0 || isAdmin())
         && isValidTimestamp(incoming().createdAt)
         && isValidTimestamp(incoming().updatedAt);
 
@@ -1770,13 +1839,16 @@ service cloud.firestore {
         && (
           (
             isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'careerCertUnread', 'careerCertUpdatedAt', 'careerEnrollPending', 'enrolledCareerTrackIds', 'updatedAt'])
           )
           || (
             isOwner(userId)
             && isOwnerStatusValid(incoming())
             && (!('accountStatus' in existing()) || existing().accountStatus != 'suspended')
-            && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'emailVerified', 'accountStatus', 'careerCertUnread', 'careerEnrollPending', 'careerEnrollTrackId', 'careerEnrollTrackTitle', 'careerEnrollTrackType', 'careerEnrollClickedAt', 'updatedAt'])
+            && (!('careerCertUnread' in incoming().diff(existing()).affectedKeys()) || incoming().careerCertUnread == false)
+            && (!('careerEnrollPending' in incoming().diff(existing()).affectedKeys()) || incoming().careerEnrollPending == true)
+            && (!('careerEnrollClickedAt' in incoming().diff(existing()).affectedKeys()) || incoming().careerEnrollClickedAt == request.time)
           )
         );
 
@@ -2105,7 +2177,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     match /siteConfig/{configId} {
       allow get: if isValidId(configId) && (
-        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'pageBackgroundTheme', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling', 'rankPredictorConfig']
+        configId in ['nsicgp', 'popupAd', 'snapshotTheme', 'heroButtonsTheme', 'toolsShowcaseThemes', 'snapshotQuickAccess', 'pageBackgroundTheme', 'collegeDeciderAccess', 'collegeSpaceConfig', 'navbarConfig', 'peakCounselling', 'rankPredictorConfig', 'careerConfig']
         || (configId == 'peakCounsellingDraft' && isAdmin())
         || (configId in ['archiveConfig', 'counsellingWorkflow'] && (isAdmin() || hasCollegeDeciderAccess()))
       );
@@ -2127,6 +2199,7 @@ service cloud.firestore {
               || (configId == 'collegeDeciderAccess' && isValidCollegeDeciderAccessConfig(incoming()))
               || (configId == 'collegeSpaceConfig' && isValidCollegeSpaceConfig(incoming()))
               || (configId == 'navbarConfig' && isValidNavbarConfig(incoming()))
+              || (configId == 'careerConfig' && isValidCareerConfig(incoming()))
               || (configId == 'archiveConfig' && isValidArchiveConfig(incoming()))
               || (configId == 'counsellingWorkflow' && isValidCounsellingWorkflowConfig(incoming()))
               || (
@@ -2558,6 +2631,33 @@ service cloud.firestore {
           || (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['seen']) && incoming().seen is bool)
         );
       allow delete: if isValidId(userId) && (isAdmin() || isOwner(userId));
+    }
+
+    // ---------------------------------------------------------
+    // Career Certificate Requests (deterministic {uid}_{trackId};
+    // type derived from trackId prefix w-/i- (plus legacy workshop-/internship-);
+    // 0 lookups for internships, 1 lookup for workshops)
+    // ---------------------------------------------------------
+    match /careerCertRequests/{requestId} {
+      allow get: if isAdmin()
+        || (isSignedIn() && (resource == null || existing().userId == request.auth.uid));
+      allow list: if isAdmin()
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidCareerCertRequest(incoming(), requestId)
+        && incoming().userId == request.auth.uid
+        && requestId == request.auth.uid + '_' + incoming().trackId
+        && incoming().status == 'pending'
+        && incoming().websiteAccessGranted == false
+        && incoming().customCertificateText == ''
+        && (!('certificateId' in incoming()) || incoming().certificateId == null)
+        && (!('issuedAt' in incoming()) || incoming().issuedAt == null)
+        && (
+          (incoming().trackId.matches('^(i-|internship-).*') && incoming().trackType == 'internship' && isEnrolledInCareerTrack(incoming().trackId))
+          || (incoming().trackId.matches('^(w-|workshop-).*') && incoming().trackType == 'workshop' && (isEnrolledInCareerTrack(incoming().trackId) || hasActiveCareerWorkshopPassCore()))
+        );
+      allow update: if isAdmin() && isValidCareerCertRequest(incoming(), requestId);
+      allow delete: if isAdmin();
     }
   }
 }

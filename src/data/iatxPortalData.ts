@@ -3,6 +3,7 @@ export type PageId =
   | 'counselling'
   | 'institutes'
   | 'internship-hunt'
+  | 'career'
   | 'notice-board'
   | 'subscription'
   | 'college-space'

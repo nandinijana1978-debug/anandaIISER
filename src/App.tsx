@@ -88,6 +88,12 @@ import {
 import { THEME_CLASSES } from './theme/cardTheme';
 import { SectionErrorBoundary } from './components/SectionErrorBoundary';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  getCachedNavbarConfig,
+  subscribeNavbarConfig,
+  type CareerGate,
+} from './services/navbarConfig';
+import { isCareerGateActive } from './services/career';
 
 const CollegeDeciderFlow = lazyWithRetry(() =>
   import('./features/collegeDecider/CollegeDeciderFlow').then((m) => ({
@@ -101,13 +107,22 @@ const RoadmapGeneratorFlow = lazyWithRetry(() =>
   }))
 );
 
+const CareerPage = lazyWithRetry(() =>
+  import('./components/CareerPage').then((m) => ({
+    default: m.CareerPage,
+  }))
+);
+
 function readPageFromHash(): PageId {
   const hash = window.location.hash.replace('#', '').toLowerCase();
   if (hash === 'home' || hash === 'top') return 'home';
   if (hash === 'admin') return 'admin';
-  if (hash === 'my-account' || hash === 'account') return 'my-account';
+  if (hash === 'my-account' || hash === 'account' || hash === 'my-certificates') {
+    return 'my-account';
+  }
   if (hash === 'notice-board' || hash === 'notices') return 'notice-board';
   if (hash === 'internship-hunt' || hash === 'internships') return 'internship-hunt';
+  if (hash === 'career') return 'career';
   if (hash === 'counselling' || hash === 'counselling-help') return 'counselling';
   if (hash === 'institutes') return 'institutes';
   if (hash === 'subscription' || hash === 'plans') return 'subscription';
@@ -146,6 +161,7 @@ function readPageFromHash(): PageId {
     if (path === '/my-account' || path.endsWith('/my-account')) return 'my-account';
     if (path === '/notice-board' || path.endsWith('/notice-board')) return 'notice-board';
     if (path === '/internship-hunt' || path.endsWith('/internship-hunt')) return 'internship-hunt';
+    if (path === '/career' || path.endsWith('/career')) return 'career';
     if (path === '/counselling' || path.endsWith('/counselling')) return 'counselling';
     if (path === '/subscription' || path.endsWith('/subscription')) return 'subscription';
     if (path === '/college-space' || path.endsWith('/college-space')) return 'college-space';
@@ -161,6 +177,12 @@ function readPageFromHash(): PageId {
 
 export default function App() {
   const { user, authReady, subscriptions, hasActiveSubscription, refreshSubscriptions } = useFirebase();
+  const [pendingAccountSectionId, setPendingAccountSectionId] = useState<string | null>(() =>
+    typeof window !== 'undefined' &&
+    window.location.hash.replace('#', '').toLowerCase() === 'my-certificates'
+      ? 'my-certificates'
+      : null
+  );
   const [activePage, setActivePage] = useState<PageId>(() => {
     const initial = readPageFromHash();
     if (initial === 'institutes') {
@@ -198,12 +220,37 @@ export default function App() {
   );
   const [popupAdLoaded, setPopupAdLoaded] = useState(false);
   const [popupAdOpen, setPopupAdOpen] = useState(false);
+  const [careerGate, setCareerGate] = useState<CareerGate | null>(
+    () => getCachedNavbarConfig().careerGate || null
+  );
+  const [navbarGateLoaded, setNavbarGateLoaded] = useState(false);
   const prevPageRef = useRef<PageId>(activePage);
   const appOpenedAtRef = useRef<number>(Date.now());
   const resourceToastShownForUidRef = useRef<string | null>(null);
   // In-memory only: resets on every page reload/refresh/URL revisit,
   // but persists across in-app navigation bar switches.
   const popupShownFingerprintRef = useRef<string | null>(null);
+
+  // Reuse existing siteConfig/navbarConfig subscription for lightweight Career gate checks (0 extra reads).
+  useEffect(() => {
+    const unsub = subscribeNavbarConfig((cfg) => {
+      setCareerGate(cfg.careerGate || null);
+      setNavbarGateLoaded(true);
+    });
+    return unsub;
+  }, []);
+
+  // Zero-trace redirect: if visitor navigates directly to #career while disabled/expired, bounce to Home.
+  useEffect(() => {
+    if (navbarGateLoaded && activePage === 'career' && !isCareerGateActive(careerGate)) {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}#home`
+      );
+      setActivePage('home');
+    }
+  }, [activePage, careerGate, navbarGateLoaded]);
 
   useEffect(() => {
     let cancelled = false;
@@ -548,7 +595,12 @@ export default function App() {
 
   useEffect(() => {
     const onRouteChange = () => {
-      setActivePage(readPageFromHash());
+      const nextPage = readPageFromHash();
+      setActivePage(nextPage);
+      const hash = window.location.hash.replace('#', '').toLowerCase();
+      setPendingAccountSectionId(
+        nextPage === 'my-account' && hash === 'my-certificates' ? 'my-certificates' : null
+      );
     };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
@@ -573,47 +625,65 @@ export default function App() {
     if (activePage === 'counselling') void trackEvent('counselling_view');
   }, [activePage]);
 
-  const handleNavigatePage = useCallback((page: PageId) => {
-    setArchiveOpen(false);
-    setActivePage(page);
-    const isSubpathHost =
-      window.location.hostname.endsWith('.github.io') ||
-      (window.location.pathname !== '/' &&
-        window.location.pathname !== '/admin' &&
-        window.location.pathname !== '/my-account' &&
-        window.location.pathname !== '/notice-board' &&
-        window.location.pathname !== '/internship-hunt' &&
-        !window.location.pathname.endsWith('/admin') &&
-        !window.location.pathname.endsWith('/my-account') &&
-        !window.location.pathname.endsWith('/notice-board') &&
-        !window.location.pathname.endsWith('/internship-hunt'));
+  const handleNavigatePage = useCallback(
+    (page: PageId, options?: { sectionId?: string }) => {
+      setArchiveOpen(false);
+      setActivePage(page);
+      const targetSectionId = options?.sectionId?.trim() || null;
+      setPendingAccountSectionId(page === 'my-account' ? targetSectionId : null);
 
-    if (
-      page === 'admin' ||
-      page === 'my-account' ||
-      page === 'notice-board' ||
-      page === 'internship-hunt'
-    ) {
-      if (isSubpathHost) {
-        window.history.pushState(null, '', `${window.location.pathname}#${page}`);
-      } else {
-        const nextPath = `/${page}`;
-        if (window.location.pathname !== nextPath) {
-          window.history.pushState(null, '', nextPath);
+      const isSubpathHost =
+        window.location.hostname.endsWith('.github.io') ||
+        (window.location.pathname !== '/' &&
+          window.location.pathname !== '/admin' &&
+          window.location.pathname !== '/my-account' &&
+          window.location.pathname !== '/notice-board' &&
+          window.location.pathname !== '/internship-hunt' &&
+          !window.location.pathname.endsWith('/admin') &&
+          !window.location.pathname.endsWith('/my-account') &&
+          !window.location.pathname.endsWith('/notice-board') &&
+          !window.location.pathname.endsWith('/internship-hunt'));
+
+      if (
+        page === 'admin' ||
+        page === 'my-account' ||
+        page === 'notice-board' ||
+        page === 'internship-hunt'
+      ) {
+        const hashSuffix = page === 'my-account' && targetSectionId ? `#${targetSectionId}` : '';
+        if (isSubpathHost) {
+          window.history.pushState(
+            null,
+            '',
+            `${window.location.pathname}#${targetSectionId && page === 'my-account' ? targetSectionId : page}`
+          );
+        } else {
+          const nextPath = `/${page}${hashSuffix}`;
+          const currentFull = `${window.location.pathname}${window.location.hash}`;
+          if (currentFull !== nextPath) {
+            window.history.pushState(null, '', nextPath);
+          }
         }
+      } else {
+        const nextHash = page === 'home' ? '#home' : `#${page}`;
+        const basePath =
+          window.location.pathname === '/admin' ||
+          window.location.pathname === '/my-account' ||
+          window.location.pathname === '/notice-board' ||
+          window.location.pathname === '/internship-hunt'
+            ? '/'
+            : window.location.pathname;
+        window.history.pushState(null, '', `${basePath}${nextHash}`);
       }
-    } else {
-      const nextHash = page === 'home' ? '#home' : `#${page}`;
-      const basePath =
-        window.location.pathname === '/admin' ||
-        window.location.pathname === '/my-account' ||
-        window.location.pathname === '/notice-board' ||
-        window.location.pathname === '/internship-hunt'
-          ? '/'
-          : window.location.pathname;
-      window.history.pushState(null, '', `${basePath}${nextHash}`);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!targetSectionId) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    []
+  );
+
+  const handleClearPendingAccountSection = useCallback(() => {
+    setPendingAccountSectionId(null);
   }, []);
 
   const handleJumpToSection = useCallback(
@@ -674,7 +744,8 @@ export default function App() {
     pageBackgroundTheme.attachmentMode === 'fixed' &&
     !isLightWorkspacePage &&
     activePage !== 'admin' &&
-    activePage !== 'internship-hunt';
+    activePage !== 'internship-hunt' &&
+    activePage !== 'career';
 
   return (
     <div
@@ -683,15 +754,17 @@ export default function App() {
       className={`min-h-screen flex flex-col isolate relative ${
         isLightWorkspacePage
           ? 'bg-white text-[#0F171E]'
-          : activePage === 'admin'
-            ? 'bg-[#07070b] text-[#F4F5F8]'
-            : activeGridBgTheme === 'sopabox'
-              ? 'bg-[#050506] text-[#FAFAFA]'
-              : activeGridBgTheme === 'arctic-zenith-abyss'
-                ? 'bg-[#020308] text-[#FAFAFA]'
-                : activeGridBgTheme === 'void-black'
-                  ? 'bg-black text-[#FAFAFA]'
-                  : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
+          : activePage === 'career'
+            ? 'bg-[#f5f7fb] text-[#0F171E]'
+            : activePage === 'admin'
+              ? 'bg-[#07070b] text-[#F4F5F8]'
+              : activeGridBgTheme === 'sopabox'
+                ? 'bg-[#050506] text-[#FAFAFA]'
+                : activeGridBgTheme === 'arctic-zenith-abyss'
+                  ? 'bg-[#020308] text-[#FAFAFA]'
+                  : activeGridBgTheme === 'void-black'
+                    ? 'bg-black text-[#FAFAFA]'
+                    : `${THEME_CLASSES.pageBg} text-[#FAFAFA]`
       }`}
     >
       {isFixedBgEnabled && (
@@ -718,13 +791,15 @@ export default function App() {
             className={`lg:hidden w-full ${
               isLightWorkspacePage
                 ? 'bg-transparent relative z-10'
-                : activePage === 'internship-hunt'
-                  ? 'bg-[#04050e]'
-                  : activePage === 'admin'
-                    ? 'bg-[#09090d]/90 border-b border-white/[0.08]'
-                    : isFourGridThemedPage
-                      ? 'bg-page-theme-top-cap'
-                      : 'bg-[#09090B]'
+                : activePage === 'career'
+                  ? 'bg-[#f5f7fb]'
+                  : activePage === 'internship-hunt'
+                    ? 'bg-[#04050e]'
+                    : activePage === 'admin'
+                      ? 'bg-[#09090d]/90 border-b border-white/[0.08]'
+                      : isFourGridThemedPage
+                        ? 'bg-page-theme-top-cap'
+                        : 'bg-[#09090B]'
             }`}
           >
             <div className="w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-2.5 pb-1">
@@ -734,6 +809,7 @@ export default function App() {
                 aria-label="Back to home page"
                 className={`inline-flex items-center gap-1 py-1.5 -my-1.5 pr-3 text-[11.5px] font-medium tracking-tight transition-opacity cursor-pointer ${
                   isLightWorkspacePage ||
+                  activePage === 'career' ||
                   (isFourGridThemedPage && activeGridBgTheme === 'arctic-zenith-abyss')
                     ? 'text-[#0F171E] opacity-60 hover:opacity-95 active:opacity-100'
                     : 'text-white opacity-45 hover:opacity-90 active:opacity-100'
@@ -795,6 +871,29 @@ export default function App() {
 
         {activePage === 'internship-hunt' && (
           <InternshipHuntPage onNavigatePage={handleNavigatePage} />
+        )}
+
+        {activePage === 'career' && isCareerGateActive(careerGate) && (
+          <SectionErrorBoundary
+            sectionTitle="Career"
+            resetKey={`${activePage}:${user?.uid ?? 'signed-out'}`}
+            onNavigateHome={() => handleNavigatePage('home')}
+            onNavigateBack={() => handleNavigatePage('home')}
+            backLabel="Back to Home"
+          >
+            <Suspense
+              fallback={
+                <div className="min-h-[70vh] bg-[#f7f9fc] flex items-center justify-center p-6 text-sm text-slate-600">
+                  Loading Career...
+                </div>
+              }
+            >
+              <CareerPage
+                careerGate={careerGate}
+                onNavigate={handleNavigatePage}
+              />
+            </Suspense>
+          </SectionErrorBoundary>
         )}
 
         {activePage === 'notice-board' && (
@@ -866,6 +965,8 @@ export default function App() {
             key={user?.uid ?? 'signed-out'}
             onNavigatePage={handleNavigatePage}
             onSharedResourceCountChange={setSharedResourceCount}
+            scrollToSectionId={pendingAccountSectionId}
+            onScrolledToSection={handleClearPendingAccountSection}
           />
         )}
 
@@ -878,7 +979,7 @@ export default function App() {
         <ContactFooter
           onNavigatePage={handleNavigatePage}
           offsetForSidebar={isLightWorkspacePage}
-          theme={isLightWorkspacePage ? 'light' : 'dark'}
+          theme={isLightWorkspacePage || activePage === 'career' ? 'light' : 'dark'}
         />
       )}
 

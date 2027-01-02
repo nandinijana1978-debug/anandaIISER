@@ -3168,6 +3168,222 @@
   color: #f4f4f6;
 }
 
+/* =========================================================================
+   Career Page Scoped Glassmorphism, Hidden Scrollbars & Shimmer Cards
+   Strictly scoped to .career-workspace-bg so no other page is affected.
+   Reuses @keyframes bento-rim-orbit & bento-sheen-glide from existing themes.
+   ========================================================================= */
+.career-workspace-bg {
+  background:
+    radial-gradient(62% 58% at 6% 12%, rgba(56, 128, 255, 0.22) 0%, rgba(56, 128, 255, 0) 68%),
+    radial-gradient(50% 48% at 48% 92%, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0) 66%),
+    radial-gradient(52% 56% at 94% 18%, rgba(99, 102, 241, 0.16) 0%, rgba(99, 102, 241, 0) 68%),
+    radial-gradient(45% 40% at 82% 84%, rgba(56, 189, 248, 0.15) 0%, rgba(56, 189, 248, 0) 64%),
+    linear-gradient(135deg, #e5eefc 0%, #edf2f8 46%, #e4f2ee 100%);
+}
+
+/* Career Card Shimmer Shells:
+ * - .career-shimmer-blue  => Obsidian Blue Shimmer (Workshops)
+ * - .career-shimmer-green => Obsidian Green Supra Shimmer (Internships)
+ */
+.career-shimmer-blue,
+.career-shimmer-green {
+  position: relative;
+  isolation: isolate;
+  padding: 2px;
+  border-radius: 18px;
+  overflow: hidden;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.career-shimmer-blue {
+  background: rgba(59, 130, 246, 0.18);
+  box-shadow:
+    0 14px 30px -18px rgba(26, 56, 255, 0.42),
+    0 10px 22px -14px rgba(2, 6, 23, 0.55);
+}
+
+.career-shimmer-green {
+  background: rgba(16, 185, 129, 0.18);
+  box-shadow:
+    0 14px 30px -18px rgba(16, 185, 129, 0.42),
+    0 10px 22px -14px rgba(2, 6, 23, 0.55);
+}
+
+.career-shimmer-blue.is-selected {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 2px rgba(59, 130, 246, 0.55),
+    0 20px 38px -18px rgba(26, 56, 255, 0.58),
+    0 14px 26px -14px rgba(2, 6, 23, 0.72);
+}
+
+.career-shimmer-green.is-selected {
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 2px rgba(52, 211, 153, 0.58),
+    0 20px 38px -18px rgba(16, 185, 129, 0.58),
+    0 14px 26px -14px rgba(2, 6, 23, 0.72);
+}
+
+.career-shimmer-blue::before,
+.career-shimmer-green::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: bento-rim-orbit 7.5s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.career-shimmer-blue::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 222deg,
+    rgba(26, 56, 255, 0.24) 248deg,
+    rgba(37, 99, 235, 0.92) 278deg,
+    rgba(96, 165, 250, 0.98) 302deg,
+    rgba(255, 255, 255, 1) 310deg,
+    rgba(191, 219, 254, 0.98) 318deg,
+    rgba(37, 99, 235, 0.92) 334deg,
+    rgba(26, 56, 255, 0.35) 352deg,
+    transparent 360deg
+  );
+  filter: drop-shadow(0 0 3px rgba(96, 165, 250, 0.75));
+}
+
+.career-shimmer-green::before {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 222deg,
+    rgba(5, 150, 105, 0.24) 248deg,
+    rgba(16, 185, 129, 0.92) 278deg,
+    rgba(52, 211, 153, 0.98) 302deg,
+    rgba(255, 255, 255, 1) 310deg,
+    rgba(209, 250, 229, 0.98) 318deg,
+    rgba(16, 185, 129, 0.92) 334deg,
+    rgba(5, 150, 105, 0.35) 352deg,
+    transparent 360deg
+  );
+  filter: drop-shadow(0 0 3.5px rgba(52, 211, 153, 0.85));
+}
+
+.career-shimmer-blue::after,
+.career-shimmer-green::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 240%;
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: bento-rim-orbit 7.5s linear infinite;
+  pointer-events: none;
+  z-index: 15;
+  filter: blur(8px);
+  mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, transparent 74%, black 92%);
+  -webkit-mask-image: radial-gradient(ellipse 96% 96% at 50% 50%, transparent 74%, black 92%);
+  opacity: 0.78;
+}
+
+.career-shimmer-blue::after {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 255deg,
+    rgba(26, 56, 255, 0.2) 280deg,
+    rgba(59, 130, 246, 0.55) 302deg,
+    rgba(147, 197, 253, 0.75) 310deg,
+    rgba(59, 130, 246, 0.55) 318deg,
+    rgba(26, 56, 255, 0.2) 338deg,
+    transparent 360deg
+  );
+}
+
+.career-shimmer-green::after {
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    transparent 255deg,
+    rgba(5, 150, 105, 0.22) 280deg,
+    rgba(16, 185, 129, 0.58) 302deg,
+    rgba(209, 250, 229, 0.82) 310deg,
+    rgba(52, 211, 153, 0.58) 318deg,
+    rgba(5, 150, 105, 0.22) 338deg,
+    transparent 360deg
+  );
+}
+
+.career-shimmer-blue:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 20px 40px -18px rgba(26, 56, 255, 0.56),
+    0 14px 26px -14px rgba(2, 6, 23, 0.75);
+}
+
+.career-shimmer-green:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    0 20px 40px -18px rgba(16, 185, 129, 0.54),
+    0 14px 26px -14px rgba(2, 6, 23, 0.75);
+}
+
+.career-sheen-blue,
+.career-sheen-green {
+  position: absolute;
+  inset: -10% 0;
+  width: 55%;
+  transform: translateX(-140%) skewX(-18deg);
+  animation: bento-sheen-glide 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.career-sheen-blue {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(26, 56, 255, 0.18) 40%,
+    rgba(255, 255, 255, 0.09) 55%,
+    transparent 100%
+  );
+}
+
+.career-sheen-green {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(16, 185, 129, 0.18) 40%,
+    rgba(255, 255, 255, 0.09) 55%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .career-shimmer-blue::before,
+  .career-shimmer-blue::after,
+  .career-sheen-blue,
+  .career-shimmer-green::before,
+  .career-shimmer-green::after,
+  .career-sheen-green {
+    animation: none;
+  }
+  .career-shimmer-blue::after,
+  .career-shimmer-green::after,
+  .career-sheen-blue,
+  .career-sheen-green {
+    opacity: 0;
+  }
+}
+
 
 
 

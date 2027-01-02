@@ -36,7 +36,7 @@ import {
   type NoticeImageSize,
   type NoticeTheme,
 } from '../config/noticeControlConfig';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, isFirestoreOfflineError, OperationType } from '../firebase';
 
 export type {
   NoticeActionButton,
@@ -70,6 +70,12 @@ export interface AdminUserRow {
   emailVerified: boolean;
   accountStatus: AccountStatus;
   createdAt?: unknown;
+  careerEnrollPending?: boolean;
+  careerEnrollTrackId?: string;
+  careerEnrollTrackTitle?: string;
+  careerEnrollTrackType?: 'internship' | 'workshop' | '';
+  careerEnrollClickedAt?: unknown;
+  enrolledCareerTrackIds?: string[];
 }
 
 export interface PaymentClaimRecord {
@@ -365,6 +371,10 @@ export async function loadStudentAnnouncements(
     }
     return results;
   } catch (error) {
+    if (isFirestoreOfflineError(error)) {
+      console.warn('Firestore offline while loading announcements.');
+      return results;
+    }
     handleFirestoreError(error, OperationType.LIST, 'announcements');
   }
 }
@@ -549,6 +559,18 @@ export async function loadAdminOverviewData(): Promise<{
         emailVerified: Boolean(x.emailVerified),
         accountStatus: (x.accountStatus as AccountStatus) || 'active',
         createdAt: x.createdAt,
+        careerEnrollPending: Boolean(x.careerEnrollPending),
+        careerEnrollTrackId: typeof x.careerEnrollTrackId === 'string' ? x.careerEnrollTrackId : '',
+        careerEnrollTrackTitle:
+          typeof x.careerEnrollTrackTitle === 'string' ? x.careerEnrollTrackTitle : '',
+        careerEnrollTrackType:
+          x.careerEnrollTrackType === 'internship' || x.careerEnrollTrackType === 'workshop'
+            ? x.careerEnrollTrackType
+            : '',
+        careerEnrollClickedAt: x.careerEnrollClickedAt,
+        enrolledCareerTrackIds: Array.isArray(x.enrolledCareerTrackIds)
+          ? x.enrolledCareerTrackIds.filter((id): id is string => typeof id === 'string' && Boolean(id.trim())).slice(0, 50)
+          : [],
       };
     }),
     claims: claimsSnap.docs.map((d) => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   BadgeCheck,
   Bell,
   BellOff,
@@ -68,10 +69,13 @@ import {
   getResourceCardSpanClass,
 } from './SharedResourceCardView';
 import { PWAInstallButton } from './PWAInstallButton';
+import { MyCertificatesSection } from './MyCertificatesSection';
 
 interface StudentDashboardPageProps {
   onNavigatePage: (page: PageId) => void;
   onSharedResourceCountChange?: (count: number) => void;
+  scrollToSectionId?: string | null;
+  onScrolledToSection?: () => void;
 }
 
 const STATUS_BADGE_MAP: Record<string, string> = {
@@ -86,6 +90,8 @@ const STATUS_BADGE_MAP: Record<string, string> = {
 export function StudentDashboardPage({
   onNavigatePage,
   onSharedResourceCountChange,
+  scrollToSectionId,
+  onScrolledToSection,
 }: StudentDashboardPageProps) {
   const {
     user,
@@ -93,6 +99,8 @@ export function StudentDashboardPage({
     profileReady,
     subscriptionsLoaded,
     accountStatus,
+    careerCertUnread,
+    clearCareerCertUnread,
     isAdmin,
     subscriptions,
     hasActiveSubscription,
@@ -316,6 +324,17 @@ export function StudentDashboardPage({
     }
   };
 
+  useEffect(() => {
+    if (!authReady || !user || !scrollToSectionId || scrollToSectionId === 'my-certificates') {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      document.getElementById(scrollToSectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onScrolledToSection?.();
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [authReady, user, scrollToSectionId, onScrolledToSection]);
+
   if (!authReady) {
     return (
       <div className="min-h-[60vh] bg-obsidian-grid flex items-center justify-center p-6 text-sm text-zinc-400">
@@ -443,6 +462,40 @@ export function StudentDashboardPage({
 
         {/* Install IATX Edge App to Phone / PC Banner Card */}
         <PWAInstallButton variant="account-card" />
+
+        {/* Red Career Certificate Ready Notification Box */}
+        {careerCertUnread && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-rose-500/45 bg-rose-950/45 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/20 border border-rose-400/35">
+                <Award className="w-5 h-5 text-rose-300" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-rose-100">
+                  Your Career certificate is ready to download!
+                </p>
+                <p className="text-xs text-rose-200/80 mt-0.5">
+                  The admin granted website access to your verified landscape PDF and PNG certificate.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void clearCareerCertUnread();
+                  document.getElementById('my-certificates')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="rounded-lg bg-rose-500 px-3.5 py-2 text-xs font-semibold text-white hover:bg-rose-400 transition cursor-pointer"
+              >
+                View Certificate
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Stamped Halftone Subscriber Pass — compact rectangle on mobile, stamped card on desktop */}
         {isSubscribed && (
@@ -758,6 +811,12 @@ export function StudentDashboardPage({
             </button>
           </div>
         </section>
+
+        {/* My Career Certificates (Always accessible even when Career is disabled/expired) */}
+        <MyCertificatesSection
+          autoFocusScroll={scrollToSectionId === 'my-certificates'}
+          onDidAutoScroll={onScrolledToSection}
+        />
 
         {/* Subscription Summary & Purchased Products */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

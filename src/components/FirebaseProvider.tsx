@@ -42,6 +42,12 @@ import {
 import { syncAnalyticsIdentity, trackEvent } from '../services/analytics';
 import { loadUserSubscriptions, type UserSubscriptionRecord } from '../services/support';
 import { clearDeciderMemoryCaches } from '../features/collegeDecider/storage';
+import {
+  CAREER_WORKSHOP_PRODUCT_ID,
+  isUtcDateUnexpired,
+  sanitizeEnrolledCareerTrackIds,
+  type CareerTrackType,
+} from '../services/career';
 
 const MAX_DISPLAY_NAME_LEN = 120;
 const MAX_EMAIL_LEN = 254;
@@ -55,6 +61,8 @@ interface FirebaseContextValue {
   profileReady: boolean;
   subscriptionsLoaded: boolean;
   accountStatus: 'active' | 'pending_verification' | 'suspended';
+  careerCertUnread: boolean;
+  clearCareerCertUnread: () => Promise<void>;
   isAdmin: boolean;
   adminReady: boolean;
   authBusy: boolean;
@@ -62,6 +70,11 @@ interface FirebaseContextValue {
   authSuccessMessage: string | null;
   subscriptions: UserSubscriptionRecord[];
   hasActiveSubscription: (productId: string) => boolean;
+  /** Separate helper strictly for Career Workshop Pass (career_workshops) using unified UTC expiry. */
+  hasActiveWorkshopPass: () => boolean;
+  enrolledCareerTrackIds: string[];
+  /** True if student is explicitly enrolled in this track OR holds an active Workshop Pass for a workshop. */
+  isEnrolledInCareerTrack: (trackId: string, trackType?: CareerTrackType) => boolean;
   authModalOpen: boolean;
   authModalMode: AuthModalMode;
   authModalReason: string | null;
@@ -158,9 +171,19 @@ export function isSubscriptionUnexpired(expiryDate: unknown): boolean {
   return true;
 }
 
-async function ensureUserProfile(user: User): Promise<'active' | 'pending_verification' | 'suspended'> {
+async function ensureUserProfile(
+  user: User
+): Promise<{
+  status: 'active' | 'pending_verification' | 'suspended';
+  careerCertUnread: boolean;
+  enrolledCareerTrackIds: string[];
+}> {
   if (!user.email) {
-    return user.emailVerified ? 'active' : 'pending_verification';
+    return {
+      status: user.emailVerified ? 'active' : 'pending_verification',
+      careerCertUnread: false,
+      enrolledCareerTrackIds: [],
+    };
   }
 
   const profilePath = `users/${user.uid}`;
@@ -172,13 +195,17 @@ async function ensureUserProfile(user: User): Promise<'active' | 'pending_verifi
   const accountStatus = emailVerified ? 'active' : 'pending_verification';
 
   let exists = false;
+  let careerCertUnread = false;
+  let enrolledCareerTrackIds: string[] = [];
   try {
     const snap = await getDoc(profileRef);
     exists = snap.exists();
     if (exists) {
       const data = snap.data();
+      careerCertUnread = Boolean(data?.careerCertUnread);
+      enrolledCareerTrackIds = sanitizeEnrolledCareerTrackIds(data?.enrolledCareerTrackIds);
       if (data && data.accountStatus === 'suspended') {
-        return 'suspended';
+        return { status: 'suspended', careerCertUnread, enrolledCareerTrackIds };
       }
       if (
         data &&
@@ -188,7 +215,7 @@ async function ensureUserProfile(user: User): Promise<'active' | 'pending_verifi
         data.emailVerified === emailVerified &&
         data.accountStatus === accountStatus
       ) {
-        return accountStatus;
+        return { status: accountStatus, careerCertUnread, enrolledCareerTrackIds };
       }
     }
   } catch (error) {
@@ -226,7 +253,7 @@ async function ensureUserProfile(user: User): Promise<'active' | 'pending_verifi
       profilePath
     );
   }
-  return accountStatus;
+  return { status: accountStatus, careerCertUnread, enrolledCareerTrackIds };
 }
 
 export function FirebaseProvider({ children }: { children: ReactNode }) {
@@ -237,6 +264,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminReady, setAdminReady] = useState(false);
   const [accountStatus, setAccountStatus] = useState<'active' | 'pending_verification' | 'suspended'>('pending_verification');
+  const [careerCertUnread, setCareerCertUnread] = useState(false);
+  const [enrolledCareerTrackIds, setEnrolledCareerTrackIds] = useState<string[]>([]);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authSuccessMessage, setAuthSuccessMessage] = useState<string | null>(null);
@@ -278,14 +307,19 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setIsAdmin(false);
       setAdminReady(false);
       setAccountStatus(nextUser?.emailVerified ? 'active' : 'pending_verification');
+      setCareerCertUnread(false);
+      setEnrolledCareerTrackIds([]);
 
       if (nextUser) {
         let resolvedStatus: 'active' | 'pending_verification' | 'suspended' =
           nextUser.emailVerified ? 'active' : 'pending_verification';
         try {
-          resolvedStatus = await ensureUserProfile(nextUser);
+          const profileResult = await ensureUserProfile(nextUser);
+          resolvedStatus = profileResult.status;
           if (active) {
             setAccountStatus(resolvedStatus);
+            setCareerCertUnread(profileResult.careerCertUnread);
+            setEnrolledCareerTrackIds(profileResult.enrolledCareerTrackIds);
             setProfileReady(true);
           }
         } catch (err) {
@@ -297,7 +331,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         const hasSub =
           Boolean(nextUser.emailVerified) &&
           resolvedStatus !== 'suspended' &&
-          subs.some((s) => s.status === 'active' && isSubscriptionUnexpired(s.expiryDate));
+          subs.some(
+            (s) =>
+              s.productId === 'nsicgp_season_2' &&
+              s.status === 'active' &&
+              isSubscriptionUnexpired(s.expiryDate)
+          );
         void syncAnalyticsIdentity(
           nextUser.uid,
           hasSub
@@ -366,7 +405,12 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         setSubscriptionsLoaded(true);
         const hasSub =
           activeEmailVerified &&
-          liveList.some((s) => s.status === 'active' && isSubscriptionUnexpired(s.expiryDate));
+          liveList.some(
+            (s) =>
+              s.productId === 'nsicgp_season_2' &&
+              s.status === 'active' &&
+              isSubscriptionUnexpired(s.expiryDate)
+          );
         void syncAnalyticsIdentity(
           activeUid,
           hasSub
@@ -393,6 +437,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         } else {
           setAccountStatus('pending_verification');
         }
+        setCareerCertUnread(Boolean(data?.careerCertUnread));
+        setEnrolledCareerTrackIds(sanitizeEnrolledCareerTrackIds(data?.enrolledCareerTrackIds));
         setProfileReady(true);
       },
       (err) => {
@@ -557,8 +603,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       await auth.currentUser.getIdToken(true);
       const refreshed = auth.currentUser;
       setUser({ ...refreshed } as User);
-      const nextStatus = await ensureUserProfile(refreshed);
-      setAccountStatus(nextStatus);
+      const profileResult = await ensureUserProfile(refreshed);
+      setAccountStatus(profileResult.status);
+      setCareerCertUnread(profileResult.careerCertUnread);
       setProfileReady(true);
       if (refreshed.emailVerified) {
         setAuthSuccessMessage('Email verified! Your account is ready.');
@@ -583,8 +630,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         if (current.emailVerified) {
           await current.getIdToken(true);
           setUser({ ...current } as User);
-          const nextStatus = await ensureUserProfile(current);
-          setAccountStatus(nextStatus);
+          const profileResult = await ensureUserProfile(current);
+          setAccountStatus(profileResult.status);
+          setCareerCertUnread(profileResult.careerCertUnread);
           setProfileReady(true);
         }
       } catch {
@@ -607,6 +655,29 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     [user?.emailVerified, accountStatus, subscriptions]
   );
 
+  const hasActiveWorkshopPass = useCallback(
+    () =>
+      Boolean(user) &&
+      accountStatus !== 'suspended' &&
+      subscriptions.some(
+        (sub) =>
+          sub.productId === CAREER_WORKSHOP_PRODUCT_ID &&
+          sub.status === 'active' &&
+          isUtcDateUnexpired(sub.expiryDate)
+      ),
+    [user, accountStatus, subscriptions]
+  );
+
+  const isEnrolledInCareerTrack = useCallback(
+    (trackId: string, trackType?: CareerTrackType) => {
+      if (!user || accountStatus === 'suspended') return false;
+      if (enrolledCareerTrackIds.includes(trackId)) return true;
+      if (trackType === 'workshop' && hasActiveWorkshopPass()) return true;
+      return false;
+    },
+    [user, accountStatus, enrolledCareerTrackIds, hasActiveWorkshopPass]
+  );
+
   const signOutUser = useCallback(async () => {
     setAuthError(null);
     setAuthSuccessMessage(null);
@@ -616,6 +687,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       clearDeciderMemoryCaches();
       setProfileReady(false);
       setIsAdmin(false);
+      setCareerCertUnread(false);
+      setEnrolledCareerTrackIds([]);
       setSubscriptions([]);
       setSubscriptionsLoaded(true);
       void trackEvent('logout');
@@ -625,6 +698,19 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setAuthBusy(false);
     }
   }, []);
+
+  const clearCareerCertUnread = useCallback(async () => {
+    setCareerCertUnread(false);
+    if (!user?.uid) return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), {
+        careerCertUnread: false,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      console.error('Failed to clear careerCertUnread:', err);
+    }
+  }, [user?.uid]);
 
   const clearAuthError = useCallback(() => setAuthError(null), []);
   const clearAuthSuccess = useCallback(() => setAuthSuccessMessage(null), []);
@@ -636,6 +722,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       profileReady,
       subscriptionsLoaded,
       accountStatus,
+      careerCertUnread,
+      clearCareerCertUnread,
       isAdmin,
       adminReady,
       authBusy,
@@ -643,6 +731,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       authSuccessMessage,
       subscriptions,
       hasActiveSubscription,
+      hasActiveWorkshopPass,
+      enrolledCareerTrackIds,
+      isEnrolledInCareerTrack,
       authModalOpen,
       authModalMode,
       authModalReason,
@@ -666,6 +757,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       profileReady,
       subscriptionsLoaded,
       accountStatus,
+      careerCertUnread,
+      clearCareerCertUnread,
       isAdmin,
       adminReady,
       authBusy,
@@ -673,6 +766,9 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       authSuccessMessage,
       subscriptions,
       hasActiveSubscription,
+      hasActiveWorkshopPass,
+      enrolledCareerTrackIds,
+      isEnrolledInCareerTrack,
       authModalOpen,
       authModalMode,
       authModalReason,

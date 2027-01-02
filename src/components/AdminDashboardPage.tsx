@@ -1,5 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
+  Award,
   Bell,
   BookOpen,
   Briefcase,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   FileSpreadsheet,
   FileText,
+  Flag,
   FolderKanban,
   Gift,
   Image as ImageIcon,
@@ -80,6 +82,16 @@ import {
   loadSnapshotQuickAccessConfig,
   type SnapshotQuickAccessConfig,
 } from '../services/snapshotQuickAccess';
+import {
+  adminClearCareerEnrollFlag,
+  adminUpdateUserCareerEnrollments,
+  CAREER_WORKSHOP_PRODUCT_ID,
+  DEFAULT_CAREER_CONFIG,
+  formatCareerDate,
+  getWorkshopPassStatus,
+  loadCareerConfig,
+  type CareerConfig,
+} from '../services/career';
 import { AdminAdvertisementSection } from './AdminAdvertisementSection';
 import { AdminHeroButtonsSection } from './AdminHeroButtonsSection';
 import { AdminInternshipSection } from './AdminInternshipSection';
@@ -175,6 +187,12 @@ const AdminRankPredictorSection = lazyWithRetry(() =>
   }))
 );
 
+const AdminCareerSection = lazyWithRetry(() =>
+  import('./AdminCareerSection').then((m) => ({
+    default: m.AdminCareerSection,
+  }))
+);
+
 type AdminTab =
   | 'overview'
   | 'users'
@@ -187,6 +205,7 @@ type AdminTab =
   | 'navbar'
   | 'notices'
   | 'internships'
+  | 'career'
   | 'logos'
   | 'ads'
   | 'card-design'
@@ -259,6 +278,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
   const [unseenRoadmapsCount, setUnseenRoadmapsCount] = useState<number>(0);
   const [notifTick, setNotifTick] = useState(0);
 
+  const [usersSubTab, setUsersSubTab] = useState<'counselling' | 'workshop-pass'>('counselling');
   const [userSearch, setUserSearch] = useState('');
   const [expiryDraft, setExpiryDraft] = useState('2027-08-31');
   const [noteDraft, setNoteDraft] = useState('');
@@ -266,6 +286,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     Record<string, { subscribed: boolean; expiryDate: string }>
   >({});
   const [savingUserUid, setSavingUserUid] = useState<string | null>(null);
+  const [workshopPassDrafts, setWorkshopPassDrafts] = useState<
+    Record<string, { active: boolean; expiryDate: string; adminNote: string }>
+  >({});
+  const [careerConfig, setCareerConfig] = useState<CareerConfig>(DEFAULT_CAREER_CONFIG);
+  const [savingWorkshopPassUid, setSavingWorkshopPassUid] = useState<string | null>(null);
+  const [clearingEnrollFlagUid, setClearingEnrollFlagUid] = useState<string | null>(null);
+  const [savingEnrollmentsUid, setSavingEnrollmentsUid] = useState<string | null>(null);
 
   // Resource form
   const [resTitle, setResTitle] = useState('');
@@ -381,6 +408,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         reqRows,
         failureRows,
         usageRows,
+        careerCfg,
       ] = await Promise.all([
         loadAdminOverviewData(),
         loadAdminInternships(),
@@ -403,6 +431,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         }),
         adminLoadArchiveFailures().catch(() => []),
         adminLoadDeciderUsage().catch(() => []),
+        loadCareerConfig(null, true).catch(() => DEFAULT_CAREER_CONFIG),
       ]);
       setUsers(data.users);
       setClaims(data.claims);
@@ -426,6 +455,7 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       setCounsellingRequests(reqRows);
       setArchiveFailures(failureRows);
       setDeciderUsage(usageRows);
+      setCareerConfig(careerCfg);
       setPendingRequestsCount(reqRows.filter((r) => r.status === 'pending').length);
       // First-run baseline suppresses old historical noise while catching every future event.
       ensureChannelBaseline(user.uid, 'admin_users', buildAdminUserSignupEvents(data.users));
@@ -443,6 +473,21 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
         };
       }
       setUserSubDrafts(nextDrafts);
+      const nextWorkshopDrafts: Record<
+        string,
+        { active: boolean; expiryDate: string; adminNote: string }
+      > = {};
+      for (const u of data.users) {
+        const wSub = data.subscriptions.find(
+          (s) => s.userId === u.uid && s.productId === CAREER_WORKSHOP_PRODUCT_ID
+        );
+        nextWorkshopDrafts[u.uid] = {
+          active: getWorkshopPassStatus(wSub) === 'active',
+          expiryDate: wSub?.expiryDate || '2027-08-31',
+          adminNote: wSub?.adminNote || '',
+        };
+      }
+      setWorkshopPassDrafts(nextWorkshopDrafts);
       setAccessState('granted');
     } catch {
       // Strictly enforced by Firestore Security Rules — never bypassed on frontend!
@@ -529,11 +574,16 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
     };
   }, [user, notifTick, counsellingRequests, claims, enquiries, feedback, users, archiveFailures, deciderUsage]);
 
+  const pendingEnrollUsersCount = useMemo(
+    () => users.filter((u) => Boolean(u.careerEnrollPending)).length,
+    [users]
+  );
+
   const unreadByTab: Partial<Record<AdminTab, number>> = {
     'counselling-requests': adminUnreadEvents.requests.length,
     claims: adminUnreadEvents.claims.length,
     inbox: adminUnreadEvents.inbox.length,
-    users: adminUnreadEvents.users.length,
+    users: adminUnreadEvents.users.length + pendingEnrollUsersCount,
     'counselling-archive': adminUnreadEvents.archiveFailures.length,
     'college-decider': adminUnreadEvents.deciderUsage.length,
     'roadmap-generator': unseenRoadmapsCount,
@@ -718,6 +768,13 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       icon: Briefcase,
     },
     {
+      id: 'career',
+      group: 'content',
+      label: 'Career Portal',
+      shortLabel: 'Career',
+      icon: Award,
+    },
+    {
       id: 'logos',
       group: 'content',
       label: 'Logo Inventory',
@@ -835,6 +892,108 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
       notify(formatAdminError(err, 'Could not update user subscription.'), 'err');
     } finally {
       setSavingUserUid(null);
+    }
+  };
+
+  const handleSaveWorkshopPass = async (targetUser: AdminUserRow) => {
+    if (!user) return;
+    const draft = workshopPassDrafts[targetUser.uid] ?? {
+      active: false,
+      expiryDate: '2027-08-31',
+      adminNote: '',
+    };
+    const cleanExpiry = draft.active ? draft.expiryDate.trim() || '2027-08-31' : draft.expiryDate.trim();
+    const cleanNote =
+      draft.adminNote.trim() ||
+      (draft.active
+        ? `Granted Workshop Pass by admin (${targetUser.email})`
+        : `Workshop Pass revoked by admin (${targetUser.email})`);
+    setSavingWorkshopPassUid(targetUser.uid);
+    try {
+      await adminUpsertSubscription({
+        adminUid: user.uid,
+        userId: targetUser.uid,
+        productId: CAREER_WORKSHOP_PRODUCT_ID,
+        status: draft.active ? 'active' : 'expired',
+        expiryDate: cleanExpiry,
+        paymentId: draft.active ? 'admin_workshop_pass_grant' : 'admin_workshop_pass_revoked',
+        adminNote: cleanNote,
+      });
+      notify(
+        draft.active
+          ? `${targetUser.displayName || targetUser.email} granted Workshop Pass (valid until ${cleanExpiry})!`
+          : `Workshop Pass revoked for ${targetUser.displayName || targetUser.email}. Pending requests stay reviewable.`
+      );
+      await loadAll();
+    } catch (err) {
+      notify(formatAdminError(err, 'Could not update Workshop Pass.'), 'err');
+    } finally {
+      setSavingWorkshopPassUid(null);
+    }
+  };
+
+  const handleClearCareerEnrollFlag = async (targetUser: AdminUserRow) => {
+    setClearingEnrollFlagUid(targetUser.uid);
+    try {
+      await adminClearCareerEnrollFlag(targetUser.uid);
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.uid === targetUser.uid ? { ...u, careerEnrollPending: false } : u
+        )
+      );
+      notify(`Marked ${targetUser.displayName || targetUser.email} as reviewed.`);
+    } catch (err) {
+      notify(formatAdminError(err, 'Could not clear Career review flag.'), 'err');
+    } finally {
+      setClearingEnrollFlagUid(null);
+    }
+  };
+
+  const handleToggleTrackEnrollment = async (
+    targetUser: AdminUserRow,
+    trackId: string,
+    enrollAndClearPending = false
+  ) => {
+    if (!trackId) return;
+    const current = targetUser.enrolledCareerTrackIds ?? [];
+    const alreadyEnrolled = current.includes(trackId);
+    const nextIds = enrollAndClearPending
+      ? alreadyEnrolled
+        ? current
+        : [...current, trackId]
+      : alreadyEnrolled
+        ? current.filter((id) => id !== trackId)
+        : [...current, trackId];
+
+    setSavingEnrollmentsUid(targetUser.uid);
+    try {
+      const savedIds = await adminUpdateUserCareerEnrollments(
+        targetUser.uid,
+        nextIds,
+        enrollAndClearPending
+      );
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.uid === targetUser.uid
+            ? {
+                ...u,
+                enrolledCareerTrackIds: savedIds,
+                ...(enrollAndClearPending ? { careerEnrollPending: false } : {}),
+              }
+            : u
+        )
+      );
+      const trackTitle =
+        careerConfig.tracks.find((t) => t.id === trackId)?.title || trackId;
+      notify(
+        enrollAndClearPending || !alreadyEnrolled
+          ? `Enrolled ${targetUser.displayName || targetUser.email} in "${trackTitle}".`
+          : `Removed "${trackTitle}" enrollment for ${targetUser.displayName || targetUser.email}.`
+      );
+    } catch (err) {
+      notify(formatAdminError(err, 'Could not update track enrollment.'), 'err');
+    } finally {
+      setSavingEnrollmentsUid(null);
     }
   };
 
@@ -1479,6 +1638,75 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               </div>
             </div>
 
+            {/* Single Segmented Toggle: Counselling Guide Access vs Workshop & Internship */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div
+                role="tablist"
+                aria-label="User access section"
+                className="inline-grid grid-cols-2 rounded-xl p-1 bg-black/45 border border-white/[0.12] w-full sm:w-auto"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={usersSubTab === 'counselling'}
+                  onClick={() => setUsersSubTab('counselling')}
+                  className={`px-3.5 py-2 rounded-lg text-[11.5px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    usersSubTab === 'counselling'
+                      ? 'bg-emerald-500 text-zinc-950 shadow-sm'
+                      : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  Counselling Guide Access
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={usersSubTab === 'workshop-pass'}
+                  onClick={() => setUsersSubTab('workshop-pass')}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-[11.5px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    usersSubTab === 'workshop-pass'
+                      ? 'bg-indigo-500 text-white shadow-sm'
+                      : 'text-zinc-300 hover:text-white'
+                  }`}
+                >
+                  <span>Workshop &amp; Internship</span>
+                  {pendingEnrollUsersCount > 0 && (
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                      <Flag className="w-2.5 h-2.5" aria-hidden="true" />
+                      {pendingEnrollUsersCount}
+                    </span>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-zinc-400">
+                {usersSubTab === 'counselling'
+                  ? 'NSICGP, College Decider & Aurora Pass only — does NOT unlock Career Workshop certificates.'
+                  : 'Review red-flagged Enroll/Apply clicks and manage Workshop Pass access — does NOT unlock Counselling Guide.'}
+              </p>
+            </div>
+
+            {usersSubTab === 'counselling' && (
+              <div className="rounded-xl border border-emerald-400/25 bg-emerald-500/[0.06] px-3.5 py-2.5 text-[11px] text-emerald-100/90 leading-relaxed">
+                <strong className="text-emerald-300">Counselling Guide Subscribers (NSICGP):</strong>{' '}
+                Controls access to Counselling Guide tools, College Decider, and Aurora Subscriber Pass only.
+                To grant paid Career workshop certificate access, switch to <strong>Workshop &amp; Internship</strong> above.
+              </div>
+            )}
+
+            {usersSubTab === 'workshop-pass' && (
+              <div className="rounded-xl border border-indigo-400/30 bg-indigo-500/[0.08] px-3.5 py-2.5 text-[11px] text-indigo-100/90 leading-relaxed space-y-1">
+                <div>
+                  <strong className="text-indigo-300">Workshop &amp; Internship Access:</strong>{' '}
+                  Students who click <strong>Enroll</strong> or <strong>Apply</strong> on the Career page appear at the top with a{' '}
+                  <span className="text-rose-300 font-semibold">red review flag</span> so you can manually check their form/payment and activate their Workshop Pass if applicable.
+                </div>
+                <div className="text-indigo-200/75">
+                  Set a <strong>UTC expiry date (YYYY-MM-DD)</strong> on every Workshop Pass. Internships are always unpaid (no payment required).
+                </div>
+              </div>
+            )}
+
+            {usersSubTab === 'counselling' ? (
             <div className="space-y-2.5">
               {filteredUsers.map((u) => {
                 const sub = subs.find(
@@ -1623,6 +1851,289 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                 );
               })}
             </div>
+            ) : (
+            <div className="space-y-2.5">
+              {[...filteredUsers]
+                .sort((a, b) => Number(Boolean(b.careerEnrollPending)) - Number(Boolean(a.careerEnrollPending)))
+                .map((u) => {
+                const wSub = subs.find(
+                  (s) => s.userId === u.uid && s.productId === CAREER_WORKSHOP_PRODUCT_ID
+                );
+                const passStatus = getWorkshopPassStatus(wSub);
+                const savedActive = passStatus === 'active';
+                const savedExpiry = wSub?.expiryDate || '2027-08-31';
+                const savedNote = wSub?.adminNote || '';
+                const draft = workshopPassDrafts[u.uid] ?? {
+                  active: savedActive,
+                  expiryDate: savedExpiry,
+                  adminNote: savedNote,
+                };
+                const hasUnsavedPassChange =
+                  draft.active !== savedActive ||
+                  (draft.expiryDate || '') !== (wSub?.expiryDate || '2027-08-31') ||
+                  draft.adminNote.trim() !== savedNote.trim();
+                const isSavingPass = savingWorkshopPassUid === u.uid;
+                const isClearingFlag = clearingEnrollFlagUid === u.uid;
+                const isSavingEnrollment = savingEnrollmentsUid === u.uid;
+                const hasReviewFlag = Boolean(u.careerEnrollPending);
+                const enrolledIds = u.enrolledCareerTrackIds ?? [];
+
+                return (
+                  <div
+                    key={`wp-${u.uid}`}
+                    className={`rounded-xl border p-3.5 sm:p-4 flex flex-col gap-3 text-xs min-w-0 ${
+                      hasReviewFlag
+                        ? 'bg-rose-500/[0.08] border-rose-500/45 shadow-[0_0_0_1px_rgba(244,63,94,0.18)]'
+                        : hasUnsavedPassChange
+                          ? 'bg-amber-500/[0.06] border-amber-400/35'
+                          : enrolledIds.length > 0
+                            ? 'bg-emerald-500/[0.05] border-emerald-500/35'
+                            : 'admin-glass-subcard border-indigo-400/15'
+                    }`}
+                  >
+                    {hasReviewFlag && (
+                      <div className="rounded-lg border border-rose-500/40 bg-rose-950/55 px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2 min-w-0 text-[11px] text-rose-100">
+                          <span className="h-2 w-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+                          <Flag className="w-3.5 h-3.5 text-rose-400 shrink-0" aria-hidden="true" />
+                          <span className="font-semibold text-rose-200">Needs Review:</span>
+                          <span className="truncate">
+                            Clicked{' '}
+                            {u.careerEnrollTrackType === 'workshop'
+                              ? 'Workshop Enroll'
+                              : u.careerEnrollTrackType === 'internship'
+                                ? 'Internship Apply'
+                                : 'Enroll / Apply'}
+                            {u.careerEnrollTrackTitle ? ` — ${u.careerEnrollTrackTitle}` : ''}
+                            {u.careerEnrollClickedAt
+                              ? ` (${formatCareerDate(u.careerEnrollClickedAt, true)})`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {u.careerEnrollTrackId && (
+                            <button
+                              type="button"
+                              disabled={isSavingEnrollment || isClearingFlag}
+                              onClick={() =>
+                                void handleToggleTrackEnrollment(
+                                  u,
+                                  u.careerEnrollTrackId as string,
+                                  true
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-[10.5px] font-bold text-white transition cursor-pointer disabled:opacity-50"
+                            >
+                              <Check className="w-3 h-3" aria-hidden="true" />
+                              <span>
+                                {enrolledIds.includes(u.careerEnrollTrackId)
+                                  ? 'Already Enrolled · Clear Flag'
+                                  : 'Enroll & Mark Reviewed'}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isClearingFlag || isSavingEnrollment}
+                            onClick={() => void handleClearCareerEnrollFlag(u)}
+                            className="rounded-md bg-rose-600 hover:bg-rose-500 px-2.5 py-1 text-[10.5px] font-bold text-white transition cursor-pointer disabled:opacity-50"
+                          >
+                            {isClearingFlag ? 'Clearing…' : 'Mark Reviewed'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-white break-words">
+                            {u.displayName || 'Unnamed Student'}{' '}
+                            <span className="font-normal text-indigo-200/80 break-all">({u.email})</span>
+                          </p>
+                          {hasReviewFlag && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold shrink-0">
+                              <Flag className="w-2.5 h-2.5" aria-hidden="true" />
+                              Review Click
+                            </span>
+                          )}
+                          {enrolledIds.length > 0 && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-semibold shrink-0">
+                              <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                              Enrolled ({enrolledIds.length})
+                            </span>
+                          )}
+                          {passStatus === 'active' ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/45 text-indigo-200 text-[10px] font-semibold shrink-0">
+                              Workshop Pass Active
+                            </span>
+                          ) : passStatus === 'expired' ? (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/35 text-rose-200 text-[10px] font-semibold shrink-0">
+                              Expired / Revoked
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-400 text-[10px] font-medium shrink-0">
+                              No Pass
+                            </span>
+                          )}
+                          {hasUnsavedPassChange && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/45 text-amber-200 text-[10px] font-semibold shrink-0">
+                              Unsaved — click Save
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-mono text-[10.5px] text-zinc-500 truncate">
+                          UID: {u.uid} · Email: {u.email}
+                        </p>
+                        <p className="text-[11px] text-zinc-300 leading-relaxed">
+                          Valid Until (UTC): <strong>{wSub?.expiryDate || 'Not set'}</strong>
+                          {wSub?.adminNote ? ` · Note: ${wSub.adminNote}` : ''}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full lg:w-auto lg:shrink-0">
+                        <div className="grid grid-cols-2 sm:inline-flex rounded-lg p-0.5 bg-black/40 border border-white/[0.12]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWorkshopPassDrafts((prev) => ({
+                                ...prev,
+                                [u.uid]: { ...draft, active: false },
+                              }))
+                            }
+                            className={`px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                              !draft.active ? 'bg-zinc-700 text-white' : 'text-zinc-400 hover:text-zinc-200'
+                            }`}
+                          >
+                            No Pass
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setWorkshopPassDrafts((prev) => ({
+                                ...prev,
+                                [u.uid]: {
+                                  ...draft,
+                                  active: true,
+                                  expiryDate: draft.expiryDate || '2027-08-31',
+                                },
+                              }))
+                            }
+                            className={`px-2.5 py-1.5 sm:py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors ${
+                              draft.active
+                                ? 'bg-indigo-500 text-white'
+                                : 'text-zinc-400 hover:text-indigo-200'
+                            }`}
+                          >
+                            Workshop Pass
+                          </button>
+                        </div>
+
+                        <input
+                          type="date"
+                          value={draft.expiryDate}
+                          onChange={(e) =>
+                            setWorkshopPassDrafts((prev) => ({
+                              ...prev,
+                              [u.uid]: { ...draft, expiryDate: e.target.value },
+                            }))
+                          }
+                          aria-label={`Workshop Pass expiry date (UTC YYYY-MM-DD) for ${u.email}`}
+                          title="Recommended UTC expiry date (YYYY-MM-DD)"
+                          className="w-full sm:w-auto px-2.5 py-1.5 rounded-lg admin-glass-input text-[11px] text-white"
+                        />
+
+                        <button
+                          type="button"
+                          disabled={isSavingPass}
+                          onClick={() => void handleSaveWorkshopPass(u)}
+                          className={`px-3 py-2 sm:py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
+                            hasUnsavedPassChange
+                              ? 'bg-amber-400 text-zinc-950 hover:bg-amber-300 ring-2 ring-amber-300/35'
+                              : 'bg-indigo-500 text-white hover:bg-indigo-400'
+                          }`}
+                        >
+                          {isSavingPass ? 'Saving…' : hasUnsavedPassChange ? 'Save Pass' : 'Save'}
+                        </button>
+                      </div>
+                    </div>
+
+                    <input
+                      type="text"
+                      maxLength={400}
+                      value={draft.adminNote}
+                      onChange={(e) =>
+                        setWorkshopPassDrafts((prev) => ({
+                          ...prev,
+                          [u.uid]: { ...draft, adminNote: e.target.value },
+                        }))
+                      }
+                      placeholder="Optional admin note (e.g. receipt ID or workshop batch) — shown in certificate request queue"
+                      className="w-full px-3 py-1.5 rounded-lg admin-glass-input text-[11px] text-white placeholder:text-zinc-500"
+                    />
+
+                    {/* Per-Track Enrollment Toggles (Internships & Workshops) */}
+                    <div className="rounded-lg border border-white/10 bg-black/25 px-3 py-2.5 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-emerald-200/90">
+                          Track Enrollment Status (Unlocks Certificate Request &amp; Enrolled Badge)
+                        </span>
+                        {isSavingEnrollment && (
+                          <span className="text-[10.5px] text-emerald-300 font-medium">
+                            Updating…
+                          </span>
+                        )}
+                      </div>
+
+                      {careerConfig.tracks.length === 0 ? (
+                        <p className="text-[10.5px] text-zinc-500">
+                          No Career tracks created yet. Add internships or workshops in the Career Manager tab to enroll students individually.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {careerConfig.tracks.map((track) => {
+                            const enrolled = enrolledIds.includes(track.id);
+                            return (
+                              <button
+                                key={track.id}
+                                type="button"
+                                disabled={isSavingEnrollment}
+                                onClick={() => void handleToggleTrackEnrollment(u, track.id)}
+                                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                  enrolled
+                                    ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-100 shadow-xs'
+                                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/[0.08] hover:text-zinc-200'
+                                }`}
+                                title={
+                                  enrolled
+                                    ? `Click to unenroll from ${track.title}`
+                                    : `Click to enroll in ${track.title}`
+                                }
+                              >
+                                <span
+                                  className={`h-3.5 w-3.5 rounded flex items-center justify-center border ${
+                                    enrolled
+                                      ? 'border-emerald-300 bg-emerald-500 text-white'
+                                      : 'border-zinc-600 text-transparent'
+                                  }`}
+                                >
+                                  <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                                </span>
+                                <span className="text-[9.5px] uppercase opacity-75">
+                                  {track.type === 'workshop' ? 'W' : 'I'}
+                                </span>
+                                <span className="max-w-[180px] truncate">{track.title}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            )}
           </div>
         )}
 
@@ -1923,7 +2434,12 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
                                   userId: s.userId,
                                   productId: s.productId,
                                   status: st,
-                                  expiryDate: st === 'active' ? expiryDraft : s.expiryDate,
+                                  expiryDate:
+                                    s.productId === CAREER_WORKSHOP_PRODUCT_ID
+                                      ? s.expiryDate || '2027-08-31'
+                                      : st === 'active'
+                                        ? expiryDraft
+                                        : s.expiryDate,
                                   adminNote: `Admin set status to ${st}`,
                                 });
                                 notify(`Subscription updated to ${st}.`);
@@ -2388,6 +2904,24 @@ export function AdminDashboardPage({ onNavigatePage }: AdminDashboardPageProps) 
               onSaved={() => notify('Saved navigation bar configuration live for all visitors.')}
               onError={(err) => notify(err, 'err')}
             />
+          </SectionErrorBoundary>
+        )}
+        {/* CAREER PORTAL & CERTIFICATES */}
+        {tab === 'career' && (
+          <SectionErrorBoundary
+            sectionTitle="Career Portal Manager"
+            resetKey={tab}
+            onNavigateBack={() => setTab('overview')}
+            backLabel="Back to Overview"
+            onNavigateHome={() => onNavigatePage('home')}
+          >
+            <Suspense
+              fallback={
+                <div className="p-8 text-sm text-zinc-400">Loading Career Manager…</div>
+              }
+            >
+              <AdminCareerSection adminUid={user.uid} subscriptions={subs} />
+            </Suspense>
           </SectionErrorBoundary>
         )}
         {/* RANK PREDICTOR REFERENCE TABLES & CSV */}

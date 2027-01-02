@@ -12,6 +12,14 @@
         "photoURL": { "type": "string", "minLength": 0, "maxLength": 512 },
         "emailVerified": { "type": "boolean" },
         "accountStatus": { "type": "string", "enum": ["pending_verification", "active", "suspended"] },
+        "careerCertUnread": { "type": "boolean" },
+        "careerCertUpdatedAt": { "type": ["string", "null"], "format": "date-time" },
+        "careerEnrollPending": { "type": "boolean" },
+        "careerEnrollTrackId": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "careerEnrollTrackTitle": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "careerEnrollTrackType": { "type": "string", "enum": ["internship", "workshop", ""] },
+        "careerEnrollClickedAt": { "type": ["string", "null"], "format": "date-time" },
+        "enrolledCareerTrackIds": { "type": "array", "description": "Admin-assigned Career track IDs the student is officially enrolled in." },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -226,10 +234,18 @@
     },
     "NavbarSiteConfig": {
       "title": "Navigation Bar Site Configuration",
-      "description": "Public-read, admin-only-write document controlling ordering and button replacements for Institutes, Internship Hunt, and College Space.",
+      "description": "Public-read, admin-only-write document controlling ordering and button replacements for Institutes, Internship Hunt, and College Space, plus minimal Career gate metadata (enabled, closesAt, version).",
       "type": "object",
       "properties": {
         "items": { "type": "array" },
+        "careerGate": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "closesAt": { "type": ["string", "null"], "maxLength": 40 },
+            "version": { "type": "integer", "minimum": 0 }
+          }
+        },
         "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -746,6 +762,47 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["themeId", "updatedBy", "updatedAt"]
+    },
+    "CareerConfig": {
+      "title": "Career Portal Configuration",
+      "description": "Public-read (loaded only on Career/Admin page), admin-only-write configuration holding Career schedule window, reusable workshop tag preset groups, and internship/workshop tracks (doc ID: careerConfig).",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "opensAt": { "type": ["string", "null"], "maxLength": 40 },
+        "closesAt": { "type": ["string", "null"], "maxLength": 40 },
+        "headline": { "type": "string", "maxLength": 120 },
+        "subheadline": { "type": "string", "maxLength": 280 },
+        "version": { "type": "integer", "minimum": 1 },
+        "tagPresetGroups": { "type": "array" },
+        "tracks": { "type": "array" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "version", "tracks", "tagPresetGroups", "updatedBy", "updatedAt"]
+    },
+    "CareerCertRequest": {
+      "title": "Career Certificate Request",
+      "description": "Deterministic {userId}_{trackId} certificate declaration and granted snapshot so edits/deletes to a track never break issued certificates.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "maxLength": 192 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "trackId": { "type": "string", "maxLength": 80 },
+        "trackType": { "type": "string", "enum": ["internship", "workshop"] },
+        "trackTitle": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "granted", "revoked"] },
+        "websiteAccessGranted": { "type": "boolean" },
+        "customCertificateText": { "type": "string", "maxLength": 500 },
+        "certificateId": { "type": ["string", "null"], "maxLength": 40 },
+        "issuedAt": { "type": ["string", "null"], "format": "date-time" },
+        "grantedBy": { "type": ["string", "null"], "maxLength": 128 },
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requestId", "userId", "studentName", "studentEmail", "trackId", "trackType", "trackTitle", "status", "websiteAccessGranted", "customCertificateText", "requestedAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -756,19 +813,20 @@
     "/feedback/{feedbackId}": { "schema": { "$ref": "#/entities/Feedback" }, "description": "User feedback." },
     "/paymentClaims/{claimId}": { "schema": { "$ref": "#/entities/PaymentClaim" }, "description": "Manual payment claims awaiting admin review." },
     "/payments/{paymentId}": { "schema": { "$ref": "#/entities/PaymentRecord" }, "description": "Manually verified payment records." },
-    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/SubscriptionRecord" }, "description": "Admin-managed subscriptions." },
+    "/subscriptions/{subscriptionId}": { "schema": { "$ref": "#/entities/SubscriptionRecord" }, "description": "Admin-managed subscriptions (productIds: nsicgp_season_2 for Counselling Guide, career_workshops for Career Workshop Pass)." },
     "/resources/{resourceId}": { "schema": { "$ref": "#/entities/ResourceMetadata" }, "description": "Access-controlled external resource metadata." },
     "/sharedResourceCards/{cardId}": { "schema": { "$ref": "#/entities/SharedResourceCard" }, "description": "Admin-shared custom resource cards shown in each targeted user's II Resource Board." },
     "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Dashboard announcements." },
     "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Public auto-expiring IISER notice board cards (audience all or legacy)." },
     "/restrictedNotices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Audience-restricted auto-expiring notice board offers (signed_in or subscribers)." },
-    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, pageBackgroundTheme, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft, rankPredictorConfig)." },
+    "/siteConfig/{configId}": { "schema": { "$ref": "#/entities/NsicgpSiteConfig" }, "description": "Site configs (doc IDs: nsicgp, popupAd, snapshotTheme, heroButtonsTheme, toolsShowcaseThemes, snapshotQuickAccess, pageBackgroundTheme, collegeDeciderAccess, collegeSpaceConfig, navbarConfig, archiveConfig, counsellingWorkflow, peakCounselling, peakCounsellingDraft, rankPredictorConfig, careerConfig)." },
     "/collegeDeciderContent/{docId}": { "schema": { "$ref": "#/entities/CollegeDeciderContent" }, "description": "Subscriber/eligible-gated protected college cards & counselling helper." },
     "/collegeDeciderSubmissions/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderSubmission" }, "description": "Private student counselling questionnaire answers." },
     "/collegeDeciderUsage/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderUsage" }, "description": "Lightweight per-student usage and PDF download record for admin review." },
     "/collegeDeciderConsents/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderConsent" }, "description": "Versioned mandatory privacy consent acceptance per student." },
     "/collegeDeciderArchiveFailures/{failureId}": { "schema": { "$ref": "#/entities/CollegeDeciderArchiveFailure" }, "description": "Minimal failure-only records when archival could not complete." },
     "/counsellingRequests/{requestId}": { "schema": { "$ref": "#/entities/CounsellingRequest" }, "description": "Manual counselling guide requests for System 2 Admin Approval workflow." },
+    "/careerCertRequests/{requestId}": { "schema": { "$ref": "#/entities/CareerCertRequest" }, "description": "Career internship/workshop certificate completion requests and issued snapshots (w-/i- prefix gated; active career_workshops pass required for new workshop requests)." },
     "/collegeDeciderCounters/{mode}": { "schema": { "$ref": "#/entities/CollegeDeciderCounter" }, "description": "Per-mode sequential counselling code counters (before_exam, after_exam)." },
     "/collegeDeciderCodes/{userId}": { "schema": { "$ref": "#/entities/CollegeDeciderCodeRecord" }, "description": "Per-student immutable BE/AE base codes, revision counters, and optional legacy code." },
     "/organizationLogos/{orgId}": { "schema": { "$ref": "#/entities/OrganizationLogo" }, "description": "Reusable organization logo inventory with external HTTPS logo URLs." },

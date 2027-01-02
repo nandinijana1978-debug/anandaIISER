@@ -26,6 +26,10 @@ const adminApp = getApps().length
   ? getApp()
   : initializeApp({ projectId: firebaseConfig.projectId });
 const adminAuth = getAuth(adminApp);
+const ADMIN_EMAIL = 'ajana2006@gmail.com';
+const PRIVATE_DIR = path.resolve(ROOT_DIR, 'private');
+const SIGNATURE_FILE = path.resolve(PRIVATE_DIR, 'career-signature.png');
+const REQUEST_ID_RE = /^[a-zA-Z0-9_-]{1,192}$/;
 
 // Server-authoritative product catalog — NEVER trust client-supplied prices.
 const SERVER_PRODUCTS: Record<
@@ -102,6 +106,11 @@ async function requireVerifiedFirebaseUser(
 async function startServer(): Promise<void> {
   const app = express();
   app.set('trust proxy', 1);
+
+  // Never serve private assets directly, even if mounted behind static middleware.
+  app.use('/private', (_req: Request, res: Response) => {
+    res.status(404).end();
+  });
 
   // Razorpay Webhook MUST receive the raw body for HMAC-SHA256 verification.
   app.post(
@@ -329,6 +338,100 @@ async function startServer(): Promise<void> {
       });
     }
   );
+
+  // Protected E-signature endpoint: strictly serves /private/career-signature.png
+  // only to the verified admin or the owner of a granted career certificate.
+  app.get('/api/career/signature', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Vary', 'Authorization');
+
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Authentication required.' });
+      return;
+    }
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (!token) {
+      res.status(401).json({ error: 'Missing authentication token.' });
+      return;
+    }
+
+    let decoded: DecodedIdToken;
+    try {
+      // verifyIdToken() needs no IAM role and works on all Firebase projects.
+      decoded = await adminAuth.verifyIdToken(token);
+    } catch {
+      res.status(401).json({ error: 'Invalid or expired sign-in session.' });
+      return;
+    }
+
+    const rawRequestId = typeof req.query.requestId === 'string' ? req.query.requestId.trim() : '';
+    if (!REQUEST_ID_RE.test(rawRequestId)) {
+      res.status(400).json({ error: 'Valid certificate requestId is required.' });
+      return;
+    }
+
+    const isVerifiedAdmin =
+      decoded.email_verified === true &&
+      typeof decoded.email === 'string' &&
+      decoded.email.toLowerCase() === ADMIN_EMAIL;
+
+    if (!isVerifiedAdmin) {
+      const databaseId = firebaseConfig.firestoreDatabaseId || '(default)';
+      const docUrl =
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseConfig.projectId)}` +
+        `/databases/${encodeURIComponent(databaseId)}` +
+        `/documents/careerCertRequests/${encodeURIComponent(rawRequestId)}`;
+
+      try {
+        // Forward caller's own ID token so Firestore Security Rules enforce access with zero IAM needed.
+        const docRes = await fetch(docUrl, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        if (!docRes.ok) {
+          res.status(403).json({ error: 'Certificate access is not granted.' });
+          return;
+        }
+        const docJson = (await docRes.json()) as {
+          fields?: {
+            userId?: { stringValue?: string };
+            status?: { stringValue?: string };
+            websiteAccessGranted?: { booleanValue?: boolean };
+          };
+        };
+        const fields = docJson.fields;
+        const isOwner = fields?.userId?.stringValue === decoded.uid;
+        const isGranted =
+          fields?.status?.stringValue === 'granted' &&
+          fields?.websiteAccessGranted?.booleanValue === true;
+
+        if (!isOwner || !isGranted) {
+          res.status(403).json({ error: 'Signature is only available on issued certificates.' });
+          return;
+        }
+      } catch {
+        res.status(502).json({ error: 'Unable to verify certificate status right now.' });
+        return;
+      }
+    }
+
+    // Strict path confinement check before reading from disk.
+    const resolvedSignature = path.resolve(SIGNATURE_FILE);
+    if (!resolvedSignature.startsWith(PRIVATE_DIR + path.sep) || !fs.existsSync(resolvedSignature)) {
+      res.status(404).json({ error: 'Signature asset is unavailable.' });
+      return;
+    }
+
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Disposition', 'inline');
+    res.sendFile(resolvedSignature);
+  });
 
   // Vite middleware in development; static dist serving in production
   if (!IS_PROD) {

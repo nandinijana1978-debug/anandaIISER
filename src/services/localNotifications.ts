@@ -395,6 +395,7 @@ export function buildStudentCounsellingAlerts(
 export function buildStudentSubAlerts(subs: UserSubscriptionRecord[]): StudentBannerAlert[] {
   const alerts: StudentBannerAlert[] = [];
   for (const s of subs) {
+    if (s.productId !== 'nsicgp_season_2') continue;
     if (!s.status || s.status === 'pending') continue;
     const ts = extractTsMs(s.startDate);
     const expiry = typeof s.expiryDate === 'string' ? s.expiryDate : '';
