@@ -36,7 +36,11 @@ export interface SnapshotAutoGradientThemeMeta {
   tagline: string;
   isLightSurface: boolean;
   style: CSSProperties;
+  shimmerShellClass?: string;
+  shimmerSheenClass?: string;
 }
+
+export const SNAPSHOT_QUICK_ACCESS_UPDATED_EVENT = 'iatx-snapshot-quick-access-updated';
 
 export const SNAPSHOT_AUTO_GRADIENT_THEMES: SnapshotAutoGradientThemeMeta[] = [
   {
@@ -117,8 +121,10 @@ export const SNAPSHOT_AUTO_GRADIENT_THEMES: SnapshotAutoGradientThemeMeta[] = [
   {
     id: 'obsidian-blue-shimmer-auto',
     label: 'Obsidian Blue Shimmer',
-    tagline: 'Frosted dark obsidian surface with slow #1a38ff metallic rim shimmer',
+    tagline: 'Animated moving #1a38ff border beam, inner rim glow & sheen',
     isLightSurface: false,
+    shimmerShellClass: 'bento-decider-shell',
+    shimmerSheenClass: 'bento-decider-sheen',
     style: {
       background:
         'linear-gradient(155deg, #16171b 0%, #101115 58%, #18191e 100%)',
@@ -134,8 +140,10 @@ export const SNAPSHOT_AUTO_GRADIENT_THEMES: SnapshotAutoGradientThemeMeta[] = [
   {
     id: 'obsidian-supra-green-shimmer-auto',
     label: 'Obsidian Supra Green Shimmer',
-    tagline: 'Electric supra-green moving border with fatter 2px luminous beam',
+    tagline: 'Animated electric supra-green 2px moving border beam & sheen',
     isLightSurface: false,
+    shimmerShellClass: 'obsidian-supra-green-shimmer-shell',
+    shimmerSheenClass: 'obsidian-supra-green-shimmer-sheen',
     style: {
       background:
         'linear-gradient(155deg, #0e1411 0%, #090d0b 58%, #0d1210 100%)',
@@ -445,6 +453,8 @@ function sanitizeBottom(raw: unknown): SnapshotBottomButtonConfig {
 export interface ResolvedQuickAccessAppearance {
   style: CSSProperties | undefined;
   isLightSurface: boolean;
+  shimmerShellClass?: string;
+  shimmerSheenClass?: string;
 }
 
 export function resolveQuickTileAppearance(
@@ -452,7 +462,12 @@ export function resolveQuickTileAppearance(
 ): ResolvedQuickAccessAppearance {
   if (tile.colorMode === 'auto-theme') {
     const meta = getAutoGradientThemeMeta(tile.autoTheme);
-    return { style: meta.style, isLightSurface: meta.isLightSurface };
+    return {
+      style: meta.style,
+      isLightSurface: meta.isLightSurface,
+      shimmerShellClass: meta.shimmerShellClass,
+      shimmerSheenClass: meta.shimmerSheenClass,
+    };
   }
   if (tile.colorMode === 'custom') {
     const h = clampInt(tile.colorHue, 0, 360, 155);
@@ -476,7 +491,12 @@ export function resolveBottomButtonAppearance(
 ): ResolvedQuickAccessAppearance {
   if (bottom.colorMode === 'auto-theme') {
     const meta = getAutoGradientThemeMeta(bottom.autoTheme);
-    return { style: meta.style, isLightSurface: meta.isLightSurface };
+    return {
+      style: meta.style,
+      isLightSurface: meta.isLightSurface,
+      shimmerShellClass: meta.shimmerShellClass,
+      shimmerSheenClass: meta.shimmerSheenClass,
+    };
   }
   if (bottom.colorMode === 'custom') {
     const h = clampInt(bottom.colorHue, 0, 360, 202);
@@ -583,6 +603,14 @@ export async function adminSaveSnapshotQuickAccessConfig(
     await batch.commit();
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'siteConfig/snapshotQuickAccess');
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent<SnapshotQuickAccessConfig>(SNAPSHOT_QUICK_ACCESS_UPDATED_EVENT, {
+        detail: sanitized,
+      })
+    );
   }
 
   return sanitized;

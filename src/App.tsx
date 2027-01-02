@@ -43,6 +43,7 @@ import {
 } from './services/snapshotTheme';
 import {
   DEFAULT_SNAPSHOT_QUICK_ACCESS,
+  SNAPSHOT_QUICK_ACCESS_UPDATED_EVENT,
   loadSnapshotQuickAccessConfig,
   type SnapshotQuickAccessConfig,
 } from './services/snapshotQuickAccess';
@@ -292,15 +293,23 @@ export default function App() {
         setPageBackgroundTheme(detail);
       }
     };
+    const handleSnapshotQuickAccessUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<SnapshotQuickAccessConfig>).detail;
+      if (!cancelled && detail) {
+        setSnapshotQuickAccess(detail);
+      }
+    };
     window.addEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
     window.addEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
     window.addEventListener(PAGE_BACKGROUND_THEME_UPDATED_EVENT, handlePageBackgroundUpdated);
+    window.addEventListener(SNAPSHOT_QUICK_ACCESS_UPDATED_EVENT, handleSnapshotQuickAccessUpdated);
 
     return () => {
       cancelled = true;
       window.removeEventListener(HERO_BUTTONS_THEME_UPDATED_EVENT, handleHeroButtonsUpdated);
       window.removeEventListener(TOOLS_SHOWCASE_THEMES_UPDATED_EVENT, handleToolsShowcaseUpdated);
       window.removeEventListener(PAGE_BACKGROUND_THEME_UPDATED_EVENT, handlePageBackgroundUpdated);
+      window.removeEventListener(SNAPSHOT_QUICK_ACCESS_UPDATED_EVENT, handleSnapshotQuickAccessUpdated);
     };
   }, []);
 

@@ -429,33 +429,57 @@ export function HeroSection({
 
   const renderMobileQuickTile = (tile: SnapshotQuickTileConfig, slotIndex: 1 | 2) => {
     const isDefaultAurora = slotIndex === 2 && tile.colorMode === 'default';
-    const { style: customStyle, isLightSurface } = resolveQuickTileAppearance(tile);
+    const {
+      style: customStyle,
+      isLightSurface,
+      shimmerShellClass,
+      shimmerSheenClass,
+    } = resolveQuickTileAppearance(tile);
+    const showBadge = tile.targetPage === 'internship-hunt' && internshipCount > 0;
 
     if (qaShape === 'pill') {
-      const pillContainerClass = customStyle
-        ? 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all min-w-0'
-        : isDefaultAurora
-          ? 'group relative overflow-hidden rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0'
-          : 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all min-w-0';
+      const badgeEl = showBadge ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+          >
+            {internshipCount}
+          </span>
+          <span className="sr-only"> ({internshipCount} open internships)</span>
+        </>
+      ) : null;
 
-      return (
+      const pillContainerClass = shimmerShellClass
+        ? 'group relative z-10 overflow-hidden w-full rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer transition-all min-w-0'
+        : customStyle
+          ? 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all min-w-0'
+          : isDefaultAurora
+            ? 'group relative overflow-hidden rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0'
+            : 'group relative rounded-full px-3.5 py-2.5 min-h-[46px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all min-w-0';
+
+      const pillButtonStyle = shimmerShellClass
+        ? {
+            ...customStyle,
+            borderWidth: 0,
+            borderStyle: 'none' as const,
+            borderColor: 'transparent',
+            boxShadow: 'none',
+            borderRadius: '9999px',
+          }
+        : customStyle;
+
+      const pillButton = (
         <button
-          key={`mobile-qa-${slotIndex}`}
+          key={shimmerShellClass ? undefined : `mobile-qa-${slotIndex}`}
           type="button"
-          style={customStyle}
+          style={pillButtonStyle}
           onClick={() => handleQuickTileNavigate(tile.targetPage)}
           className={pillContainerClass}
         >
-          {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
-            <>
-              <span
-                aria-hidden="true"
-                className="absolute -top-1.5 -right-1 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
-              >
-                {internshipCount}
-              </span>
-              <span className="sr-only"> ({internshipCount} open internships)</span>
-            </>
+          {!shimmerShellClass && badgeEl}
+          {shimmerSheenClass && (
+            <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
           )}
           {isDefaultAurora && (
             <CspAuroraBackdrop idPrefix="heroMobilePillCsp" watermarkClass="hidden" />
@@ -487,7 +511,32 @@ export function HeroSection({
           />
         </button>
       );
+
+      if (shimmerShellClass) {
+        return (
+          <div key={`mobile-qa-${slotIndex}`} className="relative min-w-0">
+            {badgeEl}
+            <div className={`${shimmerShellClass} w-full`} style={{ borderRadius: '9999px' }}>
+              {pillButton}
+            </div>
+          </div>
+        );
+      }
+
+      return pillButton;
     }
+
+    const badgeEl = showBadge ? (
+      <>
+        <span
+          aria-hidden="true"
+          className="absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
+        >
+          {internshipCount}
+        </span>
+        <span className="sr-only"> ({internshipCount} open internships)</span>
+      </>
+    ) : null;
 
     const sizeClasses =
       tile.size === 'sm'
@@ -504,35 +553,41 @@ export function HeroSection({
             ? 'text-xl leading-tight'
             : 'text-[17px] leading-tight';
 
-    const containerClass = customStyle
-      ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all min-w-0 ${sizeClasses}`
-      : isDefaultAurora
-        ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0 ${sizeClasses}`
-        : `group relative mobile-glass-tile flex flex-col justify-between text-left cursor-pointer hover:border-white/25 transition-colors min-w-0 ${sizeClasses}`;
+    const containerClass = shimmerShellClass
+      ? `group relative z-10 overflow-hidden w-full h-full flex flex-col justify-between text-left cursor-pointer transition-all min-w-0 ${sizeClasses}`
+      : customStyle
+        ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all min-w-0 ${sizeClasses}`
+        : isDefaultAurora
+          ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_12px_28px_-12px_rgba(139,92,246,0.5)] transition-all min-w-0 ${sizeClasses}`
+          : `group relative mobile-glass-tile flex flex-col justify-between text-left cursor-pointer hover:border-white/25 transition-colors min-w-0 ${sizeClasses}`;
+
+    const cardButtonStyle = shimmerShellClass
+      ? {
+          ...customStyle,
+          borderWidth: 0,
+          borderStyle: 'none' as const,
+          borderColor: 'transparent',
+          boxShadow: 'none',
+          borderRadius: '12px',
+        }
+      : customStyle;
 
     const showMobileKicker =
       tile.preset !== 'default' ||
       (slotIndex === 1 && tile.kickerLabel !== 'Internships') ||
       (slotIndex === 2 && tile.kickerLabel !== 'Free Hub');
 
-    return (
+    const cardButton = (
       <button
-        key={`mobile-qa-${slotIndex}`}
+        key={shimmerShellClass ? undefined : `mobile-qa-${slotIndex}`}
         type="button"
-        style={customStyle}
+        style={cardButtonStyle}
         onClick={() => handleQuickTileNavigate(tile.targetPage)}
         className={containerClass}
       >
-        {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute -top-1.5 -right-1.5 z-20 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_1.5px_#09090B,0_2px_8px_rgba(239,68,68,0.6)] pointer-events-none"
-            >
-              {internshipCount}
-            </span>
-            <span className="sr-only"> ({internshipCount} open internships)</span>
-          </>
+        {!shimmerShellClass && badgeEl}
+        {shimmerSheenClass && (
+          <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
         )}
         {isDefaultAurora && (
           <CspAuroraBackdrop
@@ -589,37 +644,74 @@ export function HeroSection({
         </span>
       </button>
     );
+
+    if (shimmerShellClass) {
+      return (
+        <div key={`mobile-qa-${slotIndex}`} className="relative h-full min-w-0">
+          {badgeEl}
+          <div className={`${shimmerShellClass} h-full w-full`} style={{ borderRadius: '14px' }}>
+            {cardButton}
+          </div>
+        </div>
+      );
+    }
+
+    return cardButton;
   };
 
   const renderDesktopQuickTile = (tile: SnapshotQuickTileConfig, slotIndex: 1 | 2) => {
     const isDefaultAurora = slotIndex === 2 && tile.colorMode === 'default';
-    const { style: customStyle, isLightSurface } = resolveQuickTileAppearance(tile);
+    const {
+      style: customStyle,
+      isLightSurface,
+      shimmerShellClass,
+      shimmerSheenClass,
+    } = resolveQuickTileAppearance(tile);
+    const showBadge = tile.targetPage === 'internship-hunt' && internshipCount > 0;
 
     if (qaShape === 'pill') {
-      const pillContainerClass = customStyle
-        ? 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0'
-        : isDefaultAurora
-          ? 'group relative overflow-hidden rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0'
-          : 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all hover:-translate-y-0.5 min-w-0';
+      const badgeEl = showBadge ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="absolute -top-2 -right-1 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
+          >
+            {internshipCount}
+          </span>
+          <span className="sr-only"> ({internshipCount} open internships)</span>
+        </>
+      ) : null;
 
-      return (
+      const pillContainerClass = shimmerShellClass
+        ? 'group relative z-10 overflow-hidden w-full rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer transition-all min-w-0'
+        : customStyle
+          ? 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0'
+          : isDefaultAurora
+            ? 'group relative overflow-hidden rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0'
+            : 'group relative rounded-full px-4 py-2.5 min-h-[48px] flex items-center justify-between gap-2 text-left cursor-pointer border border-white/[0.16] bg-white/[0.06] hover:border-white/30 transition-all hover:-translate-y-0.5 min-w-0';
+
+      const pillButtonStyle = shimmerShellClass
+        ? {
+            ...customStyle,
+            borderWidth: 0,
+            borderStyle: 'none' as const,
+            borderColor: 'transparent',
+            boxShadow: 'none',
+            borderRadius: '9999px',
+          }
+        : customStyle;
+
+      const pillButton = (
         <button
-          key={`desktop-qa-${slotIndex}`}
+          key={shimmerShellClass ? undefined : `desktop-qa-${slotIndex}`}
           type="button"
-          style={customStyle}
+          style={pillButtonStyle}
           onClick={() => handleQuickTileNavigate(tile.targetPage)}
           className={pillContainerClass}
         >
-          {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
-            <>
-              <span
-                aria-hidden="true"
-                className="absolute -top-2 -right-1 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
-              >
-                {internshipCount}
-              </span>
-              <span className="sr-only"> ({internshipCount} open internships)</span>
-            </>
+          {!shimmerShellClass && badgeEl}
+          {shimmerSheenClass && (
+            <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
           )}
           {isDefaultAurora && (
             <CspAuroraBackdrop idPrefix="heroCardPillCsp" watermarkClass="hidden" />
@@ -651,7 +743,32 @@ export function HeroSection({
           />
         </button>
       );
+
+      if (shimmerShellClass) {
+        return (
+          <div key={`desktop-qa-${slotIndex}`} className="relative min-w-0">
+            {badgeEl}
+            <div className={`${shimmerShellClass} w-full`} style={{ borderRadius: '9999px' }}>
+              {pillButton}
+            </div>
+          </div>
+        );
+      }
+
+      return pillButton;
     }
+
+    const badgeEl = showBadge ? (
+      <>
+        <span
+          aria-hidden="true"
+          className="absolute -top-2 -right-2 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
+        >
+          {internshipCount}
+        </span>
+        <span className="sr-only"> ({internshipCount} open internships)</span>
+      </>
+    ) : null;
 
     const sizeClasses =
       tile.size === 'sm'
@@ -668,30 +785,36 @@ export function HeroSection({
             ? 'text-[25px] font-black leading-none pt-0.5'
             : 'text-[19px] font-bold leading-tight tracking-tight';
 
-    const containerClass = customStyle
-      ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
-      : isDefaultAurora
-        ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
-        : `group relative glass-tile flex flex-col justify-between text-left cursor-pointer transition-all hover:border-white/25 hover:-translate-y-0.5 min-w-0 ${sizeClasses}`;
+    const containerClass = shimmerShellClass
+      ? `group relative z-10 overflow-hidden w-full h-full flex flex-col justify-between text-left cursor-pointer transition-all min-w-0 ${sizeClasses}`
+      : customStyle
+        ? `group relative rounded-[14px] flex flex-col justify-between text-left cursor-pointer border transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
+        : isDefaultAurora
+          ? `group relative overflow-hidden rounded-[14px] flex flex-col justify-between text-left cursor-pointer border border-white/25 hover:border-pink-300/60 ring-1 ring-inset ring-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_16px_34px_-14px_rgba(139,92,246,0.52)] transition-all hover:-translate-y-0.5 min-w-0 ${sizeClasses}`
+          : `group relative glass-tile flex flex-col justify-between text-left cursor-pointer transition-all hover:border-white/25 hover:-translate-y-0.5 min-w-0 ${sizeClasses}`;
 
-    return (
+    const cardButtonStyle = shimmerShellClass
+      ? {
+          ...customStyle,
+          borderWidth: 0,
+          borderStyle: 'none' as const,
+          borderColor: 'transparent',
+          boxShadow: 'none',
+          borderRadius: '12px',
+        }
+      : customStyle;
+
+    const cardButton = (
       <button
-        key={`desktop-qa-${slotIndex}`}
+        key={shimmerShellClass ? undefined : `desktop-qa-${slotIndex}`}
         type="button"
-        style={customStyle}
+        style={cardButtonStyle}
         onClick={() => handleQuickTileNavigate(tile.targetPage)}
         className={containerClass}
       >
-        {tile.targetPage === 'internship-hunt' && internshipCount > 0 && (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute -top-2 -right-2 z-20 min-w-[20px] h-[20px] px-1 rounded-full bg-red-500 text-white text-[10.5px] font-bold leading-none tabular-nums flex items-center justify-center shadow-[0_0_0_2px_#0d0d11,0_2px_10px_rgba(239,68,68,0.65)] pointer-events-none"
-            >
-              {internshipCount}
-            </span>
-            <span className="sr-only"> ({internshipCount} open internships)</span>
-          </>
+        {!shimmerShellClass && badgeEl}
+        {shimmerSheenClass && (
+          <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
         )}
         {isDefaultAurora && (
           <CspAuroraBackdrop
@@ -773,12 +896,30 @@ export function HeroSection({
         </div>
       </button>
     );
+
+    if (shimmerShellClass) {
+      return (
+        <div key={`desktop-qa-${slotIndex}`} className="relative h-full min-w-0">
+          {badgeEl}
+          <div className={`${shimmerShellClass} h-full w-full`} style={{ borderRadius: '14px' }}>
+            {cardButton}
+          </div>
+        </div>
+      );
+    }
+
+    return cardButton;
   };
 
   const renderBottomActionButton = (variant: 'mobile' | 'desktop') => {
     const telegramUrl = normalizeTelegramUrl(qaBottom.telegramUrl);
     const isTelegramLink = qaBottom.mode === 'telegram' && Boolean(telegramUrl);
-    const { style: customStyle, isLightSurface } = resolveBottomButtonAppearance(qaBottom);
+    const {
+      style: customStyle,
+      isLightSurface,
+      shimmerShellClass,
+      shimmerSheenClass,
+    } = resolveBottomButtonAppearance(qaBottom);
     const headline = qaBottom.label.trim()
       ? qaBottom.label
       : qaBottom.mode === 'telegram'
@@ -797,17 +938,33 @@ export function HeroSection({
         <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
       );
 
+    const actionStyle = shimmerShellClass
+      ? {
+          ...customStyle,
+          borderWidth: 0,
+          borderStyle: 'none' as const,
+          borderColor: 'transparent',
+          boxShadow: 'none',
+          borderRadius: '9999px',
+        }
+      : customStyle;
+
     if (variant === 'mobile') {
-      const mobileClass = `relative z-10 w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px] transition-all ${
-        !customStyle
-          ? 'btn-quick-green-pill'
-          : isLightSurface
-            ? 'rounded-full border text-zinc-950'
-            : 'rounded-full border text-white'
+      const mobileClass = `relative z-10 overflow-hidden w-full flex items-center justify-between gap-2 px-4 py-2.5 text-left cursor-pointer min-h-[46px] transition-all ${
+        shimmerShellClass
+          ? 'rounded-full text-white'
+          : !customStyle
+            ? 'btn-quick-green-pill'
+            : isLightSurface
+              ? 'rounded-full border text-zinc-950'
+              : 'rounded-full border text-white'
       }`;
       const mobileContent = (
         <>
-          <div className="flex items-center gap-2.5 min-w-0">
+          {shimmerSheenClass && (
+            <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
+          )}
+          <div className="relative z-10 flex items-center gap-2.5 min-w-0">
             <span
               className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                 isLightSurface ? 'bg-zinc-950 text-white' : 'bg-zinc-200/90 text-[#09090B]'
@@ -824,47 +981,58 @@ export function HeroSection({
             </span>
           </div>
           <ArrowUpRight
-            className={`w-4 h-4 shrink-0 ${isLightSurface ? 'text-zinc-800' : 'text-zinc-200'}`}
+            className={`relative z-10 w-4 h-4 shrink-0 ${isLightSurface ? 'text-zinc-800' : 'text-zinc-200'}`}
             aria-hidden="true"
           />
         </>
       );
 
-      if (isTelegramLink) {
-        return (
-          <a
-            href={telegramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={customStyle}
-            className={mobileClass}
-          >
-            {mobileContent}
-          </a>
-        );
-      }
-      return (
+      const mobileEl = isTelegramLink ? (
+        <a
+          href={telegramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={actionStyle}
+          className={mobileClass}
+        >
+          {mobileContent}
+        </a>
+      ) : (
         <button
           type="button"
-          style={customStyle}
+          style={actionStyle}
           onClick={onOpenOtherVideos}
           className={mobileClass}
         >
           {mobileContent}
         </button>
       );
+
+      if (shimmerShellClass) {
+        return (
+          <div className={`${shimmerShellClass} w-full`} style={{ borderRadius: '9999px' }}>
+            {mobileEl}
+          </div>
+        );
+      }
+      return mobileEl;
     }
 
-    const desktopClass = `group relative z-10 w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px] transition-all ${
-      !customStyle
-        ? 'btn-quick-green-pill'
-        : isLightSurface
-          ? 'rounded-full border text-zinc-950 hover:-translate-y-0.5'
-          : 'rounded-full border text-white hover:-translate-y-0.5'
+    const desktopClass = `group relative z-10 overflow-hidden w-full px-3.5 py-2.5 flex items-center justify-between gap-3 cursor-pointer min-h-[48px] transition-all ${
+      shimmerShellClass
+        ? 'rounded-full text-white'
+        : !customStyle
+          ? 'btn-quick-green-pill'
+          : isLightSurface
+            ? 'rounded-full border text-zinc-950 hover:-translate-y-0.5'
+            : 'rounded-full border text-white hover:-translate-y-0.5'
     }`;
     const desktopContent = (
       <>
-        <div className="flex items-center gap-3 min-w-0 text-left">
+        {shimmerSheenClass && (
+          <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
+        )}
+        <div className="relative z-10 flex items-center gap-3 min-w-0 text-left">
           <span
             className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(255,255,255,0.18)] ${
               isLightSurface ? 'bg-zinc-950 text-white' : 'bg-zinc-200/90 text-[#09090B]'
@@ -890,7 +1058,7 @@ export function HeroSection({
           </div>
         </div>
         <ArrowUpRight
-          className={`w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+          className={`relative z-10 w-4 h-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
             isLightSurface ? 'text-zinc-800' : 'text-zinc-200 group-hover:text-white'
           }`}
           aria-hidden="true"
@@ -898,29 +1066,35 @@ export function HeroSection({
       </>
     );
 
-    if (isTelegramLink) {
-      return (
-        <a
-          href={telegramUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={customStyle}
-          className={desktopClass}
-        >
-          {desktopContent}
-        </a>
-      );
-    }
-    return (
+    const desktopEl = isTelegramLink ? (
+      <a
+        href={telegramUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={actionStyle}
+        className={desktopClass}
+      >
+        {desktopContent}
+      </a>
+    ) : (
       <button
         type="button"
-        style={customStyle}
+        style={actionStyle}
         onClick={onOpenOtherVideos}
         className={desktopClass}
       >
         {desktopContent}
       </button>
     );
+
+    if (shimmerShellClass) {
+      return (
+        <div className={`${shimmerShellClass} w-full`} style={{ borderRadius: '9999px' }}>
+          {desktopEl}
+        </div>
+      );
+    }
+    return desktopEl;
   };
 
 

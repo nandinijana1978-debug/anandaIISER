@@ -117,9 +117,54 @@ function AutoThemeShortcutPicker({
         </button>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {SNAPSHOT_AUTO_GRADIENT_THEMES.map((theme) => {
           const isPicked = active && selectedTheme === theme.id;
+          const shortLabel =
+            theme.id === 'obsidian-blue-shimmer-auto'
+              ? 'Obsidian Blue'
+              : theme.id === 'obsidian-supra-green-shimmer-auto'
+                ? 'Supra Green'
+                : theme.id === 'simple-frosted-glass-auto'
+                  ? 'Frosted'
+                  : theme.label.split(' ')[0];
+
+          if (theme.shimmerShellClass) {
+            return (
+              <div
+                key={theme.id}
+                className={`${theme.shimmerShellClass} transition-all ${
+                  isPicked
+                    ? 'ring-2 ring-emerald-400 ring-offset-2 ring-offset-[#09090d] scale-[1.02]'
+                    : 'opacity-90 hover:opacity-100'
+                }`}
+                style={{ borderRadius: '9999px' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectTheme(theme.id)}
+                  title={`${theme.label} — ${theme.tagline}`}
+                  className="group relative z-10 overflow-hidden w-full rounded-full px-2.5 py-2 flex items-center justify-between gap-1.5 text-[10.5px] font-bold transition-all cursor-pointer text-white"
+                  style={{
+                    ...theme.style,
+                    borderWidth: 0,
+                    borderStyle: 'none',
+                    borderColor: 'transparent',
+                    boxShadow: 'none',
+                    borderRadius: '9999px',
+                  }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`${theme.shimmerSheenClass} z-0`}
+                  />
+                  <span className="relative z-10 truncate">{shortLabel}</span>
+                  <ArrowUpRight className="relative z-10 w-3 h-3 shrink-0" aria-hidden="true" />
+                </button>
+              </div>
+            );
+          }
+
           return (
             <button
               key={theme.id}
@@ -133,7 +178,7 @@ function AutoThemeShortcutPicker({
               } ${theme.isLightSurface ? 'text-zinc-950' : 'text-white'}`}
               style={theme.style}
             >
-              <span className="truncate">{theme.label.split(' ')[0]}</span>
+              <span className="truncate">{shortLabel}</span>
               <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
             </button>
           );
@@ -405,7 +450,7 @@ function TileEditorCard({
                   : 'bg-white/[0.04] text-zinc-300 border-white/[0.1]'
               }`}
             >
-              Auto Themes (5)
+              Auto Themes ({SNAPSHOT_AUTO_GRADIENT_THEMES.length})
             </button>
             <button
               type="button"
@@ -599,7 +644,7 @@ export function AdminSnapshotQuickAccessSection({
             <span>Quick Access Buttons &amp; Bottom Action Control</span>
           </h2>
           <p className="text-xs text-zinc-400 leading-relaxed max-w-2xl">
-            Customize the two Quick Access buttons inside <strong className="text-zinc-200">Platform &amp; Channel Snapshot</strong> (switch between standard cards or compact 50% rounded pills, apply any of the 5 gradient themes or custom sliders separately on all 3 buttons, or swap bottom Archive to Telegram).
+            Customize the two Quick Access buttons inside <strong className="text-zinc-200">Platform &amp; Channel Snapshot</strong> (switch between standard cards or compact 50% rounded pills, apply any of the {SNAPSHOT_AUTO_GRADIENT_THEMES.length} gradient themes or custom sliders separately on all 3 buttons, or swap bottom Archive to Telegram).
           </p>
         </div>
 
@@ -848,7 +893,7 @@ export function AdminSnapshotQuickAccessSection({
                   [
                     { id: 'default', label: 'Default' },
                     { id: 'telegram-blue', label: 'Telegram Blue' },
-                    { id: 'auto-theme', label: 'Auto Themes (5)' },
+                    { id: 'auto-theme', label: `Auto Themes (${SNAPSHOT_AUTO_GRADIENT_THEMES.length})` },
                     { id: 'custom', label: 'Color Slider' },
                   ] as { id: SnapshotBottomColorMode; label: string }[]
                 ).map((c) => (
@@ -954,15 +999,32 @@ export function AdminSnapshotQuickAccessSection({
 
             <div className="grid gap-2 items-stretch" style={{ gridTemplateColumns }}>
               {[tile1, tile2].map((tile, idx) => {
-                const { style: customStyle, isLightSurface } = resolveQuickTileAppearance(tile);
+                const {
+                  style: customStyle,
+                  isLightSurface,
+                  shimmerShellClass,
+                  shimmerSheenClass,
+                } = resolveQuickTileAppearance(tile);
                 const isDefaultCsp = idx === 1 && tile.colorMode === 'default';
 
                 if (tilesShape === 'pill') {
-                  return (
+                  const pillInner = (
                     <div
-                      key={idx}
-                      style={customStyle}
-                      className={`rounded-full px-3.5 py-2.5 min-h-[44px] flex items-center justify-between gap-2 border transition-all min-w-0 ${
+                      style={
+                        shimmerShellClass
+                          ? {
+                              ...customStyle,
+                              borderWidth: 0,
+                              borderStyle: 'none',
+                              borderColor: 'transparent',
+                              boxShadow: 'none',
+                              borderRadius: '9999px',
+                            }
+                          : customStyle
+                      }
+                      className={`relative z-10 overflow-hidden w-full rounded-full px-3.5 py-2.5 min-h-[44px] flex items-center justify-between gap-2 transition-all min-w-0 ${
+                        shimmerShellClass ? '' : 'border'
+                      } ${
                         customStyle
                           ? ''
                           : isDefaultCsp
@@ -970,20 +1032,36 @@ export function AdminSnapshotQuickAccessSection({
                             : 'bg-white/[0.06] border-white/[0.16]'
                       } ${isLightSurface ? 'text-zinc-950' : 'text-white'}`}
                     >
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                      {shimmerSheenClass && (
+                        <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
+                      )}
+                      <span className="relative z-10 inline-flex items-center gap-1.5 min-w-0">
                         <TilePreviewIcon page={tile.targetPage} lightSurface={isLightSurface} />
                         <span className="font-display text-xs font-bold truncate">
                           {tile.title}
                         </span>
                       </span>
                       <ArrowUpRight
-                        className={`w-3.5 h-3.5 shrink-0 ${
+                        className={`relative z-10 w-3.5 h-3.5 shrink-0 ${
                           isLightSurface ? 'text-zinc-800' : 'text-zinc-200'
                         }`}
                         aria-hidden="true"
                       />
                     </div>
                   );
+
+                  if (shimmerShellClass) {
+                    return (
+                      <div
+                        key={idx}
+                        className={`${shimmerShellClass} min-w-0`}
+                        style={{ borderRadius: '9999px' }}
+                      >
+                        {pillInner}
+                      </div>
+                    );
+                  }
+                  return <div key={idx} className="min-w-0">{pillInner}</div>;
                 }
 
                 const sizePad =
@@ -999,11 +1077,23 @@ export function AdminSnapshotQuickAccessSection({
                       ? 'text-[21px]'
                       : 'text-[17px]';
 
-                return (
+                const cardInner = (
                   <div
-                    key={idx}
-                    style={customStyle}
-                    className={`rounded-[14px] flex flex-col justify-between border transition-all min-w-0 ${sizePad} ${
+                    style={
+                      shimmerShellClass
+                        ? {
+                            ...customStyle,
+                            borderWidth: 0,
+                            borderStyle: 'none',
+                            borderColor: 'transparent',
+                            boxShadow: 'none',
+                            borderRadius: '12px',
+                          }
+                        : customStyle
+                    }
+                    className={`relative z-10 overflow-hidden w-full h-full flex flex-col justify-between transition-all min-w-0 ${sizePad} ${
+                      shimmerShellClass ? '' : 'rounded-[14px] border'
+                    } ${
                       customStyle
                         ? ''
                         : isDefaultCsp
@@ -1011,7 +1101,10 @@ export function AdminSnapshotQuickAccessSection({
                           : 'bg-white/[0.05] border-white/[0.12]'
                     }`}
                   >
-                    <div className="space-y-1 min-w-0">
+                    {shimmerSheenClass && (
+                      <span aria-hidden="true" className={`${shimmerSheenClass} z-0`} />
+                    )}
+                    <div className="relative z-10 space-y-1 min-w-0">
                       <div className="flex items-center justify-between gap-1">
                         <span
                           className={`inline-flex items-center gap-1 font-mono text-[10px] font-medium truncate ${
@@ -1044,7 +1137,7 @@ export function AdminSnapshotQuickAccessSection({
                       </span>
                     </div>
                     <div
-                      className={`pt-1.5 border-t flex items-center justify-between gap-1 text-[10px] font-mono font-semibold ${
+                      className={`relative z-10 pt-1.5 border-t flex items-center justify-between gap-1 text-[10px] font-mono font-semibold ${
                         isLightSurface
                           ? 'border-zinc-950/15 text-zinc-900'
                           : 'border-white/[0.12] text-zinc-200'
@@ -1055,61 +1148,109 @@ export function AdminSnapshotQuickAccessSection({
                     </div>
                   </div>
                 );
+
+                if (shimmerShellClass) {
+                  return (
+                    <div
+                      key={idx}
+                      className={`${shimmerShellClass} h-full min-w-0`}
+                      style={{ borderRadius: '14px' }}
+                    >
+                      {cardInner}
+                    </div>
+                  );
+                }
+                return <div key={idx} className="h-full min-w-0">{cardInner}</div>;
               })}
             </div>
 
-            <div
-              style={bottomAppearance.style}
-              className={`w-full px-3.5 py-2.5 rounded-full border flex items-center justify-between gap-3 ${
-                !bottomAppearance.style
-                  ? 'btn-quick-green-pill'
-                  : bottomAppearance.isLightSurface
-                    ? 'text-zinc-950'
-                    : 'text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                    bottomAppearance.isLightSurface
-                      ? 'bg-zinc-950 text-white'
-                      : 'bg-zinc-200/90 text-[#09090B]'
+            {(() => {
+              const bottomInner = (
+                <div
+                  style={
+                    bottomAppearance.shimmerShellClass
+                      ? {
+                          ...bottomAppearance.style,
+                          borderWidth: 0,
+                          borderStyle: 'none',
+                          borderColor: 'transparent',
+                          boxShadow: 'none',
+                          borderRadius: '9999px',
+                        }
+                      : bottomAppearance.style
+                  }
+                  className={`relative z-10 overflow-hidden w-full px-3.5 py-2.5 rounded-full flex items-center justify-between gap-3 ${
+                    bottomAppearance.shimmerShellClass ? '' : 'border'
+                  } ${
+                    !bottomAppearance.style
+                      ? 'btn-quick-green-pill'
+                      : bottomAppearance.isLightSurface
+                        ? 'text-zinc-950'
+                        : 'text-white'
                   }`}
                 >
-                  {bottom.mode === 'telegram' ? (
-                    <Send className="w-3.5 h-3.5" strokeWidth={2.3} aria-hidden="true" />
-                  ) : (
-                    <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
+                  {bottomAppearance.shimmerSheenClass && (
+                    <span
+                      aria-hidden="true"
+                      className={`${bottomAppearance.shimmerSheenClass} z-0`}
+                    />
                   )}
-                </span>
-                <div className="min-w-0">
-                  <span
-                    className={`text-[12.5px] font-semibold block leading-tight truncate ${
-                      bottomAppearance.isLightSurface ? 'text-zinc-950' : 'text-white'
+                  <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                        bottomAppearance.isLightSurface
+                          ? 'bg-zinc-950 text-white'
+                          : 'bg-zinc-200/90 text-[#09090B]'
+                      }`}
+                    >
+                      {bottom.mode === 'telegram' ? (
+                        <Send className="w-3.5 h-3.5" strokeWidth={2.3} aria-hidden="true" />
+                      ) : (
+                        <ListVideo className="w-3.5 h-3.5" strokeWidth={2.4} aria-hidden="true" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <span
+                        className={`text-[12.5px] font-semibold block leading-tight truncate ${
+                          bottomAppearance.isLightSurface ? 'text-zinc-950' : 'text-white'
+                        }`}
+                      >
+                        {bottom.label.trim()
+                          ? bottom.label
+                          : bottom.mode === 'telegram'
+                            ? 'Visit us on Telegram'
+                            : `Other Videos Archive (${OTHER_VIDEOS.length})`}
+                      </span>
+                      <span
+                        className={`text-[10px] block truncate ${
+                          bottomAppearance.isLightSurface ? 'text-zinc-800/90' : 'text-zinc-300/85'
+                        }`}
+                      >
+                        {bottom.subtitle}
+                      </span>
+                    </div>
+                  </div>
+                  <ArrowUpRight
+                    className={`relative z-10 w-4 h-4 shrink-0 ${
+                      bottomAppearance.isLightSurface ? 'text-zinc-800' : 'text-zinc-200'
                     }`}
-                  >
-                    {bottom.label.trim()
-                      ? bottom.label
-                      : bottom.mode === 'telegram'
-                        ? 'Visit us on Telegram'
-                        : `Other Videos Archive (${OTHER_VIDEOS.length})`}
-                  </span>
-                  <span
-                    className={`text-[10px] block truncate ${
-                      bottomAppearance.isLightSurface ? 'text-zinc-800/90' : 'text-zinc-300/85'
-                    }`}
-                  >
-                    {bottom.subtitle}
-                  </span>
+                    aria-hidden="true"
+                  />
                 </div>
-              </div>
-              <ArrowUpRight
-                className={`w-4 h-4 shrink-0 ${
-                  bottomAppearance.isLightSurface ? 'text-zinc-800' : 'text-zinc-200'
-                }`}
-                aria-hidden="true"
-              />
-            </div>
+              );
+
+              if (bottomAppearance.shimmerShellClass) {
+                return (
+                  <div
+                    className={`${bottomAppearance.shimmerShellClass} w-full`}
+                    style={{ borderRadius: '9999px' }}
+                  >
+                    {bottomInner}
+                  </div>
+                );
+              }
+              return bottomInner;
+            })()}
           </div>
         </div>
       </div>
